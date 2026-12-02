@@ -7,7 +7,7 @@ require (
 	gioui.org/x v0.10.3
 	github.com/go-text/typesetting v0.3.5
 	github.com/godbus/dbus/v5 v5.2.4
-	github.com/pkg/sftp v1.13.12
+	github.com/pkg/sftp v1.13.13
 	github.com/rivo/uniseg v0.4.7 // indirect
 	golang.org/x/crypto v0.59.0
 	golang.org/x/exp/shiny v0.0.0-20260908205506-85c1c2202aba // indirect
@@ -32,7 +32,7 @@ require (
 )
 
 require (
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/northlighthq/glyphs v0.0.0
 	github.com/northlighthq/pty v0.0.0
 	github.com/northlighthq/vt v0.0.0
