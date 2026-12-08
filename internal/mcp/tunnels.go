@@ -27,6 +27,7 @@ const (
 var (
 	errNoTunnels   = errors.New("starting tunnels isn't allowed. It can be allowed in " + settingsPath)
 	errOpenBind    = errors.New("this tunnel listens on an address other machines can reach, so it can only be started from Boreal")
+	errRemoteBind  = errors.New("this tunnel listens on the server, not on this computer, so it can only be started from Boreal")
 	errNotRunning  = errors.New("this tunnel isn't running in this MCP session")
 	errTunnelEmpty = errors.New("give the id or label of a tunnel from list_tunnels")
 )
@@ -89,7 +90,7 @@ func (s *Server) addTunnels(srv *mcp.Server) {
 }
 
 func startable(f vault.Forward) bool {
-	return sshx.Loopback(f.BindAddr)
+	return f.Kind != vault.ForwardRemote && sshx.Loopback(f.BindAddr)
 }
 
 func (s *Server) sharedForwards(v View) []vault.Forward {
@@ -224,6 +225,10 @@ func (s *Server) start(ctx context.Context, in StartTunnelIn, f *vault.Forward) 
 
 	if *f, err = findForward(s.sharedForwards(v), in.Tunnel); err != nil {
 		return TunnelOut{}, err
+	}
+
+	if f.Kind == vault.ForwardRemote {
+		return TunnelOut{}, errRemoteBind
 	}
 
 	if !startable(*f) {
