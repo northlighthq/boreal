@@ -147,6 +147,7 @@ func setup(t *testing.T, p vault.MCPPolicy) *fixture {
 			{ID: "pg", Label: "Postgres", HostID: "web", Kind: vault.ForwardLocal, BindPort: 15432, DestHost: "localhost", DestPort: 5432},
 			{ID: "lan", Label: "Public web", HostID: "web", Kind: vault.ForwardLocal, BindAddr: "0.0.0.0", BindPort: 8080, DestHost: "localhost", DestPort: 80},
 			{ID: "dbf", Label: "Private db", HostID: "db", Kind: vault.ForwardLocal, BindPort: 15433, DestHost: "localhost", DestPort: 5432},
+			{ID: "rev", Label: "Reverse dev server", HostID: "web", Kind: vault.ForwardRemote, BindPort: 3000, DestHost: "localhost", DestPort: 3000},
 		},
 	}
 

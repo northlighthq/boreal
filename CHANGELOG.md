@@ -2,6 +2,22 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Keys
+- New keys can be Ed25519, ECDSA (P-256, P-384 or P-521) or RSA (2048, 3072 or 4096 bits). Ed25519 stays the default.
+- The passphrase of a new key can be generated at random with one click, and it's shown so you can copy it.
+
+### Interface
+- The interface uses MingCute icons, including the buttons that show and hide the sidebar and the side panel.
+- Menus, dialogs, the command palette, notifications and side panels open and close softly instead of appearing and disappearing at once.
+- Switching tabs no longer dims the terminal, and switching sidebar tools or Settings pages fades the new one in. A Settings page opens at the top.
+- Host folders open and close smoothly.
+- The side panel on the right is drawn as a card like the sidebar, and controls, the sidebar search and the title bar buttons line up.
+
+### Security
+- MCP clients can no longer start reverse tunnels, which listen on the server rather than on this computer.
+
 ## 0.1.1-beta.9 (2026-12-08)
 
 ### macOS and Linux
