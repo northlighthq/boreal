@@ -14,17 +14,20 @@ const (
 	Slow   = 280 * time.Millisecond
 )
 
+const frameStep = 20 * time.Millisecond
+
 type Anim struct {
 	from, to float32
 	start    time.Time
 	dur      time.Duration
 	init     bool
 	used     time.Time
+	frame    time.Time
 }
 
 func (a *Anim) Set(v float32) {
 	a.from, a.to, a.init = v, v, true
-	a.start = time.Time{}
+	a.start, a.frame = time.Time{}, time.Time{}
 }
 
 func (a *Anim) Animate(gtx C, target float32, dur time.Duration) float32 {
@@ -37,9 +40,11 @@ func (a *Anim) Animate(gtx C, target float32, dur time.Duration) float32 {
 		a.from = a.value(gtx.Now)
 		a.to = target
 		a.start = gtx.Now
+		a.frame = gtx.Now
 		a.dur = dur
 	}
 
+	a.skipHitch(gtx.Now)
 	v := a.value(gtx.Now)
 
 	if v != a.to {
@@ -47,6 +52,18 @@ func (a *Anim) Animate(gtx C, target float32, dur time.Duration) float32 {
 	}
 
 	return v
+}
+
+func (a *Anim) skipHitch(now time.Time) {
+	if a.start.IsZero() {
+		return
+	}
+
+	if gap := now.Sub(a.frame); gap > frameStep {
+		a.start = a.start.Add(gap - frameStep)
+	}
+
+	a.frame = now
 }
 
 func (a *Anim) Running(now time.Time) bool {
