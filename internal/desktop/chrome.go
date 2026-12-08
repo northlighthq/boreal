@@ -34,6 +34,7 @@ const (
 	windowButtonWidth = unit.Dp(38)
 	titleButton       = unit.Dp(28)
 	titleIcon         = unit.Dp(16)
+	titleTop          = headerHeight - tabHeight + (tabHeight-titleButton)/2
 	navRowHeight      = unit.Dp(32)
 	activityWidth     = unit.Dp(52)
 )
@@ -128,7 +129,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(width, top))
 			box := gtx.Dp(36)
-			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(tabHeight)/2-box/2)).Push(gtx.Ops).Pop()
+			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-box/2)).Push(gtx.Ops).Pop()
 			c.homeButton(a, gtx)
 			return D{Size: image.Pt(width, top)}
 		}),
@@ -164,6 +165,10 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	)
 
 	return D{Size: size}
+}
+
+func titleLine(gtx C) int {
+	return gtx.Dp(titleTop) + gtx.Dp(titleButton)/2
 }
 
 func (c *chrome) homeButton(a *App, gtx C) D {
@@ -389,7 +394,7 @@ func (c *chrome) sidebarTop(a *App, gtx C) D {
 	gtx.Constraints = layout.Exact(size)
 	moveArea(gtx, size)
 
-	layout.Inset{Left: 6, Right: 16, Top: height - tabHeight + (tabHeight-titleButton)/2}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: 6, Right: 16, Top: height - headerHeight + titleTop}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.Y = gtx.Dp(titleButton)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
