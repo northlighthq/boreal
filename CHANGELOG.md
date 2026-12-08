@@ -2,6 +2,12 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Security
+- Importing a file leaves agent forwarding off for its hosts, so a shared file can't lend the keys in your SSH agent to a server.
+- Importing a file asks before trusting the keys of servers you have never connected to, listing each fingerprint. Skipped servers show their fingerprint on the first connection, as usual.
+
 ## 0.1.1-beta.10 (2026-12-08)
 
 ### Keys
