@@ -11,8 +11,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-
-	"github.com/northlighthq/boreal/internal/common/shape"
 )
 
 type Icon struct {
@@ -73,25 +71,11 @@ func (i *Icon) cached(px int) op.CallOp {
 }
 
 var (
-	SidebarLeft  = sidebar(false)
-	SidebarRight = sidebar(true)
+	SidebarLeftClose  = mingcute("layout_leftbar_close_line")
+	SidebarLeftOpen   = mingcute("layout_leftbar_open_line")
+	SidebarRightClose = mingcute("layout_rightbar_close_line")
+	SidebarRightOpen  = mingcute("layout_rightbar_open_line")
 )
-
-func sidebar(right bool) *Icon {
-	return custom(func(ops *op.Ops, s float32, c color.NRGBA) {
-		stroke := max(s/14, 1.2)
-		r := image.Rect(int(s*0.12), int(s*0.2), int(s*0.88), int(s*0.8))
-		paint.FillShape(ops, c, clip.Outline{Path: shape.Ring(ops, r, float32(int(s*0.1)), stroke)}.Op())
-
-		col := image.Rect(r.Min.X, r.Min.Y, r.Min.X+int(s*0.28), r.Max.Y)
-
-		if right {
-			col = image.Rect(r.Max.X-int(s*0.28), r.Min.Y, r.Max.X, r.Max.Y)
-		}
-
-		paint.FillShape(ops, c, clip.UniformRRect(col, int(s*0.1)).Op(ops))
-	})
-}
 
 var Minimize = custom(func(ops *op.Ops, s float32, c color.NRGBA) {
 	y := int(s / 2)

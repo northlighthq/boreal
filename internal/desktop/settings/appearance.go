@@ -42,6 +42,11 @@ func (d *Dialog) swatches(a base.Host, gtx C) D {
 		}
 
 		on := d.accent == sw.Value
+
+		if i > 0 {
+			children = append(children, layout.Rigid(kit.Gap(6)))
+		}
+
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return d.accents[i].Layout(gtx, func(gtx C) D {
 				s := gtx.Dp(24)
@@ -60,7 +65,7 @@ func (d *Dialog) swatches(a base.Host, gtx C) D {
 				kit.Cursor(gtx, size, pointer.CursorPointer)
 				return D{Size: size}
 			})
-		}), layout.Rigid(kit.Gap(6)))
+		}))
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)

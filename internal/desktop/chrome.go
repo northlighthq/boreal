@@ -32,6 +32,9 @@ const (
 	headerHeight      = unit.Dp(52)
 	cardMargin        = unit.Dp(8)
 	windowButtonWidth = unit.Dp(38)
+	titleButton       = unit.Dp(28)
+	titleIcon         = unit.Dp(16)
+	titleTop          = headerHeight - tabHeight + (tabHeight-titleButton)/2
 	navRowHeight      = unit.Dp(32)
 	activityWidth     = unit.Dp(52)
 )
@@ -41,6 +44,8 @@ var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
 type chrome struct {
 	tipOff     *kit.Row
 	sideToggle widget.Clickable
+	sideShown  int
+	sideSwap   kit.Anim
 	home       kit.Row
 	settings   kit.Row
 	upgrade    kit.Row
@@ -124,7 +129,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(width, top))
 			box := gtx.Dp(36)
-			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(tabHeight)/2-box/2)).Push(gtx.Ops).Pop()
+			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-box/2)).Push(gtx.Ops).Pop()
 			c.homeButton(a, gtx)
 			return D{Size: image.Pt(width, top)}
 		}),
@@ -160,6 +165,10 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	)
 
 	return D{Size: size}
+}
+
+func titleLine(gtx C) int {
+	return gtx.Dp(titleTop) + gtx.Dp(titleButton)/2
 }
 
 func (c *chrome) homeButton(a *App, gtx C) D {
@@ -294,6 +303,16 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 	gtx.Constraints = layout.Exact(image.Pt(full, height))
 	tw := a.tools.list[a.tools.shown[base.Left]]
 
+	if shown := a.tools.shown[base.Left] + 1; shown != c.sideShown {
+		if c.sideShown != 0 {
+			c.sideSwap.Set(0)
+		}
+
+		c.sideShown = shown
+	}
+
+	swap := c.sideSwap.Animate(gtx, 1, kit.Slow)
+
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return c.sidebarTop(a, gtx) }),
 		layout.Flexed(1, func(gtx C) D {
@@ -308,9 +327,13 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return layout.Inset{Left: 10, Right: 10, Top: 10}.Layout(gtx, func(gtx C) D { return c.searchBar(a, gtx) })
+							return layout.Inset{Left: 14, Right: 14, Top: 10}.Layout(gtx, func(gtx C) D { return c.searchBar(a, gtx) })
 						}),
 						layout.Flexed(1, func(gtx C) D {
+							if swap < 1 {
+								defer paint.PushOpacity(gtx.Ops, swap).Pop()
+							}
+
 							if tw == base.Tool(a.tools.hosts) {
 								return a.tools.hosts.Sidebar(gtx)
 							}
@@ -371,11 +394,12 @@ func (c *chrome) sidebarTop(a *App, gtx C) D {
 	gtx.Constraints = layout.Exact(size)
 	moveArea(gtx, size)
 
-	layout.Inset{Left: 6, Right: 14, Top: height - tabHeight + (tabHeight-32)/2}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: 6, Right: 16, Top: height - headerHeight + titleTop}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(titleButton)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeft, false, 32, 18, th.TextFaint)
+				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftClose, false, titleButton, titleIcon, th.TextFaint)
 			}),
 		)
 	})
@@ -455,13 +479,13 @@ func (c *chrome) header(a *App, gtx C) D {
 
 	pane := a.ws.activePane()
 	icon := func(clk *widget.Clickable, ic *icons.Icon, active bool) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, 32, 18, th.TextMuted) })
+		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, titleButton, titleIcon, th.TextMuted) })
 	}
 
 	children := []layout.FlexChild{}
 
 	if a.tools.open[base.Left] < 0 {
-		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeft, false), layout.Rigid(kit.Gap(8)))
+		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeftOpen, false), layout.Rigid(kit.Gap(8)))
 	}
 
 	children = append(children,
@@ -474,7 +498,13 @@ func (c *chrome) header(a *App, gtx C) D {
 	}
 
 	if a.docked[base.Right] != nil {
-		children = append(children, icon(&c.toolPanel, icons.SidebarRight, a.tools.open[base.Right] >= 0))
+		panelIcon := icons.SidebarRightOpen
+
+		if a.tools.open[base.Right] >= 0 {
+			panelIcon = icons.SidebarRightClose
+		}
+
+		children = append(children, icon(&c.toolPanel, panelIcon, false))
 	}
 
 	children = append(children,
@@ -548,7 +578,7 @@ func (c *chrome) searchBar(a *App, gtx C) D {
 		kit.RRect(gtx, r, radius, kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv))
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 10, Right: 10}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return icons.Search.Layout(gtx, 16, th.TextMuted) }),
 				layout.Rigid(kit.Gap(10)),

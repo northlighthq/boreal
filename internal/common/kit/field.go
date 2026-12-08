@@ -248,16 +248,23 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 
 	x := pad
 	children := make([]layout.FlexChild, len(options))
-	equal := 0
+	equal, spare := 0, 0
 
 	if k.narrow {
-		equal = (gtx.Constraints.Max.X - 2*pad) / len(options)
+		room := gtx.Constraints.Max.X - 2*pad
+		equal, spare = room/len(options), room%len(options)
 	}
 
 	for i, opt := range options {
 		children[i] = layout.Rigid(func(gtx C) D {
 			if equal > 0 {
-				gtx.Constraints.Min.X, gtx.Constraints.Max.X = equal, equal
+				width := equal
+
+				if i < spare {
+					width++
+				}
+
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
 			}
 
 			dims := s.clks[i].Layout(gtx, func(gtx C) D {
