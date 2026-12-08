@@ -32,6 +32,8 @@ const (
 	headerHeight      = unit.Dp(52)
 	cardMargin        = unit.Dp(8)
 	windowButtonWidth = unit.Dp(38)
+	titleButton       = unit.Dp(28)
+	titleIcon         = unit.Dp(16)
 	navRowHeight      = unit.Dp(32)
 	activityWidth     = unit.Dp(52)
 )
@@ -387,11 +389,12 @@ func (c *chrome) sidebarTop(a *App, gtx C) D {
 	gtx.Constraints = layout.Exact(size)
 	moveArea(gtx, size)
 
-	layout.Inset{Left: 6, Right: 14, Top: height - tabHeight + (tabHeight-32)/2}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: 6, Right: 16, Top: height - tabHeight + (tabHeight-titleButton)/2}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(titleButton)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftClose, false, 32, 18, th.TextFaint)
+				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftClose, false, titleButton, titleIcon, th.TextFaint)
 			}),
 		)
 	})
@@ -471,7 +474,7 @@ func (c *chrome) header(a *App, gtx C) D {
 
 	pane := a.ws.activePane()
 	icon := func(clk *widget.Clickable, ic *icons.Icon, active bool) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, 32, 18, th.TextMuted) })
+		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, titleButton, titleIcon, th.TextMuted) })
 	}
 
 	children := []layout.FlexChild{}
