@@ -239,7 +239,10 @@ func (a *App) hooksFor(owner *int) sshx.Hooks {
 const (
 	promptSecret = iota
 	promptHostKey
+	promptTrustHosts
 )
+
+const trustHostsShown = 6
 
 type promptReply struct {
 	ok       bool
@@ -255,6 +258,7 @@ type prompt struct {
 	offer   bool
 	keep    widget.Bool
 	hostKey sshx.HostKeyInfo
+	hosts   []vault.KnownHost
 	reply   chan promptReply
 	owner   *int
 
@@ -452,9 +456,51 @@ func (p *prompt) opts(gtx C) kit.DialogOpts {
 			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Cancel") },
 			func(gtx C) D { return k.Button(gtx, &p.ok, kind, icons.Shield, label) },
 		)
+
+	case promptTrustHosts:
+		opts.Title = "Trust these servers?"
+		opts.Width = 520
+		opts.Body = func(gtx C) D { return p.trustHostsBody(gtx) }
+		opts.Footer = kit.Buttons(
+			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Skip them") },
+			func(gtx C) D { return k.Button(gtx, &p.ok, kit.Primary, icons.Shield, "Trust these servers") },
+		)
 	}
 
 	return opts
+}
+
+func (p *prompt) trustHostsBody(gtx C) D {
+	k := p.a.kit
+	th := p.a.th()
+	rows := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Boreal shows each fingerprint to check on your first connection.", len(p.hosts)))
+		}),
+		layout.Rigid(kit.Gap(12)),
+	}
+
+	for i, host := range p.hosts {
+		if i == trustHostsShown {
+			rows = append(rows, layout.Rigid(func(gtx C) D {
+				return k.Small(gtx, fmt.Sprintf("and %d more", len(p.hosts)-trustHostsShown))
+			}))
+			break
+		}
+
+		rows = append(rows,
+			layout.Rigid(func(gtx C) D { return k.Small(gtx, host.Host+" · "+host.KeyType) }),
+			layout.Rigid(kit.Gap(4)),
+			layout.Rigid(func(gtx C) D { return k.CodeBox(gtx, host.Fingerprint, th.Text) }),
+			layout.Rigid(kit.Gap(10)),
+		)
+	}
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+func (a *App) AskTrustHosts(hosts []vault.KnownHost) bool {
+	return a.ask(&prompt{kind: promptTrustHosts, hosts: hosts}).ok
 }
 
 func (a *App) redactor() func(string) string {

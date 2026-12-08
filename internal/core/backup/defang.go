@@ -1,6 +1,8 @@
 package backup
 
 import (
+	"slices"
+
 	"github.com/northlighthq/boreal/internal/core/sshx"
 	"github.com/northlighthq/boreal/internal/core/vault"
 )
@@ -42,4 +44,19 @@ func Defang(d *vault.Data) []string {
 	}
 
 	return touched
+}
+
+func NewKnownHosts(have, in []vault.KnownHost) (kept, unknown []vault.KnownHost) {
+	for _, candidate := range in {
+		seen := slices.ContainsFunc(have, func(existing vault.KnownHost) bool { return existing.Host == candidate.Host })
+
+		if seen {
+			kept = append(kept, candidate)
+			continue
+		}
+
+		unknown = append(unknown, candidate)
+	}
+
+	return kept, unknown
 }
