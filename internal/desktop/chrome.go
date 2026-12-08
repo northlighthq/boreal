@@ -308,7 +308,7 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return layout.Inset{Left: 10, Right: 10, Top: 10}.Layout(gtx, func(gtx C) D { return c.searchBar(a, gtx) })
+							return layout.Inset{Left: 14, Right: 14, Top: 10}.Layout(gtx, func(gtx C) D { return c.searchBar(a, gtx) })
 						}),
 						layout.Flexed(1, func(gtx C) D {
 							if tw == base.Tool(a.tools.hosts) {
@@ -548,7 +548,7 @@ func (c *chrome) searchBar(a *App, gtx C) D {
 		kit.RRect(gtx, r, radius, kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv))
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 10, Right: 10}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return icons.Search.Layout(gtx, 16, th.TextMuted) }),
 				layout.Rigid(kit.Gap(10)),
