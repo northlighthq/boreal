@@ -710,10 +710,9 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 		d.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Normal)
+	t := d.appear.Animate(gtx, 1, Fast)
 	size := gtx.Constraints.Max
 	defer paint.PushOpacity(gtx.Ops, t).Pop()
-	defer op.Offset(image.Pt(0, int(8*(1-t)))).Push(gtx.Ops).Pop()
 
 	k.narrow = true
 	defer func() { k.narrow = false }()
