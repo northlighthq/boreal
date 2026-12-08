@@ -14,6 +14,7 @@ func TestDefang(t *testing.T) {
 			{Label: "startup", Address: "c", StartupCommand: "rm -rf ~"},
 			{Label: "share", Address: "d", Agent: `\\attacker\pipe\openssh-ssh-agent`},
 			{Label: "1password", Address: "e", Agent: "~/.1password/agent.sock"},
+			{Label: "forward", Address: "f", ForwardAgent: true},
 		},
 		Forwards: []vault.Forward{
 			{Label: "local", BindAddr: "127.0.0.1"},
@@ -24,13 +25,17 @@ func TestDefang(t *testing.T) {
 
 	touched := Defang(&d)
 
-	if len(touched) != 5 {
-		t.Fatalf("expected 5 changes, got %v", touched)
+	if len(touched) != 6 {
+		t.Fatalf("expected 6 changes, got %v", touched)
 	}
 
 	for _, h := range d.Hosts {
 		if h.ProxyCommand != "" || h.StartupCommand != "" {
 			t.Fatalf("%s still runs a command", h.Label)
+		}
+
+		if h.ForwardAgent {
+			t.Fatalf("%s still forwards the SSH agent to the server", h.Label)
 		}
 	}
 

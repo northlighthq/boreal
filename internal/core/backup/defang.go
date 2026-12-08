@@ -13,11 +13,11 @@ func Defang(d *vault.Data) []string {
 
 		remote := !sshx.LocalAgentPath(h.Agent)
 
-		if h.ProxyCommand == "" && h.StartupCommand == "" && !remote {
+		if h.ProxyCommand == "" && h.StartupCommand == "" && !h.ForwardAgent && !remote {
 			continue
 		}
 
-		h.ProxyCommand, h.StartupCommand = "", ""
+		h.ProxyCommand, h.StartupCommand, h.ForwardAgent = "", "", false
 
 		if remote {
 			h.Agent = ""
