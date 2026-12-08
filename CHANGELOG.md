@@ -14,6 +14,12 @@ All notable changes to Boreal (formerly Platty) are listed here. Versions follow
 - On macOS the app and terminal shortcuts also work with ⌘ (⌘T, ⌘W, ⌘C, ⌘V, ⌘F, ⌘, …), ⌘-click opens links and shortcuts are shown with Mac symbols.
 - The Linux AppImage downloads and installs its own updates. On macOS, updating opens the release page.
 
+### Fixes
+- Boreal no longer asks for Windows Hello as soon as it starts.
+- Switches in Settings flip at once and turn back if saving the change fails.
+- The MCP configuration shown for the Linux AppImage points at the AppImage, not at its temporary mount.
+- Security keys (FIDO2) on macOS and Linux point to the SSH agent instead of Windows Hello.
+
 ## 0.1.1-beta.8 (2026-11-21)
 
 ### MCP
