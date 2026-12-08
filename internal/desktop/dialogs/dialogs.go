@@ -64,14 +64,16 @@ func (d *Confirm) Layout(gtx C) bool {
 }
 
 type Field struct {
-	Label  string
-	Hint   string
-	Mono   bool
-	Multi  bool
-	Secret bool
-	Editor widget.Editor
-	reveal widget.Clickable
-	shown  bool
+	Label    string
+	Hint     string
+	Mono     bool
+	Multi    bool
+	Secret   bool
+	Generate func() string
+	Editor   widget.Editor
+	reveal   widget.Clickable
+	generate widget.Clickable
+	shown    bool
 }
 
 func NewField(label, hint, value string) *Field {
@@ -128,6 +130,12 @@ func (d *Form) Layout(gtx C) bool {
 	submit := d.ok.Clicked(gtx)
 
 	for _, f := range d.fields {
+		if f.Generate != nil && f.generate.Clicked(gtx) {
+			f.Editor.SetText(f.Generate())
+			f.shown = true
+			f.Editor.Mask = 0
+		}
+
 		if f.reveal.Clicked(gtx) {
 			f.shown = !f.shown
 			f.Editor.Mask = '•'
@@ -188,7 +196,18 @@ func (d *Form) Layout(gtx C) bool {
 								ic = icons.VisibilityOff
 							}
 
-							o.Trailing = func(gtx C) D { return k.IconButtonSized(gtx, &f.reveal, ic, false, 22, 16, k.Th.TextMuted) }
+							o.Trailing = func(gtx C) D {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Rigid(func(gtx C) D {
+										if f.Generate == nil {
+											return D{}
+										}
+
+										return k.IconButtonSized(gtx, &f.generate, icons.Refresh, false, 22, 16, k.Th.TextMuted)
+									}),
+									layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, &f.reveal, ic, false, 22, 16, k.Th.TextMuted) }),
+								)
+							}
 						}
 
 						return k.LabeledField(gtx, f.Label, &f.Editor, o)

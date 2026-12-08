@@ -16,6 +16,7 @@ import (
 
 	"github.com/northlighthq/boreal/internal/common/icons"
 	"github.com/northlighthq/boreal/internal/common/kit"
+	"github.com/northlighthq/boreal/internal/core/secure"
 	"github.com/northlighthq/boreal/internal/core/sshx"
 	"github.com/northlighthq/boreal/internal/core/vault"
 	"github.com/northlighthq/boreal/internal/desktop/base"
@@ -283,6 +284,7 @@ type GenerateKey struct {
 func NewGenerateKey(a base.Host) *GenerateKey {
 	pass := dialogs.NewField("Passphrase", "Optional, protects the private key", "")
 	pass.Secret = true
+	pass.Generate = secure.Passphrase
 	g := &GenerateKey{h: a, Form: dialogs.NewForm(a.Kit(), "New SSH key", "Generate key", dialogs.NewField("Name", "e.g. my-laptop", ""), pass)}
 	g.rsaSize.Value = len(sshx.RSASizes) - 1
 	g.Subtitle = "Creates a key pair, stored encrypted in your vault. Ed25519 is the best choice unless a server only accepts RSA or ECDSA."
