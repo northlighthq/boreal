@@ -215,15 +215,23 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	g.Constraints = layout.Exact(panel.Size())
 	layout.Flex{Axis: layout.Vertical}.Layout(g,
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Left: 0, Right: 8, Bottom: 8}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}.Layout(gtx, func(gtx C) D {
 				if s == base.Right && a.docked[base.Right] != nil {
-					a.layoutDocked(gtx, base.Right)
-					return D{Size: gtx.Constraints.Max}
+					return a.chrome.island(a, gtx, func(gtx C) D {
+						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
+							a.layoutDocked(gtx, base.Right)
+							return D{Size: gtx.Constraints.Max}
+						})
+					})
 				}
 
 				if leaving := t.leaving[s]; s == base.Right && leaving != nil {
-					leaving.Layout(gtx.Disabled())
-					return D{Size: gtx.Constraints.Max}
+					return a.chrome.island(a, gtx, func(gtx C) D {
+						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
+							leaving.Layout(gtx.Disabled())
+							return D{Size: gtx.Constraints.Max}
+						})
+					})
 				}
 
 				defer paint.PushOpacity(gtx.Ops, fade).Pop()
