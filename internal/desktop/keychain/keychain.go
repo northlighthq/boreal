@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"gioui.org/font"
@@ -271,6 +272,8 @@ type GenerateKey struct {
 	h         base.Host
 	keep      widget.Bool
 	kind      kit.Segmented
+	ecdsaSize kit.Segmented
+	rsaSize   kit.Segmented
 	generated *vault.Key
 	copy      widget.Clickable
 	done      widget.Clickable
@@ -281,6 +284,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 	pass := dialogs.NewField("Passphrase", "Optional, protects the private key", "")
 	pass.Secret = true
 	g := &GenerateKey{h: a, Form: dialogs.NewForm(a.Kit(), "New SSH key", "Generate key", dialogs.NewField("Name", "e.g. my-laptop", ""), pass)}
+	g.rsaSize.Value = len(sshx.RSASizes) - 1
 	g.Subtitle = "Creates a key pair, stored encrypted in your vault. Ed25519 is the best choice unless a server only accepts RSA or ECDSA."
 	g.Extra = func(gtx C) D {
 		k := a.Kit()
@@ -291,6 +295,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 				})
 			}),
 			layout.Rigid(func(gtx C) D { return k.Segmented(gtx, &g.kind, sshx.KeyKindLabels) }),
+			layout.Rigid(func(gtx C) D { return g.sizeChoice(gtx) }),
 			layout.Rigid(kit.Gap(12)),
 			layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &g.keep, "Remember the passphrase in the vault") }),
 		)
@@ -303,7 +308,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 			label = "boreal"
 		}
 
-		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), label, v[1])
+		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), g.bits(), label, v[1])
 
 		if err != nil {
 			a.Toasts().Error("Couldn't generate the key", err.Error())
@@ -329,6 +334,42 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 		return false
 	}
 	return g
+}
+
+func (g *GenerateKey) bits() int {
+	switch sshx.KeyKind(g.kind.Value) {
+	case sshx.KeyECDSA:
+		return sshx.ECDSASizes[g.ecdsaSize.Value]
+	case sshx.KeyRSA:
+		return sshx.RSASizes[g.rsaSize.Value]
+	}
+
+	return 0
+}
+
+func (g *GenerateKey) sizeChoice(gtx C) D {
+	k := g.h.Kit()
+	choice, sizes, unit := &g.ecdsaSize, sshx.ECDSASizes, "P-"
+
+	switch sshx.KeyKind(g.kind.Value) {
+	case sshx.KeyECDSA:
+	case sshx.KeyRSA:
+		choice, sizes, unit = &g.rsaSize, sshx.RSASizes, ""
+	default:
+		return D{}
+	}
+
+	labels := make([]string, len(sizes))
+
+	for i, size := range sizes {
+		labels[i] = unit + strconv.Itoa(size)
+
+		if unit == "" {
+			labels[i] += " bits"
+		}
+	}
+
+	return layout.Inset{Top: 10}.Layout(gtx, func(gtx C) D { return k.Segmented(gtx, choice, labels) })
 }
 
 func (g *GenerateKey) Layout(gtx C) bool {

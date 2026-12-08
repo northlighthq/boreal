@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -25,14 +26,31 @@ const (
 	KeyRSA
 )
 
-const rsaBits = 4096
+var KeyKindLabels = []string{"Ed25519", "ECDSA", "RSA"}
 
-var KeyKindLabels = []string{"Ed25519", "ECDSA P-256", "RSA 4096"}
+var (
+	ECDSASizes = []int{256, 384, 521}
+	RSASizes   = []int{2048, 3072, 4096}
+)
 
-func newKeyPair(kind KeyKind) (crypto.PublicKey, crypto.PrivateKey, error) {
+var curves = map[int]elliptic.Curve{
+	256: elliptic.P256(),
+	384: elliptic.P384(),
+	521: elliptic.P521(),
+}
+
+var ErrKeySize = errors.New("unsupported key size")
+
+func newKeyPair(kind KeyKind, bits int) (crypto.PublicKey, crypto.PrivateKey, error) {
 	switch kind {
 	case KeyECDSA:
-		priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		curve, ok := curves[bits]
+
+		if !ok {
+			return nil, nil, ErrKeySize
+		}
+
+		priv, err := ecdsa.GenerateKey(curve, rand.Reader)
 
 		if err != nil {
 			return nil, nil, err
@@ -40,7 +58,11 @@ func newKeyPair(kind KeyKind) (crypto.PublicKey, crypto.PrivateKey, error) {
 
 		return &priv.PublicKey, priv, nil
 	case KeyRSA:
-		priv, err := rsa.GenerateKey(rand.Reader, rsaBits)
+		if !slices.Contains(RSASizes, bits) {
+			return nil, nil, ErrKeySize
+		}
+
+		priv, err := rsa.GenerateKey(rand.Reader, bits)
 
 		if err != nil {
 			return nil, nil, err
@@ -52,8 +74,8 @@ func newKeyPair(kind KeyKind) (crypto.PublicKey, crypto.PrivateKey, error) {
 	return ed25519.GenerateKey(rand.Reader)
 }
 
-func GenerateKey(kind KeyKind, label, passphrase string) (vault.Key, error) {
-	pub, priv, err := newKeyPair(kind)
+func GenerateKey(kind KeyKind, bits int, label, passphrase string) (vault.Key, error) {
+	pub, priv, err := newKeyPair(kind, bits)
 
 	if err != nil {
 		return vault.Key{}, fmt.Errorf("sshx: generate key: %w", err)
