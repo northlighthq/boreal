@@ -6,7 +6,6 @@ import (
 	"gioui.org/gesture"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
@@ -187,7 +186,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 		t.swap[s].Set(0)
 	}
 
-	fade := t.swap[s].Animate(gtx, 1, kit.Normal)
+	fade := t.swap[s].Animate(gtx, 1, kit.Slow)
 	outer := image.Pt(width, height)
 
 	defer clip.Rect{Max: outer}.Push(gtx.Ops).Pop()
@@ -228,7 +227,6 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 				}
 
 				defer paint.PushOpacity(gtx.Ops, fade).Pop()
-				defer op.Offset(image.Pt(0, int((1-fade)*float32(gtx.Dp(8))))).Push(gtx.Ops).Pop()
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(header),
 					layout.Flexed(1, func(gtx C) D { return tw.Body(gtx) }),
