@@ -305,9 +305,7 @@ func (a *App) frame(gtx C) {
 
 	a.toasts.Layout(gtx, a.kit)
 
-	if a.palette.IsOpen() {
-		a.palette.Layout(gtx)
-	}
+	a.palette.Layout(gtx)
 
 	a.layoutModal(gtx)
 	a.systemLock()

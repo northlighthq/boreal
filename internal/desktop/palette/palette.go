@@ -119,6 +119,15 @@ func (p *Palette) runSelected() {
 func (p *Palette) Layout(gtx C) {
 	k := p.k
 	th := k.Th
+	ap := p.appear.Animate(gtx, kit.B2F(p.open), kit.Normal)
+
+	if !p.open {
+		if ap <= 0 {
+			return
+		}
+
+		gtx = gtx.Disabled()
+	}
 
 	if q := p.editor.Text(); q != p.query {
 		p.query = q
@@ -194,7 +203,6 @@ func (p *Palette) Layout(gtx C) {
 	}
 
 	size := gtx.Constraints.Max
-	ap := p.appear.Animate(gtx, 1, kit.Normal)
 	kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.Scrim, ap*0.8))
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &p.scrim)
