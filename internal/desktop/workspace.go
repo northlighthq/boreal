@@ -118,8 +118,6 @@ type workspace struct {
 
 	menu   kit.Menu
 	recent []string
-	shown  *Tab
-	swap   kit.Anim
 }
 
 func (w *workspace) current() *Tab {
@@ -437,19 +435,10 @@ func (w *workspace) layout(a *App, gtx C) D {
 
 	clear(t.rects)
 
-	if w.shown != t {
-		if w.shown != nil {
-			w.swap.Set(0)
-		}
-
-		w.shown = t
-	}
-
-	fade := 0.35 + 0.65*w.swap.Animate(gtx, 1, kit.Normal)
 	v := t.appear.Animate(gtx, 1, kit.Slow)
 
-	if o := fade * v; o < 1 {
-		defer paint.PushOpacity(gtx.Ops, max(o, 0.02)).Pop()
+	if v < 1 {
+		defer paint.PushOpacity(gtx.Ops, max(v, 0.02)).Pop()
 	}
 
 	if v < 1 {
