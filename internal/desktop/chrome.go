@@ -41,6 +41,8 @@ var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
 type chrome struct {
 	tipOff     *kit.Row
 	sideToggle widget.Clickable
+	sideShown  int
+	sideSwap   kit.Anim
 	home       kit.Row
 	settings   kit.Row
 	upgrade    kit.Row
@@ -294,6 +296,16 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 	gtx.Constraints = layout.Exact(image.Pt(full, height))
 	tw := a.tools.list[a.tools.shown[base.Left]]
 
+	if shown := a.tools.shown[base.Left] + 1; shown != c.sideShown {
+		if c.sideShown != 0 {
+			c.sideSwap.Set(0)
+		}
+
+		c.sideShown = shown
+	}
+
+	swap := c.sideSwap.Animate(gtx, 1, kit.Slow)
+
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return c.sidebarTop(a, gtx) }),
 		layout.Flexed(1, func(gtx C) D {
@@ -311,6 +323,10 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 							return layout.Inset{Left: 14, Right: 14, Top: 10}.Layout(gtx, func(gtx C) D { return c.searchBar(a, gtx) })
 						}),
 						layout.Flexed(1, func(gtx C) D {
+							if swap < 1 {
+								defer paint.PushOpacity(gtx.Ops, swap).Pop()
+							}
+
 							if tw == base.Tool(a.tools.hosts) {
 								return a.tools.hosts.Sidebar(gtx)
 							}
