@@ -42,8 +42,9 @@ func Separator() MenuItem {
 }
 
 const (
-	menuGrow  = 180 * time.Millisecond
-	menuFade  = 120 * time.Millisecond
+	menuGrow  = 220 * time.Millisecond
+	menuFade  = 160 * time.Millisecond
+	dialogIn  = 260 * time.Millisecond
 	menuScale = 0.94
 )
 
@@ -101,7 +102,7 @@ func (m *Menu) Chosen() (int, bool) {
 
 func (k *Kit) Menu(gtx C, m *Menu) {
 	if !m.open {
-		if t := m.appear.Animate(gtx, 0, menuFade); t > 0 {
+		if t := m.appear.Leave(gtx, 0, menuFade); t > 0 {
 			k.drawMenu(gtx.Disabled(), m, t, false)
 		}
 
@@ -531,10 +532,10 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 		d.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Normal)
+	t := d.appear.Animate(gtx, 1, dialogIn)
 
 	if k.Exit > 0 {
-		t = k.Exit * k.Exit
+		t = 1 - EaseIn(1-k.Exit)
 	}
 	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, t))
 
@@ -710,7 +711,7 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 		d.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Fast)
+	t := d.appear.Animate(gtx, 1, Normal)
 	size := gtx.Constraints.Max
 	defer paint.PushOpacity(gtx.Ops, t).Pop()
 

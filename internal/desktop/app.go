@@ -325,7 +325,7 @@ func (a *App) layoutModal(gtx C) {
 	}
 
 	if m := a.leaving; m != nil {
-		if p := float32(gtx.Now.Sub(a.leaveAt)) / float32(160*time.Millisecond); p < 1 && m != a.modal {
+		if p := float32(gtx.Now.Sub(a.leaveAt)) / float32(dialogExit); p < 1 && m != a.modal {
 			a.kit.Exit = max(1-p, 0.001)
 			m.Layout(gtx.Disabled())
 			a.kit.Exit = 0
@@ -357,6 +357,8 @@ func (a *App) Open(m base.Modal) {
 	a.palette.Close()
 	a.modal = m
 }
+
+const dialogExit = 220 * time.Millisecond
 
 var appShortcutKeys = []key.Name{"P", "T", "W", "D", "E", "N", "L", "B"}
 

@@ -108,7 +108,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		v := t.appear.Animate(gtx, 1, kit.Slow)
 
 		if t.closing {
-			if v = t.vanish.Animate(gtx, 0, kit.Normal); v <= 0.001 {
+			if v = t.vanish.Leave(gtx, 0, kit.Slow); v <= 0.001 {
 				t.vanished = true
 				continue
 			}
@@ -331,7 +331,7 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 	v := t.appear.Animate(gtx, 1, kit.Slow)
 
 	if t.closing {
-		v = min(v, t.vanish.Animate(gtx, 0, kit.Normal))
+		v = min(v, t.vanish.Leave(gtx, 0, kit.Slow))
 	}
 
 	if v <= 0.01 {

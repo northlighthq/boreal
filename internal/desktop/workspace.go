@@ -441,10 +441,6 @@ func (w *workspace) layout(a *App, gtx C) D {
 		defer paint.PushOpacity(gtx.Ops, max(v, 0.02)).Pop()
 	}
 
-	if v < 1 {
-		defer op.Offset(image.Pt(0, int((1-v)*float32(gtx.Dp(12))))).Push(gtx.Ops).Pop()
-	}
-
 	return w.layoutNode(a, gtx, t, t.root, image.Point{})
 }
 

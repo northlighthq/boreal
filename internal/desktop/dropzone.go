@@ -39,7 +39,7 @@ func (a *App) dropText() (title, detail string, ok bool) {
 func (a *App) dropOverlay(gtx C) {
 	k := a.kit
 	th := k.Th
-	t := k.Animated(gtx, kit.Key(&a.dragOver, 0), kit.B2F(a.dragOver.Load()), kit.Fast)
+	t := k.Animated(gtx, kit.Key(&a.dragOver, 0), kit.B2F(a.dragOver.Load()), kit.Normal)
 
 	if t <= 0 {
 		return

@@ -39,6 +39,8 @@ type (
 	D = layout.Dimensions
 )
 
+const toastExit = 260 * time.Millisecond
+
 type toast struct {
 	kind    toastKind
 	title   string
@@ -49,6 +51,8 @@ type toast struct {
 	label   string
 	action  func()
 	appear  kit.Anim
+	leaving bool
+	gone    bool
 }
 
 type Stack struct {
@@ -105,10 +109,14 @@ func (t *Stack) Layout(gtx C, k *kit.Kit) {
 	for _, it := range t.items {
 		if it.act.Clicked(gtx) {
 			go it.action()
-			continue
+			it.leaving = true
 		}
 
-		if now.Sub(it.born) < it.life() && !it.close.Clicked(gtx) {
+		if it.close.Clicked(gtx) || now.Sub(it.born) >= it.life() {
+			it.leaving = true
+		}
+
+		if !it.gone {
 			live = append(live, it)
 		}
 	}
@@ -121,15 +129,17 @@ func (t *Stack) Layout(gtx C, k *kit.Kit) {
 		return
 	}
 
-	next := items[0].born.Add(items[0].life())
+	next := time.Time{}
 
-	for _, it := range items[1:] {
-		if at := it.born.Add(it.life()); at.Before(next) {
+	for _, it := range items {
+		if at := it.born.Add(it.life()); !it.leaving && (next.IsZero() || at.Before(next)) {
 			next = at
 		}
 	}
 
-	gtx.Execute(op.InvalidateCmd{At: next})
+	if !next.IsZero() {
+		gtx.Execute(op.InvalidateCmd{At: next})
+	}
 
 	th := k.Th
 	size := gtx.Constraints.Max
@@ -148,15 +158,25 @@ func (t *Stack) Layout(gtx C, k *kit.Kit) {
 		call := rec.Stop()
 
 		ap := it.appear.Animate(gtx, 1, kit.Slow)
-		y -= dims.Size.Y
+
+		if it.leaving {
+			ap = it.appear.Leave(gtx, 0, toastExit)
+		}
+
+		if it.leaving && ap <= 0 {
+			it.gone = true
+			gtx.Execute(op.InvalidateCmd{})
+			continue
+		}
+
 		x := size.X - w - gtx.Dp(16) + int(float32(gtx.Dp(40))*(1-ap))
-		off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+		off := op.Offset(image.Pt(x, y-dims.Size.Y)).Push(gtx.Ops)
 		opacity := paint.PushOpacity(gtx.Ops, ap)
 		k.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(12), th.Popup, true)
 		call.Add(gtx.Ops)
 		opacity.Pop()
 		off.Pop()
-		y -= gtx.Dp(8)
+		y -= int(float32(dims.Size.Y+gtx.Dp(8)) * ap)
 	}
 }
 
