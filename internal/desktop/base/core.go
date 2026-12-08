@@ -71,6 +71,7 @@ type Host interface {
 	ShowTool(t Tool)
 	ShowPalette()
 	AskPassword(title, message string) (string, bool)
+	AskTrustHosts(hosts []vault.KnownHost) bool
 	AskKeyPassphrase(message string) (pass string, remember bool, ok bool)
 	RememberPassphrase(keyID, pass string)
 	LockVault()

@@ -275,11 +275,24 @@ func Import(h base.Host) {
 		}
 
 		defanged := backup.Defang(&data)
+		kept, unknown := backup.NewKnownHosts(h.Vault().Snapshot().KnownHosts, data.KnownHosts)
+		data.KnownHosts = kept
 		st, err := h.Vault().Merge(data)
 
 		if err != nil {
 			h.Toasts().Error("Couldn't import", err.Error())
 			return
+		}
+
+		if len(unknown) > 0 && h.AskTrustHosts(unknown) {
+			trusted, err := h.Vault().Merge(vault.Data{KnownHosts: unknown})
+
+			if err != nil {
+				h.Toasts().Error("Couldn't trust the servers", err.Error())
+				return
+			}
+
+			st.KnownHosts += trusted.KnownHosts
 		}
 
 		h.Toasts().Success("Data imported", summary(st))
