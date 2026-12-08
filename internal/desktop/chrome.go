@@ -375,7 +375,7 @@ func (c *chrome) sidebarTop(a *App, gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeft, false, 32, 18, th.TextFaint)
+				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftClose, false, 32, 18, th.TextFaint)
 			}),
 		)
 	})
@@ -461,7 +461,7 @@ func (c *chrome) header(a *App, gtx C) D {
 	children := []layout.FlexChild{}
 
 	if a.tools.open[base.Left] < 0 {
-		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeft, false), layout.Rigid(kit.Gap(8)))
+		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeftOpen, false), layout.Rigid(kit.Gap(8)))
 	}
 
 	children = append(children,
@@ -474,7 +474,13 @@ func (c *chrome) header(a *App, gtx C) D {
 	}
 
 	if a.docked[base.Right] != nil {
-		children = append(children, icon(&c.toolPanel, icons.SidebarRight, a.tools.open[base.Right] >= 0))
+		panelIcon := icons.SidebarRightOpen
+
+		if a.tools.open[base.Right] >= 0 {
+			panelIcon = icons.SidebarRightClose
+		}
+
+		children = append(children, icon(&c.toolPanel, panelIcon, false))
 	}
 
 	children = append(children,
