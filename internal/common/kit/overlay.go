@@ -41,6 +41,12 @@ func Separator() MenuItem {
 	return MenuItem{}
 }
 
+const (
+	menuGrow  = 180 * time.Millisecond
+	menuFade  = 120 * time.Millisecond
+	menuScale = 0.94
+)
+
 type Menu struct {
 	Items     []MenuItem
 	Width     unit.Dp
@@ -95,6 +101,10 @@ func (m *Menu) Chosen() (int, bool) {
 
 func (k *Kit) Menu(gtx C, m *Menu) {
 	if !m.open {
+		if t := m.appear.Animate(gtx, 0, menuFade); t > 0 {
+			k.drawMenu(gtx.Disabled(), m, t, false)
+		}
+
 		return
 	}
 
@@ -163,19 +173,38 @@ func (k *Kit) Menu(gtx C, m *Menu) {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
+	k.drawMenu(gtx, m, m.appear.Animate(gtx, 1, menuGrow), true)
+}
+
+func (k *Kit) drawMenu(gtx C, m *Menu, t float32, live bool) {
 	rec := op.Record(gtx.Ops)
 
-	area := clip.Rect{Min: image.Pt(-catcherReach, -catcherReach), Max: image.Pt(catcherReach, catcherReach)}.Push(gtx.Ops)
-	event.Op(gtx.Ops, m)
-	area.Pop()
+	if live {
+		area := clip.Rect{Min: image.Pt(-catcherReach, -catcherReach), Max: image.Pt(catcherReach, catcherReach)}.Push(gtx.Ops)
+		event.Op(gtx.Ops, m)
+		area.Pop()
+	}
 
-	t := m.appear.Animate(gtx, 1, Fast+40*time.Millisecond)
-	off := op.Offset(k.clampMenu(gtx, m).Add(image.Pt(0, int(-4*(1-t))))).Push(gtx.Ops)
-	sc := op.Affine(f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(0.98+0.02*t, 0.98+0.02*t))).Push(gtx.Ops)
-	opacity := paint.PushOpacity(gtx.Ops, t)
+	pos := k.clampMenu(gtx, m)
+	pivot := f32.Point{}
+	lift := float32(-gtx.Dp(6)) * (1 - t)
+
+	if pos.X < m.pos.X {
+		pivot.X = float32(m.size.X)
+	}
+
+	if pos.Y < m.pos.Y {
+		pivot.Y = float32(m.size.Y)
+		lift = -lift
+	}
+
+	scale := menuScale + (1-menuScale)*t
+	off := op.Offset(pos).Push(gtx.Ops)
+	grow := op.Affine(f32.Affine2D{}.Scale(pivot, f32.Pt(scale, scale)).Offset(f32.Pt(0, lift))).Push(gtx.Ops)
+	opacity := paint.PushOpacity(gtx.Ops, min(t*1.4, 1))
 	m.size = k.menuCard(gtx, m).Size
 	opacity.Pop()
-	sc.Pop()
+	grow.Pop()
 	off.Pop()
 
 	op.Defer(gtx.Ops, rec.Stop())
