@@ -47,3 +47,18 @@ func TestDefang(t *testing.T) {
 		t.Fatalf("tunnels must be local and off: %+v", d.Forwards)
 	}
 }
+
+func TestNewKnownHostsSetsAsideServersYouNeverTrusted(t *testing.T) {
+	have := []vault.KnownHost{{Host: "web:22", Key: "mine"}}
+	in := []vault.KnownHost{{Host: "web:22", Key: "theirs"}, {Host: "bank:22", Key: "attacker"}}
+
+	kept, unknown := NewKnownHosts(have, in)
+
+	if len(kept) != 1 || kept[0].Host != "web:22" {
+		t.Fatalf("got kept %+v, want only the host you already know", kept)
+	}
+
+	if len(unknown) != 1 || unknown[0].Host != "bank:22" {
+		t.Fatalf("got unknown %+v, want the host you never trusted", unknown)
+	}
+}
