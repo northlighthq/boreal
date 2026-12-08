@@ -119,15 +119,15 @@ func (p *Palette) runSelected() {
 func (p *Palette) Layout(gtx C) {
 	k := p.k
 	th := k.Th
-	ap := p.appear.Animate(gtx, kit.B2F(p.open), kit.Normal)
-
 	if !p.open {
-		if ap <= 0 {
+		if p.appear.Leave(gtx, 0, kit.Normal) <= 0 {
 			return
 		}
 
 		gtx = gtx.Disabled()
 	}
+
+	ap := p.appear.Animate(gtx, kit.B2F(p.open), kit.Slow)
 
 	if q := p.editor.Text(); q != p.query {
 		p.query = q
