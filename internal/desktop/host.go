@@ -32,7 +32,7 @@ func (a *App) Explorer() *explorer.Explorer { return a.explorer }
 func (a *App) Tunnels() *tunnel.Manager     { return a.tunnels }
 func (a *App) Settings() config.Settings    { return a.settings }
 func (a *App) Profiles() []shell.Profile    { return a.profiles }
-func (a *App) CloseDocked(s base.Side)      { a.docked[s] = nil }
+func (a *App) CloseDocked(s base.Side)      { a.undock(s) }
 func (a *App) ShowTool(t base.Tool)         { a.tools.show(a, t) }
 func (a *App) ShowPalette()                 { a.palette.Show() }
 

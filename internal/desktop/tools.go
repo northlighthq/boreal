@@ -43,6 +43,7 @@ type tools struct {
 	swap     [2]kit.Anim
 	swapFrom [2]int
 	dragX    [2]float32
+	leaving  [2]base.Modal
 
 	hosts    *hosts.Panel
 	keys     *keychain.Panel
@@ -146,7 +147,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	k := a.kit
 
 	if t.hide[s].Clicked(gtx) {
-		a.docked[s] = nil
+		a.undock(s)
 		t.open[s] = -1
 		t.saveOpen(a)
 		a.ws.focusActive()
@@ -154,7 +155,10 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 
 	if s == base.Right && a.docked[base.Right] == nil {
 		t.open[s] = -1
-		return D{}
+
+		if t.leaving[s] == nil {
+			return D{}
+		}
 	}
 
 	if i := t.open[s]; i >= 0 {
@@ -171,6 +175,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	width := int(k.Animated(gtx, kit.Key(&t.width[s], 0), target, kit.Slow))
 
 	if width <= 0 || t.shown[s] < 0 {
+		t.leaving[s] = nil
 		return D{}
 	}
 
@@ -214,6 +219,11 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 			return layout.Inset{Left: 0, Right: 8, Bottom: 8}.Layout(gtx, func(gtx C) D {
 				if s == base.Right && a.docked[base.Right] != nil {
 					a.layoutDocked(gtx, base.Right)
+					return D{Size: gtx.Constraints.Max}
+				}
+
+				if leaving := t.leaving[s]; s == base.Right && leaving != nil {
+					leaving.Layout(gtx.Disabled())
 					return D{Size: gtx.Constraints.Max}
 				}
 
@@ -313,6 +323,14 @@ func (a *App) OpenIn(w base.Tool, m base.Modal) {
 	a.OpenDocked(base.Right, m)
 }
 
+func (a *App) undock(s base.Side) {
+	if s == base.Right && a.docked[s] != nil {
+		a.tools.leaving[s] = a.docked[s]
+	}
+
+	a.docked[s] = nil
+}
+
 func (a *App) layoutDocked(gtx C, s base.Side) bool {
 	m := a.docked[s]
 
@@ -321,7 +339,7 @@ func (a *App) layoutDocked(gtx C, s base.Side) bool {
 	}
 
 	if m.Layout(gtx) {
-		a.docked[s] = nil
+		a.undock(s)
 		a.ws.focusActive()
 	}
 

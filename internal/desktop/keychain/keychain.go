@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"gioui.org/font"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/northlighthq/boreal/internal/common/icons"
 	"github.com/northlighthq/boreal/internal/common/kit"
+	"github.com/northlighthq/boreal/internal/core/secure"
 	"github.com/northlighthq/boreal/internal/core/sshx"
 	"github.com/northlighthq/boreal/internal/core/vault"
 	"github.com/northlighthq/boreal/internal/desktop/base"
@@ -113,7 +115,7 @@ func (p *Panel) Body(gtx C) D {
 		}
 
 		return a.Kit().EmptyState(gtx, icons.Key, "Keychain is empty",
-			"Generate an ed25519 key or import an existing one. Keys are encrypted with your "+vault.OSOwner+".",
+			"Generate an Ed25519, ECDSA or RSA key or import an existing one. Keys are encrypted with your "+vault.OSOwner+".",
 			func(gtx C) D { return k.Button(gtx, &p.emptyGen, kit.Primary, icons.Add, "Generate key") },
 			func(gtx C) D { return k.Button(gtx, &p.emptyImp, kit.Secondary, icons.Download, "Import…") },
 		)
@@ -270,6 +272,9 @@ type GenerateKey struct {
 	*dialogs.Form
 	h         base.Host
 	keep      widget.Bool
+	kind      kit.Segmented
+	ecdsaSize kit.Segmented
+	rsaSize   kit.Segmented
 	generated *vault.Key
 	copy      widget.Clickable
 	done      widget.Clickable
@@ -279,10 +284,23 @@ type GenerateKey struct {
 func NewGenerateKey(a base.Host) *GenerateKey {
 	pass := dialogs.NewField("Passphrase", "Optional, protects the private key", "")
 	pass.Secret = true
+	pass.Generate = secure.Passphrase
 	g := &GenerateKey{h: a, Form: dialogs.NewForm(a.Kit(), "New SSH key", "Generate key", dialogs.NewField("Name", "e.g. my-laptop", ""), pass)}
-	g.Subtitle = "Creates an ed25519 key pair, stored encrypted in your vault."
+	g.rsaSize.Value = len(sshx.RSASizes) - 1
+	g.Subtitle = "Creates a key pair, stored encrypted in your vault. Ed25519 is the best choice unless a server only accepts RSA or ECDSA."
 	g.Extra = func(gtx C) D {
-		return a.Kit().Checkbox(gtx, &g.keep, "Remember the passphrase in the vault")
+		k := a.Kit()
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+					return k.Label(gtx, kit.TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.Medium}, "Type")
+				})
+			}),
+			layout.Rigid(func(gtx C) D { return k.Segmented(gtx, &g.kind, sshx.KeyKindLabels) }),
+			layout.Rigid(func(gtx C) D { return g.sizeChoice(gtx) }),
+			layout.Rigid(kit.Gap(12)),
+			layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &g.keep, "Remember the passphrase in the vault") }),
+		)
 	}
 
 	g.OnOK = func(v []string) bool {
@@ -292,7 +310,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 			label = "boreal"
 		}
 
-		key, err := sshx.GenerateEd25519(label, v[1])
+		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), g.bits(), label, v[1])
 
 		if err != nil {
 			a.Toasts().Error("Couldn't generate the key", err.Error())
@@ -318,6 +336,42 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 		return false
 	}
 	return g
+}
+
+func (g *GenerateKey) bits() int {
+	switch sshx.KeyKind(g.kind.Value) {
+	case sshx.KeyECDSA:
+		return sshx.ECDSASizes[g.ecdsaSize.Value]
+	case sshx.KeyRSA:
+		return sshx.RSASizes[g.rsaSize.Value]
+	}
+
+	return 0
+}
+
+func (g *GenerateKey) sizeChoice(gtx C) D {
+	k := g.h.Kit()
+	choice, sizes, unit := &g.ecdsaSize, sshx.ECDSASizes, "P-"
+
+	switch sshx.KeyKind(g.kind.Value) {
+	case sshx.KeyECDSA:
+	case sshx.KeyRSA:
+		choice, sizes, unit = &g.rsaSize, sshx.RSASizes, ""
+	default:
+		return D{}
+	}
+
+	labels := make([]string, len(sizes))
+
+	for i, size := range sizes {
+		labels[i] = unit + strconv.Itoa(size)
+
+		if unit == "" {
+			labels[i] += " bits"
+		}
+	}
+
+	return layout.Inset{Top: 10}.Layout(gtx, func(gtx C) D { return k.Segmented(gtx, choice, labels) })
 }
 
 func (g *GenerateKey) Layout(gtx C) bool {
