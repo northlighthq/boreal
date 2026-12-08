@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op/paint"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/boreal/internal/common/fonts"
@@ -57,6 +58,7 @@ type Dialog struct {
 	about   about
 	s       config.Settings
 	page    int
+	swap    kit.Anim
 	dlg     kit.Dialog
 
 	pages       []widget.Clickable
@@ -284,8 +286,8 @@ func (d *Dialog) Layout(gtx C) bool {
 	}
 
 	for i := range d.pages {
-		if d.pages[i].Clicked(gtx) {
-			d.page = i
+		if d.pages[i].Clicked(gtx) && i != d.page {
+			d.SetPage(i)
 		}
 	}
 
@@ -299,6 +301,12 @@ func (d *Dialog) Layout(gtx C) bool {
 				layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
 				layout.Rigid(kit.Gap(32)),
 				layout.Flexed(1, func(gtx C) D {
+					shown := d.swap.Animate(gtx, 1, kit.Slow)
+
+					if shown < 1 {
+						defer paint.PushOpacity(gtx.Ops, shown).Pop()
+					}
+
 					return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
 				}),
 			)
@@ -329,4 +337,6 @@ type (
 
 func (d *Dialog) SetPage(i int) {
 	d.page = i
+	d.list.Position = layout.Position{}
+	d.swap.Set(0)
 }
