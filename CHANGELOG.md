@@ -2,7 +2,7 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.1-beta.9 (2026-12-08)
 
 ### macOS and Linux
 - macOS unlocks Boreal with Touch ID and Linux with a fingerprint reader (fprintd), the way Windows does with Windows Hello.
