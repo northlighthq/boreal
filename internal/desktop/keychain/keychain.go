@@ -113,7 +113,7 @@ func (p *Panel) Body(gtx C) D {
 		}
 
 		return a.Kit().EmptyState(gtx, icons.Key, "Keychain is empty",
-			"Generate an ed25519 key or import an existing one. Keys are encrypted with your "+vault.OSOwner+".",
+			"Generate an Ed25519, ECDSA or RSA key or import an existing one. Keys are encrypted with your "+vault.OSOwner+".",
 			func(gtx C) D { return k.Button(gtx, &p.emptyGen, kit.Primary, icons.Add, "Generate key") },
 			func(gtx C) D { return k.Button(gtx, &p.emptyImp, kit.Secondary, icons.Download, "Import…") },
 		)
@@ -270,6 +270,7 @@ type GenerateKey struct {
 	*dialogs.Form
 	h         base.Host
 	keep      widget.Bool
+	kind      kit.Segmented
 	generated *vault.Key
 	copy      widget.Clickable
 	done      widget.Clickable
@@ -280,9 +281,19 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 	pass := dialogs.NewField("Passphrase", "Optional, protects the private key", "")
 	pass.Secret = true
 	g := &GenerateKey{h: a, Form: dialogs.NewForm(a.Kit(), "New SSH key", "Generate key", dialogs.NewField("Name", "e.g. my-laptop", ""), pass)}
-	g.Subtitle = "Creates an ed25519 key pair, stored encrypted in your vault."
+	g.Subtitle = "Creates a key pair, stored encrypted in your vault. Ed25519 is the best choice unless a server only accepts RSA or ECDSA."
 	g.Extra = func(gtx C) D {
-		return a.Kit().Checkbox(gtx, &g.keep, "Remember the passphrase in the vault")
+		k := a.Kit()
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+					return k.Label(gtx, kit.TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.Medium}, "Type")
+				})
+			}),
+			layout.Rigid(func(gtx C) D { return k.Segmented(gtx, &g.kind, sshx.KeyKindLabels) }),
+			layout.Rigid(kit.Gap(12)),
+			layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &g.keep, "Remember the passphrase in the vault") }),
+		)
 	}
 
 	g.OnOK = func(v []string) bool {
@@ -292,7 +303,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 			label = "boreal"
 		}
 
-		key, err := sshx.GenerateEd25519(label, v[1])
+		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), label, v[1])
 
 		if err != nil {
 			a.Toasts().Error("Couldn't generate the key", err.Error())

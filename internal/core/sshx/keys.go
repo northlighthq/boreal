@@ -1,8 +1,12 @@
 package sshx
 
 import (
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -13,11 +17,46 @@ import (
 	"github.com/northlighthq/boreal/internal/core/vault"
 )
 
-func GenerateEd25519(label, passphrase string) (vault.Key, error) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+type KeyKind int
+
+const (
+	KeyEd25519 KeyKind = iota
+	KeyECDSA
+	KeyRSA
+)
+
+const rsaBits = 4096
+
+var KeyKindLabels = []string{"Ed25519", "ECDSA P-256", "RSA 4096"}
+
+func newKeyPair(kind KeyKind) (crypto.PublicKey, crypto.PrivateKey, error) {
+	switch kind {
+	case KeyECDSA:
+		priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return &priv.PublicKey, priv, nil
+	case KeyRSA:
+		priv, err := rsa.GenerateKey(rand.Reader, rsaBits)
+
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return &priv.PublicKey, priv, nil
+	}
+
+	return ed25519.GenerateKey(rand.Reader)
+}
+
+func GenerateKey(kind KeyKind, label, passphrase string) (vault.Key, error) {
+	pub, priv, err := newKeyPair(kind)
 
 	if err != nil {
-		return vault.Key{}, err
+		return vault.Key{}, fmt.Errorf("sshx: generate key: %w", err)
 	}
 
 	var block *pem.Block
