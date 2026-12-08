@@ -23,11 +23,21 @@ type Anim struct {
 	init     bool
 	used     time.Time
 	frame    time.Time
+	leaving  bool
+	curve    func(float32) float32
 }
 
 func (a *Anim) Set(v float32) {
 	a.from, a.to, a.init = v, v, true
 	a.start, a.frame = time.Time{}, time.Time{}
+}
+
+func (a *Anim) Leave(gtx C, target float32, dur time.Duration) float32 {
+	if target != a.to {
+		a.leaving = true
+	}
+
+	return a.Animate(gtx, target, dur)
 }
 
 func (a *Anim) Animate(gtx C, target float32, dur time.Duration) float32 {
@@ -37,6 +47,13 @@ func (a *Anim) Animate(gtx C, target float32, dur time.Duration) float32 {
 	}
 
 	if target != a.to {
+		a.curve = EaseOut
+
+		if a.leaving {
+			a.curve = EaseIn
+		}
+
+		a.leaving = false
 		a.from = a.value(gtx.Now)
 		a.to = target
 		a.start = gtx.Now
@@ -85,7 +102,13 @@ func (a *Anim) value(now time.Time) float32 {
 		t = 0
 	}
 
-	return a.from + (a.to-a.from)*EaseOut(t)
+	curve := a.curve
+
+	if curve == nil {
+		curve = EaseOut
+	}
+
+	return a.from + (a.to-a.from)*curve(t)
 }
 
 func EaseOut(t float32) float32 {
@@ -94,7 +117,15 @@ func EaseOut(t float32) float32 {
 	}
 
 	u := 1 - t
-	return 1 - u*u*u*u
+	return 1 - u*u*u
+}
+
+func EaseIn(t float32) float32 {
+	if t >= 1 {
+		return 1
+	}
+
+	return t * t
 }
 
 type animKey struct {
