@@ -2,7 +2,7 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.1-beta.10 (2026-12-08)
 
 ### Keys
 - New keys can be Ed25519, ECDSA (P-256, P-384 or P-521) or RSA (2048, 3072 or 4096 bits). Ed25519 stays the default.
