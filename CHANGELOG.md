@@ -2,6 +2,11 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Security
+- Boreal is built with Go 1.26.12 and golang.org/x/net v0.64.0, which fix two flaws in the HTTP client (GO-2026-7051 and GO-2026-7052).
+
 ## 0.1.1-beta.10 (2026-12-08)
 
 ### Keys
