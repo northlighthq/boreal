@@ -2,7 +2,7 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.1-beta.11 (2026-12-17)
 
 ### Fixes
 - The first-run intro scrolls on small screens such as 1366×768, and its buttons always stay visible.
