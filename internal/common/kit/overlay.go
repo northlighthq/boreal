@@ -568,7 +568,8 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 					)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.Y = 0
 				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, o.Body)
 			}),
 			layout.Rigid(func(gtx C) D {
