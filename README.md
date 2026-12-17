@@ -81,6 +81,7 @@ still missing on each system.
 | Unlock without the password | Windows Hello | Touch ID | Fingerprint (fprintd) |
 | Lock with the session | ✓ | ✓ | logind (`LockedHint`) |
 | Open `ssh://` and `sftp://` links | ✓ | ✓ | ✓ (xdg-mime) |
+| Quick actions from the app icon | Recent hosts, SFTP and tasks | | Tasks |
 | Trigger sounds | ✓ | ✓ | libcanberra, PulseAudio, PipeWire or ALSA |
 | App shortcuts | Ctrl+Shift | ⌘ or Ctrl+Shift | Ctrl+Shift |
 | Updates from inside Boreal | ✓ | Opens the release page | AppImage |

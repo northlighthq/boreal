@@ -72,6 +72,7 @@ type Settings struct {
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
 	LockOnSystemLock bool `json:"lockOnSystemLock"`
 	WindowsHello     bool `json:"windowsHello"`
+	TaskbarHosts     bool `json:"taskbarHosts"`
 }
 
 const designVersion = 3
@@ -97,6 +98,7 @@ func Defaults() Settings {
 		SystemKnownHosts: true,
 		LockOnSystemLock: true,
 		WindowsHello:     true,
+		TaskbarHosts:     true,
 		Clipboard:        ClipboardAsk,
 		AutoUpdate:       true,
 		Ligatures:        true,

@@ -13,12 +13,36 @@ import (
 const (
 	KindSSH  = "ssh"
 	KindSFTP = "sftp"
+
+	KindTerminal = "terminal"
+	KindNewHost  = "new-host"
+	KindSearch   = "search"
+	KindLock     = "lock"
 )
 
+const (
+	FlagHost     = "--host"
+	FlagSFTP     = "--sftp"
+	FlagTerminal = "--terminal"
+	FlagNewHost  = "--new-host"
+	FlagSearch   = "--search"
+	FlagLock     = "--lock"
+)
+
+var hostFlags = map[string]string{FlagHost: KindSSH, FlagSFTP: KindSFTP}
+
+var actionFlags = map[string]string{
+	FlagTerminal: KindTerminal,
+	FlagNewHost:  KindNewHost,
+	FlagSearch:   KindSearch,
+	FlagLock:     KindLock,
+}
+
 type Request struct {
-	Kind string     `json:"kind"`
-	Host vault.Host `json:"host"`
-	Dir  string     `json:"dir,omitempty"`
+	Kind   string     `json:"kind"`
+	HostID string     `json:"hostId,omitempty"`
+	Host   vault.Host `json:"host"`
+	Dir    string     `json:"dir,omitempty"`
 }
 
 func Parse(args []string) (Request, bool) {
@@ -27,6 +51,18 @@ func Parse(args []string) (Request, bool) {
 	}
 
 	first := strings.TrimSpace(args[0])
+
+	if kind, ok := actionFlags[first]; ok {
+		return Request{Kind: kind}, true
+	}
+
+	if kind, ok := hostFlags[first]; ok {
+		if len(args) < 2 || args[1] == "" {
+			return Request{}, false
+		}
+
+		return Request{Kind: kind, HostID: args[1]}, true
+	}
 
 	if u, err := url.Parse(first); err == nil && (u.Scheme == KindSSH || u.Scheme == KindSFTP) && u.Host != "" {
 		return fromURL(u)

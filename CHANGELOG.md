@@ -2,6 +2,15 @@
 
 All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Taskbar
+- On Windows, right-clicking Boreal in the taskbar or the Start menu lists your recent hosts, to connect or open their files via SFTP in one click, with shortcuts to open a terminal, add a host, search and lock Boreal. Settings › Security can leave the hosts out.
+- On Linux, the app icon's menu opens a terminal, adds a host or searches.
+
+### Interface
+- On Windows, Boreal's small icon is no longer cropped: it keeps its dark tile and margin, like the large one.
+
 ## 0.1.1-beta.11 (2026-12-17)
 
 ### Fixes
