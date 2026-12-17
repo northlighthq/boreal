@@ -4,6 +4,10 @@ All notable changes to Boreal (formerly Platty) are listed here. Versions follow
 
 ## Unreleased
 
+### Fixes
+- The first-run intro scrolls on small screens such as 1366×768, and its buttons always stay visible.
+- Dialogs keep their buttons visible in small windows.
+
 ### Security
 - Boreal is built with Go 1.26.12 and golang.org/x/net v0.64.0, which fix two flaws in the HTTP client (GO-2026-7051 and GO-2026-7052).
 

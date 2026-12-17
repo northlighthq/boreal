@@ -45,8 +45,11 @@ const (
 )
 
 const (
-	minPassword = vault.MinPassword
-	columnWidth = 560
+	minPassword  = vault.MinPassword
+	columnWidth  = 560
+	topMargin    = 48
+	bottomMargin = 16
+	bodyGutter   = 12
 )
 
 var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}
@@ -84,6 +87,7 @@ type Intro struct {
 
 	stepAt  time.Time
 	blocker bool
+	body    kit.ScrollList
 
 	themes   []widget.Clickable
 	termFont kit.Select
@@ -196,6 +200,7 @@ func (d *Intro) goTo(step int, now time.Time) {
 	}
 
 	d.step, d.stepAt, d.passErr = step, now, ""
+	d.body.Position = layout.Position{}
 }
 
 func (d *Intro) update(gtx C) bool {
@@ -301,7 +306,7 @@ func (d *Intro) content(gtx C) {
 
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(g,
 		layout.Rigid(func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) }),
 		layout.Rigid(kit.Gap(28)),
@@ -313,14 +318,14 @@ func (d *Intro) content(gtx C) {
 			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 3}, says[d.step])
 		}),
 		layout.Rigid(kit.Gap(24)),
-		layout.Rigid(d.stepBody),
+		layout.Flexed(1, d.scrollBody),
 		layout.Rigid(kit.Gap(28)),
 		layout.Rigid(d.footer),
 	)
 	call := rec.Stop()
 
 	x := (size.X - width) / 2
-	y := max((size.Y-dims.Size.Y)/2, gtx.Dp(48))
+	y := max((size.Y-dims.Size.Y)/2, gtx.Dp(topMargin))
 
 	e := float32(ease(clamp01(gtx.Now.Sub(d.stepAt).Seconds() / contentFade.Seconds())))
 	y += int((1 - e) * float32(gtx.Dp(12)))
@@ -331,6 +336,20 @@ func (d *Intro) content(gtx C) {
 	}
 	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
+}
+
+func (d *Intro) scrollBody(gtx C) D {
+	gutter := gtx.Dp(bodyGutter)
+	width := gtx.Constraints.Max.X
+	gtx.Constraints.Min = image.Point{}
+	gtx.Constraints.Max.X += 2 * gutter
+
+	defer op.Offset(image.Pt(-gutter, 0)).Push(gtx.Ops).Pop()
+	dims := d.h.Kit().List(gtx, &d.body, 1, func(gtx C, _ int) D {
+		return layout.Inset{Left: bodyGutter, Right: bodyGutter}.Layout(gtx, d.stepBody)
+	})
+
+	return D{Size: image.Pt(width, dims.Size.Y)}
 }
 
 func (d *Intro) stepBody(gtx C) D {
