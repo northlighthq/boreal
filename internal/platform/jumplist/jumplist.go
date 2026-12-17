@@ -3,6 +3,7 @@ package jumplist
 type Item struct {
 	Title string
 	Args  string
+	Icon  string
 }
 
 type Category struct {

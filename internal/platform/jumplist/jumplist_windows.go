@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const Supported = true
@@ -17,6 +18,8 @@ const (
 	vtLPWSTR     = 31
 	maxArgs      = 1024
 	mostMethods  = 21
+	themeKey     = `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`
+	themeValue   = "SystemUsesLightTheme"
 
 	errAccessDenied = windows.Errno(0x80070005)
 )
@@ -104,6 +107,19 @@ func create(class, iid *windows.GUID) (*object, error) {
 	}
 
 	return *created, nil
+}
+
+func LightTheme() bool {
+	key, err := registry.OpenKey(registry.CURRENT_USER, themeKey, registry.QUERY_VALUE)
+
+	if err != nil {
+		return false
+	}
+
+	defer key.Close()
+
+	value, _, err := key.GetIntegerValue(themeValue)
+	return err == nil && value != 0
 }
 
 func Set(menu Menu) ([]string, error) {
@@ -270,13 +286,23 @@ func newLink(exe string, item Item) (*object, error) {
 		return nil, err
 	}
 
+	icon := path
+
+	if item.Icon != "" {
+		icon, err = windows.UTF16PtrFromString(item.Icon)
+
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	link, err := create(&clsidShellLink, &iidShellLink)
 
 	if err != nil {
 		return nil, err
 	}
 
-	if err := describe(link, path, args, title); err != nil {
+	if err := describe(link, path, args, title, icon); err != nil {
 		link.release()
 		return nil, err
 	}
@@ -284,7 +310,7 @@ func newLink(exe string, item Item) (*object, error) {
 	return link, nil
 }
 
-func describe(link *object, path, args, title *uint16) error {
+func describe(link *object, path, args, title, icon *uint16) error {
 	if err := link.call(linkSetPath, uintptr(unsafe.Pointer(path))); err != nil {
 		return err
 	}
@@ -293,7 +319,7 @@ func describe(link *object, path, args, title *uint16) error {
 		return err
 	}
 
-	if err := link.call(linkSetIcon, uintptr(unsafe.Pointer(path)), 0); err != nil {
+	if err := link.call(linkSetIcon, uintptr(unsafe.Pointer(icon)), 0); err != nil {
 		return err
 	}
 

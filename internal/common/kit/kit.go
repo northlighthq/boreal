@@ -221,14 +221,18 @@ func (k *Kit) IconTint(tint, fallback color.NRGBA) color.NRGBA {
 		return fallback
 	}
 
+	return LegibleTint(tint, k.Th.Text, k.Th.Dark)
+}
+
+func LegibleTint(tint, text color.NRGBA, dark bool) color.NRGBA {
 	l := luma(tint)
 
-	if k.Th.Dark && l < minIconLuma {
-		return Lerp(tint, k.Th.Text, (minIconLuma-l)/(1-l))
+	if dark && l < minIconLuma {
+		return Lerp(tint, text, (minIconLuma-l)/(1-l))
 	}
 
-	if !k.Th.Dark && l > maxIconLuma {
-		return Lerp(tint, k.Th.Text, (l-maxIconLuma)/l)
+	if !dark && l > maxIconLuma {
+		return Lerp(tint, text, (l-maxIconLuma)/l)
 	}
 
 	return tint

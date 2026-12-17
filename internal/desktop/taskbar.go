@@ -9,10 +9,12 @@ import (
 	"slices"
 	"time"
 
+	"github.com/northlighthq/boreal/internal/common/icons"
 	"github.com/northlighthq/boreal/internal/core/config"
 	"github.com/northlighthq/boreal/internal/core/launch"
 	"github.com/northlighthq/boreal/internal/core/privacy"
 	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/boreal/internal/desktop/base"
 	"github.com/northlighthq/boreal/internal/platform/jumplist"
 )
 
@@ -21,6 +23,7 @@ const (
 	taskbarSFTP      = 3
 	taskbarFile      = "taskbar.json"
 	taskbarCloseWait = 2 * time.Second
+	taskbarThemePoll = 10 * time.Second
 )
 
 type taskbarState struct {
@@ -29,12 +32,14 @@ type taskbarState struct {
 	canLock   bool
 	hideAddrs bool
 	showHosts bool
+	hostIcons string
+	iconTint  string
 }
 
 type taskbarContent struct {
-	hosts     []vault.Host
-	canLock   bool
-	hideAddrs bool
+	hosts    []vault.Host
+	canLock  bool
+	settings config.Settings
 }
 
 type taskbar struct {
@@ -65,6 +70,8 @@ func (a *App) syncTaskbar() {
 		canLock:   !locked && a.CanLock(),
 		hideAddrs: a.settings.HideAddresses,
 		showHosts: !locked && a.settings.TaskbarHosts,
+		hostIcons: a.settings.HostIcons,
+		iconTint:  a.settings.HostIconTint,
 	}
 
 	if state == a.taskbar.state {
@@ -91,7 +98,7 @@ func (a *App) stopTaskbar() {
 }
 
 func (a *App) taskbarContent(showHosts, canLock bool) taskbarContent {
-	content := taskbarContent{canLock: canLock, hideAddrs: a.settings.HideAddresses}
+	content := taskbarContent{canLock: canLock, settings: a.settings}
 
 	if showHosts {
 		content.hosts = a.vault.Snapshot().Hosts
@@ -112,29 +119,61 @@ func (t *taskbar) send(content taskbarContent) {
 func publishTaskbar(updates <-chan taskbarContent, done chan<- struct{}) {
 	defer close(done)
 
-	hidden := loadHiddenItems()
-	published := map[string]time.Time{}
+	theme := time.NewTicker(taskbarThemePoll)
+	defer theme.Stop()
 
-	for content := range updates {
-		menu, used := taskbarMenu(content, hidden)
-		removed, err := jumplist.Set(menu)
+	var content taskbarContent
+	var ready bool
 
-		if err != nil {
-			log.Printf("taskbar: %v", err)
-			continue
-		}
+	publisher := taskbarPublisher{hidden: loadHiddenItems(), icons: taskbarIcons{light: jumplist.LightTheme()}}
 
-		if len(removed) > 0 {
-			hideItems(hidden, published, removed)
-			menu, used = taskbarMenu(content, hidden)
-
-			if _, err := jumplist.Set(menu); err != nil {
-				log.Printf("taskbar: %v", err)
+	for {
+		select {
+		case next, ok := <-updates:
+			if !ok {
+				return
 			}
+
+			content, ready = next, true
+		case <-theme.C:
+			light := jumplist.LightTheme()
+
+			if !ready || light == publisher.icons.light {
+				continue
+			}
+
+			publisher.icons.light = light
 		}
 
-		published = used
+		publisher.publish(content)
 	}
+}
+
+type taskbarPublisher struct {
+	hidden    map[string]time.Time
+	published map[string]time.Time
+	icons     taskbarIcons
+}
+
+func (p *taskbarPublisher) publish(content taskbarContent) {
+	menu, used := taskbarMenu(content, p.hidden, p.icons)
+	removed, err := jumplist.Set(menu)
+
+	if err != nil {
+		log.Printf("taskbar: %v", err)
+		return
+	}
+
+	if len(removed) > 0 {
+		hideItems(p.hidden, p.published, removed)
+		menu, used = taskbarMenu(content, p.hidden, p.icons)
+
+		if _, err := jumplist.Set(menu); err != nil {
+			log.Printf("taskbar: %v", err)
+		}
+	}
+
+	p.published = used
 }
 
 func hideItems(hidden, published map[string]time.Time, removed []string) {
@@ -151,7 +190,7 @@ func hideItems(hidden, published map[string]time.Time, removed []string) {
 	saveHiddenItems(hidden)
 }
 
-func taskbarMenu(content taskbarContent, hidden map[string]time.Time) (jumplist.Menu, map[string]time.Time) {
+func taskbarMenu(content taskbarContent, hidden map[string]time.Time, files taskbarIcons) (jumplist.Menu, map[string]time.Time) {
 	hosts := slices.DeleteFunc(slices.Clone(content.hosts), func(host vault.Host) bool { return host.LastUsed.IsZero() })
 	slices.SortStableFunc(hosts, func(first, second vault.Host) int {
 		return cmp.Or(second.LastUsed.Compare(first.LastUsed), cmp.Compare(first.Title(), second.Title()))
@@ -159,7 +198,7 @@ func taskbarMenu(content taskbarContent, hidden map[string]time.Time) (jumplist.
 
 	used := map[string]time.Time{}
 
-	recent := func(flag string, limit int) []jumplist.Item {
+	recent := func(flag string, limit int, iconFor func(host vault.Host) string) []jumplist.Item {
 		var items []jumplist.Item
 
 		for _, host := range hosts {
@@ -171,11 +210,11 @@ func taskbarMenu(content taskbarContent, hidden map[string]time.Time) (jumplist.
 
 			title := host.Title()
 
-			if content.hideAddrs {
+			if content.settings.HideAddresses {
 				title = privacy.RedactIPs(title)
 			}
 
-			items = append(items, jumplist.Item{Title: title, Args: args})
+			items = append(items, jumplist.Item{Title: title, Args: args, Icon: iconFor(host)})
 			used[args] = host.LastUsed
 
 			if len(items) == limit {
@@ -186,20 +225,32 @@ func taskbarMenu(content taskbarContent, hidden map[string]time.Time) (jumplist.
 		return items
 	}
 
+	hostIcon := func(host vault.Host) string {
+		icon, tint := base.HostIcon(content.settings, host.OS)
+
+		if icon == icons.Terminal {
+			return files.glyph("host", icons.Server)
+		}
+
+		return files.brand(host.OS, icon, tint)
+	}
+
+	folderIcon := func(vault.Host) string { return files.glyph("folder", icons.Folder) }
+
 	menu := jumplist.Menu{
 		Categories: []jumplist.Category{
-			{Title: "Recent hosts", Items: recent(launch.FlagHost, taskbarHosts)},
-			{Title: "Files over SFTP", Items: recent(launch.FlagSFTP, taskbarSFTP)},
+			{Title: "Recent hosts", Items: recent(launch.FlagHost, taskbarHosts, hostIcon)},
+			{Title: "Files over SFTP", Items: recent(launch.FlagSFTP, taskbarSFTP, folderIcon)},
 		},
 		Tasks: []jumplist.Item{
-			{Title: "New terminal", Args: launch.FlagTerminal},
-			{Title: "New host", Args: launch.FlagNewHost},
-			{Title: "Search hosts and commands", Args: launch.FlagSearch},
+			{Title: "New terminal", Args: launch.FlagTerminal, Icon: files.glyph("terminal", icons.Terminal)},
+			{Title: "New host", Args: launch.FlagNewHost, Icon: files.glyph("add", icons.Add)},
+			{Title: "Search hosts and commands", Args: launch.FlagSearch, Icon: files.glyph("search", icons.Search)},
 		},
 	}
 
 	if content.canLock {
-		menu.Tasks = append(menu.Tasks, jumplist.Item{Title: "Lock Boreal", Args: launch.FlagLock})
+		menu.Tasks = append(menu.Tasks, jumplist.Item{Title: "Lock Boreal", Args: launch.FlagLock, Icon: files.glyph("lock", icons.Lock)})
 	}
 
 	return menu, used

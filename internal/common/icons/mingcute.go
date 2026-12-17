@@ -15,11 +15,7 @@ func mingcute(name string) *Icon {
 		panic("icons: no such icon " + name)
 	}
 
-	segs := evenOdd(parsePath(d))
-
-	return outlined(func(ops *op.Ops, s float32) clip.PathSpec {
-		return build(ops, segs, s/24)
-	})
+	return outlined(evenOdd(parsePath(d)))
 }
 
 func build(ops *op.Ops, segs []segment, k float32) clip.PathSpec {
