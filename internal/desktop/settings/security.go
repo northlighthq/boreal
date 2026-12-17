@@ -15,6 +15,7 @@ import (
 	"github.com/northlighthq/boreal/internal/core/vault"
 	"github.com/northlighthq/boreal/internal/desktop/base"
 	"github.com/northlighthq/boreal/internal/platform/hello"
+	"github.com/northlighthq/boreal/internal/platform/jumplist"
 	"github.com/northlighthq/boreal/internal/platform/sessionlock"
 )
 
@@ -32,6 +33,7 @@ type security struct {
 	osUnlockJob            async
 	readKnown, writeKnown  widget.Bool
 	lockOnSystem, hello    widget.Bool
+	taskbarHosts           widget.Bool
 	lockAfter              kit.Select
 	message                string
 	failed                 bool
@@ -229,6 +231,12 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 		p.group("Lock", lock...),
 		p.group("Vault", vaultRows...),
 		p.group(title, change...),
+	}
+
+	if jumplist.Supported {
+		children = append(children, p.group("Taskbar",
+			p.item("Recent hosts", "List them when you right-click Boreal in the taskbar. Windows stores their names unencrypted, so they're cleared when Boreal locks, or when it closes if the vault needs its master password.", p.toggle(&s.taskbarHosts)),
+		))
 	}
 
 	if n := v.SavedPassphrases(); n > 0 {

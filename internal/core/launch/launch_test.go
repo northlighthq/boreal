@@ -42,3 +42,25 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestParseMenuFlags(t *testing.T) {
+	cases := []struct {
+		args         []string
+		ok           bool
+		kind, hostID string
+	}{
+		{[]string{FlagHost, "a1b2"}, true, KindSSH, "a1b2"},
+		{[]string{FlagSFTP, "a1b2"}, true, KindSFTP, "a1b2"},
+		{[]string{FlagHost}, false, "", ""},
+		{[]string{FlagTerminal}, true, KindTerminal, ""},
+		{[]string{FlagLock}, true, KindLock, ""},
+	}
+
+	for _, c := range cases {
+		r, ok := Parse(c.args)
+
+		if ok != c.ok || r.Kind != c.kind || r.HostID != c.hostID {
+			t.Errorf("Parse(%q) = %+v %v, want %q %q %v", c.args, r, ok, c.kind, c.hostID, c.ok)
+		}
+	}
+}

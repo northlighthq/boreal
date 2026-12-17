@@ -160,6 +160,7 @@ func New(a base.Host) *Dialog {
 	d.sec.writeKnown.Value = s.WriteKnownHosts
 	d.sec.lockOnSystem.Value = s.LockOnSystemLock
 	d.sec.hello.Value = s.WindowsHello
+	d.sec.taskbarHosts.Value = s.TaskbarHosts
 	d.list.Axis = layout.Vertical
 	return d
 }
@@ -218,6 +219,7 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.WriteKnownHosts = d.sec.writeKnown.Value
 	s.LockOnSystemLock = d.sec.lockOnSystem.Value
 	s.WindowsHello = d.sec.hello.Value
+	s.TaskbarHosts = d.sec.taskbarHosts.Value
 	return s
 }
 

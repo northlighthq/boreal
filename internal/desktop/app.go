@@ -88,6 +88,7 @@ type App struct {
 	passes      passphrases
 	lock        lockScreen
 	autoLock    autoLock
+	taskbar     taskbar
 	started     time.Time
 	restored    bool
 	drops       chan []string
@@ -166,6 +167,7 @@ func Run(args []string) error {
 
 	a.startUpdates()
 	a.startAutoLock()
+	a.startTaskbar()
 	a.startLaunches(args)
 	return a.loop()
 }
@@ -235,6 +237,7 @@ func (a *App) shutdown() {
 		a.stopListen()
 	}
 
+	a.stopTaskbar()
 	a.saveTabs()
 	a.ws.closeAll()
 	a.tunnels.StopAll()
@@ -253,6 +256,7 @@ var Frames atomic.Int64
 
 func (a *App) frame(gtx C) {
 	Frames.Add(1)
+	a.syncTaskbar()
 
 	if a.vault.Locked() {
 		a.ws.reap(a)
