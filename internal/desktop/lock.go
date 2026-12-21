@@ -177,7 +177,7 @@ func lockContent(k *kit.Kit, l *lockScreen, hasPassword, canHello bool) []layout
 	}
 
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 32) }),
+		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 32) }),
 		layout.Rigid(kit.Gap(20)),
 		layout.Rigid(func(gtx C) D {
 			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge + 1, Weight: font.SemiBold, Align: text.Middle}, "Boreal is locked")

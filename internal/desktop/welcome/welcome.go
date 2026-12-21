@@ -90,7 +90,7 @@ func (w *Screen) Layout(gtx C) D {
 
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D {
-				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) })
+				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) })
 			}),
 			layout.Rigid(kit.Gap(40)),
 			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.newTerm, icons.Terminal, "New terminal", "") }),

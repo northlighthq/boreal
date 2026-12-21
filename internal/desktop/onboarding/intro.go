@@ -308,7 +308,7 @@ func (d *Intro) content(gtx C) {
 	g := gtx
 	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(g,
-		layout.Rigid(func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) }),
+		layout.Rigid(func(gtx C) D { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) }),
 		layout.Rigid(kit.Gap(28)),
 		layout.Rigid(func(gtx C) D {
 			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, titles[d.step])

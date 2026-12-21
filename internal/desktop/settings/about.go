@@ -121,7 +121,7 @@ func (d *Dialog) aboutPage(a base.Host, gtx C) []layout.FlexChild {
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 40) }),
+				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, k.Th.Name, 40) }),
 				layout.Rigid(kit.Gap(16)),
 				layout.Rigid(func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

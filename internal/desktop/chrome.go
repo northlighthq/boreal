@@ -186,7 +186,7 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 
 	px := gtx.Dp(20)
 	off := op.Offset(image.Pt((box-px)/2, (box-px)/2)).Push(gtx.Ops)
-	mark.Layout(gtx, 20)
+	mark.Layout(gtx, k.Th.Name, 20)
 	off.Pop()
 
 	if c.home.Hovered() {

@@ -6,37 +6,115 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+
+	"github.com/northlighthq/boreal/internal/common/theme"
 )
 
+const (
+	auroraUnits   = 256
+	midnightWidth = 798
+	midnightHigh  = 378
+	waveStep      = 308
+)
+
+type step struct {
+	cubic  bool
+	points []float32
+}
+
 var (
-	Aurora = color.NRGBA{R: 0x3B, G: 0xD3, B: 0x9A, A: 0xFF}
-	shapes = [][]float32{
+	Aurora   = color.NRGBA{R: 0x3B, G: 0xD3, B: 0x9A, A: 0xFF}
+	Midnight = color.NRGBA{R: 0xEA, G: 0xEA, B: 0xEA, A: 0xFF}
+
+	auroraShapes = [][]float32{
 		{0, 48, 96, 48, 96, 208, 160, 208, 160, 256, 0, 256},
 		{96, 0, 256, 0, 256, 208, 160, 208, 160, 48, 96, 48},
 	}
-)
 
-func Layout(gtx layout.Context, size unit.Dp) layout.Dimensions {
-	return Paint(gtx, size, Aurora)
-}
-
-func Paint(gtx layout.Context, size unit.Dp, col color.NRGBA) layout.Dimensions {
-	px := gtx.Dp(size)
-	scale := float32(px) / 256
-
-	for _, shape := range shapes {
-		var p clip.Path
-		p.Begin(gtx.Ops)
-		p.MoveTo(f32.Pt(shape[0]*scale, shape[1]*scale))
-		for i := 2; i < len(shape); i += 2 {
-			p.LineTo(f32.Pt(shape[i]*scale, shape[i+1]*scale))
-		}
-		p.Close()
-		paint.FillShape(gtx.Ops, col, clip.Outline{Path: p.End()}.Op())
+	wave = []step{
+		{cubic: true, points: []float32{35, 188, 65, 170, 80, 145}},
+		{cubic: true, points: []float32{125, 65, 205, 5, 310, 0}},
+		{points: []float32{310, 188}},
+		{cubic: true, points: []float32{275, 188, 245, 205, 230, 235}},
+		{cubic: true, points: []float32{185, 315, 105, 372, 0, 378}},
 	}
 
-	return layout.Dimensions{Size: image.Pt(px, px)}
+	block = []step{
+		{points: []float32{756, 188}},
+		{cubic: true, points: []float32{779, 188, 798, 207, 798, 230}},
+		{points: []float32{798, 378}},
+		{points: []float32{616, 378}},
+	}
+)
+
+func Layout(gtx layout.Context, themeName string, size unit.Dp) layout.Dimensions {
+	if themeName == theme.Midnight {
+		return Paint(gtx, themeName, size, Midnight)
+	}
+
+	return Paint(gtx, themeName, size, Aurora)
+}
+
+func Paint(gtx layout.Context, themeName string, size unit.Dp, fill color.NRGBA) layout.Dimensions {
+	side := gtx.Dp(size)
+
+	if themeName == theme.Midnight {
+		paintMidnight(gtx, side, fill)
+		return layout.Dimensions{Size: image.Pt(side, side)}
+	}
+
+	paintAurora(gtx, side, fill)
+
+	return layout.Dimensions{Size: image.Pt(side, side)}
+}
+
+func paintAurora(gtx layout.Context, side int, fill color.NRGBA) {
+	scale := float32(side) / auroraUnits
+
+	for _, shape := range auroraShapes {
+		var path clip.Path
+		path.Begin(gtx.Ops)
+		path.MoveTo(f32.Pt(shape[0]*scale, shape[1]*scale))
+
+		for index := 2; index < len(shape); index += 2 {
+			path.LineTo(f32.Pt(shape[index]*scale, shape[index+1]*scale))
+		}
+		path.Close()
+		paint.FillShape(gtx.Ops, fill, clip.Outline{Path: path.End()}.Op())
+	}
+}
+
+func paintMidnight(gtx layout.Context, side int, fill color.NRGBA) {
+	scale := float32(side) / midnightWidth
+	top := (float32(side) - midnightHigh*scale) / 2
+	offset := op.Affine(f32.Affine2D{}.Offset(f32.Pt(0, top))).Push(gtx.Ops)
+	defer offset.Pop()
+
+	fillSteps(gtx, scale, 0, f32.Pt(0, 188), wave, fill)
+	fillSteps(gtx, scale, waveStep, f32.Pt(0, 188), wave, fill)
+	fillSteps(gtx, scale, 0, f32.Pt(616, 188), block, fill)
+}
+
+func fillSteps(gtx layout.Context, scale, shift float32, start f32.Point, steps []step, fill color.NRGBA) {
+	point := func(x, y float32) f32.Point { return f32.Pt((x+shift)*scale, y*scale) }
+
+	var path clip.Path
+	path.Begin(gtx.Ops)
+	path.MoveTo(point(start.X, start.Y))
+
+	for _, current := range steps {
+		values := current.points
+
+		if current.cubic {
+			path.CubeTo(point(values[0], values[1]), point(values[2], values[3]), point(values[4], values[5]))
+			continue
+		}
+		path.LineTo(point(values[0], values[1]))
+	}
+	path.Close()
+	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: path.End()}.Op())
 }
