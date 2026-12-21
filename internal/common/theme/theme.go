@@ -169,8 +169,8 @@ var specs = map[string]spec{
 	},
 	Midnight: {
 		name: Midnight, dark: true,
-		canvas: 0x0b0d12, surface: 0x12151c, raised: 0x1d212b, popup: 0x171a22,
-		text: 0xe6e9ef, muted: 0x8b919c, faint: 0x575d68,
+		canvas: 0x000000, surface: 0x0a0a0a, raised: 0x1c1c1c, popup: 0x111111,
+		text: 0xeaeaea, muted: 0x8c8c8c, faint: 0x4f4f4f,
 		danger: 0xe0625a, ansi: ansiDark,
 	},
 	Paper: {
