@@ -184,9 +184,10 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 	g.Constraints = layout.Exact(size)
 	k.Row(g, &c.home, kit.RowOpts{Height: 36, Plain: true}, func(gtx C) D { return D{} })
 
-	px := gtx.Dp(20)
-	off := op.Offset(image.Pt((box-px)/2, (box-px)/2)).Push(gtx.Ops)
-	mark.Layout(gtx, k.Th.Name, 20)
+	logoSize := mark.IconSize(k.Th.Name)
+	logo := mark.Size(gtx, k.Th.Name, logoSize)
+	off := op.Offset(image.Pt((box-logo.X)/2, (box-logo.Y)/2)).Push(gtx.Ops)
+	mark.Layout(gtx, k.Th.Name, logoSize)
 	off.Pop()
 
 	if c.home.Hovered() {

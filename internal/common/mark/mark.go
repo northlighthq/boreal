@@ -6,7 +6,6 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
@@ -19,6 +18,8 @@ const (
 	midnightWidth = 798
 	midnightHigh  = 378
 	waveStep      = 308
+	auroraIcon    = 20
+	midnightIcon  = 15
 )
 
 type step struct {
@@ -52,24 +53,38 @@ var (
 )
 
 func Layout(gtx layout.Context, themeName string, size unit.Dp) layout.Dimensions {
-	if themeName == theme.Midnight {
-		return Paint(gtx, themeName, size, Midnight)
-	}
-
 	return Paint(gtx, themeName, size, Aurora)
 }
 
 func Paint(gtx layout.Context, themeName string, size unit.Dp, fill color.NRGBA) layout.Dimensions {
-	side := gtx.Dp(size)
+	dimensions := Size(gtx, themeName, size)
 
 	if themeName == theme.Midnight {
-		paintMidnight(gtx, side, fill)
-		return layout.Dimensions{Size: image.Pt(side, side)}
+		paintMidnight(gtx, dimensions.Y, Midnight)
+		return layout.Dimensions{Size: dimensions}
 	}
 
-	paintAurora(gtx, side, fill)
+	paintAurora(gtx, dimensions.X, fill)
 
-	return layout.Dimensions{Size: image.Pt(side, side)}
+	return layout.Dimensions{Size: dimensions}
+}
+
+func Size(gtx layout.Context, themeName string, size unit.Dp) image.Point {
+	height := gtx.Dp(size)
+
+	if themeName != theme.Midnight {
+		return image.Pt(height, height)
+	}
+
+	return image.Pt(height*midnightWidth/midnightHigh, height)
+}
+
+func IconSize(themeName string) unit.Dp {
+	if themeName == theme.Midnight {
+		return midnightIcon
+	}
+
+	return auroraIcon
 }
 
 func paintAurora(gtx layout.Context, side int, fill color.NRGBA) {
@@ -88,11 +103,8 @@ func paintAurora(gtx layout.Context, side int, fill color.NRGBA) {
 	}
 }
 
-func paintMidnight(gtx layout.Context, side int, fill color.NRGBA) {
-	scale := float32(side) / midnightWidth
-	top := (float32(side) - midnightHigh*scale) / 2
-	offset := op.Affine(f32.Affine2D{}.Offset(f32.Pt(0, top))).Push(gtx.Ops)
-	defer offset.Pop()
+func paintMidnight(gtx layout.Context, height int, fill color.NRGBA) {
+	scale := float32(height) / midnightHigh
 
 	fillSteps(gtx, scale, 0, f32.Pt(0, 188), wave, fill)
 	fillSteps(gtx, scale, waveStep, f32.Pt(0, 188), wave, fill)
