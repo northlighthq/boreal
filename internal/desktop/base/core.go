@@ -89,6 +89,7 @@ type Host interface {
 	QuickConnect(target string) bool
 	NewLocalTab(p shell.Profile)
 	ImportSSHConfig()
+	ImportBitvise()
 	RunSnippet(s vault.Snippet, execute bool)
 	RunSnippetOn(s vault.Snippet, hostIDs []string)
 	ActiveSession() *session.Session
