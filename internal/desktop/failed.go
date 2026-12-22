@@ -10,12 +10,12 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
 )
 
 type failure struct {

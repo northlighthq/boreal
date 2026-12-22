@@ -8,17 +8,17 @@ import (
 
 	"gioui.org/app"
 
-	"github.com/northlighthq/boreal/internal/core/launch"
-	boreal "github.com/northlighthq/boreal/internal/desktop"
-	borealmcp "github.com/northlighthq/boreal/internal/mcp"
-	"github.com/northlighthq/boreal/internal/platform/instance"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	windgate "github.com/northlighthq/windgate/internal/desktop"
+	windgatemcp "github.com/northlighthq/windgate/internal/mcp"
+	"github.com/northlighthq/windgate/internal/platform/instance"
 )
 
 func main() {
 	args := os.Args[1:]
 
-	if len(args) == 1 && args[0] == borealmcp.Command {
-		os.Exit(borealmcp.Main())
+	if len(args) == 1 && args[0] == windgatemcp.Command {
+		os.Exit(windgatemcp.Main())
 	}
 
 	if _, ok := launch.Parse(args); ok && instance.Send(args) {
@@ -31,7 +31,7 @@ func main() {
 		debug.FreeOSMemory()
 	}()
 	go func() {
-		if err := boreal.Run(args); err != nil {
+		if err := windgate.Run(args); err != nil {
 			log.Fatal(err)
 		}
 

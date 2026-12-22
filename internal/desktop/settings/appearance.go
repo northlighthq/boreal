@@ -7,9 +7,9 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 var tabStyles = []string{"classic", "pill", "underline"}

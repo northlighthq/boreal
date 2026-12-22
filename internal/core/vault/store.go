@@ -8,12 +8,12 @@ import (
 	"os"
 	"runtime/debug"
 
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/secure"
 )
 
 const (
-	fileFormat   = "boreal-vault"
+	fileFormat   = "windgate-vault"
 	fileVersion  = 3
 	legacyFormat = "platty-vault"
 
@@ -26,12 +26,12 @@ var (
 	ErrWrongPassword = errors.New("vault: wrong password")
 	ErrNoPassword    = errors.New("vault: no master password set")
 	ErrNeedUnlock    = errors.New("vault: it can't be unlocked automatically on this PC")
-	ErrNewerVersion  = errors.New("vault: it was saved by a newer version of Boreal")
+	ErrNewerVersion  = errors.New("vault: it was saved by a newer version of Windgate")
 	ErrNoKeyring     = errors.New("vault: no system keyring is available to protect the vault")
 	ErrNeedPassword  = errors.New("vault: set a master password before saving")
 
-	dataAAD       = []byte("boreal-vault-v3")
-	keyAAD        = []byte("boreal-vault-key-v3")
+	dataAAD       = []byte("windgate-vault-v3")
+	keyAAD        = []byte("windgate-vault-key-v3")
 	legacyDataAAD = []byte("platty-vault-v2")
 	legacyKeyAAD  = []byte("platty-vault-key")
 )

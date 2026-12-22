@@ -9,9 +9,9 @@ package dragdrop
 #include <stdint.h>
 #include <stdlib.h>
 
-void borealEnableDrop(uintptr_t view);
-int borealDragPromise(uintptr_t view, uintptr_t handle, const char *name, int dir);
-void borealReleasePromise(uintptr_t handle);
+void windgateEnableDrop(uintptr_t view);
+int windgateDragPromise(uintptr_t view, uintptr_t handle, const char *name, int dir);
+void windgateReleasePromise(uintptr_t handle);
 */
 import "C"
 
@@ -46,11 +46,11 @@ func Enable(view uintptr, onDrop func(paths []string), onHover func(over bool)) 
 	handlers.drop, handlers.hover, handlers.view = onDrop, onHover, view
 	handlers.Unlock()
 
-	C.borealEnableDrop(C.uintptr_t(view))
+	C.windgateEnableDrop(C.uintptr_t(view))
 }
 
-//export borealDrop
-func borealDrop(joined *C.char) {
+//export windgateDrop
+func windgateDrop(joined *C.char) {
 	paths := strings.Split(strings.TrimSuffix(C.GoString(joined), pathSeparator), pathSeparator)
 
 	handlers.Lock()
@@ -62,8 +62,8 @@ func borealDrop(joined *C.char) {
 	}
 }
 
-//export borealDragHover
-func borealDragHover(over C.int) {
+//export windgateDragHover
+func windgateDragHover(over C.int) {
 	handlers.Lock()
 	hover := handlers.hover
 	handlers.Unlock()
@@ -111,7 +111,7 @@ func DragVirtual(files []VirtualFile) error {
 		dir = 1
 	}
 
-	if C.borealDragPromise(C.uintptr_t(view), C.uintptr_t(handle), name, C.int(dir)) != 0 {
+	if C.windgateDragPromise(C.uintptr_t(view), C.uintptr_t(handle), name, C.int(dir)) != 0 {
 		release(handle)
 		return ErrReleased
 	}
@@ -123,16 +123,16 @@ func release(handle uintptr) {
 	promises.Lock()
 	delete(promises.files, handle)
 	promises.Unlock()
-	C.borealReleasePromise(C.uintptr_t(handle))
+	C.windgateReleasePromise(C.uintptr_t(handle))
 }
 
-//export borealPromiseDone
-func borealPromiseDone(handle C.uintptr_t) {
+//export windgatePromiseDone
+func windgatePromiseDone(handle C.uintptr_t) {
 	go release(uintptr(handle))
 }
 
-//export borealWritePromise
-func borealWritePromise(handle C.uintptr_t, dst *C.char) *C.char {
+//export windgateWritePromise
+func windgateWritePromise(handle C.uintptr_t, dst *C.char) *C.char {
 	promises.Lock()
 	files := promises.files[uintptr(handle)]
 	promises.Unlock()

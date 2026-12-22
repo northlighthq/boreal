@@ -46,7 +46,7 @@ func TestResumable(t *testing.T) {
 		{&Job{Local: `C:\Users\me\Downloads\a.tar`, HostID: "h"}, true},
 		{&Job{Local: `C:\Users\me\Downloads\a.tar`}, false},
 		{&Job{HostID: "h"}, false},
-		{&Job{Local: filepath.Join(os.TempDir(), "boreal-edit-1", "x"), HostID: "h"}, false},
+		{&Job{Local: filepath.Join(os.TempDir(), "windgate-edit-1", "x"), HostID: "h"}, false},
 	}
 
 	for i, c := range cases {

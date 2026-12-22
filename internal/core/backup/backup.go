@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/secure"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
-	Extension       = ".boreal"
+	Extension       = ".windgate"
 	LegacyExtension = ".platty"
 	MinPassword     = 12
 
@@ -25,8 +25,8 @@ const (
 )
 
 var (
-	ErrNotExport     = errors.New("this isn't a Boreal export file")
-	ErrNewerVersion  = errors.New("this export was made by a newer version of Boreal")
+	ErrNotExport     = errors.New("this isn't a Windgate export file")
+	ErrNewerVersion  = errors.New("this export was made by a newer version of Windgate")
 	ErrWrongPassword = errors.New("wrong password, or the file is damaged")
 	ErrShortPassword = errors.New("the password must be at least 12 characters long")
 

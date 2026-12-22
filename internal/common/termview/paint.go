@@ -13,8 +13,8 @@ import (
 	"github.com/northlighthq/glyphs"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 const (

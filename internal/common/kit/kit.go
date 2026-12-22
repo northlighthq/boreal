@@ -19,10 +19,10 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/shape"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/shape"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 type (

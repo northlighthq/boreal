@@ -11,12 +11,12 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func (d *Intro) welcome(gtx C) D {
@@ -209,7 +209,7 @@ func (d *Intro) security(gtx C) D {
 		children = append(children,
 			layout.Rigid(kit.Gap(6)),
 			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "There's no system keyring on this "+vault.Device+", so Boreal asks for this password every time it opens. If you forget it, Boreal can't open the vault again.")
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "There's no system keyring on this "+vault.Device+", so Windgate asks for this password every time it opens. If you forget it, Windgate can't open the vault again.")
 			}),
 		)
 
@@ -223,7 +223,7 @@ func (d *Intro) security(gtx C) D {
 		}),
 		layout.Rigid(kit.Gap(12)),
 		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "If you forget the master password and turn the "+vault.OSName+" option off, Boreal can't open the vault again.")
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "If you forget the master password and turn the "+vault.OSName+" option off, Windgate can't open the vault again.")
 		}),
 	)
 

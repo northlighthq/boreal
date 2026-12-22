@@ -1,30 +1,30 @@
 <p align="center">
-  <img src=".github/boreal.svg" alt="Boreal" width="40" />
+  <img src=".github/windgate.svg" alt="Windgate" width="40" />
 </p>
 
-<h1 align="center">Boreal</h1>
+<h1 align="center">Windgate</h1>
 
 <p align="center">
   A native SSH client and terminal for Windows, macOS and Linux.
 </p>
 
 <p align="center">
-  <a href="https://github.com/northlighthq/boreal/releases"><img src="https://img.shields.io/github/v/release/northlighthq/boreal?include_prereleases&label=release&color=5b8def" alt="Release" /></a>
-  <a href="https://github.com/northlighthq/boreal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/northlighthq/boreal/ci.yml?branch=main&label=ci" alt="CI" /></a>
+  <a href="https://github.com/northlighthq/windgate/releases"><img src="https://img.shields.io/github/v/release/northlighthq/windgate?include_prereleases&label=release&color=5b8def" alt="Release" /></a>
+  <a href="https://github.com/northlighthq/windgate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/northlighthq/windgate/ci.yml?branch=main&label=ci" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/northlighthq/boreal/releases"><b>Download</b></a> ·
+  <a href="https://github.com/northlighthq/windgate/releases"><b>Download</b></a> ·
   <a href="https://northlighthq.github.io/plattyssh.github.io/">Website</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-![Boreal](.github/screens/home.jpg)
+![Windgate](.github/screens/home.jpg)
 
 ## <img src=".github/icons/terminal.svg" width="20" height="20" alt="" /> Overview
 
-Boreal brings a host manager, a terminal emulator of its own and the everyday SSH tools
+Windgate brings a host manager, a terminal emulator of its own and the everyday SSH tools
 into a single native window. It's written in Go and drawn on the GPU with
 [Gio](https://gioui.org), for people who live in SSH sessions and want them to be fast,
 organized and safe.
@@ -45,7 +45,7 @@ organized and safe.
 | **Connections** | Password, key, SSH agent and keyboard-interactive auth · jump hosts · keep-alive and reconnect · host key verification · certificates, agent forwarding and FIDO keys · command on connect |
 | **Tools** | Keychain with ed25519 generation and import · local, remote and SOCKS5 forwarding · SFTP with a transfer queue and remote editing · snippets · server metrics · output triggers |
 | **Security** | XChaCha20-Poly1305 vault · key protected by the system (DPAPI, Keychain, Secret Service), an Argon2id master password, or both · lock on demand, when idle or with the session · Windows Hello, Touch ID and fingerprint unlock |
-| **Data** | Encrypted `.boreal` export and import with secrets left out by default · export to `~/.ssh/config` |
+| **Data** | Encrypted `.windgate` export and import with secrets left out by default · export to `~/.ssh/config` |
 | **Appearance** | Northlight theme with the Aurora accent, plus Carbon, Graphite, Midnight and Paper · density, corner and tab styles · option to hide IP addresses |
 
 <table>
@@ -68,8 +68,8 @@ organized and safe.
 |---|---|---|
 | Windows 10 (1809+) and 11, x64 | Supported | Installer or portable `.zip` |
 | Windows 11 on ARM64 | Native builds, not yet tested on hardware | `arm64` installer or `.zip` |
-| macOS 12+ (Apple Silicon and Intel) | Experimental, see [#1](https://github.com/northlighthq/boreal/issues/1) | `.dmg` |
-| Linux x86_64 (X11 and Wayland) | Experimental, see [#2](https://github.com/northlighthq/boreal/issues/2) | `.AppImage` |
+| macOS 12+ (Apple Silicon and Intel) | Experimental, see [#1](https://github.com/northlighthq/windgate/issues/1) | `.dmg` |
+| Linux x86_64 (X11 and Wayland) | Experimental, see [#2](https://github.com/northlighthq/windgate/issues/2) | `.AppImage` |
 | Android 9+ | In development, see [docs/mobile.md](docs/mobile.md) | |
 
 The SSH layer, the terminal engine and the vault are portable Go. The issues list what's
@@ -84,7 +84,7 @@ still missing on each system.
 | Quick actions from the app icon | Recent hosts, SFTP and tasks | | Tasks |
 | Trigger sounds | ✓ | ✓ | libcanberra, PulseAudio, PipeWire or ALSA |
 | App shortcuts | Ctrl+Shift | ⌘ or Ctrl+Shift | Ctrl+Shift |
-| Updates from inside Boreal | ✓ | Opens the release page | AppImage |
+| Updates from inside Windgate | ✓ | Opens the release page | AppImage |
 | Drop files to upload via SFTP | ✓ | ✓ | ✓ (Wayland and X11) |
 | Drag files out of SFTP | ✓ | ✓ (file promises) | ✓ (Wayland and X11) |
 | FIDO keys | Windows WebAuthn | Through an SSH agent | Through an SSH agent |
@@ -93,7 +93,7 @@ still missing on each system.
 
 ### Download
 
-Grab your build from [Releases](https://github.com/northlighthq/boreal/releases). Beta builds
+Grab your build from [Releases](https://github.com/northlighthq/windgate/releases). Beta builds
 aren't code-signed yet, so your system may ask you to confirm before running them.
 
 ### Build from source
@@ -103,14 +103,14 @@ xkbcommon headers).
 
 ```sh
 # Windows
-go build -ldflags "-H windowsgui" -o bin/boreal.exe ./cmd/boreal
+go build -ldflags "-H windowsgui" -o bin/windgate.exe ./cmd/windgate
 
 # macOS and Linux
-go build -o bin/boreal ./cmd/boreal
+go build -o bin/windgate ./cmd/windgate
 ```
 
-Settings, the vault and the crash log live in the user config folder: `%AppData%\Boreal`,
-`~/Library/Application Support/Boreal` or `~/.config/Boreal`.
+Settings, the vault and the crash log live in the user config folder: `%AppData%\Windgate`,
+`~/Library/Application Support/Windgate` or `~/.config/Windgate`.
 
 ### Development
 
@@ -118,7 +118,7 @@ Settings, the vault and the crash log live in the user config folder: `%AppData%
 ./packaging/build.ps1 -Version 0.1.0   # Windows portable zip in dist/, add -Installer for the setup
 ```
 
-Run with `BOREAL_DIAG=<folder>` to write the frame rate, memory stats and CPU and heap
+Run with `WINDGATE_DIAG=<folder>` to write the frame rate, memory stats and CPU and heap
 profiles to that folder every few seconds.
 
 ## <img src=".github/icons/layers.svg" width="20" height="20" alt="" /> Tech stack
@@ -135,8 +135,8 @@ profiles to that folder every few seconds.
 <summary><b>Project structure</b></summary>
 
 ```
-boreal/
-├── cmd/boreal/            # entry point: desktop on Windows, macOS and Linux, mobile on Android
+windgate/
+├── cmd/windgate/            # entry point: desktop on Windows, macOS and Linux, mobile on Android
 ├── internal/
 │   ├── core/              # no UI, shared by every app
 │   │   ├── session/       # local and SSH sessions
@@ -166,8 +166,8 @@ The libraries in `libs/` are also published as their own repositories under
 
 ## <img src=".github/icons/info.svg" width="20" height="20" alt="" /> Status
 
-Boreal is in early development: expect rough edges, and please report what you find in the
-[issues](https://github.com/northlighthq/boreal/issues).
+Windgate is in early development: expect rough edges, and please report what you find in the
+[issues](https://github.com/northlighthq/windgate/issues).
 
 Released under the [MIT license](LICENSE). The embedded fonts (JetBrains Mono, Fira Code,
 Geist and Geist Mono) are under the SIL Open Font License 1.1, and the icons come from

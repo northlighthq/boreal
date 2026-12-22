@@ -7,11 +7,11 @@ package dragdrop
 
 #include <stdint.h>
 
-int borealWaylandSetup(uintptr_t display, uintptr_t surface);
-void borealWaylandDispatch(uintptr_t display);
-void borealWaylandReceive(uintptr_t display, uintptr_t offer, int fd);
-void borealWaylandFinish(uintptr_t display, uintptr_t offer);
-int borealWaylandStartDrag(void);
+int windgateWaylandSetup(uintptr_t display, uintptr_t surface);
+void windgateWaylandDispatch(uintptr_t display);
+void windgateWaylandReceive(uintptr_t display, uintptr_t offer, int fd);
+void windgateWaylandFinish(uintptr_t display, uintptr_t offer);
+int windgateWaylandStartDrag(void);
 */
 import "C"
 
@@ -42,25 +42,25 @@ func EnableWayland(display, surface unsafe.Pointer, onDrop func(paths []string),
 		wayland.Unlock()
 		setHover(onHover)
 
-		if C.borealWaylandSetup(C.uintptr_t(displayPtr), C.uintptr_t(uintptr(surface))) != 0 {
+		if C.windgateWaylandSetup(C.uintptr_t(displayPtr), C.uintptr_t(uintptr(surface))) != 0 {
 			return
 		}
 
-		go C.borealWaylandDispatch(C.uintptr_t(displayPtr))
+		go C.windgateWaylandDispatch(C.uintptr_t(displayPtr))
 		setBackend(startWaylandDrag)
 	})
 }
 
 func startWaylandDrag() error {
-	if C.borealWaylandStartDrag() != 0 {
+	if C.windgateWaylandStartDrag() != 0 {
 		return ErrReleased
 	}
 
 	return nil
 }
 
-//export borealWaylandSend
-func borealWaylandSend(fd C.int32_t) {
+//export windgateWaylandSend
+func windgateWaylandSend(fd C.int32_t) {
 	pipe := os.NewFile(uintptr(fd), pipeName)
 
 	go func() {
@@ -76,8 +76,8 @@ func borealWaylandSend(fd C.int32_t) {
 	}()
 }
 
-//export borealWaylandDrop
-func borealWaylandDrop(offer C.uintptr_t) {
+//export windgateWaylandDrop
+func windgateWaylandDrop(offer C.uintptr_t) {
 	reader, writer, err := os.Pipe()
 
 	wayland.Lock()
@@ -85,15 +85,15 @@ func borealWaylandDrop(offer C.uintptr_t) {
 	wayland.Unlock()
 
 	if err != nil {
-		C.borealWaylandFinish(C.uintptr_t(display), offer)
+		C.windgateWaylandFinish(C.uintptr_t(display), offer)
 		return
 	}
 
-	C.borealWaylandReceive(C.uintptr_t(display), offer, C.int(writer.Fd()))
+	C.windgateWaylandReceive(C.uintptr_t(display), offer, C.int(writer.Fd()))
 	writer.Close()
 
 	go func() {
-		defer C.borealWaylandFinish(C.uintptr_t(display), offer)
+		defer C.windgateWaylandFinish(C.uintptr_t(display), offer)
 		defer reader.Close()
 
 		paths := parseURIList(io.LimitReader(reader, maxURIList))

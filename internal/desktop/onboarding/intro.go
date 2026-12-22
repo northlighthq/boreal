@@ -17,16 +17,16 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/sshconfig"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/sshconfig"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
 )
 
 type (
@@ -55,7 +55,7 @@ const (
 var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}
 
 var says = [steps]string{
-	stepWelcome:  "Let's get Boreal ready. It only takes a minute.",
+	stepWelcome:  "Let's get Windgate ready. It only takes a minute.",
 	stepLook:     "Pick a theme. Everything changes right away.",
 	stepTerminal: keys.Label("Choose the shell that opens with Ctrl+Shift+T."),
 	stepSecurity: "Hosts and keys live in an encrypted vault. You can lock it with a password.",
@@ -64,7 +64,7 @@ var says = [steps]string{
 }
 
 var titles = [steps]string{
-	stepWelcome:  "Welcome to Boreal",
+	stepWelcome:  "Welcome to Windgate",
 	stepLook:     "Pick your look",
 	stepTerminal: "Your terminal",
 	stepSecurity: "Lock your vault",
@@ -78,7 +78,7 @@ var shortcuts = [][2]string{
 	{"New host", "Ctrl+Shift+N"},
 	{"Split right / down", "Ctrl+Shift+D / E"},
 	{"Tool panels", "Alt+1 … Alt+6"},
-	{"Lock Boreal", "Ctrl+Shift+L"},
+	{"Lock Windgate", "Ctrl+Shift+L"},
 }
 
 type Intro struct {
@@ -168,7 +168,7 @@ func (d *Intro) savePassword() bool {
 
 	switch {
 	case keyless && len([]rune(pass)) < minPassword:
-		d.passErr = fmt.Sprintf("Boreal can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
+		d.passErr = fmt.Sprintf("Windgate can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
 		return false
 	case len([]rune(pass)) < minPassword:
 		d.passErr = fmt.Sprintf("Use at least %d characters, or leave it empty to skip.", minPassword)
@@ -377,7 +377,7 @@ func (d *Intro) footer(gtx C) D {
 	case stepWelcome:
 		next = "Let's go"
 	case stepDone:
-		next = "Start using Boreal"
+		next = "Start using Windgate"
 	}
 
 	children := []layout.FlexChild{

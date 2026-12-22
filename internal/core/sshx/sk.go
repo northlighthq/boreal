@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/northlighthq/boreal/internal/platform/webauthn"
+	"github.com/northlighthq/windgate/internal/platform/webauthn"
 )
 
 const (

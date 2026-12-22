@@ -12,15 +12,15 @@ import (
 	"gioui.org/widget"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/privacy"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/privacy"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 const maxJumpDepth = 5
@@ -63,7 +63,7 @@ func (a *App) newPane(s *session.Session) *Pane {
 	p.view.ConPTY = s.Kind == session.Local && runtime.GOOS == "windows"
 	p.view.OnOpenURL = func(link string) {
 		if !openURL(link) {
-			a.toasts.Error("Link not opened", "Boreal only opens http and https links.")
+			a.toasts.Error("Link not opened", "Windgate only opens http and https links.")
 		}
 	}
 	p.view.OnAction = func(action string) { a.paneAction(p, action) }
@@ -475,7 +475,7 @@ func (p *prompt) trustHostsBody(gtx C) D {
 	th := p.a.th()
 	rows := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Boreal shows each fingerprint to check on your first connection.", len(p.hosts)))
+			return k.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Windgate shows each fingerprint to check on your first connection.", len(p.hosts)))
 		}),
 		layout.Rigid(kit.Gap(12)),
 	}

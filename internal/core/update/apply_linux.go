@@ -32,7 +32,7 @@ func assetFor(version string, k Kind) string {
 		return ""
 	}
 
-	return "boreal-" + version + "-linux-" + arch + ".AppImage"
+	return "windgate-" + version + "-linux-" + arch + ".AppImage"
 }
 
 func Detect() Kind {

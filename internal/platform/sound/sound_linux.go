@@ -5,7 +5,7 @@ package sound
 const (
 	bellOGA  = "/usr/share/sounds/freedesktop/stereo/bell.oga"
 	alsaWAV  = "/usr/share/sounds/alsa/Front_Center.wav"
-	appTitle = "Boreal"
+	appTitle = "Windgate"
 )
 
 var candidates = []player{

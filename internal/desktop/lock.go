@@ -12,12 +12,12 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/hello"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/hello"
 )
 
 const lockWidth = 300
@@ -35,10 +35,10 @@ type lockScreen struct {
 
 func (a *App) LockVault() {
 	if !a.CanLock() {
-		msg := "Set one in Settings → Security to lock Boreal."
+		msg := "Set one in Settings → Security to lock Windgate."
 
 		if a.HelloAvailable() {
-			msg = "Set one in Settings → Security, or set up " + hello.Name + ", to lock Boreal."
+			msg = "Set one in Settings → Security, or set up " + hello.Name + ", to lock Windgate."
 		}
 
 		a.toasts.Info("No master password", msg)
@@ -46,7 +46,7 @@ func (a *App) LockVault() {
 	}
 
 	if err := a.vault.Lock(); err != nil {
-		a.toasts.Error("Couldn't lock Boreal", err.Error())
+		a.toasts.Error("Couldn't lock Windgate", err.Error())
 		return
 	}
 
@@ -180,7 +180,7 @@ func lockContent(k *kit.Kit, l *lockScreen, hasPassword, canHello bool) []layout
 		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 32) }),
 		layout.Rigid(kit.Gap(20)),
 		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge + 1, Weight: font.SemiBold, Align: text.Middle}, "Boreal is locked")
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge + 1, Weight: font.SemiBold, Align: text.Middle}, "Windgate is locked")
 		}),
 		layout.Rigid(kit.Gap(6)),
 		layout.Rigid(func(gtx C) D {

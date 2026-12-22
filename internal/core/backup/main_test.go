@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/northlighthq/boreal/internal/platform/keyring"
+	"github.com/northlighthq/windgate/internal/platform/keyring"
 )
 
 func TestMain(m *testing.M) {

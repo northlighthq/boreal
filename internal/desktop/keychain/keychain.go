@@ -14,13 +14,13 @@ import (
 	"gioui.org/op"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/secure"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 const (
@@ -307,7 +307,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 		label := strings.TrimSpace(v[0])
 
 		if label == "" {
-			label = "boreal"
+			label = "windgate"
 		}
 
 		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), g.bits(), label, v[1])

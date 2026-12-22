@@ -11,15 +11,15 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/forwards"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/keychain"
-	"github.com/northlighthq/boreal/internal/desktop/knownhosts"
-	"github.com/northlighthq/boreal/internal/desktop/sftp"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/forwards"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/keychain"
+	"github.com/northlighthq/windgate/internal/desktop/knownhosts"
+	"github.com/northlighthq/windgate/internal/desktop/sftp"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
 const (

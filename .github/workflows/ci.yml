@@ -44,11 +44,11 @@ jobs:
           (cd libs/vt && go test -run '^$' -bench . -benchtime 1x)
 
       - name: Build
-        run: go build -ldflags "-H windowsgui" -o bin/boreal.exe ./cmd/boreal
+        run: go build -ldflags "-H windowsgui" -o bin/windgate.exe ./cmd/windgate
 
       - name: Build for ARM64
         shell: bash
-        run: GOARCH=arm64 go build -ldflags "-H windowsgui" -o bin/boreal-arm64.exe ./cmd/boreal
+        run: GOARCH=arm64 go build -ldflags "-H windowsgui" -o bin/windgate-arm64.exe ./cmd/windgate
 
   linux:
     runs-on: ubuntu-latest
@@ -79,7 +79,7 @@ jobs:
           done
 
       - name: Build
-        run: go build -o bin/boreal ./cmd/boreal
+        run: go build -o bin/windgate ./cmd/windgate
 
   macos:
     runs-on: macos-latest
@@ -107,10 +107,10 @@ jobs:
           done
 
       - name: Build
-        run: go build -o bin/boreal ./cmd/boreal
+        run: go build -o bin/windgate ./cmd/windgate
 
       - name: Build for Intel
-        run: CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -o bin/boreal-amd64 ./cmd/boreal
+        run: CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -o bin/windgate-amd64 ./cmd/windgate
 
   fuzz:
     if: github.event_name == 'pull_request'

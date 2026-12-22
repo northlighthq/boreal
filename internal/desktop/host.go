@@ -8,20 +8,20 @@ import (
 
 	"gioui.org/x/explorer"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/core/tunnel"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/dragdrop"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/core/tunnel"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/dragdrop"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
-const dragOutFailed = "Boreal couldn't download it from the server. Check the connection and try again."
+const dragOutFailed = "Windgate couldn't download it from the server. Check the connection and try again."
 
 var _ base.Host = (*App)(nil)
 
@@ -155,7 +155,7 @@ func (a *App) DragOut(files []dragdrop.VirtualFile) {
 
 		switch {
 		case errors.Is(err, dragdrop.ErrReleased):
-			a.toasts.Info("Keep holding the mouse button", "Boreal was still listing the folder. Drag it again and hold until it moves.")
+			a.toasts.Info("Keep holding the mouse button", "Windgate was still listing the folder. Drag it again and hold until it moves.")
 		case err != nil:
 			a.toasts.Error("Couldn't drag the file out", err.Error())
 		}

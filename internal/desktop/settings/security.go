@@ -8,15 +8,15 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/hello"
-	"github.com/northlighthq/boreal/internal/platform/jumplist"
-	"github.com/northlighthq/boreal/internal/platform/sessionlock"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/hello"
+	"github.com/northlighthq/windgate/internal/platform/jumplist"
+	"github.com/northlighthq/windgate/internal/platform/sessionlock"
 )
 
 const minMasterPassword = vault.MinPassword
@@ -107,7 +107,7 @@ func (s *security) update(a base.Host, gtx C) {
 	}
 
 	if s.forget.Clicked(gtx) {
-		s.report(v.ForgetPassphrases(), "Saved passphrases forgotten. Boreal will ask for them when connecting.")
+		s.report(v.ForgetPassphrases(), "Saved passphrases forgotten. Windgate will ask for them when connecting.")
 	}
 
 	if s.lockNow.Clicked(gtx) {
@@ -139,16 +139,16 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	var lock []layout.Widget
 
 	if helloRow {
-		lock = append(lock, p.item(hello.Name, "Ask for "+hello.Name+" to unlock Boreal after it locks.", p.toggle(&s.hello)))
+		lock = append(lock, p.item(hello.Name, "Ask for "+hello.Name+" to unlock Windgate after it locks.", p.toggle(&s.hello)))
 
 		if !has {
-			lock = append(lock, p.note(hello.Name+" locks Boreal's window, but programs running as you could still read the vault. Set a master password to encrypt it with something only you know.", th.Warning))
+			lock = append(lock, p.note(hello.Name+" locks Windgate's window, but programs running as you could still read the vault. Set a master password to encrypt it with something only you know.", th.Warning))
 		}
 	}
 
 	switch {
 	case canLock:
-		lock = append(lock, p.item("Lock automatically", "After this long without using Boreal.", p.choose(&s.lockAfter, lockAfterLabels)))
+		lock = append(lock, p.item("Lock automatically", "After this long without using Windgate.", p.choose(&s.lockAfter, lockAfterLabels)))
 
 		if sessionlock.Supported {
 			lock = append(lock, p.item("Lock with "+vault.System, "Also lock when "+vault.System+" locks the session.", p.toggle(&s.lockOnSystem)))
@@ -156,15 +156,15 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 
 		lock = append(lock, p.item("Lock now", keys.Label("Ctrl+Shift+L"), func(gtx C) D { return k.Button(gtx, &s.lockNow, kit.Secondary, icons.Lock, "Lock") }))
 	case helloRow:
-		lock = append(lock, p.note("Boreal stays unlocked. Turn on "+hello.Name+" or set a master password to lock it.", th.TextMuted))
+		lock = append(lock, p.note("Windgate stays unlocked. Turn on "+hello.Name+" or set a master password to lock it.", th.TextMuted))
 	default:
-		lock = append(lock, p.note("Boreal stays unlocked. Set a master password to lock it.", th.TextMuted))
+		lock = append(lock, p.note("Windgate stays unlocked. Set a master password to lock it.", th.TextMuted))
 	}
 
 	status := "Not set. The vault opens with your " + vault.OSOwner + " only."
 
 	if has {
-		status = "Set. Boreal asks for it when it opens."
+		status = "Set. Windgate asks for it when it opens."
 	}
 
 	vaultRows := []layout.Widget{
@@ -235,7 +235,7 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 
 	if jumplist.Supported {
 		children = append(children, p.group("Taskbar",
-			p.item("Recent hosts", "List them when you right-click Boreal in the taskbar. Windows stores their names unencrypted, so they're cleared when Boreal locks, or when it closes if the vault needs its master password.", p.toggle(&s.taskbarHosts)),
+			p.item("Recent hosts", "List them when you right-click Windgate in the taskbar. Windows stores their names unencrypted, so they're cleared when Windgate locks, or when it closes if the vault needs its master password.", p.toggle(&s.taskbarHosts)),
 		))
 	}
 
@@ -261,8 +261,8 @@ func (d *Dialog) dataPage(p page) []layout.FlexChild {
 	return []layout.FlexChild{
 		p.header(settingsPages[pageData].title),
 		p.group("Backup",
-			p.item("Export", "Save hosts, keys, snippets and more to a .boreal file encrypted with a password of your choice. Passwords are left out unless you include them.", action(&s.export, icons.Upload, "Export…")),
-			p.item("Import", "Add the contents of a .boreal or .platty file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
+			p.item("Export", "Save hosts, keys, snippets and more to a .windgate file encrypted with a password of your choice. Passwords are left out unless you include them.", action(&s.export, icons.Upload, "Export…")),
+			p.item("Import", "Add the contents of a .windgate or .platty file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
 		),
 		p.group("Other tools",
 			p.item("SSH config", "Write your hosts in ~/.ssh/config format, without passwords or keys, to use them with other tools.", action(&s.sshConfig, icons.File, "Export…")),

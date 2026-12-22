@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/secure"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const testPassword = "a long enough password"

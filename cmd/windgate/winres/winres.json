@@ -7,8 +7,8 @@
   "RT_MANIFEST": {
     "#1": {
       "0409": {
-        "identity": {"name": "Boreal", "version": "0.1.0.0"},
-        "description": "Boreal",
+        "identity": {"name": "Windgate", "version": "0.1.0.0"},
+        "description": "Windgate",
         "minimum-os": "win10",
         "execution-level": "as invoker",
         "dpi-awareness": "per monitor v2",
@@ -22,9 +22,9 @@
         "fixed": {"file_version": "0.1.0.0", "product_version": "0.1.0.0"},
         "info": {
           "0409": {
-            "FileDescription": "Boreal",
-            "ProductName": "Boreal",
-            "OriginalFilename": "boreal.exe",
+            "FileDescription": "Windgate",
+            "ProductName": "Windgate",
+            "OriginalFilename": "windgate.exe",
             "CompanyName": "Northlight",
             "LegalCopyright": "© 2026 AlesixDev. MIT License.",
             "FileVersion": "0.1.0",

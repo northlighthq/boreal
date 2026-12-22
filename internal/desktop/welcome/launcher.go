@@ -10,12 +10,12 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	launcherRowInset  = unit.Dp(12)
 	keycapPadX        = unit.Dp(6)
 	keycapHeight      = unit.Dp(20)
-	launcherTitle     = "Midnight"
+	launcherTitle     = "Windgate"
 	launcherSubtitle  = "Connect to a server or start a local terminal."
 	newHostShortcut   = "Ctrl+Shift+N"
 	paletteShortcut   = "Ctrl+Shift+P"

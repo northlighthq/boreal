@@ -9,7 +9,7 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/icons"
 )
 
 const (

@@ -10,11 +10,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/backup"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/backup"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 type (
@@ -91,7 +91,7 @@ func write(h base.Host, data vault.Data, s backup.Selection, pass string) {
 		return
 	}
 
-	w, err := h.Explorer().CreateFile("boreal-export" + backup.Extension)
+	w, err := h.Explorer().CreateFile("windgate-export" + backup.Extension)
 
 	if err != nil {
 		return
@@ -220,11 +220,11 @@ func (d *Dialog) Layout(gtx C) bool {
 		}))
 	}
 
-	children = append(children, muted("Anyone with the file and its password can read what's inside, so keep them apart. Boreal can't recover a lost password."))
+	children = append(children, muted("Anyone with the file and its password can read what's inside, so keep them apart. Windgate can't recover a lost password."))
 
 	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
 		Title:    "Export data",
-		Subtitle: "Creates an encrypted .boreal file you can import on another computer.",
+		Subtitle: "Creates an encrypted .windgate file you can import on another computer.",
 		Width:    520,
 		Body: func(gtx C) D {
 			return d.list.Layout(gtx, 1, func(gtx C, _ int) D {

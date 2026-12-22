@@ -19,7 +19,7 @@ const (
 	maxComment     = 120
 	expiryDay      = "20060102"
 	expiryMinute   = "200601021504"
-	commentSuffix  = " (boreal)"
+	commentSuffix  = " (windgate)"
 	optFrom        = "from"
 	optCommand     = "command"
 	optExpiry      = "expiry-time"
@@ -42,7 +42,7 @@ var (
 	ErrFrom    = errors.New("each source must be a host name, address or CIDR without spaces, quotes or commas")
 	ErrCommand = errors.New("the command can't contain quotes, backslashes or control characters")
 	ErrExpiry  = errors.New("the expiry must be a future date written as YYYYMMDD or YYYYMMDDHHMM")
-	ErrSeveral = errors.New("this key is on several lines of authorized_keys, so Boreal won't guess which one to change. Edit the file on the server")
+	ErrSeveral = errors.New("this key is on several lines of authorized_keys, so Windgate won't guess which one to change. Edit the file on the server")
 )
 
 type Restrictions struct {

@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	releasesURL = "https://api.github.com/repos/northlighthq/boreal/releases?per_page=20"
+	releasesURL = "https://api.github.com/repos/northlighthq/windgate/releases?per_page=20"
 	sumsName    = "SHA256SUMS"
 	sigName     = "SHA256SUMS.sig"
 	maxMeta     = 1 << 20
@@ -262,7 +262,7 @@ func get(ctx context.Context, url, current string, timeout time.Duration) (*http
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", "Boreal/"+current)
+	req.Header.Set("User-Agent", "Windgate/"+current)
 	req.Header.Set("Accept", "application/vnd.github+json, application/octet-stream")
 	resp, err := http.DefaultClient.Do(req)
 

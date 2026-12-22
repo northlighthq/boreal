@@ -1,4 +1,4 @@
-module github.com/northlighthq/boreal
+module github.com/northlighthq/windgate
 
 go 1.26.12
 

@@ -14,7 +14,7 @@ const (
 )
 
 var (
-	entropy       = []byte("boreal-vault-v3")
+	entropy       = []byte("windgate-vault-v3")
 	legacyEntropy = []byte("platty-vault-v1")
 )
 

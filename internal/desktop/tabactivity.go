@@ -3,7 +3,7 @@ package desktop
 import (
 	"time"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/kit"
 )
 
 func (t *Tab) lastOutput() time.Time {

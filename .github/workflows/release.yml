@@ -90,7 +90,7 @@ jobs:
       - name: Sign
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: go run ./packaging/sign dist/boreal-* dist/platty-*
+        run: go run ./packaging/sign dist/windgate-* dist/platty-*
 
       - name: Publish
         run: |
@@ -101,7 +101,7 @@ jobs:
             flags+=(--prerelease)
           fi
 
-          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Boreal $VERSION" --notes-file notes.md "${flags[@]}"
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Windgate $VERSION" --notes-file notes.md "${flags[@]}"
 
       - name: Date the changelog
         run: |

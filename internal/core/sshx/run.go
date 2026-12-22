@@ -17,7 +17,7 @@ const (
 	drainWait    = 2 * time.Second
 )
 
-var ErrRunTimeout = errors.New("the command didn't finish in time, so Boreal stopped it")
+var ErrRunTimeout = errors.New("the command didn't finish in time, so Windgate stopped it")
 
 type RunResult struct {
 	ExitCode  int           `json:"exitCode"`

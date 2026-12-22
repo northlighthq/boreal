@@ -9,16 +9,16 @@ import (
 
 	"gioui.org/io/system"
 
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/update"
-	"github.com/northlighthq/boreal/internal/core/version"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/update"
+	"github.com/northlighthq/windgate/internal/core/version"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 const (
 	updateDelay  = 20 * time.Second
 	updateEvery  = 24 * time.Hour
-	cacheFolder  = "Boreal"
+	cacheFolder  = "Windgate"
 	updateFolder = "update"
 )
 
@@ -113,9 +113,9 @@ func (a *App) checkUpdates(manual bool) {
 
 	switch {
 	case info.State == base.UpdateAvailable && prev.Version != info.Version:
-		a.toasts.Info("Boreal "+info.Version+" is available", "Download it from the sidebar or Settings › About.")
+		a.toasts.Info("Windgate "+info.Version+" is available", "Download it from the sidebar or Settings › About.")
 	case info.State == base.UpdateCurrent && manual:
-		a.toasts.Success("Boreal is up to date", "You have version "+version.Version+".")
+		a.toasts.Success("Windgate is up to date", "You have version "+version.Version+".")
 	}
 }
 
@@ -185,7 +185,7 @@ func (a *App) DownloadUpdate() {
 			return
 		}
 
-		a.toasts.Success("Update ready", "Boreal "+rel.Version+" installs when you restart or close Boreal.")
+		a.toasts.Success("Update ready", "Windgate "+rel.Version+" installs when you restart or close Windgate.")
 	}()
 }
 
