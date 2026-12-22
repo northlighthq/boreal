@@ -488,10 +488,13 @@ func (c *chrome) card(a *App, gtx C) D {
 	}
 
 	if th.Chrome.Docked {
-		kit.Rect(gtx, r, th.Editor)
+		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
+		paint.FillShape(gtx.Ops, th.Editor, sheet.Op(gtx.Ops))
+		content := sheet.Push(gtx.Ops)
 		gtx.Constraints = layout.Exact(size)
 		body(gtx)
-		kit.Rect(gtx, image.Rect(0, 0, gtx.Dp(dockLine), size.Y), th.Divider)
+		content.Pop()
+		paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: sheet.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
 		return D{Size: size}
 	}
 

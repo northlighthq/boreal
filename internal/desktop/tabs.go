@@ -468,6 +468,13 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 		pad := gtx.Dp(10)
 		kit.RRect(gtx, image.Rect(pad, h-bar-gtx.Dp(2), w-pad, h-gtx.Dp(2)), bar/2, th.Accent)
 	default:
+		if th.Chrome.Docked {
+			radius := gtx.Dp(th.Radius)
+			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+radius), NW: radius, NE: radius}
+			paint.FillShape(gtx.Ops, th.Editor, tab.Op(gtx.Ops))
+			return
+		}
+
 		paint.FillShape(gtx.Ops, th.Editor, clip.Outline{Path: tabShape(gtx, image.Pt(w, h+1))}.Op())
 	}
 }
