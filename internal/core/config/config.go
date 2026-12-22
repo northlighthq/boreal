@@ -36,6 +36,10 @@ const (
 	BackdropNone    = "none"
 	BackdropMica    = "mica"
 	BackdropAcrylic = "acrylic"
+
+	AppIconDark  = "dark"
+	AppIconLight = "light"
+
 	defaultOpacity  = 70
 	defaultImageDim = 85
 	MinOpacity      = 30
@@ -86,6 +90,7 @@ type Settings struct {
 	TermImage        string  `json:"terminalImage"`
 	TermImageDim     int     `json:"terminalImageDim"`
 	TermImageOpacity int     `json:"terminalImageOpacity"`
+	AppIcon          string  `json:"appIcon"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
@@ -133,6 +138,7 @@ func Defaults() Settings {
 		HostIcons:        HostIconsOS,
 		HostIconTint:     HostIconTintColor,
 		Backdrop:         BackdropNone,
+		AppIcon:          AppIconDark,
 		FrameOpacity:     defaultOpacity,
 		TermOpacity:      MaxOpacity,
 		TermImageDim:     defaultImageDim,

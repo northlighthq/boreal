@@ -21,6 +21,7 @@ func (a *App) attachView(ev gioapp.ViewEvent) {
 		extkeys.Enable(hwnd, a.extKey)
 	})
 	a.applyBackdrop()
+	a.applyAppIcon()
 }
 
 func (a *App) extKey(name string) {

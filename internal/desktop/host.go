@@ -57,6 +57,10 @@ func (a *App) UpdateSettings(s config.Settings) {
 		a.applyBackdrop()
 	}
 
+	if s.AppIcon != o.AppIcon {
+		a.applyAppIcon()
+	}
+
 	if themeChanged {
 		a.SetTheme(s.Theme)
 	}
