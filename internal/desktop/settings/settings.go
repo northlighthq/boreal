@@ -280,8 +280,6 @@ func (d *Dialog) commit(a base.Host) {
 		a.UpdateSettings(s)
 		d.s = s
 	}
-
-	a.Toasts().Success("Settings saved", "Your changes are applied.")
 }
 
 func (d *Dialog) handle(gtx C) {
