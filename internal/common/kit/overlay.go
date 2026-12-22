@@ -744,12 +744,22 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 				return D{}
 			}
 
-			return layout.Inset{Left: 12, Right: 12, Top: 8, Bottom: 12}.Layout(gtx, func(gtx C) D {
+			fade := gtx.Dp(dockedFooterFade)
+			shade := clip.Rect{Min: image.Pt(0, -fade), Max: image.Pt(gtx.Constraints.Max.X, 0)}.Push(gtx.Ops)
+			paint.LinearGradientOp{Stop1: f32.Pt(0, float32(-fade)), Color1: Fade(th.Editor, 0), Stop2: f32.Pt(0, 0), Color2: th.Editor}.Add(gtx.Ops)
+			paint.PaintOp{}.Add(gtx.Ops)
+			shade.Pop()
+
+			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.E.Layout(gtx, o.Footer)
 			})
+			Rect(gtx, image.Rect(0, 0, dims.Size.X, gtx.Dp(1)), th.Divider)
+			return dims
 		}),
 	)
 }
+
+const dockedFooterFade = unit.Dp(18)
 
 func (k *Kit) Narrow() bool { return k.narrow }

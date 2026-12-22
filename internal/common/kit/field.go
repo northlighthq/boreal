@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -74,8 +75,9 @@ func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
 
 					if k.Redact != nil && !gtx.Focused(ed) {
 						if t := ed.Text(); k.Redact(t) != t {
+							hidden := paint.PushOpacity(gtx.Ops, 0)
 							dims := k.Editor(gtx, ed, o.Hint, o.Mono)
-							Rect(gtx, image.Rectangle{Max: dims.Size}, k.Th.Field)
+							hidden.Pop()
 							k.Label(gtx, TextStyle{Mono: o.Mono}, t)
 							return dims
 						}
