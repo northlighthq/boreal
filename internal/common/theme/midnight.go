@@ -16,6 +16,7 @@ type Chrome struct {
 	LogoGap        unit.Dp
 	StrongTitles   bool
 	CenteredEmpty  bool
+	PlainIcons     bool
 }
 
 var defaultChrome = Chrome{
@@ -36,6 +37,7 @@ var midnightChrome = Chrome{
 	LogoGap:        32,
 	StrongTitles:   true,
 	CenteredEmpty:  true,
+	PlainIcons:     true,
 }
 
 func refineMidnight(t *Theme) {

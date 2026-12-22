@@ -17,6 +17,7 @@ const (
 	emptyCenteredUp = 64
 	emptyTile       = 44
 	emptyTileLarge  = 52
+	emptyIconLarge  = 30
 )
 
 func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...layout.Widget) D {
@@ -48,6 +49,12 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 				layout.Rigid(func(gtx C) D {
 					side := gtx.Dp(tile)
 					r := image.Rectangle{Max: image.Pt(side, side)}
+
+					if th.PlainIcons {
+						gtx.Constraints = layout.Exact(r.Max)
+						return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, emptyIconLarge, iconColor) })
+					}
+
 					RRect(gtx, r, gtx.Dp(th.RadiusLarge), tileFill)
 					Border(gtx, r, gtx.Dp(th.RadiusLarge), 1, th.Border)
 					gtx.Constraints = layout.Exact(r.Max)
