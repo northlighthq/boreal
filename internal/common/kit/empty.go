@@ -98,6 +98,14 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 							return dims
 						}
 
+						widest := 0
+
+						for _, act := range actions {
+							measure := op.Record(gtx.Ops)
+							widest = max(widest, act(wide).Size.X)
+							measure.Stop()
+						}
+
 						stack := make([]layout.FlexChild, 0, 2*len(actions))
 
 						for i, act := range actions {
@@ -105,7 +113,10 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 								stack = append(stack, layout.Rigid(Gap(8)))
 							}
 
-							stack = append(stack, layout.Rigid(act))
+							stack = append(stack, layout.Rigid(func(gtx C) D {
+								gtx.Constraints.Min.X = min(widest, gtx.Constraints.Max.X)
+								return act(gtx)
+							}))
 						}
 
 						return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, stack...)
