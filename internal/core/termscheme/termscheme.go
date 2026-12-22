@@ -173,25 +173,25 @@ func Save(dir string, scheme Scheme) (string, error) {
 
 	theme := savedTheme{
 		Name:       scheme.Name,
-		Background: formatColor(scheme.Background),
-		Foreground: formatColor(scheme.Foreground),
+		Background: FormatColor(scheme.Background),
+		Foreground: FormatColor(scheme.Foreground),
 		Details:    darkerDetails,
 	}
 
 	if scheme.HasCursor {
-		theme.Accent, theme.Cursor = formatColor(scheme.Cursor), formatColor(scheme.Cursor)
+		theme.Accent, theme.Cursor = FormatColor(scheme.Cursor), FormatColor(scheme.Cursor)
 	}
 
 	if scheme.HasSelect {
-		theme.Selection = formatColor(scheme.Selection)
+		theme.Selection = FormatColor(scheme.Selection)
 	}
 
 	theme.TerminalColors.Normal = map[string]string{}
 	theme.TerminalColors.Bright = map[string]string{}
 
 	for index, name := range ansiNames {
-		theme.TerminalColors.Normal[name] = formatColor(scheme.ANSI[ansiNormalOffset+index])
-		theme.TerminalColors.Bright[name] = formatColor(scheme.ANSI[ansiBrightOffset+index])
+		theme.TerminalColors.Normal[name] = FormatColor(scheme.ANSI[ansiNormalOffset+index])
+		theme.TerminalColors.Bright[name] = FormatColor(scheme.ANSI[ansiBrightOffset+index])
 	}
 
 	data, err := yaml.Marshal(theme)
@@ -213,7 +213,7 @@ func Save(dir string, scheme Scheme) (string, error) {
 	return target, nil
 }
 
-func formatColor(value uint32) string {
+func FormatColor(value uint32) string {
 	return fmt.Sprintf("%s%06x", colorPrefix, value&0xffffff)
 }
 
@@ -274,7 +274,7 @@ func parseWarp(fallback string, data []byte) (Scheme, error) {
 	}
 
 	if cursor := firstNonEmpty(theme.Cursor, theme.Accent); cursor != "" {
-		if scheme.Cursor, err = parseColor(cursor); err != nil {
+		if scheme.Cursor, err = ParseColor(cursor); err != nil {
 			return Scheme{}, err
 		}
 
@@ -282,7 +282,7 @@ func parseWarp(fallback string, data []byte) (Scheme, error) {
 	}
 
 	if theme.Selection != "" {
-		if scheme.Selection, err = parseColor(theme.Selection); err != nil {
+		if scheme.Selection, err = ParseColor(theme.Selection); err != nil {
 			return Scheme{}, err
 		}
 
@@ -358,7 +358,7 @@ func windowsScheme(fallback string, values map[string]any) (Scheme, error) {
 	}
 
 	if cursor := text("cursorColor"); cursor != "" {
-		if scheme.Cursor, err = parseColor(cursor); err != nil {
+		if scheme.Cursor, err = ParseColor(cursor); err != nil {
 			return Scheme{}, err
 		}
 
@@ -366,7 +366,7 @@ func windowsScheme(fallback string, values map[string]any) (Scheme, error) {
 	}
 
 	if selection := text("selectionBackground"); selection != "" {
-		if scheme.Selection, err = parseColor(selection); err != nil {
+		if scheme.Selection, err = ParseColor(selection); err != nil {
 			return Scheme{}, err
 		}
 
@@ -410,10 +410,10 @@ func requiredColor(value string) (uint32, error) {
 		return 0, ErrMissingColor
 	}
 
-	return parseColor(value)
+	return ParseColor(value)
 }
 
-func parseColor(value string) (uint32, error) {
+func ParseColor(value string) (uint32, error) {
 	digits := strings.TrimPrefix(strings.TrimSpace(value), colorPrefix)
 
 	if len(digits) == shortHexLength {

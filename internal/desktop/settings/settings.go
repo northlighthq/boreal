@@ -86,6 +86,7 @@ type Dialog struct {
 	skipTags                                            widget.Editor
 
 	schemes  schemeImport
+	editor   schemeEditor
 	backdrop kit.Segmented
 
 	frameOpacity, termOpacity widget.Editor
@@ -298,6 +299,7 @@ func (d *Dialog) Layout(gtx C) bool {
 	}
 
 	d.updateSchemes(a, gtx)
+	d.updateEditor(a, gtx)
 
 	if d.ok.Clicked(gtx) {
 		d.commit(a)

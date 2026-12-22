@@ -183,6 +183,8 @@ func (d *Dialog) schemeActions(p page) layout.Widget {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.schemes.openFolder, kit.Ghost, nil, "Open folder") }),
 			layout.Rigid(kit.Gap(8)),
+			layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.editor.edit, kit.Secondary, nil, "Edit colors") }),
+			layout.Rigid(kit.Gap(8)),
 			layout.Rigid(func(gtx C) D {
 				return k.Button(gtx, &d.schemes.importScheme, kit.Secondary, icons.Download, "Import…")
 			}),
@@ -191,6 +193,10 @@ func (d *Dialog) schemeActions(p page) layout.Widget {
 }
 
 func (d *Dialog) previewColors() (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
+	if editedBackground, editedForeground, edited, ok := d.editorColors(); ok {
+		return editedBackground, editedForeground, edited
+	}
+
 	names := theme.Schemes()
 
 	if d.scheme.Value > 0 && d.scheme.Value < len(names) {

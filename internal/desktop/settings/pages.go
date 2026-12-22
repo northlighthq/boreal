@@ -236,7 +236,7 @@ func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
 		p.group("Colors",
 			p.item("Scheme", "The theme's palette, a classic scheme or one you imported.", p.choose(&d.scheme, theme.Schemes())),
 			d.schemePreview(p),
-			p.item("Your schemes", "Warp themes (.yaml) and Windows Terminal schemes (.json).", d.schemeActions(p)),
+			d.schemeTools(p),
 		),
 		p.group("Cursor",
 			p.item("Style", "", p.segmented(&d.cur, []string{"Block", "Bar", "Underline"})),
