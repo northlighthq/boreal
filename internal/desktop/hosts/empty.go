@@ -38,7 +38,8 @@ func (p *Panel) gettingStarted(a base.Host, gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		macro := op.Record(gtx.Ops)
 		dims := layout.UniformInset(welcomePadding).Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			full := gtx.Constraints.Max.X
+			gtx.Constraints.Min.X = 0
 
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return hostSketch(k, gtx) }),
@@ -52,7 +53,7 @@ func (p *Panel) gettingStarted(a base.Host, gtx C) D {
 				}),
 				layout.Rigid(kit.Gap(16)),
 				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					gtx.Constraints.Min.X = full
 					return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New host")
 				}),
 				layout.Rigid(kit.Gap(12)),
@@ -66,6 +67,7 @@ func (p *Panel) gettingStarted(a base.Host, gtx C) D {
 			)
 		})
 		call := macro.Stop()
+		dims.Size.X = gtx.Constraints.Max.X
 		box := image.Rectangle{Max: dims.Size}
 		radius := gtx.Dp(th.RadiusLarge)
 		kit.RRect(gtx, box, radius, kit.Fade(th.Field, 0.5))
