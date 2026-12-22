@@ -3,7 +3,6 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"sync"
 
 	"gioui.org/layout"
 	"gioui.org/widget"
@@ -157,11 +156,13 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	var lock []layout.Widget
 
 	if helloRow {
-		lock = append(lock, p.item(hello.Name, "Ask for "+hello.Name+" to unlock Windgate after it locks.", p.toggle(&s.hello)))
+		helloText := "Ask for " + hello.Name + " to unlock Windgate after it locks."
 
 		if !has {
-			lock = append(lock, p.note(hello.Name+" locks Windgate's window, but programs running as you could still read the vault. Set a master password to encrypt it with something only you know.", th.Warning))
+			helloText += " It locks the window, but programs running as you could still read the vault: set a master password below for that."
 		}
+
+		lock = append(lock, p.item(hello.Name, helloText, p.toggle(&s.hello)))
 	}
 
 	switch {
@@ -186,7 +187,7 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	}
 
 	vaultRows := []layout.Widget{
-		p.item("Storage", "Encrypted with XChaCha20-Poly1305"+storageDir()+". "+vaultSummary(a), nil),
+		p.item("Storage", "Encrypted with XChaCha20-Poly1305. "+vaultSummary(a)+" The folder is in Data.", nil),
 		p.item("Master password", status, nil),
 	}
 
@@ -309,13 +310,3 @@ const dataArtSize = 40
 func dataBadge(k *kit.Kit, gtx C) D {
 	return icons.Disk.Layout(gtx, dataArtSize, k.Th.Text)
 }
-
-var storageDir = sync.OnceValue(func() string {
-	dir, err := config.Dir()
-
-	if err != nil {
-		return ""
-	}
-
-	return " in " + dir
-})

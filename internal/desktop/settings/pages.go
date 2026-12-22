@@ -304,7 +304,7 @@ func (d *Dialog) shortcutsPage(p page) []layout.FlexChild {
 
 	for i, km := range keymap {
 		rows[i] = p.item(km[0], "", func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, Mono: true, Size: th.TextSizeSmall}, keys.Label(km[1]))
+			return k.Badge(gtx, keys.Label(km[1]), th.TextMuted)
 		})
 	}
 
