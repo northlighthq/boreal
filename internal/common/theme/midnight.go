@@ -82,6 +82,7 @@ const (
 	glassSelectVeil   = 0x80
 	glassFieldLine    = 0x2e2e2e
 	glassDividerColor = 0x262626
+	glassRaisedColor  = 0x2a2a2a
 )
 
 func (t *Theme) Translucent(frame, terminal float32) {
@@ -96,6 +97,7 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.Inactive = t.Selection
 	t.Divider = hex(glassDividerColor)
 	t.Chrome.Glass = true
+	t.GlassRaised = hex(glassRaisedColor)
 
 	if terminal < 1 {
 		t.Editor = scaleAlpha(t.Editor, terminal)

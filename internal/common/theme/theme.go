@@ -57,20 +57,21 @@ type Theme struct {
 	FrameHover  color.NRGBA
 	FrameBorder color.NRGBA
 
-	Window    color.NRGBA
-	Panel     color.NRGBA
-	Editor    color.NRGBA
-	Popup     color.NRGBA
-	Field     color.NRGBA
-	Border    color.NRGBA
-	Divider   color.NRGBA
-	FieldLine color.NRGBA
-	Hover     color.NRGBA
-	Pressed   color.NRGBA
-	Selection color.NRGBA
-	Inactive  color.NRGBA
-	Scrim     color.NRGBA
-	Dim       color.NRGBA
+	Window      color.NRGBA
+	Panel       color.NRGBA
+	Editor      color.NRGBA
+	Popup       color.NRGBA
+	Field       color.NRGBA
+	Border      color.NRGBA
+	Divider     color.NRGBA
+	FieldLine   color.NRGBA
+	Hover       color.NRGBA
+	Pressed     color.NRGBA
+	Selection   color.NRGBA
+	Inactive    color.NRGBA
+	Scrim       color.NRGBA
+	GlassRaised color.NRGBA
+	Dim         color.NRGBA
 
 	Text      color.NRGBA
 	TextMuted color.NRGBA

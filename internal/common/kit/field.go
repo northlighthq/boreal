@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/font"
 	"gioui.org/io/event"
@@ -302,15 +303,21 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 
 	size := image.Pt(inner.Size.X+2*pad, inner.Size.Y)
 	r := image.Rectangle{Max: size}
+	pillFill, line := th.Selection, th.FieldLine
+
+	if th.Chrome.Glass {
+		pillFill, line = th.GlassRaised, color.NRGBA{}
+	}
+
 	RRect(gtx, r, radius, th.Field)
-	Border(gtx, r, radius, 1, th.FieldLine)
+	Border(gtx, r, radius, 1, line)
 
 	if s.Value >= 0 && s.Value < len(options) {
 		px := k.Animated(gtx, Key(s, keyPos), float32(xs[s.Value]), Normal)
 		pw := k.Animated(gtx, Key(s, keyWidth), float32(xs[s.Value+1]-xs[s.Value]), Normal)
 		pill := image.Rect(int(px), pad, int(px+pw), size.Y-pad)
-		RRect(gtx, pill, radius-pad, th.Selection)
-		Border(gtx, pill, radius-pad, 1, th.FieldLine)
+		RRect(gtx, pill, radius-pad, pillFill)
+		Border(gtx, pill, radius-pad, 1, line)
 	}
 
 	call.Add(gtx.Ops)
