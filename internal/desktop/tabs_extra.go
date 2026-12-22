@@ -78,6 +78,7 @@ type tabTrack struct {
 	start    f32.Point
 	pressAt  float32
 	cursor   float32
+	placedX  int
 	down     bool
 	dragging bool
 }
@@ -92,8 +93,17 @@ func (c *chrome) tabX(a *App, gtx C, t *Tab, target int) int {
 	return int(a.kit.Animated(gtx, kit.Key(&t.track, tabSlideKey), float32(target), kit.Normal))
 }
 
-func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
+func (c *chrome) trackTab(gtx C, t *Tab, drawnX int, size image.Point) {
 	tr := &t.track
+	tr.placedX = drawnX
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, tr)
+}
+
+func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
+	tr := &t.track
+	x := tr.placedX
 
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: tr, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
@@ -136,7 +146,7 @@ func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
 			}
 
 			if tr.dragging {
-				c.reorder(a, t, tr.cursor-tr.start.X+float32(size.X)/2)
+				c.reorder(a, t, tr.cursor-tr.start.X+float32(width)/2)
 				gtx.Execute(op.InvalidateCmd{})
 			}
 		case pointer.Release, pointer.Cancel:
@@ -144,9 +154,6 @@ func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
 		}
 	}
 
-	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	event.Op(gtx.Ops, tr)
 }
 
 func (c *chrome) reorder(a *App, t *Tab, at float32) {

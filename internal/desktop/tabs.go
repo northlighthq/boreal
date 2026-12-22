@@ -348,6 +348,7 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 	k := a.kit
 	th := a.th()
 	t := a.ws.tabs[i]
+	c.tabEvents(a, gtx, t, w)
 	x = c.tabX(a, gtx, t, x)
 
 	th0 := gtx.Dp(tabHeight)
@@ -428,7 +429,7 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 		return D{Size: size}
 	})
 
-	c.trackTab(a, gtx, t, x, size)
+	c.trackTab(gtx, t, x, size)
 }
 
 func (c *chrome) tabIcon(a *App, gtx C, t *Tab, fg color.NRGBA) D {
