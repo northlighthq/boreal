@@ -21,6 +21,7 @@ type Chrome struct {
 	FlatButtons    bool
 	TermPadding    unit.Dp
 	OutlinedCards  bool
+	Spotlight      bool
 }
 
 var defaultChrome = Chrome{
@@ -47,6 +48,7 @@ var midnightChrome = Chrome{
 	FlatButtons:    true,
 	TermPadding:    18,
 	OutlinedCards:  true,
+	Spotlight:      true,
 }
 
 func refineMidnight(t *Theme) {
