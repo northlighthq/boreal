@@ -6,6 +6,8 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -13,13 +15,17 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/settings"
 )
 
-const settingsTabTitle = "Settings"
+const (
+	settingsTabTitle = "Settings"
+	settingsRise     = unit.Dp(14)
+)
 
 type settingsTab struct {
-	page  *settings.Dialog
-	shown bool
-	row   widget.Clickable
-	close widget.Clickable
+	page   *settings.Dialog
+	appear kit.Anim
+	shown  bool
+	row    widget.Clickable
+	close  widget.Clickable
 }
 
 func (a *App) OpenSettings() {
@@ -29,7 +35,23 @@ func (a *App) OpenSettings() {
 		a.settingsTab.page = settings.New(a)
 	}
 
+	a.revealSettings()
+}
+
+func (a *App) revealSettings() {
+	if !a.settingsTab.shown {
+		a.settingsTab.appear.Set(0)
+	}
+
 	a.settingsTab.shown = true
+}
+
+func (a *App) settingsPage(gtx C) D {
+	shown := a.settingsTab.appear.Animate(gtx, 1, kit.Slow)
+	rise := int(float32(gtx.Dp(settingsRise)) * (1 - shown))
+	defer paint.PushOpacity(gtx.Ops, shown).Pop()
+	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
+	return a.settingsTab.page.Page(gtx)
 }
 
 func (a *App) closeSettings() {
@@ -66,7 +88,7 @@ func (c *chrome) settingsTabChip(a *App, gtx C, x, w int) int {
 	}
 
 	if tab.row.Clicked(gtx) {
-		tab.shown = true
+		a.revealSettings()
 	}
 
 	k := a.kit

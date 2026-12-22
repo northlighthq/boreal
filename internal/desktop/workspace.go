@@ -423,7 +423,7 @@ func (w *workspace) layout(a *App, gtx C) D {
 
 	if a.showingSettings() {
 		kit.Fill(gtx, th.Editor)
-		return a.settingsTab.page.Page(gtx)
+		return a.settingsPage(gtx)
 	}
 
 	if t == nil {
