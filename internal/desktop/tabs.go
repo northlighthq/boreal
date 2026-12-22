@@ -60,6 +60,10 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	avail := gtx.Constraints.Max.X - plus
 	minW, maxW := gtx.Dp(tabMinWidth), gtx.Dp(tabMaxWidth)
 
+	if a.settingsTab.page != nil {
+		avail -= maxW
+	}
+
 	n := len(tabs)
 	fit := n
 
@@ -124,7 +128,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		c.tabPos[tabs[i]] = p
 	}
 
-	if p, ok := pos[a.ws.active]; ok {
+	if p, ok := pos[a.activeTerminalTab()]; ok {
 		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), kit.Normal))
 		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), kit.Normal))
 		th0 := gtx.Dp(tabHeight)
@@ -136,7 +140,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	for j, i := range visible {
 		p, ok := pos[i]
 
-		if !ok || i == a.ws.active {
+		if !ok || i == a.activeTerminalTab() {
 			continue
 		}
 
@@ -147,16 +151,18 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 			next = visible[j+1]
 		}
 
-		if next != a.ws.active && !tabs[i].row.Hovered() && (next < 0 || !tabs[next].row.Hovered()) {
+		if next != a.activeTerminalTab() && !tabs[i].row.Hovered() && (next < 0 || !tabs[next].row.Hovered()) {
 			lh := gtx.Dp(16)
 			top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-lh)/2
 			kit.Rect(gtx, image.Rect(p[0]+p[1]-1, top, p[0]+p[1], top+lh), th.Divider)
 		}
 	}
 
-	if p, ok := pos[a.ws.active]; ok {
+	if p, ok := pos[a.activeTerminalTab()]; ok {
 		c.tab(a, gtx, a.ws.active, p[0], p[1], true)
 	}
+
+	x += c.settingsTabChip(a, gtx, x, maxW)
 
 	top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-gtx.Dp(28))/2
 
@@ -471,8 +477,14 @@ func (c *chrome) activeTab(a *App, gtx C, x, w, h int) {
 		if th.Chrome.Docked {
 			radius := gtx.Dp(th.Radius)
 			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+gtx.Dp(dockLine)), NW: radius, NE: radius}
-			c.paintTabImage(a, gtx, tab, x, h)
-			paint.FillShape(gtx.Ops, th.Background, tab.Op(gtx.Ops))
+			fill := th.Editor
+
+			if a.showingTerminal() {
+				fill = th.Background
+				c.paintTabImage(a, gtx, tab, x, h)
+			}
+
+			paint.FillShape(gtx.Ops, fill, tab.Op(gtx.Ops))
 			outline := clip.Rect(image.Rect(-radius, -radius, w+radius, h)).Push(gtx.Ops)
 			paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: tab.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
 			outline.Pop()

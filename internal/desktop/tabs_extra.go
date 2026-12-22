@@ -102,6 +102,7 @@ func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
 				continue
 			}
 
+			a.settingsTab.shown = false
 			tr.start, tr.down, tr.dragging = e.Position, true, false
 		case pointer.Drag:
 			if !tr.down {

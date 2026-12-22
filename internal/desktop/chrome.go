@@ -21,7 +21,6 @@ import (
 	"github.com/northlighthq/windgate/internal/common/metrics"
 	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/desktop/settings"
 	"github.com/northlighthq/windgate/internal/platform/titlebar"
 )
 
@@ -465,7 +464,7 @@ func (c *chrome) handleNav(a *App, gtx C) {
 
 	if ev := c.settings.Update(gtx); ev.Click {
 		c.tipOff = &c.settings
-		a.Open(settings.New(a))
+		a.OpenSettings()
 	}
 
 	for i := range a.tools.list {
@@ -494,16 +493,16 @@ func (c *chrome) card(a *App, gtx C) D {
 		c.sheetSize = size
 		fill := th.Editor
 
-		if a.ws.current() != nil {
+		if a.showingTerminal() {
 			fill = th.Background
 		}
 
-		if a.ws.current() == nil || !a.termImage.loaded {
+		if !a.showingTerminal() || !a.termImage.loaded {
 			paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
 		}
 		content := sheet.Push(gtx.Ops)
 
-		if a.ws.current() != nil {
+		if a.showingTerminal() {
 			a.paintTermImage(gtx, size, gtx.Dp(headerHeight))
 		}
 
@@ -517,7 +516,7 @@ func (c *chrome) card(a *App, gtx C) D {
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
 
-	if a.ws.current() != nil {
+	if a.showingTerminal() {
 		a.paintTermImage(gtx, size, 0)
 	}
 

@@ -60,14 +60,15 @@ const (
 )
 
 type App struct {
-	win       *gioapp.Window
-	view      uintptr
-	termImage termImage
-	explorer  *explorer.Explorer
-	kit       *kit.Kit
-	shaper    *text.Shaper
-	face      font.Font
-	glyphs    *glyphs.Set
+	win         *gioapp.Window
+	view        uintptr
+	termImage   termImage
+	settingsTab settingsTab
+	explorer    *explorer.Explorer
+	kit         *kit.Kit
+	shaper      *text.Shaper
+	face        font.Font
+	glyphs      *glyphs.Set
 
 	settings config.Settings
 	vault    *vault.Vault
@@ -476,7 +477,7 @@ func (a *App) shortcut(e key.Event) {
 	case key.NameDownArrow:
 		a.ws.moveFocus(0, 1)
 	case ",", "S":
-		a.Open(settings.New(a))
+		a.OpenSettings()
 	}
 }
 
