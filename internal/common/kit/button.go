@@ -48,7 +48,7 @@ func (k *Kit) Button(gtx C, clk *widget.Clickable, kind ButtonKind, ic *icons.Ic
 		bg, fg, line = Fade(th.Hover, h), th.Text, th.FieldLine
 
 		if th.Chrome.Glass {
-			bg, line = Lerp(th.Field, th.Selection, h), color.NRGBA{}
+			bg, line = Lerp(th.GlassRaised, th.GlassRaisedHover, h), color.NRGBA{}
 		}
 	case Ghost:
 		bg, fg = Fade(th.Hover, h), Lerp(th.TextMuted, th.Text, h)

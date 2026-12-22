@@ -76,13 +76,14 @@ func refineMidnight(t *Theme) {
 }
 
 const (
-	glassFieldVeil    = 0x80
+	glassFieldVeil    = 0x59
 	glassHoverVeil    = 0x40
 	glassPressedVeil  = 0x59
 	glassSelectVeil   = 0x80
 	glassFieldLine    = 0x2e2e2e
 	glassDividerColor = 0x262626
 	glassRaisedColor  = 0x2a2a2a
+	glassRaisedHover  = 0x333333
 	glassMutedText    = 0xa8a8a8
 	glassFaintText    = 0x7c7c7c
 )
@@ -100,6 +101,7 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.Divider = hex(glassDividerColor)
 	t.Chrome.Glass = true
 	t.GlassRaised = hex(glassRaisedColor)
+	t.GlassRaisedHover = hex(glassRaisedHover)
 	t.TextMuted = hex(glassMutedText)
 	t.TextFaint = hex(glassFaintText)
 
