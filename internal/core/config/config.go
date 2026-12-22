@@ -48,43 +48,44 @@ const (
 )
 
 type Settings struct {
-	Theme         string  `json:"theme"`
-	FontSize      float32 `json:"fontSize"`
-	LineHeight    float32 `json:"lineHeight"`
-	CursorStyle   string  `json:"cursorStyle"`
-	CursorBlink   bool    `json:"cursorBlink"`
-	Scrollback    int     `json:"scrollback"`
-	CopyOnSelect  bool    `json:"copyOnSelect"`
-	Shell         string  `json:"shell"`
-	ConfirmClose  bool    `json:"confirmClose"`
-	HideAddresses bool    `json:"hideAddresses"`
-	TerminalFont  string  `json:"terminalFont"`
-	KeepAlive     int     `json:"keepAliveSeconds"`
-	LockAfter     int     `json:"lockAfterMinutes"`
-	SidebarWidth  float32 `json:"sidebarWidth"`
-	SidebarOpen   string  `json:"sidebarOpen"`
-	DesignVersion int     `json:"designVersion"`
-	Onboarded     bool    `json:"onboarded"`
-	RestoreTabs   bool    `json:"restoreTabs"`
-	Ligatures     bool    `json:"ligatures"`
-	Highlight     bool    `json:"highlightOutput"`
-	Clipboard     string  `json:"serverClipboard"`
-	AutoUpdate    bool    `json:"autoUpdate"`
-	BroadcastSkip string  `json:"broadcastSkipTags"`
-	Accent        string  `json:"accent"`
-	Density       string  `json:"density"`
-	Corners       string  `json:"corners"`
-	TermScheme    string  `json:"terminalScheme"`
-	TabStyle      string  `json:"tabStyle"`
-	TabIcons      bool    `json:"tabIcons"`
-	TabActivity   bool    `json:"tabActivity"`
-	HostIcons     string  `json:"hostIcons"`
-	HostIconTint  string  `json:"hostIconTint"`
-	Backdrop      string  `json:"backdrop"`
-	FrameOpacity  int     `json:"frameOpacity"`
-	TermOpacity   int     `json:"terminalOpacity"`
-	TermImage     string  `json:"terminalImage"`
-	TermImageDim  int     `json:"terminalImageDim"`
+	Theme            string  `json:"theme"`
+	FontSize         float32 `json:"fontSize"`
+	LineHeight       float32 `json:"lineHeight"`
+	CursorStyle      string  `json:"cursorStyle"`
+	CursorBlink      bool    `json:"cursorBlink"`
+	Scrollback       int     `json:"scrollback"`
+	CopyOnSelect     bool    `json:"copyOnSelect"`
+	Shell            string  `json:"shell"`
+	ConfirmClose     bool    `json:"confirmClose"`
+	HideAddresses    bool    `json:"hideAddresses"`
+	TerminalFont     string  `json:"terminalFont"`
+	KeepAlive        int     `json:"keepAliveSeconds"`
+	LockAfter        int     `json:"lockAfterMinutes"`
+	SidebarWidth     float32 `json:"sidebarWidth"`
+	SidebarOpen      string  `json:"sidebarOpen"`
+	DesignVersion    int     `json:"designVersion"`
+	Onboarded        bool    `json:"onboarded"`
+	RestoreTabs      bool    `json:"restoreTabs"`
+	Ligatures        bool    `json:"ligatures"`
+	Highlight        bool    `json:"highlightOutput"`
+	Clipboard        string  `json:"serverClipboard"`
+	AutoUpdate       bool    `json:"autoUpdate"`
+	BroadcastSkip    string  `json:"broadcastSkipTags"`
+	Accent           string  `json:"accent"`
+	Density          string  `json:"density"`
+	Corners          string  `json:"corners"`
+	TermScheme       string  `json:"terminalScheme"`
+	TabStyle         string  `json:"tabStyle"`
+	TabIcons         bool    `json:"tabIcons"`
+	TabActivity      bool    `json:"tabActivity"`
+	HostIcons        string  `json:"hostIcons"`
+	HostIconTint     string  `json:"hostIconTint"`
+	Backdrop         string  `json:"backdrop"`
+	FrameOpacity     int     `json:"frameOpacity"`
+	TermOpacity      int     `json:"terminalOpacity"`
+	TermImage        string  `json:"terminalImage"`
+	TermImageDim     int     `json:"terminalImageDim"`
+	TermImageOpacity int     `json:"terminalImageOpacity"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
@@ -135,6 +136,7 @@ func Defaults() Settings {
 		FrameOpacity:     defaultOpacity,
 		TermOpacity:      MaxOpacity,
 		TermImageDim:     defaultImageDim,
+		TermImageOpacity: MaxOpacity,
 		DesignVersion:    designVersion,
 	}
 }

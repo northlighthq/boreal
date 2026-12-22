@@ -65,6 +65,7 @@ func (a *App) paintTermImage(gtx C, area image.Point, lift int) {
 	offset := f32.Pt((float32(canvas.X)-float32(picture.size.X)*scale)/2, (float32(canvas.Y)-float32(picture.size.Y)*scale)/2-float32(lift))
 
 	defer clip.Rect{Min: image.Pt(0, -lift), Max: area}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, percent(a.settings.TermImageOpacity)).Pop()
 	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(scale, scale)).Offset(offset)).Push(gtx.Ops).Pop()
 	picture.op.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)

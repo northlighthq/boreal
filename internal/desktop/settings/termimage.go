@@ -23,11 +23,12 @@ const (
 var imageExtensions = []string{".png", ".jpg", ".jpeg"}
 
 type termImagePicker struct {
-	path   string
-	dim    widget.Editor
-	choose widget.Clickable
-	remove widget.Clickable
-	chosen chan string
+	path    string
+	dim     widget.Editor
+	opacity widget.Editor
+	choose  widget.Clickable
+	remove  widget.Clickable
+	chosen  chan string
 }
 
 func (d *Dialog) loadTermImage(s config.Settings) {
@@ -35,6 +36,9 @@ func (d *Dialog) loadTermImage(s config.Settings) {
 	d.image.dim.SingleLine = true
 	d.image.dim.Filter = "0123456789"
 	d.image.dim.SetText(strconv.Itoa(s.TermImageDim))
+	d.image.opacity.SingleLine = true
+	d.image.opacity.Filter = "0123456789"
+	d.image.opacity.SetText(strconv.Itoa(s.TermImageOpacity))
 	d.image.chosen = make(chan string, 1)
 }
 
@@ -43,6 +47,10 @@ func (d *Dialog) collectTermImage(s *config.Settings) {
 
 	if v, err := strconv.Atoi(d.image.dim.Text()); err == nil {
 		s.TermImageDim = min(max(v, config.MinOpacity), config.MaxOpacity)
+	}
+
+	if v, err := strconv.Atoi(d.image.opacity.Text()); err == nil {
+		s.TermImageOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
 	}
 }
 
@@ -132,6 +140,8 @@ func (d *Dialog) termImageRows(p page) []layout.Widget {
 	if d.image.path == "" {
 		return rows
 	}
+
+	rows = append(rows, p.item("Image opacity", "Lower it to let the acrylic or Mica show through the image, from 30 to 100 %.", p.field(&d.image.opacity, "100", fieldWidth)))
 
 	return append(rows, p.item("Image dim", "How much the terminal color covers the image, from 30 to 100 %.", p.field(&d.image.dim, "85", fieldWidth)))
 }

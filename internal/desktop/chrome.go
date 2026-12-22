@@ -498,7 +498,9 @@ func (c *chrome) card(a *App, gtx C) D {
 			fill = th.Background
 		}
 
-		paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
+		if a.ws.current() == nil || !a.termImage.loaded {
+			paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
+		}
 		content := sheet.Push(gtx.Ops)
 
 		if a.ws.current() != nil {

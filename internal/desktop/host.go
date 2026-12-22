@@ -49,7 +49,7 @@ func (a *App) ActiveSession() *session.Session {
 func (a *App) UpdateSettings(s config.Settings) {
 	o := a.settings
 	themeChanged := s.Theme != o.Theme || s.Accent != o.Accent || s.Density != o.Density || s.Corners != o.Corners || s.TermScheme != o.TermScheme
-	themeChanged = themeChanged || s.Backdrop != o.Backdrop || s.FrameOpacity != o.FrameOpacity || s.TermOpacity != o.TermOpacity || s.TermImage != o.TermImage || s.TermImageDim != o.TermImageDim
+	themeChanged = themeChanged || s.Backdrop != o.Backdrop || s.FrameOpacity != o.FrameOpacity || s.TermOpacity != o.TermOpacity || s.TermImage != o.TermImage || s.TermImageDim != o.TermImageDim || s.TermImageOpacity != o.TermImageOpacity
 	a.settings = s
 	a.syncLive()
 
