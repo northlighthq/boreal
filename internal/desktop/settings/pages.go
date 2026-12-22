@@ -206,7 +206,8 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 
 	if backdropKinds[d.backdrop.Value] != config.BackdropNone {
 		window = append(window,
-			p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %. The terminal stays solid.", p.field(&d.frameOpacity, "35", fieldWidth)),
+			p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %.", p.field(&d.frameOpacity, "35", fieldWidth)),
+			p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", p.field(&d.termOpacity, "100", fieldWidth)),
 		)
 	}
 

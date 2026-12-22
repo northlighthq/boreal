@@ -490,7 +490,7 @@ func (a *App) buildTheme() *theme.Theme {
 	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
 
 	if a.translucent() {
-		built.Translucent(percent(s.FrameOpacity))
+		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
 	}
 
 	return built

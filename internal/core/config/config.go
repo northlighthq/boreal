@@ -80,6 +80,7 @@ type Settings struct {
 	HostIconTint  string  `json:"hostIconTint"`
 	Backdrop      string  `json:"backdrop"`
 	FrameOpacity  int     `json:"frameOpacity"`
+	TermOpacity   int     `json:"terminalOpacity"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
@@ -128,6 +129,7 @@ func Defaults() Settings {
 		HostIconTint:     HostIconTintColor,
 		Backdrop:         BackdropNone,
 		FrameOpacity:     defaultOpacity,
+		TermOpacity:      MaxOpacity,
 		DesignVersion:    designVersion,
 	}
 }

@@ -83,7 +83,7 @@ const (
 	glassDividerColor = 0x262626
 )
 
-func (t *Theme) Translucent(frame float32) {
+func (t *Theme) Translucent(frame, terminal float32) {
 	t.Window = scaleAlpha(t.Window, frame)
 	t.Frame = scaleAlpha(t.Frame, frame)
 	t.Panel = color.NRGBA{}
@@ -94,6 +94,12 @@ func (t *Theme) Translucent(frame float32) {
 	t.Selection = alpha(hex(0x000000), glassSelectVeil)
 	t.Inactive = t.Selection
 	t.Divider = hex(glassDividerColor)
+
+	if terminal < 1 {
+		t.Editor = scaleAlpha(t.Editor, terminal)
+		t.Background = scaleAlpha(t.Background, terminal)
+		t.buildPalette()
+	}
 }
 
 func scaleAlpha(c color.NRGBA, opacity float32) color.NRGBA {
