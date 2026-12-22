@@ -488,10 +488,13 @@ func (a *App) SetTheme(name string) {
 }
 
 func (a *App) buildTheme() *theme.Theme {
-	s := a.settings
+	return a.PreviewTheme(a.settings)
+}
+
+func (a *App) PreviewTheme(s config.Settings) *theme.Theme {
 	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
 
-	if a.translucent() {
+	if s.Backdrop != config.BackdropNone && backdrop.Supported() {
 		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
 	}
 
@@ -500,10 +503,6 @@ func (a *App) buildTheme() *theme.Theme {
 	}
 
 	return built
-}
-
-func (a *App) translucent() bool {
-	return a.settings.Backdrop != config.BackdropNone && backdrop.Supported()
 }
 
 func (a *App) applyBackdrop() {

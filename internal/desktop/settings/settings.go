@@ -86,6 +86,7 @@ type Dialog struct {
 	skipTags                                            widget.Editor
 
 	schemes  schemeImport
+	live     livePreview
 	editor   schemeEditor
 	image    termImagePicker
 	backdrop kit.Segmented
@@ -327,9 +328,9 @@ func (d *Dialog) Layout(gtx C) bool {
 
 	closed := k.Dialog(gtx, &d.dlg, kit.DialogOpts{
 		Title: "Settings",
-		Width: 820,
+		Width: dialogWidth,
 		Body: func(gtx C) D {
-			h := min(gtx.Constraints.Max.Y, gtx.Dp(480))
+			h := min(gtx.Constraints.Max.Y, gtx.Dp(dialogBodyHeight))
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 			return layout.Flex{}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
@@ -341,7 +342,21 @@ func (d *Dialog) Layout(gtx C) bool {
 						defer paint.PushOpacity(gtx.Ops, shown).Pop()
 					}
 
-					return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							if d.page != pageAppearance {
+								return D{}
+							}
+
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								page{k: k}.header(settingsPages[pageAppearance].title),
+								layout.Rigid(func(gtx C) D { return d.livePreviewView(a, gtx) }),
+							)
+						}),
+						layout.Flexed(1, func(gtx C) D {
+							return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
+						}),
+					)
 				}),
 			)
 		},

@@ -9,6 +9,7 @@ import (
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/transfer"
@@ -60,6 +61,7 @@ type Host interface {
 
 	Settings() config.Settings
 	UpdateSettings(s config.Settings)
+	PreviewTheme(s config.Settings) *theme.Theme
 	SetTheme(name string)
 	Profiles() []shell.Profile
 	DefaultProfile() shell.Profile
