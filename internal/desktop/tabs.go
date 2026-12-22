@@ -129,7 +129,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), kit.Normal))
 		th0 := gtx.Dp(tabHeight)
 		st := op.Offset(image.Pt(ax, h-th0)).Push(gtx.Ops)
-		c.activeTab(a, gtx, aw, th0)
+		c.activeTab(a, gtx, ax, aw, th0)
 		st.Pop()
 	}
 
@@ -452,7 +452,7 @@ func (c *chrome) tabBusy(t *Tab) bool {
 	return t.active.sess.Kind == session.SSH && (st == session.Connecting || st == session.Failed)
 }
 
-func (c *chrome) activeTab(a *App, gtx C, w, h int) {
+func (c *chrome) activeTab(a *App, gtx C, x, w, h int) {
 	if w < gtx.Dp(24) {
 		return
 	}
@@ -470,7 +470,8 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 	default:
 		if th.Chrome.Docked {
 			radius := gtx.Dp(th.Radius)
-			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+radius), NW: radius, NE: radius}
+			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+gtx.Dp(dockLine)), NW: radius, NE: radius}
+			c.paintTabImage(a, gtx, tab, x, h)
 			paint.FillShape(gtx.Ops, th.Background, tab.Op(gtx.Ops))
 			outline := clip.Rect(image.Rect(-radius, -radius, w+radius, h)).Push(gtx.Ops)
 			paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: tab.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
@@ -480,6 +481,16 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 
 		paint.FillShape(gtx.Ops, th.Editor, clip.Outline{Path: tabShape(gtx, image.Pt(w, h+1))}.Op())
 	}
+}
+
+func (c *chrome) paintTabImage(a *App, gtx C, tab clip.RRect, x, h int) {
+	if !a.termImage.loaded || c.sheetSize == (image.Point{}) {
+		return
+	}
+
+	defer tab.Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(-(c.stripX + x), h)).Push(gtx.Ops).Pop()
+	a.paintTermImage(gtx, c.sheetSize, gtx.Dp(headerHeight))
 }
 
 func spinner(gtx C, px int, c color.NRGBA, now time.Time) {

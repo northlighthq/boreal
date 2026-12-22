@@ -66,6 +66,8 @@ type chrome struct {
 	renaming   *Tab
 	rename     kit.InlineEdit
 	tabPos     map[*Tab][2]int
+	stripX     int
+	sheetSize  image.Point
 	strip      tabStrip
 	splitR     widget.Clickable
 	splitD     widget.Clickable
@@ -489,6 +491,7 @@ func (c *chrome) card(a *App, gtx C) D {
 
 	if th.Chrome.Docked {
 		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
+		c.sheetSize = size
 		fill := th.Editor
 
 		if a.ws.current() != nil {
@@ -499,7 +502,7 @@ func (c *chrome) card(a *App, gtx C) D {
 		content := sheet.Push(gtx.Ops)
 
 		if a.ws.current() != nil {
-			a.paintTermImage(gtx, size)
+			a.paintTermImage(gtx, size, gtx.Dp(headerHeight))
 		}
 
 		gtx.Constraints = layout.Exact(size)
@@ -513,7 +516,7 @@ func (c *chrome) card(a *App, gtx C) D {
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
 
 	if a.ws.current() != nil {
-		a.paintTermImage(gtx, size)
+		a.paintTermImage(gtx, size, 0)
 	}
 
 	gtx.Constraints = layout.Exact(size)
@@ -538,9 +541,23 @@ func (c *chrome) header(a *App, gtx C) D {
 	}
 
 	children := []layout.FlexChild{}
+	c.stripX = 0
+	leading := func(child layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			dims := child(gtx)
+			c.stripX += dims.Size.X
+			return dims
+		})
+	}
 
 	if a.tools.open[base.Left] < 0 {
-		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeftOpen, false), layout.Rigid(kit.Gap(8)))
+		children = append(children,
+			leading(a.trafficLightsGap),
+			leading(func(gtx C) D {
+				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
+			}),
+			leading(kit.Gap(8)),
+		)
 	}
 
 	children = append(children,
