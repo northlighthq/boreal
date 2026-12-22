@@ -524,16 +524,27 @@ func (c *chrome) island(a *App, gtx C, w layout.Widget) D {
 	return D{Size: size}
 }
 
+const formSheetGap = unit.Dp(8)
+
 func (c *chrome) formIsland(a *App, gtx C, w layout.Widget) D {
 	if !a.th().Chrome.Docked {
 		return c.island(a, gtx, w)
 	}
 
-	size := gtx.Constraints.Max
-	kit.Rect(gtx, image.Rectangle{Max: size}, a.th().Editor)
-	gtx.Constraints = layout.Exact(size)
+	th := a.th()
+	full := gtx.Constraints.Max
+	gap := gtx.Dp(formSheetGap)
+	radius := gtx.Dp(th.RadiusLarge)
+	sheet := clip.RRect{Rect: image.Rect(gap, 0, full.X+radius, full.Y+radius), NW: radius}
+	paint.FillShape(gtx.Ops, th.Editor, sheet.Op(gtx.Ops))
+	content := sheet.Push(gtx.Ops)
+	offset := op.Offset(image.Pt(gap, 0)).Push(gtx.Ops)
+	gtx.Constraints = layout.Exact(image.Pt(full.X-gap, full.Y))
 	w(gtx)
-	return D{Size: size}
+	offset.Pop()
+	content.Pop()
+	paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: sheet.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
+	return D{Size: full}
 }
 
 func (c *chrome) handleNav(a *App, gtx C) {
