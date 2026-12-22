@@ -149,7 +149,10 @@ func (k *Kit) centeredEmpty(gtx C, _ *icons.Icon, title, hint string, actions []
 				gap = Gap(quietActionsGap)
 			}
 
-			children = append(children, layout.Rigid(gap), layout.Rigid(act))
+			children = append(children, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return act(gtx)
+			}))
 		}
 
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
