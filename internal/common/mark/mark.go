@@ -10,14 +10,14 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 const (
 	auroraUnits   = 256
-	midnightWidth = 798
+	midnightWidth = 810
 	midnightHigh  = 378
-	waveStep      = 308
+	waveStep      = 330
 	auroraIcon    = 20
 	midnightIcon  = 16
 )
@@ -37,18 +37,24 @@ var (
 	}
 
 	wave = []step{
-		{cubic: true, points: []float32{35, 188, 65, 170, 80, 145}},
-		{cubic: true, points: []float32{125, 65, 205, 5, 310, 0}},
-		{points: []float32{310, 188}},
-		{cubic: true, points: []float32{275, 188, 245, 205, 230, 235}},
-		{cubic: true, points: []float32{185, 315, 105, 372, 0, 378}},
+		{cubic: true, points: []float32{40, 0, 77.7, 17.6, 113.2, 52.9}},
+		{points: []float32{196.8, 136.1}},
+		{cubic: true, points: []float32{232.3, 171.4, 275, 189, 310, 189}},
+		{points: []float32{310, 378}},
+		{cubic: true, points: []float32{275, 378, 232.3, 360.4, 196.8, 325.1}},
+		{points: []float32{113.2, 241.9}},
+		{cubic: true, points: []float32{77.7, 206.6, 40, 189, 0, 189}},
 	}
 
 	block = []step{
-		{points: []float32{756, 188}},
-		{cubic: true, points: []float32{779, 188, 798, 207, 798, 230}},
-		{points: []float32{798, 378}},
-		{points: []float32{616, 378}},
+		{points: []float32{774, 0}},
+		{cubic: true, points: []float32{793.9, 0, 810, 16.1, 810, 36}},
+		{points: []float32{810, 153}},
+		{cubic: true, points: []float32{810, 172.9, 793.9, 189, 774, 189}},
+		{points: []float32{696, 189}},
+		{cubic: true, points: []float32{676.1, 189, 660, 172.9, 660, 153}},
+		{points: []float32{660, 36}},
+		{cubic: true, points: []float32{660, 16.1, 676.1, 0, 696, 0}},
 	}
 )
 
@@ -106,9 +112,9 @@ func paintAurora(gtx layout.Context, side int, fill color.NRGBA) {
 func paintMidnight(gtx layout.Context, height int, fill color.NRGBA) {
 	scale := float32(height) / midnightHigh
 
-	fillSteps(gtx, scale, 0, f32.Pt(0, 188), wave, fill)
-	fillSteps(gtx, scale, waveStep, f32.Pt(0, 188), wave, fill)
-	fillSteps(gtx, scale, 0, f32.Pt(616, 188), block, fill)
+	fillSteps(gtx, scale, 0, f32.Pt(0, 0), wave, fill)
+	fillSteps(gtx, scale, waveStep, f32.Pt(0, 0), wave, fill)
+	fillSteps(gtx, scale, 0, f32.Pt(696, 0), block, fill)
 }
 
 func fillSteps(gtx layout.Context, scale, shift float32, start f32.Point, steps []step, fill color.NRGBA) {
