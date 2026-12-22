@@ -40,6 +40,9 @@ const (
 var (
 	desktopTop    = color.NRGBA{R: 0x3c, G: 0x3c, B: 0x40, A: 0xff}
 	desktopBottom = color.NRGBA{R: 0x1e, G: 0x1e, B: 0x22, A: 0xff}
+
+	lightDesktopTop    = color.NRGBA{R: 0xf4, G: 0xf4, B: 0xf6, A: 0xff}
+	lightDesktopBottom = color.NRGBA{R: 0xd6, G: 0xd8, B: 0xde, A: 0xff}
 )
 
 type livePreview struct {
@@ -74,7 +77,13 @@ func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
 	area := frame.Push(gtx.Ops)
 
 	if glass {
-		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Color1: desktopTop, Stop2: f32.Pt(float32(size.X), float32(size.Y)), Color2: desktopBottom}.Add(gtx.Ops)
+		top, bottom := desktopTop, desktopBottom
+
+		if !preview.Dark {
+			top, bottom = lightDesktopTop, lightDesktopBottom
+		}
+
+		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Color1: top, Stop2: f32.Pt(float32(size.X), float32(size.Y)), Color2: bottom}.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 	}
 
