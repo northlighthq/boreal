@@ -83,6 +83,10 @@ func (w *Screen) Layout(gtx C) D {
 	th := k.Th
 	recent := w.recentHosts(a.Vault())
 
+	if th.Launcher {
+		return w.launcher(a, gtx, recent)
+	}
+
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(360))

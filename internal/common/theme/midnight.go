@@ -17,6 +17,7 @@ type Chrome struct {
 	StrongTitles   bool
 	CenteredEmpty  bool
 	PlainIcons     bool
+	Launcher       bool
 }
 
 var defaultChrome = Chrome{
@@ -38,6 +39,7 @@ var midnightChrome = Chrome{
 	StrongTitles:   true,
 	CenteredEmpty:  true,
 	PlainIcons:     true,
+	Launcher:       true,
 }
 
 func refineMidnight(t *Theme) {
