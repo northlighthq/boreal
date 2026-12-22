@@ -13,7 +13,7 @@ const (
 	backdropAuto          = 0
 	backdropNone          = 1
 	backdropMica          = 2
-	backdropAcrylic       = 4
+	backdropAcrylic       = 3
 	firstBackdropBuild    = 22621
 )
 
