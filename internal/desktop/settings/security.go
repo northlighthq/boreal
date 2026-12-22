@@ -3,12 +3,9 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"image"
 	"sync"
 
 	"gioui.org/layout"
-	"gioui.org/op"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -307,21 +304,10 @@ func (d *Dialog) dataPage(a base.Host, p page) []layout.FlexChild {
 	}
 }
 
-const (
-	dataBadgeSize = unit.Dp(44)
-	dataBadgeIcon = 22
-)
+const dataArtSize = 40
 
 func dataBadge(k *kit.Kit, gtx C) D {
-	th := k.Th
-	side := gtx.Dp(dataBadgeSize)
-	box := image.Rectangle{Max: image.Pt(side, side)}
-	kit.RRect(gtx, box, gtx.Dp(th.Radius), th.Field)
-	kit.Border(gtx, box, gtx.Dp(th.Radius), 1, th.FieldLine)
-	inset := (side - gtx.Dp(dataBadgeIcon)) / 2
-	defer op.Offset(image.Pt(inset, inset)).Push(gtx.Ops).Pop()
-	icons.Storage.Layout(gtx, dataBadgeIcon, th.Text)
-	return D{Size: box.Max}
+	return icons.Disk.Layout(gtx, dataArtSize, k.Th.Text)
 }
 
 var storageDir = sync.OnceValue(func() string {

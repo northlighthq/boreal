@@ -49,7 +49,7 @@ var settingsPages = []struct {
 	pageSSH:        {"SSH", icons.LucideCable},
 	pageSecurity:   {"Security", icons.ShieldPlain},
 	pageMCP:        {"MCP", icons.Sparkles},
-	pageData:       {"Data", icons.Storage},
+	pageData:       {"Data", icons.Disk},
 	pageAbout:      {"About", icons.Info},
 }
 
