@@ -19,7 +19,7 @@ const (
 	midnightHigh  = 378
 	waveStep      = 308
 	auroraIcon    = 20
-	midnightIcon  = 15
+	midnightIcon  = 16
 )
 
 type step struct {

@@ -1,0 +1,36 @@
+package theme
+
+import "gioui.org/unit"
+
+type Chrome struct {
+	RailItemHeight unit.Dp
+	RailIndicator  bool
+	RailGroupGap   unit.Dp
+	SearchOutlined bool
+}
+
+var defaultChrome = Chrome{
+	RailItemHeight: 44,
+}
+
+var midnightChrome = Chrome{
+	RailItemHeight: 46,
+	RailIndicator:  true,
+	RailGroupGap:   14,
+	SearchOutlined: true,
+}
+
+func refineMidnight(t *Theme) {
+	t.Panel = hex(0x0c0c0c)
+	t.Editor = hex(0x0c0c0c)
+	t.Border = hex(0x232323)
+	t.Divider = hex(0x1c1c1c)
+	t.Field = hex(0x141414)
+	t.FieldLine = hex(0x2a2a2a)
+	t.Hover = hex(0x161616)
+	t.Pressed = hex(0x1d1d1d)
+	t.Selection = hex(0x1f1f1f)
+	t.Inactive = hex(0x1a1a1a)
+	t.TextFaint = hex(0x5e5e5e)
+	t.Chrome = midnightChrome
+}

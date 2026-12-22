@@ -48,6 +48,7 @@ type Theme struct {
 	Name string
 	Dark bool
 	Metrics
+	Chrome
 
 	Frame       color.NRGBA
 	FrameText   color.NRGBA
@@ -344,6 +345,12 @@ func build(sp spec) *Theme {
 	canvas := hex(sp.canvas)
 	t.Frame, t.FrameText, t.FrameMuted = canvas, t.Text, t.TextMuted
 	t.FramePanel, t.FrameHover, t.FrameBorder = Mix(canvas, fg, 0.06), Mix(canvas, fg, 0.05), Mix(canvas, fg, 0.07)
+
+	t.Chrome = defaultChrome
+
+	if sp.name == Midnight {
+		refineMidnight(t)
+	}
 
 	t.buildPalette()
 	return t

@@ -19,24 +19,29 @@ import (
 	"github.com/northlighthq/boreal/internal/common/kit"
 	"github.com/northlighthq/boreal/internal/common/mark"
 	"github.com/northlighthq/boreal/internal/common/metrics"
+	"github.com/northlighthq/boreal/internal/common/theme"
 	"github.com/northlighthq/boreal/internal/desktop/base"
 	"github.com/northlighthq/boreal/internal/desktop/settings"
 	"github.com/northlighthq/boreal/internal/platform/titlebar"
 )
 
 const (
-	sidebarWidth      = unit.Dp(260)
-	sidebarFormWidth  = unit.Dp(330)
-	sidebarTopHeight  = unit.Dp(60)
-	macLogoHeight     = unit.Dp(40)
-	headerHeight      = unit.Dp(52)
-	cardMargin        = unit.Dp(8)
-	windowButtonWidth = unit.Dp(38)
-	titleButton       = unit.Dp(28)
-	titleIcon         = unit.Dp(16)
-	titleTop          = headerHeight - tabHeight + (tabHeight-titleButton)/2
-	navRowHeight      = unit.Dp(32)
-	activityWidth     = unit.Dp(52)
+	sidebarWidth        = unit.Dp(260)
+	sidebarFormWidth    = unit.Dp(330)
+	sidebarTopHeight    = unit.Dp(60)
+	macLogoHeight       = unit.Dp(40)
+	headerHeight        = unit.Dp(52)
+	cardMargin          = unit.Dp(8)
+	windowButtonWidth   = unit.Dp(38)
+	titleButton         = unit.Dp(28)
+	titleIcon           = unit.Dp(16)
+	titleTop            = headerHeight - tabHeight + (tabHeight-titleButton)/2
+	navRowHeight        = unit.Dp(32)
+	activityWidth       = unit.Dp(52)
+	homeButtonSize      = unit.Dp(36)
+	homeButtonPadding   = unit.Dp(10)
+	railIndicatorWidth  = unit.Dp(2)
+	railIndicatorHeight = unit.Dp(18)
 )
 
 var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
@@ -128,11 +133,12 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(width, top))
-			box := gtx.Dp(36)
-			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-box/2)).Push(gtx.Ops).Pop()
+			home := homeBox(gtx, a.th())
+			defer op.Offset(image.Pt((width-home.X)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-home.Y/2)).Push(gtx.Ops).Pop()
 			c.homeButton(a, gtx)
 			return D{Size: image.Pt(width, top)}
 		}),
+		layout.Rigid(kit.Gap(a.th().RailGroupGap)),
 		layout.Rigid(func(gtx C) D {
 			var items []layout.FlexChild
 
@@ -178,15 +184,14 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 		a.ws.active = -1
 	}
 
-	box := gtx.Dp(36)
-	size := image.Pt(box, box)
+	size := homeBox(gtx, k.Th)
 	g := gtx
 	g.Constraints = layout.Exact(size)
-	k.Row(g, &c.home, kit.RowOpts{Height: 36, Plain: true}, func(gtx C) D { return D{} })
+	k.Row(g, &c.home, kit.RowOpts{Height: homeButtonSize, Plain: true}, func(gtx C) D { return D{} })
 
 	logoSize := mark.IconSize(k.Th.Name)
 	logo := mark.Size(gtx, k.Th.Name, logoSize)
-	off := op.Offset(image.Pt((box-logo.X)/2, (box-logo.Y)/2)).Push(gtx.Ops)
+	off := op.Offset(image.Pt((size.X-logo.X)/2, (size.Y-logo.Y)/2)).Push(gtx.Ops)
 	mark.Layout(gtx, k.Th.Name, logoSize)
 	off.Pop()
 
@@ -197,11 +202,18 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 	return D{Size: size}
 }
 
+func homeBox(gtx C, th *theme.Theme) image.Point {
+	box := gtx.Dp(homeButtonSize)
+	logo := mark.Size(gtx, th.Name, mark.IconSize(th.Name))
+
+	return image.Pt(max(box, logo.X+gtx.Dp(homeButtonPadding)), box)
+}
+
 func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label string, active, lit bool) D {
 	k := a.kit
 	th := a.th()
 	width := gtx.Dp(activityWidth)
-	height := gtx.Dp(44)
+	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
 	hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
@@ -214,12 +226,18 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 
 	g := gtx
 	g.Constraints = layout.Exact(size)
-	k.Row(g, r, kit.RowOpts{Height: 44, Plain: true}, func(gtx C) D { return D{} })
+	k.Row(g, r, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
 
 	if bg := kit.Lerp(kit.Fade(th.Hover, hv), th.Selection, on); bg.A > 0 {
 		box := gtx.Dp(36)
 		x, y := (width-box)/2, (height-box)/2
 		kit.RRect(gtx, image.Rect(x, y, x+box, y+box), gtx.Dp(th.Radius), bg)
+	}
+
+	if th.RailIndicator && on > 0 {
+		bar := gtx.Dp(railIndicatorHeight)
+		y := (height - bar) / 2
+		kit.RRect(gtx, image.Rect(0, y, gtx.Dp(railIndicatorWidth), y+bar), gtx.Dp(railIndicatorWidth), kit.Fade(th.Text, on))
 	}
 
 	px := gtx.Dp(20)
@@ -576,7 +594,16 @@ func (c *chrome) searchBar(a *App, gtx C) D {
 		radius := gtx.Dp(th.RadiusSmall)
 
 		hv := k.Hover(gtx, kit.Key(&c.search, 0), c.search.Hovered())
-		kit.RRect(gtx, r, radius, kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv))
+		fill := kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv)
+
+		if th.SearchOutlined {
+			fill = kit.Lerp(th.Field, th.Selection, hv)
+		}
+		kit.RRect(gtx, r, radius, fill)
+
+		if th.SearchOutlined {
+			kit.Border(gtx, r, radius, 1, kit.Lerp(th.FieldLine, th.TextFaint, hv))
+		}
 
 		gtx.Constraints = layout.Exact(size)
 		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
