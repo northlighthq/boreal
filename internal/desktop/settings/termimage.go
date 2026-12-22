@@ -29,6 +29,7 @@ type termImagePicker struct {
 	choose  widget.Clickable
 	remove  widget.Clickable
 	chosen  chan string
+	thumb   imageThumb
 }
 
 func (d *Dialog) loadTermImage(s config.Settings) {
@@ -55,6 +56,8 @@ func (d *Dialog) collectTermImage(s *config.Settings) {
 }
 
 func (d *Dialog) updateTermImage(a base.Host, gtx C) {
+	d.updateImageThumb(a)
+
 	if d.image.choose.Clicked(gtx) {
 		go d.chooseTermImage(a)
 	}
@@ -141,6 +144,7 @@ func (d *Dialog) termImageRows(p page) []layout.Widget {
 		return rows
 	}
 
+	rows = append(rows, d.imageThumbView(p))
 	rows = append(rows, p.item("Image opacity", "Lower it to let the acrylic or Mica show through the image.", d.slider(p, &d.image.opacity, percentSlider)))
 
 	return append(rows, p.item("Image dim", "How much the terminal color covers the image.", d.slider(p, &d.image.dim, percentSlider)))

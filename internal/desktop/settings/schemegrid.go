@@ -23,6 +23,7 @@ const (
 	thumbInset     = unit.Dp(10)
 	thumbLineGap   = unit.Dp(7)
 	thumbBorder    = unit.Dp(2)
+	thumbLift      = unit.Dp(3)
 )
 
 var thumbLines = [][]struct {
@@ -92,6 +93,9 @@ func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name 
 
 	gtx.Constraints = layout.Exact(image.Pt(width, height+gtx.Dp(thumbLabelGap)+gtx.Sp(th.TextSizeSmall)*3/2))
 	click.Layout(gtx, func(gtx C) D {
+		hover := k.Hover(gtx, kit.Key(click, 0), click.Hovered())
+		chosen := k.Animated(gtx, kit.Key(click, 1), kit.B2F(selected), kit.Normal)
+		lift := op.Offset(image.Pt(0, -int(float32(gtx.Dp(thumbLift))*max(hover, chosen)))).Push(gtx.Ops)
 		radius := gtx.Dp(th.Radius)
 		box := image.Rect(0, 0, width, height)
 		kit.RRect(gtx, box, radius, background)
@@ -118,15 +122,13 @@ func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name 
 			top += bar + gtx.Dp(thumbLineGap) - bar/2
 		}
 
-		border := th.FieldLine
+		border := kit.Lerp(kit.Fade(th.FieldLine, hover), th.Accent, chosen)
 
-		if selected {
-			border = th.Accent
-		}
-
-		if selected || click.Hovered() {
+		if border.A > 0 {
 			kit.Border(gtx, box, radius, float32(gtx.Dp(thumbBorder)), border)
 		}
+
+		lift.Pop()
 
 		label := th.TextMuted
 
