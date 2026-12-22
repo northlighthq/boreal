@@ -231,7 +231,10 @@ func detailRow(k *kit.Kit, label string, value layout.Widget) layout.Widget {
 				gtx.Constraints.Max.X = gtx.Constraints.Min.X
 				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, label)
 			}),
-			layout.Flexed(1, value),
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return value(gtx)
+			}),
 		)
 	}
 }
