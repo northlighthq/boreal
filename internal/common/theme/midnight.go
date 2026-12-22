@@ -85,6 +85,7 @@ const (
 	glassRaisedColor  = 0x2a2a2a
 	glassRaisedHover  = 0x333333
 	glassMutedText    = 0xa8a8a8
+	glassContentColor = 0x111111
 	glassFaintText    = 0x7c7c7c
 )
 
@@ -104,6 +105,13 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.GlassRaisedHover = hex(glassRaisedHover)
 	t.TextMuted = hex(glassMutedText)
 	t.TextFaint = hex(glassFaintText)
+
+	t.Editor = hex(glassContentColor)
+
+	if t.Background == hex(0x000000) {
+		t.Background, t.CursorText = t.Editor, t.Editor
+		t.buildPalette()
+	}
 
 	if terminal < 1 {
 		t.Editor = scaleAlpha(t.Editor, terminal)
