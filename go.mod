@@ -36,6 +36,7 @@ require (
 	github.com/northlighthq/glyphs v0.0.0
 	github.com/northlighthq/pty v0.0.0
 	github.com/northlighthq/vt v0.0.0
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 // The libraries live in libs/ until they are published under github.com/northlighthq.
