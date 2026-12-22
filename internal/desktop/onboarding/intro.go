@@ -56,11 +56,11 @@ var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorU
 
 var says = [steps]string{
 	stepWelcome:  "Let's get Windgate ready. It only takes a minute.",
-	stepLook:     "Pick a theme. Everything changes right away.",
-	stepTerminal: keys.Label("Choose the shell that opens with Ctrl+Shift+T."),
+	stepLook:     "Pick a theme. The whole app changes right away, and you can switch later in Settings.",
+	stepTerminal: keys.Label("The shell that opens with Ctrl+Shift+T, and how it looks."),
 	stepSecurity: "Hosts and keys live in an encrypted vault. You can lock it with a password.",
 	stepHosts:    "Bring in your servers.",
-	stepDone:     "You're all set. These shortcuts are worth knowing.",
+	stepDone:     "A few shortcuts worth knowing before you start.",
 }
 
 var titles = [steps]string{
@@ -308,8 +308,12 @@ func (d *Intro) content(gtx C) {
 	g := gtx
 	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(g,
-		layout.Rigid(func(gtx C) D { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) }),
+		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 28) }),
 		layout.Rigid(kit.Gap(28)),
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, fmt.Sprintf("Step %d of %d", d.step+1, steps))
+		}),
+		layout.Rigid(kit.Gap(6)),
 		layout.Rigid(func(gtx C) D {
 			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, titles[d.step])
 		}),
@@ -404,10 +408,13 @@ func (d *Intro) dots(gtx C) D {
 
 	for i := range steps {
 		children = append(children, layout.Rigid(func(gtx C) D {
-			c, w := th.TextFaint, gtx.Dp(6)
+			c, w := kit.Fade(th.TextFaint, 0.5), gtx.Dp(6)
 
-			if i == d.step {
-				c, w = th.Text, gtx.Dp(18)
+			switch {
+			case i == d.step:
+				c, w = th.Accent, gtx.Dp(18)
+			case i < d.step:
+				c = th.TextMuted
 			}
 
 			r := image.Rect(0, 0, w, gtx.Dp(6))

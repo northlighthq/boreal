@@ -102,7 +102,7 @@ var renamedThemes = map[string]string{"ember": "gruvbox", "tide": "tokyonight", 
 
 func Defaults() Settings {
 	return Settings{
-		Theme:        "northlight",
+		Theme:        "midnight",
 		FontSize:     13,
 		LineHeight:   1.2,
 		CursorStyle:  CursorBlock,

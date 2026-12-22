@@ -8,6 +8,8 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -23,30 +25,35 @@ func (d *Intro) welcome(gtx C) D {
 	k := d.h.Kit()
 	th := k.Th
 
-	point := func(ic *icons.Icon, text string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 18, th.TextMuted) }),
-					layout.Rigid(kit.Gap(12)),
-					layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, text) }),
-				)
-			})
-		})
+	point := func(ic *icons.Icon, title, text string) layout.Widget {
+		return func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 18, th.TextMuted) }),
+				layout.Rigid(kit.Gap(14)),
+				layout.Flexed(1, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+						layout.Rigid(kit.Gap(2)),
+						layout.Rigid(func(gtx C) D {
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+						}),
+					)
+				}),
+			)
+		}
 	}
 
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		point(icons.Server, "Keep your servers in folders and connect with a double click."),
-		point(icons.Terminal, "A fast terminal of its own, with tabs and split panes."),
-		point(icons.Key, "Keys, port forwarding, SFTP and snippets, all in one window."),
-		point(icons.Lock, "Everything stays encrypted on this "+vault.Device+"."),
+	return d.card(gtx,
+		point(icons.Server, "Hosts", "Keep your servers in folders and connect with a double click."),
+		point(icons.Terminal, "Terminal", "A fast terminal of its own, with tabs and split panes."),
+		point(icons.Key, "Tools", "Keys, port forwarding, SFTP and snippets in one window."),
+		point(icons.Lock, "Private", "Everything stays encrypted on this "+vault.Device+"."),
 	)
 }
 
 func (d *Intro) look(gtx C) D {
-	k := d.h.Kit()
 	current := d.h.Settings().Theme
-	const perRow = 4
+	const perRow = 5
 	var rows []layout.FlexChild
 
 	for start := 0; start < len(theme.Names); start += perRow {
@@ -54,7 +61,7 @@ func (d *Intro) look(gtx C) D {
 
 		for i := start; i < start+perRow; i++ {
 			if i > start {
-				cards = append(cards, layout.Rigid(kit.Gap(10)))
+				cards = append(cards, layout.Rigid(kit.Gap(12)))
 			}
 
 			if i >= len(theme.Names) {
@@ -69,24 +76,13 @@ func (d *Intro) look(gtx C) D {
 		}
 
 		if start > 0 {
-			rows = append(rows, layout.Rigid(kit.Gap(12)))
+			rows = append(rows, layout.Rigid(kit.Gap(14)))
 		}
 
 		rows = append(rows, layout.Rigid(func(gtx C) D { return layout.Flex{}.Layout(gtx, cards...) }))
 	}
 
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "THEME") }),
-		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...) }),
-		layout.Rigid(kit.Gap(22)),
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "TERMINAL FONT") }),
-		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(260))
-			return k.Select(gtx, &d.termFont, fonts.TerminalFonts)
-		}),
-	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
 func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, selected bool) D {
@@ -96,30 +92,38 @@ func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, sele
 
 	return clk.Layout(gtx, func(gtx C) D {
 		w := gtx.Constraints.Max.X
-		h := gtx.Dp(70)
+		h := gtx.Dp(thumbHeight)
 		r := image.Rect(0, 0, w, h)
 		radius := gtx.Dp(th.Radius)
-		kit.RRect(gtx, r, radius, t.Frame)
-		inner := image.Rect(gtx.Dp(22), gtx.Dp(10), w-gtx.Dp(6), h-gtx.Dp(6))
-		kit.RRect(gtx, inner, gtx.Dp(th.RadiusSmall), t.Editor)
+		thumb := clip.UniformRRect(r, radius).Push(gtx.Ops)
+		paint.Fill(gtx.Ops, t.Frame)
 
-		for i, frac := range []float32{0.7, 0.45, 0.55} {
-			y := inner.Min.Y + gtx.Dp(8) + i*gtx.Dp(10)
-			x0 := inner.Min.X + gtx.Dp(8)
-			x1 := x0 + int(float32(inner.Dx()-gtx.Dp(16))*frac)
-			kit.RRect(gtx, image.Rect(x0, y, x1, y+gtx.Dp(4)), gtx.Dp(2), kit.Fade(previewLine(t, i), 0.5+0.2*float32(1-i%2)))
-		}
+		rail := gtx.Dp(14)
+		sheet := image.Rect(rail, gtx.Dp(10), w, h)
+		inner := gtx.Dp(th.RadiusSmall)
+		paint.FillShape(gtx.Ops, t.Editor, clip.RRect{Rect: sheet, NW: inner}.Op(gtx.Ops))
 
 		for i := range 3 {
-			y := gtx.Dp(14) + i*gtx.Dp(10)
-			kit.RRect(gtx, image.Rect(gtx.Dp(7), y, gtx.Dp(16), y+gtx.Dp(4)), gtx.Dp(2), kit.Fade(t.TextMuted, 0.6))
+			y := gtx.Dp(14) + i*gtx.Dp(9)
+			kit.RRect(gtx, image.Rect(gtx.Dp(5), y, gtx.Dp(10), y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(t.TextMuted, 0.7))
 		}
 
-		line, width := th.Border, float32(1)
+		for i, frac := range []float32{0.7, 0.45, 0.55} {
+			y := sheet.Min.Y + gtx.Dp(9) + i*gtx.Dp(9)
+			x0 := sheet.Min.X + gtx.Dp(8)
+			x1 := x0 + int(float32(sheet.Dx()-gtx.Dp(16))*frac)
+			kit.RRect(gtx, image.Rect(x0, y, x1, y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(previewLine(t, i), 0.75))
+		}
+
+		dot := gtx.Dp(8)
+		kit.RRect(gtx, image.Rect(w-dot-gtx.Dp(8), h-dot-gtx.Dp(8), w-gtx.Dp(8), h-gtx.Dp(8)), dot/2, t.Accent)
+		thumb.Pop()
+
+		line, width := t.Border, float32(1)
 
 		switch {
 		case selected:
-			line, width = th.Text, 2
+			line, width = th.Accent, 2
 		case clk.Hovered():
 			line = th.TextMuted
 		}
@@ -127,13 +131,13 @@ func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, sele
 		kit.Border(gtx, r, radius, width, line)
 
 		labelDims := layout.Inset{Top: unit.Dp(float32(h)/gtx.Metric.PxPerDp + 8)}.Layout(gtx, func(gtx C) D {
-			weight := font.Normal
+			style := kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}
 
 			if selected {
-				weight = font.SemiBold
+				style.Color, style.Weight = th.Text, font.Medium
 			}
 
-			return k.Label(gtx, kit.TextStyle{Weight: weight, Size: th.TextSizeSmall}, label)
+			return k.Label(gtx, style, label)
 		})
 
 		return D{Size: image.Pt(w, labelDims.Size.Y)}
@@ -148,20 +152,17 @@ func (d *Intro) terminal(gtx C) D {
 		names[i] = p.Name
 	}
 
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "DEFAULT SHELL") }),
-		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(300))
+	return d.card(gtx,
+		d.row("Default shell", "Opens in every new local tab.", func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(controlWidth))
 			return k.Select(gtx, &d.shell, names)
 		}),
-		layout.Rigid(kit.Gap(22)),
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "CURSOR") }),
-		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D {
-			return layout.W.Layout(gtx, func(gtx C) D {
-				return k.Segmented(gtx, &d.cursor, []string{"Block", "Bar", "Underline"})
-			})
+		d.row("Font", "Used by every terminal.", func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(controlWidth))
+			return k.Select(gtx, &d.termFont, fonts.TerminalFonts)
+		}),
+		d.row("Cursor", "", func(gtx C) D {
+			return k.Segmented(gtx, &d.cursor, []string{"Block", "Bar", "Underline"})
 		}),
 	)
 }
@@ -264,6 +265,7 @@ func (d *Intro) servers(gtx C) D {
 				})
 				call := m.Stop()
 				r := image.Rectangle{Max: dims.Size}
+				kit.RRect(gtx, r, gtx.Dp(th.Radius), kit.Lerp(th.Editor, th.Text, cardLift))
 				kit.Border(gtx, r, gtx.Dp(th.Radius), 1, th.Border)
 				call.Add(gtx.Ops)
 				return dims
@@ -291,23 +293,85 @@ func (d *Intro) servers(gtx C) D {
 func (d *Intro) done(gtx C) D {
 	k := d.h.Kit()
 	th := k.Th
-	var rows []layout.FlexChild
+	rows := make([]layout.Widget, 0, len(shortcuts))
 
-	for _, s := range shortcuts {
-		rows = append(rows, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D { return k.Text(gtx, s[0]) }),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, Mono: true, Size: th.TextSizeSmall}, keys.Label(s[1]))
-					}),
-				)
+	for _, sc := range shortcuts {
+		rows = append(rows, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{}, sc[0]) }),
+				layout.Rigid(func(gtx C) D { return k.Badge(gtx, keys.Label(sc[1]), th.TextMuted) }),
+			)
+		})
+	}
+
+	return d.card(gtx, rows...)
+}
+
+func (d *Intro) card(gtx C, rows ...layout.Widget) D {
+	th := d.h.Kit().Th
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	macro := op.Record(gtx.Ops)
+	items := make([]layout.FlexChild, 0, 2*len(rows))
+
+	for i, row := range rows {
+		if i > 0 {
+			items = append(items, layout.Rigid(func(gtx C) D {
+				kit.Rect(gtx, image.Rect(0, 0, gtx.Constraints.Max.X, gtx.Dp(1)), th.Divider)
+				return D{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(1))}
+			}))
+		}
+
+		items = append(items, layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: cardPadX, Right: cardPadX, Top: cardPadY, Bottom: cardPadY}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return row(gtx)
 			})
 		}))
 	}
 
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+	call := macro.Stop()
+	box := image.Rectangle{Max: dims.Size}
+	radius := gtx.Dp(th.Radius)
+	kit.RRect(gtx, box, radius, kit.Lerp(th.Editor, th.Text, cardLift))
+	kit.Border(gtx, box, radius, 1, th.Border)
+	call.Add(gtx.Ops)
+	return dims
 }
+
+func (d *Intro) row(title, text string, control layout.Widget) layout.Widget {
+	k := d.h.Kit()
+	th := k.Th
+
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+					layout.Rigid(func(gtx C) D {
+						if text == "" {
+							return D{}
+						}
+
+						return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+						})
+					}),
+				)
+			}),
+			layout.Rigid(kit.Gap(16)),
+			layout.Rigid(control),
+		)
+	}
+}
+
+const (
+	thumbHeight  = 64
+	controlWidth = 220
+	cardPadX     = 16
+	cardPadY     = 14
+	cardLift     = 0.04
+)
 
 func previewLine(t *theme.Theme, i int) color.NRGBA {
 	switch {
