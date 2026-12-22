@@ -41,6 +41,7 @@ require (
 
 // The libraries live in libs/ until they are published under github.com/northlighthq.
 replace (
+	gioui.org => ./libs/gio
 	github.com/northlighthq/glyphs => ./libs/glyphs
 	github.com/northlighthq/pty => ./libs/pty
 	github.com/northlighthq/vt => ./libs/vt
