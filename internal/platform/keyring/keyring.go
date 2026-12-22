@@ -19,8 +19,15 @@ type backend struct {
 	del func(id string) error
 }
 
+type store struct {
+	set func(service, id, label string, secret []byte) error
+	get func(service, id string) ([]byte, error)
+	del func(service, id string) error
+}
+
 var (
 	mu     sync.Mutex
+	system = store{set: systemSet, get: systemGet, del: systemDelete}
 	active = backend{set: appSet, get: appGet, del: appDelete}
 )
 
@@ -70,33 +77,33 @@ func UseMemory() {
 }
 
 func appSet(id, label string, secret []byte) error {
-	return systemSet(appService, id, label, secret)
+	return system.set(appService, id, label, secret)
 }
 
 func appGet(id string) ([]byte, error) {
-	secret, err := systemGet(appService, id)
+	secret, err := system.get(appService, id)
 
 	if !errors.Is(err, ErrNotFound) {
 		return secret, err
 	}
 
-	legacy, legacyErr := systemGet(legacyService, id)
+	legacy, legacyErr := system.get(legacyService, id)
 
 	if legacyErr != nil {
 		return nil, err
 	}
 
-	if setErr := systemSet(appService, id, migratedLabel, legacy); setErr == nil {
-		systemDelete(legacyService, id)
+	if setErr := system.set(appService, id, migratedLabel, legacy); setErr == nil {
+		system.del(legacyService, id)
 	}
 
 	return legacy, nil
 }
 
 func appDelete(id string) error {
-	systemDelete(legacyService, id)
+	system.del(legacyService, id)
 
-	return systemDelete(appService, id)
+	return system.del(appService, id)
 }
 
 func current() backend {
