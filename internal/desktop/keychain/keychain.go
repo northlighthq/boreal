@@ -134,6 +134,7 @@ func (p *Panel) Body(gtx C) D {
 
 		if ev.Click {
 			p.selected = key.ID
+			a.OpenDocked(base.Right, NewKeyDetail(a, key))
 		}
 
 		if ev.DoubleClick {
