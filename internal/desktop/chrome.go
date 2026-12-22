@@ -32,6 +32,7 @@ const (
 	macLogoHeight       = unit.Dp(40)
 	headerHeight        = unit.Dp(52)
 	cardMargin          = unit.Dp(8)
+	dockLine            = unit.Dp(1)
 	windowButtonWidth   = unit.Dp(38)
 	titleButton         = unit.Dp(28)
 	titleIcon           = unit.Dp(16)
@@ -334,7 +335,7 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return c.sidebarTop(a, gtx) }),
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Right: cardMargin, Bottom: cardMargin}.Layout(gtx, func(gtx C) D {
+			return dockInset(a, layout.Inset{Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
 				return c.island(a, gtx, func(gtx C) D {
 					if a.docked[base.Left] != nil {
 						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
@@ -430,6 +431,13 @@ func (c *chrome) island(a *App, gtx C, w layout.Widget) D {
 	r := image.Rectangle{Max: size}
 	radius := gtx.Dp(th.RadiusLarge)
 
+	if th.Chrome.Docked {
+		kit.Rect(gtx, r, th.Panel)
+		gtx.Constraints = layout.Exact(size)
+		w(gtx)
+		return D{Size: size}
+	}
+
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
 	gtx.Constraints = layout.Exact(size)
@@ -472,14 +480,25 @@ func (c *chrome) card(a *App, gtx C) D {
 	size := gtx.Constraints.Max
 	r := image.Rectangle{Max: size}
 	radius := gtx.Dp(th.RadiusLarge)
+	body := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { return a.ws.layout(a, gtx) }),
+			layout.Rigid(func(gtx C) D { return c.statusBar(a, gtx) }),
+		)
+	}
+
+	if th.Chrome.Docked {
+		kit.Rect(gtx, r, th.Editor)
+		gtx.Constraints = layout.Exact(size)
+		body(gtx)
+		kit.Rect(gtx, image.Rect(0, 0, gtx.Dp(dockLine), size.Y), th.Divider)
+		return D{Size: size}
+	}
 
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
 	gtx.Constraints = layout.Exact(size)
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return a.ws.layout(a, gtx) }),
-		layout.Rigid(func(gtx C) D { return c.statusBar(a, gtx) }),
-	)
+	body(gtx)
 	content.Pop()
 	kit.Border(gtx, r, radius, 1, th.Border)
 	return D{Size: size}
@@ -701,7 +720,7 @@ func (c *chrome) main(a *App, gtx C) D {
 				in.Right = 0
 			}
 
-			return in.Layout(gtx, func(gtx C) D { return c.card(a, gtx) })
+			return dockInset(a, in).Layout(gtx, func(gtx C) D { return c.card(a, gtx) })
 		}),
 		layout.Rigid(func(gtx C) D { return a.tools.panel(a, gtx, base.Right) }),
 	)
@@ -709,6 +728,14 @@ func (c *chrome) main(a *App, gtx C) D {
 
 	header.Add(gtx.Ops)
 	return D{Size: size}
+}
+
+func dockInset(a *App, inset layout.Inset) layout.Inset {
+	if a.th().Chrome.Docked {
+		return layout.Inset{}
+	}
+
+	return inset
 }
 
 func upgradeLabel(info base.UpdateInfo) string {

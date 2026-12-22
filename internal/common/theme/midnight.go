@@ -22,6 +22,7 @@ type Chrome struct {
 	TermPadding    unit.Dp
 	OutlinedCards  bool
 	Spotlight      bool
+	Docked         bool
 }
 
 var defaultChrome = Chrome{
@@ -49,11 +50,14 @@ var midnightChrome = Chrome{
 	TermPadding:    18,
 	OutlinedCards:  true,
 	Spotlight:      true,
+	Docked:         true,
 }
 
 func refineMidnight(t *Theme) {
-	t.Panel = hex(0x0c0c0c)
-	t.Editor = hex(0x0c0c0c)
+	t.Window = hex(0x0a0a0a)
+	t.Panel = hex(0x0a0a0a)
+	t.Editor = hex(0x000000)
+	t.Background = hex(0x000000)
 	t.Border = hex(0x232323)
 	t.Divider = hex(0x1c1c1c)
 	t.Field = hex(0x141414)
