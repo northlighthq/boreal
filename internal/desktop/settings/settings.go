@@ -290,6 +290,10 @@ func (d *Dialog) handle(gtx C) {
 		d.mcp.update(a, gtx)
 	}
 
+	if d.page == pageAbout {
+		d.about.update(a, gtx)
+	}
+
 	if err, ok := d.linksJob.poll(); ok {
 		if err != nil {
 			d.links.Value = !d.links.Value

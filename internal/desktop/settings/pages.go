@@ -161,7 +161,7 @@ func (d *Dialog) content(a base.Host, gtx C) D {
 	case pageData:
 		children = d.dataPage(p)
 	case pageAbout:
-		children = d.aboutPage(a, gtx)
+		children = append([]layout.FlexChild{p.header(settingsPages[pageAbout].title)}, d.aboutPage(a, p)...)
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

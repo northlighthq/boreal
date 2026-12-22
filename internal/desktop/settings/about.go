@@ -1,8 +1,12 @@
 package settings
 
 import (
+	"image"
+
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -10,6 +14,12 @@ import (
 	"github.com/northlighthq/windgate/internal/common/mark"
 	"github.com/northlighthq/windgate/internal/core/version"
 	"github.com/northlighthq/windgate/internal/desktop/base"
+)
+
+const (
+	heroPadding  = unit.Dp(24)
+	heroMarkSize = 56
+	heroLift     = 0.06
 )
 
 type about struct {
@@ -62,103 +72,98 @@ func updateAction(info base.UpdateInfo) (*icons.Icon, string) {
 	return icons.Refresh, "Check for updates"
 }
 
-func (d *Dialog) updates(a base.Host) []layout.FlexChild {
-	k := a.Kit()
-	th := k.Th
-	info := a.Update()
-	ic, action := updateAction(info)
-
-	return []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					if action == "" {
-						return D{}
-					}
-
-					return layout.Inset{Right: 12}.Layout(gtx, func(gtx C) D {
-						return k.Button(gtx, &d.about.upgrade, kit.Secondary, ic, action)
-					})
-				}),
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, info.Label())
-				}),
-			)
-		}),
-		layout.Rigid(kit.Gap(12)),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return k.Toggle(gtx, &d.autoUpdate) }),
-				layout.Rigid(kit.Gap(12)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, "Check for updates automatically")
-				}),
-			)
-		}),
-	}
-}
-
-func (d *Dialog) aboutPage(a base.Host, gtx C) []layout.FlexChild {
+func (d *Dialog) aboutPage(a base.Host, p page) []layout.FlexChild {
 	k := a.Kit()
 	th := k.Th
 	s := &d.about
-	s.update(a, gtx)
+	info := a.Update()
+	updateIcon, action := updateAction(info)
 
-	build := "Version " + version.Version
+	build := version.Version
 
-	if c := version.Commit(); c != "" {
-		build += " · " + c
+	if commit := version.Commit(); commit != "" {
+		build += " · " + commit
 	}
 
 	build += " · " + version.Go()
 
-	button := func(clk *widget.Clickable, ic *icons.Icon, label string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D { return k.Button(gtx, clk, kit.Secondary, ic, label) })
+	link := func(clk *widget.Clickable, icon *icons.Icon, title, desc string) layout.Widget {
+		return p.item(title, desc, func(gtx C) D {
+			return k.Button(gtx, clk, kit.Ghost, icon, "Open")
 		})
 	}
 
-	children := []layout.FlexChild{
+	updateButton := func(gtx C) D {
+		if action == "" {
+			return D{}
+		}
+
+		return k.Button(gtx, &s.upgrade, kit.Secondary, updateIcon, action)
+	}
+
+	return []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return d.aboutHero(k, gtx, build) }),
+		p.group("Updates",
+			p.item("Status", info.Label(), updateButton),
+			p.item("Check automatically", "Look for a new version in the background.", p.toggle(&d.autoUpdate)),
+		),
+		p.group("Links",
+			link(&s.website, icons.Launch, "Website", "News, downloads and guides."),
+			link(&s.repo, icons.CodeOutline, "Source code", "Windgate is open source on GitHub."),
+			link(&s.issue, icons.Error, "Report a problem", "Open an issue with what went wrong."),
+			link(&s.licenses, icons.File, "Licenses", "Third-party code, icons and fonts."),
+		),
 		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: 2, Top: 4}.Layout(gtx, func(gtx C) D {
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "© 2026 AlesixDev · MIT License · Icons by MingCute · Fonts under the SIL Open Font License")
+			})
+		}),
+	}
+}
+
+func (d *Dialog) aboutHero(k *kit.Kit, gtx C, build string) D {
+	th := k.Th
+
+	return layout.Inset{Bottom: groupGap}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		macro := op.Record(gtx.Ops)
+		dims := layout.UniformInset(heroPadding).Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, k.Th.Name, 40) }),
-				layout.Rigid(kit.Gap(16)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, heroMarkSize) }),
+				layout.Rigid(kit.Gap(20)),
+				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
 							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, "Windgate")
 						}),
 						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true}, build)
+							return k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, "A fast, native SSH client and terminal.")
 						}),
+						layout.Rigid(kit.Gap(12)),
+						layout.Rigid(func(gtx C) D { return versionPill(k, gtx, build) }),
 					)
 				}),
 			)
-		}),
-		layout.Rigid(kit.Gap(18)),
-	}
+		})
+		call := macro.Stop()
+		box := image.Rectangle{Max: dims.Size}
+		radius := gtx.Dp(th.RadiusLarge)
+		kit.RRect(gtx, box, radius, kit.Lerp(th.Editor, th.Text, heroLift))
+		call.Add(gtx.Ops)
+		kit.Border(gtx, box, radius, 1, th.Border)
+		return dims
+	})
+}
 
-	children = append(children, d.updates(a)...)
-	children = append(children,
-		layout.Rigid(kit.Gap(22)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, "A fast, native SSH client and terminal.")
-		}),
-		layout.Rigid(kit.Gap(18)),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				button(&s.website, icons.Launch, "Website"),
-				button(&s.repo, icons.CodeOutline, "GitHub"),
-				button(&s.issue, icons.Error, "Report a problem"),
-				button(&s.licenses, icons.File, "Licenses"),
-			)
-		}),
-		layout.Rigid(kit.Gap(22)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "© 2026 AlesixDev · MIT License · Icons by Phosphor · Fonts under the SIL Open Font License")
-		}),
-	)
-
-	return children
+func versionPill(k *kit.Kit, gtx C, build string) D {
+	th := k.Th
+	macro := op.Record(gtx.Ops)
+	dims := layout.Inset{Left: 10, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
+		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, build)
+	})
+	call := macro.Stop()
+	kit.RRect(gtx, image.Rectangle{Max: dims.Size}, dims.Size.Y/2, th.Field)
+	call.Add(gtx.Ops)
+	return dims
 }
