@@ -2,7 +2,6 @@ package welcome
 
 import (
 	"image"
-	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -11,7 +10,6 @@ import (
 	"gioui.org/unit"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/keys"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/mark"
 	"github.com/northlighthq/windgate/internal/core/vault"
@@ -19,17 +17,14 @@ import (
 )
 
 const (
-	launcherWidth     = unit.Dp(400)
-	launcherRow       = unit.Dp(40)
-	launcherPadding   = unit.Dp(6)
-	launcherRowInset  = unit.Dp(12)
-	keycapPadX        = unit.Dp(6)
-	keycapHeight      = unit.Dp(20)
-	launcherTitle     = "Windgate"
-	launcherSubtitle  = "Connect to a server or start a local terminal."
-	newHostShortcut   = "Ctrl+Shift+N"
-	paletteShortcut   = "Ctrl+Shift+P"
-	shortcutSeparator = "+"
+	launcherWidth    = unit.Dp(400)
+	launcherRow      = unit.Dp(40)
+	launcherPadding  = unit.Dp(6)
+	launcherRowInset = unit.Dp(12)
+	launcherTitle    = "Windgate"
+	launcherSubtitle = "Connect to a server or start a local terminal."
+	newHostShortcut  = "Ctrl+Shift+N"
+	paletteShortcut  = "Ctrl+Shift+P"
 )
 
 func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
@@ -135,45 +130,9 @@ func (w *Screen) launcherAction(a base.Host, gtx C, row *kit.Row, icon *icons.Ic
 						return D{}
 					}
 
-					return keycaps(k, gtx, shortcut)
+					return k.Shortcut(gtx, shortcut)
 				}),
 			)
 		})
 	})
-}
-
-func keycaps(k *kit.Kit, gtx C, shortcut string) D {
-	th := k.Th
-	parts := strings.Split(keys.Label(shortcut), shortcutSeparator)
-	children := make([]layout.FlexChild, 0, 2*len(parts))
-
-	for index, part := range parts {
-		if index > 0 {
-			children = append(children, layout.Rigid(kit.Gap(4)))
-		}
-
-		children = append(children, layout.Rigid(func(gtx C) D {
-			height := gtx.Dp(keycapHeight)
-			macro := op.Record(gtx.Ops)
-			label := layout.Inset{Left: keycapPadX, Right: keycapPadX}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.Y = height
-				return layout.Center.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, part)
-				})
-			})
-			call := macro.Stop()
-
-			box := image.Rectangle{Max: image.Pt(max(label.Size.X, height), height)}
-			radius := gtx.Dp(th.RadiusSmall)
-			kit.RRect(gtx, box, radius, th.Field)
-			kit.Border(gtx, box, radius, 1, th.FieldLine)
-			offset := op.Offset(image.Pt((box.Max.X-label.Size.X)/2, 0)).Push(gtx.Ops)
-			call.Add(gtx.Ops)
-			offset.Pop()
-
-			return D{Size: box.Max}
-		}))
-	}
-
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
