@@ -10,6 +10,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -20,7 +21,7 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/hello"
 )
 
-const lockWidth = 300
+const lockWidth = 360
 
 type lockScreen struct {
 	password widget.Editor
@@ -157,9 +158,24 @@ func (a *App) lockLayout(gtx C) {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(lockWidth))
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, lockContent(k, l, hasPassword, canHello)...)
+		macro := op.Record(gtx.Ops)
+		dims := layout.UniformInset(lockCardPadding).Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, lockContent(k, l, hasPassword, canHello)...)
+		})
+		call := macro.Stop()
+		box := image.Rectangle{Max: dims.Size}
+		radius := gtx.Dp(th.RadiusLarge)
+		kit.RRect(gtx, box, radius, kit.Lerp(th.Window, th.Text, lockCardLift))
+		kit.Border(gtx, box, radius, 1, th.Border)
+		call.Add(gtx.Ops)
+		return dims
 	})
 }
+
+const (
+	lockCardPadding = unit.Dp(32)
+	lockCardLift    = 0.05
+)
 
 func lockContent(k *kit.Kit, l *lockScreen, hasPassword, canHello bool) []layout.FlexChild {
 	th := k.Th

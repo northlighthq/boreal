@@ -70,7 +70,7 @@ func refineMidnight(t *Theme) {
 	t.Selection = hex(0x1f1f1f)
 	t.Inactive = hex(0x1a1a1a)
 	t.TextFaint = hex(0x5e5e5e)
-	t.Popup = hex(0x0a0a0a)
+	t.Popup = hex(0x161616)
 	t.Scrim = alpha(hex(0x000000), 0xb8)
 	t.Chrome = midnightChrome
 }

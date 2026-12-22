@@ -26,13 +26,14 @@ import (
 const (
 	paletteWidth     = unit.Dp(640)
 	paletteMaxRows   = 12
-	paletteHint      = "Search hosts, snippets or actions · user@host to connect"
+	paletteHint      = "Search, or type user@host to connect"
 	rowHeight        = unit.Dp(30)
 	spotlightRow     = unit.Dp(36)
 	spotlightSearch  = unit.Dp(54)
 	spotlightPadX    = unit.Dp(18)
 	spotlightFooter  = unit.Dp(38)
 	spotlightHintGap = unit.Dp(18)
+	selectedRowLift  = 0.09
 )
 
 type Entry struct {
@@ -308,7 +309,7 @@ func (p *Palette) row(gtx C, i int) D {
 				size := image.Pt(gtx.Constraints.Max.X, h)
 
 				if i == p.sel {
-					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), h), gtx.Dp(th.RadiusSmall), th.Selection)
+					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), h), gtx.Dp(th.RadiusSmall), kit.Lerp(th.Popup, th.Text, selectedRowLift))
 				}
 
 				gtx.Constraints = layout.Exact(size)
