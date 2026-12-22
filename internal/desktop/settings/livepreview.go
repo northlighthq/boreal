@@ -38,8 +38,8 @@ const (
 )
 
 var (
-	desktopTop    = color.NRGBA{R: 0x3a, G: 0x4a, B: 0x8c, A: 0xff}
-	desktopBottom = color.NRGBA{R: 0x8c, G: 0x3a, B: 0x5e, A: 0xff}
+	desktopTop    = color.NRGBA{R: 0x3c, G: 0x3c, B: 0x40, A: 0xff}
+	desktopBottom = color.NRGBA{R: 0x1e, G: 0x1e, B: 0x22, A: 0xff}
 )
 
 type livePreview struct {
@@ -93,7 +93,17 @@ func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
 	bar(gtx, image.Rect(tab.Min.X+gtx.Dp(previewInset), tab.Min.Y+tab.Dy()/2-gtx.Dp(2), tab.Max.X-gtx.Dp(previewInset*3), tab.Min.Y+tab.Dy()/2+gtx.Dp(2)), preview.Text)
 
 	sheetRadius := gtx.Dp(preview.RadiusLarge)
-	paint.FillShape(gtx.Ops, background, clip.RRect{Rect: image.Rectangle{Min: content.Min, Max: content.Max.Add(image.Pt(sheetRadius, sheetRadius))}, NW: sheetRadius}.Op(gtx.Ops))
+	sheet := clip.RRect{Rect: image.Rectangle{Min: content.Min, Max: content.Max.Add(image.Pt(sheetRadius, sheetRadius))}, NW: sheetRadius}
+
+	if d.live.settings.TermImage != "" && d.image.thumb.ready {
+		area := sheet.Push(gtx.Ops)
+		opacity := paint.PushOpacity(gtx.Ops, float32(d.live.settings.TermImageOpacity)/100)
+		d.image.thumb.paintCover(gtx, content)
+		opacity.Pop()
+		area.Pop()
+	}
+
+	paint.FillShape(gtx.Ops, background, sheet.Op(gtx.Ops))
 	previewTerminal(k, gtx, content, foreground, ansi)
 
 	area.Pop()

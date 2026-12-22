@@ -74,6 +74,15 @@ func (d *Dialog) updateImageThumb(a base.Host) {
 	}(thumb.path)
 }
 
+func (thumb *imageThumb) paintCover(gtx C, box image.Rectangle) {
+	cover := max(float32(box.Dx())/float32(thumb.size.X), float32(box.Dy())/float32(thumb.size.Y))
+	offset := f32.Pt(float32(box.Min.X)+(float32(box.Dx())-float32(thumb.size.X)*cover)/2, float32(box.Min.Y)+(float32(box.Dy())-float32(thumb.size.Y)*cover)/2)
+	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(cover, cover)).Offset(offset)).Push(gtx.Ops).Pop()
+	thumb.op.Filter = paint.FilterLinear
+	thumb.op.Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+}
+
 func decodeFile(path string) image.Image {
 	file, err := os.Open(path)
 
@@ -130,13 +139,7 @@ func (d *Dialog) imageThumbView(p page) func(gtx C) D {
 		radius := gtx.Dp(k.Th.Radius)
 		frame := clip.UniformRRect(image.Rectangle{Max: size}, radius).Push(gtx.Ops)
 
-		cover := max(float32(size.X)/float32(thumb.size.X), float32(size.Y)/float32(thumb.size.Y))
-		offset := f32.Pt((float32(size.X)-float32(thumb.size.X)*cover)/2, (float32(size.Y)-float32(thumb.size.Y)*cover)/2)
-		picture := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(cover, cover)).Offset(offset)).Push(gtx.Ops)
-		thumb.op.Filter = paint.FilterLinear
-		thumb.op.Add(gtx.Ops)
-		paint.PaintOp{}.Add(gtx.Ops)
-		picture.Pop()
+		thumb.paintCover(gtx, image.Rectangle{Max: size})
 
 		frame.Pop()
 		kit.Border(gtx, image.Rectangle{Max: size}, radius, float32(gtx.Dp(imageThumbBorder)), k.Th.FieldLine)
