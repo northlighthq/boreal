@@ -25,6 +25,7 @@ const (
 	fullHexLength     = 6
 	colorPrefix       = "#"
 	fileNameFallback  = "scheme"
+	darkerDetails     = "darker"
 	unsafeNameSymbols = `<>:"/\|?*`
 )
 
@@ -32,6 +33,7 @@ var (
 	ErrUnknownFormat = errors.New("termscheme: the file isn't a Warp theme or a Windows Terminal scheme")
 	ErrMissingColor  = errors.New("termscheme: a required color is missing")
 	ErrInvalidColor  = errors.New("termscheme: a color isn't in #rrggbb form")
+	ErrMissingName   = errors.New("termscheme: the scheme needs a name")
 
 	Extensions = []string{yamlExtension, ymlExtension, jsonExtension}
 
@@ -51,12 +53,27 @@ type Scheme struct {
 	ANSI       [16]uint32
 }
 
+type savedTheme struct {
+	Name           string `yaml:"name"`
+	Accent         string `yaml:"accent,omitempty"`
+	Cursor         string `yaml:"cursor,omitempty"`
+	Selection      string `yaml:"selection,omitempty"`
+	Background     string `yaml:"background"`
+	Foreground     string `yaml:"foreground"`
+	Details        string `yaml:"details"`
+	TerminalColors struct {
+		Normal map[string]string `yaml:"normal"`
+		Bright map[string]string `yaml:"bright"`
+	} `yaml:"terminal_colors"`
+}
+
 type warpTheme struct {
 	Name           string `yaml:"name"`
 	Background     string `yaml:"background"`
 	Foreground     string `yaml:"foreground"`
 	Cursor         string `yaml:"cursor"`
 	Accent         string `yaml:"accent"`
+	Selection      string `yaml:"selection"`
 	TerminalColors struct {
 		Normal map[string]string `yaml:"normal"`
 		Bright map[string]string `yaml:"bright"`
@@ -149,6 +166,57 @@ func Import(dir, name string, data []byte) ([]Scheme, error) {
 	return schemes, nil
 }
 
+func Save(dir string, scheme Scheme) (string, error) {
+	if strings.TrimSpace(scheme.Name) == "" {
+		return "", ErrMissingName
+	}
+
+	theme := savedTheme{
+		Name:       scheme.Name,
+		Background: formatColor(scheme.Background),
+		Foreground: formatColor(scheme.Foreground),
+		Details:    darkerDetails,
+	}
+
+	if scheme.HasCursor {
+		theme.Accent, theme.Cursor = formatColor(scheme.Cursor), formatColor(scheme.Cursor)
+	}
+
+	if scheme.HasSelect {
+		theme.Selection = formatColor(scheme.Selection)
+	}
+
+	theme.TerminalColors.Normal = map[string]string{}
+	theme.TerminalColors.Bright = map[string]string{}
+
+	for index, name := range ansiNames {
+		theme.TerminalColors.Normal[name] = formatColor(scheme.ANSI[ansiNormalOffset+index])
+		theme.TerminalColors.Bright[name] = formatColor(scheme.ANSI[ansiBrightOffset+index])
+	}
+
+	data, err := yaml.Marshal(theme)
+
+	if err != nil {
+		return "", fmt.Errorf("termscheme: encode: %w", err)
+	}
+
+	if err := os.MkdirAll(dir, schemeFolderPerm); err != nil {
+		return "", fmt.Errorf("termscheme: create folder: %w", err)
+	}
+
+	target := filepath.Join(dir, safeFileName(scheme.Name)+yamlExtension)
+
+	if err := os.WriteFile(target, data, schemeFilePerm); err != nil {
+		return "", fmt.Errorf("termscheme: save file: %w", err)
+	}
+
+	return target, nil
+}
+
+func formatColor(value uint32) string {
+	return fmt.Sprintf("%s%06x", colorPrefix, value&0xffffff)
+}
+
 func guessExtension(data []byte) string {
 	trimmed := strings.TrimSpace(string(data))
 
@@ -211,6 +279,14 @@ func parseWarp(fallback string, data []byte) (Scheme, error) {
 		}
 
 		scheme.HasCursor = true
+	}
+
+	if theme.Selection != "" {
+		if scheme.Selection, err = parseColor(theme.Selection); err != nil {
+			return Scheme{}, err
+		}
+
+		scheme.HasSelect = true
 	}
 
 	if err := fillANSI(&scheme, ansiNormalOffset, ansiNames, theme.TerminalColors.Normal); err != nil {

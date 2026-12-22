@@ -173,6 +173,43 @@ func TestImportGuessesFormatWithoutExtension(t *testing.T) {
 	}
 }
 
+func TestSaveRoundTrip(t *testing.T) {
+	folder := t.TempDir()
+	original := Scheme{Name: "My Night", Background: 0x101010, Foreground: 0xeeeeee, Cursor: 0xff8800, HasCursor: true, Selection: 0x333333, HasSelect: true}
+
+	for slot := range original.ANSI {
+		original.ANSI[slot] = uint32(slot * 0x0f0f0f)
+	}
+
+	path, err := Save(folder, original)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parsed, err := Parse(path, data)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if parsed[0] != original {
+		t.Fatalf("got %+v, want %+v", parsed[0], original)
+	}
+}
+
+func TestSaveNeedsName(t *testing.T) {
+	if _, err := Save(t.TempDir(), Scheme{}); !errors.Is(err, ErrMissingName) {
+		t.Fatalf("got %v, want ErrMissingName", err)
+	}
+}
+
 func TestLoadMissingFolder(t *testing.T) {
 	schemes, err := Load(filepath.Join(t.TempDir(), "missing"))
 
