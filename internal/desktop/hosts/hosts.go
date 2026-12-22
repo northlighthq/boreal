@@ -846,7 +846,7 @@ func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 
 	if th.CenteredEmpty {
 		gtx.Constraints.Max.Y = max(p.listHeight-gtx.Dp(emptyHeaderSpace), 0)
-		return k.EmptyState(gtx, icons.Server, "No hosts yet",
+		return k.EmptyState(gtx, icons.LucideMonitor, "No hosts yet",
 			"Add a server to connect with a double click, or bring your existing ones in.",
 			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New host") },
 			func(gtx C) D { return k.Button(gtx, &p.emptyImport, kit.Secondary, icons.Download, "Import…") },
