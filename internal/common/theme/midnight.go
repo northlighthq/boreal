@@ -143,6 +143,9 @@ const (
 	glassLightDividerShare = 0.10
 	glassLightRaisedShare  = 0.6
 	glassLightHoverShare   = 0.06
+	glassLightHoverVeil    = 0x0f
+	glassLightPressedVeil  = 0x1a
+	glassLightSelectVeil   = 0x16
 )
 
 type glassTones struct {
@@ -212,6 +215,15 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.Pressed = alpha(tones.veil, glassPressedVeil)
 	t.Selection = alpha(tones.veil, glassSelectVeil)
 	t.Inactive = t.Selection
+
+	if !t.Dark {
+		shade := hex(0x000000)
+		t.Hover = alpha(shade, glassLightHoverVeil)
+		t.Pressed = alpha(shade, glassLightPressedVeil)
+		t.Selection = alpha(shade, glassLightSelectVeil)
+		t.Inactive = t.Selection
+	}
+
 	t.Divider = tones.divider
 	t.Chrome.Glass = true
 	t.GlassRaised = tones.raised
