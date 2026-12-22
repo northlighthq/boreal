@@ -269,6 +269,16 @@ var specs = map[string]spec{
 	},
 }
 
+func MarkColor(name string) color.NRGBA {
+	sp, ok := specs[name]
+
+	if !ok {
+		return hex(specs[Midnight].text)
+	}
+
+	return hex(sp.text)
+}
+
 func New(name string) *Theme {
 	return Build(name, Options{})
 }
