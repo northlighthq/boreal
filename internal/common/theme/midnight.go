@@ -138,6 +138,11 @@ const (
 	glassRaisedHoverShare = 0.20
 	glassTextLift         = 0.25
 	glassContentShare     = 0.07
+
+	glassLightLineShare    = 0.16
+	glassLightDividerShare = 0.10
+	glassLightRaisedShare  = 0.6
+	glassLightHoverShare   = 0.06
 )
 
 type glassTones struct {
@@ -164,13 +169,24 @@ func (t *Theme) glassTones() glassTones {
 		}
 	}
 
-	veil := hex(0x000000)
+	frame := t.Window
 
 	if !t.Dark {
-		veil = hex(0xffffff)
+		white := hex(0xffffff)
+
+		return glassTones{
+			veil:        white,
+			fieldLine:   Mix(frame, t.Text, glassLightLineShare),
+			divider:     Mix(frame, t.Text, glassLightDividerShare),
+			raised:      Mix(t.Editor, white, glassLightRaisedShare),
+			raisedHover: Mix(frame, t.Text, glassLightHoverShare),
+			muted:       t.TextMuted,
+			faint:       t.TextFaint,
+			content:     t.Editor,
+		}
 	}
 
-	frame := t.Window
+	veil := hex(0x000000)
 
 	return glassTones{
 		veil:        veil,
