@@ -32,6 +32,15 @@ const (
 )
 
 const (
+	BackdropNone    = "none"
+	BackdropMica    = "mica"
+	BackdropAcrylic = "acrylic"
+	defaultOpacity  = 60
+	MinOpacity      = 30
+	MaxOpacity      = 100
+)
+
+const (
 	HostIconTintColor = "color"
 	HostIconTintMono  = "mono"
 )
@@ -69,6 +78,8 @@ type Settings struct {
 	TabActivity   bool    `json:"tabActivity"`
 	HostIcons     string  `json:"hostIcons"`
 	HostIconTint  string  `json:"hostIconTint"`
+	Backdrop      string  `json:"backdrop"`
+	FrameOpacity  int     `json:"frameOpacity"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
@@ -115,6 +126,8 @@ func Defaults() Settings {
 		TabActivity:      true,
 		HostIcons:        HostIconsOS,
 		HostIconTint:     HostIconTintColor,
+		Backdrop:         BackdropNone,
+		FrameOpacity:     defaultOpacity,
 		DesignVersion:    designVersion,
 	}
 }

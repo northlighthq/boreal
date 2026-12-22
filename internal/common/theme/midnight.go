@@ -1,6 +1,8 @@
 package theme
 
 import (
+	"image/color"
+
 	"gioui.org/font"
 	"gioui.org/unit"
 )
@@ -70,4 +72,15 @@ func refineMidnight(t *Theme) {
 	t.Popup = hex(0x0a0a0a)
 	t.Scrim = alpha(hex(0x000000), 0xb8)
 	t.Chrome = midnightChrome
+}
+
+func (t *Theme) Translucent(frame float32) {
+	t.Window = scaleAlpha(t.Window, frame)
+	t.Panel = scaleAlpha(t.Panel, frame)
+	t.Frame = scaleAlpha(t.Frame, frame)
+}
+
+func scaleAlpha(c color.NRGBA, opacity float32) color.NRGBA {
+	c.A = uint8(float32(c.A) * min(max(opacity, 0), 1))
+	return c
 }

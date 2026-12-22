@@ -16,6 +16,7 @@ import (
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/backdrop"
 	"github.com/northlighthq/windgate/internal/platform/urlhandler"
 )
 
@@ -177,7 +178,7 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 
 	hosts = append(hosts, p.item("Hide IP addresses", "Blur addresses on screen, for screenshots and streaming.", p.toggle(&d.hideIPs)))
 
-	return []layout.FlexChild{
+	children := []layout.FlexChild{
 		p.header(settingsPages[pageAppearance].title),
 		p.group("Theme",
 			p.item("Theme", "Colors for the whole app.", p.choose(&d.theme, theme.Labels)),
@@ -194,6 +195,22 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 		),
 		p.group("Hosts", hosts...),
 	}
+
+	if !backdrop.Supported() {
+		return children
+	}
+
+	window := []layout.Widget{
+		p.item("Background", "Let the desktop show through, blurred, behind the app.", p.segmented(&d.backdrop, []string{"Solid", "Mica", "Acrylic"})),
+	}
+
+	if backdropKinds[d.backdrop.Value] != config.BackdropNone {
+		window = append(window,
+			p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %. The terminal stays solid.", p.field(&d.frameOpacity, "60", fieldWidth)),
+		)
+	}
+
+	return append(children, p.group("Window", window...))
 }
 
 func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {

@@ -85,8 +85,11 @@ type Dialog struct {
 	linksJob                                            async
 	skipTags                                            widget.Editor
 
-	schemes   schemeImport
-	fontNames []string
+	schemes  schemeImport
+	backdrop kit.Segmented
+
+	frameOpacity widget.Editor
+	fontNames    []string
 
 	ok, apply, cancel widget.Clickable
 	list              layout.List
@@ -95,7 +98,8 @@ type Dialog struct {
 func New(a base.Host) *Dialog {
 	d := &Dialog{h: a, s: a.Settings(), pages: make([]widget.Clickable, len(settingsPages))}
 	d.trig.load(a)
-	dialogs.SingleLine(&d.fontSize, &d.lineHeight, &d.scrollback, &d.keepAlive, &d.skipTags)
+	dialogs.SingleLine(&d.fontSize, &d.lineHeight, &d.scrollback, &d.keepAlive, &d.skipTags, &d.frameOpacity)
+	d.frameOpacity.Filter = "0123456789"
 	d.fontSize.Filter = "0123456789."
 	d.lineHeight.Filter = "0123456789."
 	d.scrollback.Filter = "0123456789"
@@ -146,6 +150,8 @@ func New(a base.Host) *Dialog {
 	d.density.Value = index(theme.Densities, s.Density)
 	d.corners.Value = index(theme.CornerStyles, s.Corners)
 	d.tabStyle.Value = index(tabStyles, s.TabStyle)
+	d.backdrop.Value = max(0, index(backdropKinds, s.Backdrop))
+	d.frameOpacity.SetText(strconv.Itoa(s.FrameOpacity))
 	d.hostIcon.Value = index(hostIconModes, s.HostIcons)
 	d.hostTint.Value = index(hostIconTints, s.HostIconTint)
 	d.scheme.Value = max(0, index(theme.Schemes(), s.TermScheme))
@@ -211,6 +217,11 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.Density = theme.Densities[d.density.Value]
 	s.Corners = theme.CornerStyles[d.corners.Value]
 	s.TabStyle = tabStyles[d.tabStyle.Value]
+	s.Backdrop = backdropKinds[d.backdrop.Value]
+
+	if v, err := strconv.Atoi(d.frameOpacity.Text()); err == nil {
+		s.FrameOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
+	}
 	s.HostIcons = hostIconModes[d.hostIcon.Value]
 	s.HostIconTint = hostIconTints[d.hostTint.Value]
 	s.TermScheme = ""

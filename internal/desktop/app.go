@@ -40,6 +40,7 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/settings"
 	"github.com/northlighthq/windgate/internal/desktop/snippets"
 	"github.com/northlighthq/windgate/internal/desktop/welcome"
+	"github.com/northlighthq/windgate/internal/platform/backdrop"
 	"github.com/northlighthq/windgate/internal/platform/open"
 	"github.com/northlighthq/windgate/internal/platform/shell"
 )
@@ -486,7 +487,31 @@ func (a *App) SetTheme(name string) {
 
 func (a *App) buildTheme() *theme.Theme {
 	s := a.settings
-	return theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+
+	if a.translucent() {
+		built.Translucent(percent(s.FrameOpacity))
+	}
+
+	return built
+}
+
+func (a *App) translucent() bool {
+	return a.settings.Backdrop != config.BackdropNone && backdrop.Supported()
+}
+
+func (a *App) applyBackdrop() {
+	view, kind := a.view, a.settings.Backdrop
+
+	if view == 0 || !backdrop.Supported() {
+		return
+	}
+
+	go a.win.Run(func() { backdrop.Apply(view, kind) })
+}
+
+func percent(value int) float32 {
+	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
 }
 
 func (a *App) applySettings() {
