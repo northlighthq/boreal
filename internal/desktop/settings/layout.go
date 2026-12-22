@@ -24,7 +24,7 @@ const (
 	selectWidth  = unit.Dp(220)
 	fieldWidth   = unit.Dp(100)
 	wideField    = unit.Dp(260)
-	dividerAlpha = 0.9
+	dividerAlpha = 0.7
 	cardLift     = 0.04
 )
 
@@ -69,7 +69,7 @@ func (p page) card(gtx C, rows []layout.Widget) D {
 			items = append(items, layout.Rigid(func(gtx C) D {
 				return layout.Inset{Left: rowPadX}.Layout(gtx, func(gtx C) D {
 					size := image.Pt(gtx.Constraints.Max.X, max(gtx.Dp(1)/2, 1))
-					kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.Divider, dividerAlpha))
+					kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.FieldLine, dividerAlpha))
 					return D{Size: size}
 				})
 			}))
