@@ -14,6 +14,8 @@ type Chrome struct {
 	Typeface       font.Typeface
 	LogoSize       unit.Dp
 	LogoGap        unit.Dp
+	StrongTitles   bool
+	CenteredEmpty  bool
 }
 
 var defaultChrome = Chrome{
@@ -32,6 +34,8 @@ var midnightChrome = Chrome{
 	Typeface:       "Geist",
 	LogoSize:       30,
 	LogoGap:        32,
+	StrongTitles:   true,
+	CenteredEmpty:  true,
 }
 
 func refineMidnight(t *Theme) {

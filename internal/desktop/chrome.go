@@ -379,7 +379,6 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 
 func (c *chrome) toolView(a *App, gtx C, tw base.Tool) D {
 	k := a.kit
-	th := a.th()
 
 	return layout.Inset{Left: 8, Right: 8, Bottom: 8}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -388,7 +387,7 @@ func (c *chrome) toolView(a *App, gtx C, tw base.Tool) D {
 					gtx.Constraints.Min.Y = gtx.Dp(26)
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Flexed(1, func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, tw.Title())
+							return k.PanelTitle(gtx, tw.Title())
 						}),
 						layout.Rigid(func(gtx C) D { return tw.Actions(gtx) }),
 					)

@@ -803,7 +803,6 @@ func (p *Panel) Sidebar(gtx C) D {
 
 func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 	k := a.Kit()
-	th := a.Kit().Th
 
 	if hosts {
 		p.acceptDrop(a, gtx, &p.rootDrop, "")
@@ -813,7 +812,7 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 		gtx.Constraints.Min.Y = gtx.Dp(26)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, title)
+				return k.PanelTitle(gtx, title)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if !hosts {

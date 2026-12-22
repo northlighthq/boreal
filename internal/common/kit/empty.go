@@ -7,27 +7,51 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
+	"gioui.org/unit"
 
 	"github.com/northlighthq/boreal/internal/common/icons"
 )
 
+const (
+	emptyTop        = 56
+	emptyCenteredUp = 64
+	emptyTile       = 44
+	emptyTileLarge  = 52
+)
+
 func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...layout.Widget) D {
 	th := k.Th
+	inset := layout.Inset{Top: emptyTop, Left: 24, Right: 24}
+	anchor := layout.N
+	tile := unit.Dp(emptyTile)
+	tileFill, iconColor := th.Hover, th.TextMuted
 
-	return layout.Inset{Top: 56, Left: 24, Right: 24}.Layout(gtx, func(gtx C) D {
+	if th.CenteredEmpty {
+		inset = layout.Inset{Bottom: emptyCenteredUp, Left: 24, Right: 24}
+		anchor = layout.Center
+		tile = emptyTileLarge
+		tileFill, iconColor = th.Field, th.Text
+	}
+
+	return inset.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-		return layout.N.Layout(gtx, func(gtx C) D {
+
+		if th.CenteredEmpty {
+			gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
+		}
+
+		return anchor.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min = image.Point{}
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(280))
 
 			children := []layout.FlexChild{
 				layout.Rigid(func(gtx C) D {
-					side := gtx.Dp(44)
+					side := gtx.Dp(tile)
 					r := image.Rectangle{Max: image.Pt(side, side)}
-					RRect(gtx, r, gtx.Dp(th.Radius), th.Hover)
-					Border(gtx, r, gtx.Dp(th.Radius), 1, th.Border)
+					RRect(gtx, r, gtx.Dp(th.RadiusLarge), tileFill)
+					Border(gtx, r, gtx.Dp(th.RadiusLarge), 1, th.Border)
 					gtx.Constraints = layout.Exact(r.Max)
-					return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, 22, th.TextMuted) })
+					return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, 22, iconColor) })
 				}),
 				layout.Rigid(Gap(14)),
 				layout.Rigid(func(gtx C) D { return k.Label(gtx, TextStyle{Weight: font.SemiBold}, title) }),

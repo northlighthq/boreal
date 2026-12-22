@@ -284,6 +284,14 @@ func (k *Kit) Kbd(gtx C, s string) D {
 	return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextFaint}, keys.Label(s))
 }
 
+func (k *Kit) PanelTitle(gtx C, title string) D {
+	if k.Th.StrongTitles {
+		return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.SemiBold}, title)
+	}
+
+	return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextFaint}, title)
+}
+
 func (k *Kit) SectionTitle(gtx C, s string) D {
 	if s != "" {
 		s = strings.ToUpper(s[:1]) + strings.ToLower(s[1:])
