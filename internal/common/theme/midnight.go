@@ -85,7 +85,7 @@ const (
 	glassRaisedColor  = 0x2a2a2a
 	glassRaisedHover  = 0x333333
 	glassMutedText    = 0xa8a8a8
-	glassContentColor = 0x181818
+	glassContentColor = 0x1c1c1c
 	glassFaintText    = 0x7c7c7c
 )
 
