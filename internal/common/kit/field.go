@@ -319,7 +319,7 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 
 func (k *Kit) Editor(gtx C, ed *widget.Editor, hint string, mono bool) D {
 	st := material.Editor(k.Mat, ed, hint)
-	st.Font = Font(font.Normal)
+	st.Font = k.Font(font.Normal)
 
 	if mono {
 		st.Font = font.Font{Typeface: fonts.Mono}

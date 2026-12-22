@@ -66,14 +66,22 @@ func (k *Kit) SetTheme(th *theme.Theme) {
 
 	m := material.NewTheme()
 	m.Shaper = k.Shaper
-	m.Face = fonts.UI
+	m.Face = k.typeface()
 	m.TextSize = th.TextSize
 	m.Palette = material.Palette{Fg: th.Text, Bg: th.Panel, ContrastBg: th.Accent, ContrastFg: th.OnAccent}
 	k.Mat = m
 }
 
-func Font(w font.Weight) font.Font {
-	return font.Font{Typeface: fonts.UI, Weight: w}
+func (k *Kit) Font(weight font.Weight) font.Font {
+	return font.Font{Typeface: k.typeface(), Weight: weight}
+}
+
+func (k *Kit) typeface() font.Typeface {
+	if k.Th == nil || k.Th.Typeface == "" {
+		return fonts.UI
+	}
+
+	return k.Th.Typeface
 }
 
 type TextStyle struct {
@@ -102,7 +110,7 @@ func (k *Kit) Label(gtx C, st TextStyle, s string) D {
 		st.MaxLines = 1
 	}
 
-	f := Font(st.Weight)
+	f := k.Font(st.Weight)
 
 	if st.Mono {
 		f = font.Font{Typeface: fonts.Mono, Weight: st.Weight}
