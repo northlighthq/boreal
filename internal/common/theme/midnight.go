@@ -1,19 +1,24 @@
 package theme
 
-import "gioui.org/unit"
+import (
+	"gioui.org/font"
+	"gioui.org/unit"
+)
 
 type Chrome struct {
 	RailItemHeight unit.Dp
 	RailIndicator  bool
 	RailGroupGap   unit.Dp
 	SearchOutlined bool
-	LogoAtStart    bool
+	RailWidth      unit.Dp
+	Typeface       font.Typeface
 	LogoSize       unit.Dp
 	LogoGap        unit.Dp
 }
 
 var defaultChrome = Chrome{
 	RailItemHeight: 44,
+	RailWidth:      52,
 	LogoSize:       30,
 	LogoGap:        40,
 }
@@ -23,9 +28,10 @@ var midnightChrome = Chrome{
 	RailIndicator:  true,
 	RailGroupGap:   14,
 	SearchOutlined: true,
-	LogoAtStart:    true,
-	LogoSize:       26,
-	LogoGap:        28,
+	RailWidth:      60,
+	Typeface:       "Geist",
+	LogoSize:       30,
+	LogoGap:        32,
 }
 
 func refineMidnight(t *Theme) {

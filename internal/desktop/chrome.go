@@ -37,7 +37,6 @@ const (
 	titleIcon           = unit.Dp(16)
 	titleTop            = headerHeight - tabHeight + (tabHeight-titleButton)/2
 	navRowHeight        = unit.Dp(32)
-	activityWidth       = unit.Dp(52)
 	homeButtonSize      = unit.Dp(36)
 	homeButtonPadding   = unit.Dp(10)
 	railIndicatorWidth  = unit.Dp(2)
@@ -118,7 +117,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	c.handleNav(a, gtx)
 
 	height := gtx.Constraints.Max.Y
-	width := gtx.Dp(activityWidth)
+	width := gtx.Dp(a.th().RailWidth)
 	size := image.Pt(width, height)
 	gtx.Constraints = layout.Exact(size)
 
@@ -212,7 +211,7 @@ func homeBox(gtx C, th *theme.Theme) image.Point {
 func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label string, active, lit bool) D {
 	k := a.kit
 	th := a.th()
-	width := gtx.Dp(activityWidth)
+	width := gtx.Dp(a.th().RailWidth)
 	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
