@@ -6,6 +6,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -18,11 +19,13 @@ import (
 const (
 	settingsTabTitle = "Settings"
 	settingsRise     = unit.Dp(14)
+	settingsChipMin  = unit.Dp(40)
 )
 
 type settingsTab struct {
 	page   *settings.Dialog
 	appear kit.Anim
+	grow   kit.Anim
 	shown  bool
 	row    widget.Clickable
 	close  widget.Clickable
@@ -33,6 +36,7 @@ func (a *App) OpenSettings() {
 
 	if a.settingsTab.page == nil {
 		a.settingsTab.page = settings.New(a)
+		a.settingsTab.grow.Set(0)
 	}
 
 	a.revealSettings()
@@ -52,6 +56,14 @@ func (a *App) settingsPage(gtx C) D {
 	defer paint.PushOpacity(gtx.Ops, shown).Pop()
 	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
 	return a.settingsTab.page.Page(gtx)
+}
+
+func (a *App) settingsChipWidth(gtx C, full int) int {
+	if a.settingsTab.page == nil {
+		return 0
+	}
+
+	return int(float32(full) * a.settingsTab.grow.Animate(gtx, 1, kit.Slow))
 }
 
 func (a *App) closeSettings() {
@@ -96,14 +108,14 @@ func (c *chrome) settingsTabChip(a *App, gtx C, x, w int) int {
 	height := gtx.Dp(tabHeight)
 	top := gtx.Constraints.Max.Y - height
 
-	if tab.shown {
-		offset := op.Offset(image.Pt(x, top)).Push(gtx.Ops)
-		c.activeTab(a, gtx, x, w, height)
-		offset.Pop()
+	if w < gtx.Dp(settingsChipMin) {
+		gtx.Execute(op.InvalidateCmd{})
+		return w
 	}
 
 	defer op.Offset(image.Pt(x, top)).Push(gtx.Ops).Pop()
 	size := image.Pt(w, height)
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	hover := k.Hover(gtx, kit.Key(&tab.row, 9), tab.row.Hovered())
 
 	if !tab.shown && hover > 0 {

@@ -128,7 +128,14 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		c.tabPos[tabs[i]] = p
 	}
 
-	if p, ok := pos[a.activeTerminalTab()]; ok {
+	chipW := a.settingsChipWidth(gtx, maxW)
+	p, ok := pos[a.activeTerminalTab()]
+
+	if a.showingSettings() {
+		p, ok = [2]int{x, chipW}, true
+	}
+
+	if ok {
 		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), kit.Normal))
 		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), kit.Normal))
 		th0 := gtx.Dp(tabHeight)
@@ -162,7 +169,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		c.tab(a, gtx, a.ws.active, p[0], p[1], true)
 	}
 
-	x += c.settingsTabChip(a, gtx, x, maxW)
+	x += c.settingsTabChip(a, gtx, x, chipW)
 
 	top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-gtx.Dp(28))/2
 
