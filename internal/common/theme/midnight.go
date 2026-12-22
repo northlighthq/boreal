@@ -74,10 +74,26 @@ func refineMidnight(t *Theme) {
 	t.Chrome = midnightChrome
 }
 
+const (
+	glassFieldVeil    = 0x66
+	glassHoverVeil    = 0x40
+	glassPressedVeil  = 0x59
+	glassSelectVeil   = 0x80
+	glassFieldLine    = 0x2e2e2e
+	glassDividerColor = 0x262626
+)
+
 func (t *Theme) Translucent(frame float32) {
 	t.Window = scaleAlpha(t.Window, frame)
-	t.Panel = scaleAlpha(t.Panel, frame)
 	t.Frame = scaleAlpha(t.Frame, frame)
+	t.Panel = color.NRGBA{}
+	t.Field = alpha(hex(0x000000), glassFieldVeil)
+	t.FieldLine = hex(glassFieldLine)
+	t.Hover = alpha(hex(0x000000), glassHoverVeil)
+	t.Pressed = alpha(hex(0x000000), glassPressedVeil)
+	t.Selection = alpha(hex(0x000000), glassSelectVeil)
+	t.Inactive = t.Selection
+	t.Divider = hex(glassDividerColor)
 }
 
 func scaleAlpha(c color.NRGBA, opacity float32) color.NRGBA {

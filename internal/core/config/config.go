@@ -35,7 +35,7 @@ const (
 	BackdropNone    = "none"
 	BackdropMica    = "mica"
 	BackdropAcrylic = "acrylic"
-	defaultOpacity  = 60
+	defaultOpacity  = 35
 	MinOpacity      = 30
 	MaxOpacity      = 100
 )
