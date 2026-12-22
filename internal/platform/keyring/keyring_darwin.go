@@ -70,8 +70,9 @@ import (
 )
 
 const (
-	service      = "Boreal"
-	itemNotFound = -25300
+	appService    = "Windgate"
+	legacyService = "Boreal"
+	itemNotFound  = -25300
 )
 
 func status(st C.OSStatus) error {
@@ -85,7 +86,7 @@ func status(st C.OSStatus) error {
 	return fmt.Errorf("keyring: keychain error %d", int(st))
 }
 
-func systemSet(id, label string, value []byte) error {
+func systemSet(service, id, label string, value []byte) error {
 	cs, ca, cl := C.CString(service), C.CString(id), C.CString(label)
 	defer C.free(unsafe.Pointer(cs))
 	defer C.free(unsafe.Pointer(ca))
@@ -100,7 +101,7 @@ func systemSet(id, label string, value []byte) error {
 	return status(C.kr_set(cs, ca, cl, p, C.int(len(value))))
 }
 
-func systemGet(id string) ([]byte, error) {
+func systemGet(service, id string) ([]byte, error) {
 	cs, ca := C.CString(service), C.CString(id)
 	defer C.free(unsafe.Pointer(cs))
 	defer C.free(unsafe.Pointer(ca))
@@ -121,7 +122,7 @@ func systemGet(id string) ([]byte, error) {
 	return C.GoBytes(out, n), nil
 }
 
-func systemDelete(id string) error {
+func systemDelete(service, id string) error {
 	cs, ca := C.CString(service), C.CString(id)
 	defer C.free(unsafe.Pointer(cs))
 	defer C.free(unsafe.Pointer(ca))

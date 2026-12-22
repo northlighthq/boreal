@@ -11,6 +11,8 @@ var (
 	ErrDismissed   = errors.New("keyring: the request was dismissed")
 )
 
+const migratedLabel = "Windgate vault key"
+
 type backend struct {
 	set func(id, label string, secret []byte) error
 	get func(id string) ([]byte, error)
@@ -19,7 +21,7 @@ type backend struct {
 
 var (
 	mu     sync.Mutex
-	active = backend{set: systemSet, get: systemGet, del: systemDelete}
+	active = backend{set: appSet, get: appGet, del: appDelete}
 )
 
 func Set(id, label string, secret []byte) error {
@@ -65,6 +67,36 @@ func UseMemory() {
 			return nil
 		},
 	}
+}
+
+func appSet(id, label string, secret []byte) error {
+	return systemSet(appService, id, label, secret)
+}
+
+func appGet(id string) ([]byte, error) {
+	secret, err := systemGet(appService, id)
+
+	if !errors.Is(err, ErrNotFound) {
+		return secret, err
+	}
+
+	legacy, legacyErr := systemGet(legacyService, id)
+
+	if legacyErr != nil {
+		return nil, err
+	}
+
+	if setErr := systemSet(appService, id, migratedLabel, legacy); setErr == nil {
+		systemDelete(legacyService, id)
+	}
+
+	return legacy, nil
+}
+
+func appDelete(id string) error {
+	systemDelete(legacyService, id)
+
+	return systemDelete(appService, id)
 }
 
 func current() backend {
