@@ -489,7 +489,13 @@ func (c *chrome) card(a *App, gtx C) D {
 
 	if th.Chrome.Docked {
 		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
-		paint.FillShape(gtx.Ops, th.Editor, sheet.Op(gtx.Ops))
+		fill := th.Editor
+
+		if a.ws.current() != nil {
+			fill = th.Background
+		}
+
+		paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
 		content := sheet.Push(gtx.Ops)
 		gtx.Constraints = layout.Exact(size)
 		body(gtx)

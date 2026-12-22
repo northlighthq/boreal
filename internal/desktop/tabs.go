@@ -471,7 +471,7 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 		if th.Chrome.Docked {
 			radius := gtx.Dp(th.Radius)
 			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+radius), NW: radius, NE: radius}
-			paint.FillShape(gtx.Ops, th.Editor, tab.Op(gtx.Ops))
+			paint.FillShape(gtx.Ops, th.Background, tab.Op(gtx.Ops))
 			outline := clip.Rect(image.Rect(-radius, -radius, w+radius, h)).Push(gtx.Ops)
 			paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: tab.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
 			outline.Pop()
