@@ -25,6 +25,7 @@ type Chrome struct {
 	OutlinedCards  bool
 	Spotlight      bool
 	Docked         bool
+	Glass          bool
 }
 
 var defaultChrome = Chrome{
@@ -94,6 +95,7 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.Selection = alpha(hex(0x000000), glassSelectVeil)
 	t.Inactive = t.Selection
 	t.Divider = hex(glassDividerColor)
+	t.Chrome.Glass = true
 
 	if terminal < 1 {
 		t.Editor = scaleAlpha(t.Editor, terminal)
