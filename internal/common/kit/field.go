@@ -10,8 +10,8 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/paint"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -27,6 +27,7 @@ type FieldOpts struct {
 	Mono     bool
 	Invalid  bool
 	Trailing W
+	Display  func(string) string
 }
 
 func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
@@ -73,12 +74,23 @@ func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
 				return layout.W.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-					if k.Redact != nil && !gtx.Focused(ed) {
-						if t := ed.Text(); k.Redact(t) != t {
+					if !gtx.Focused(ed) && (k.Redact != nil || o.Display != nil) {
+						t := ed.Text()
+						shown := t
+
+						if o.Display != nil {
+							shown = o.Display(shown)
+						}
+
+						if k.Redact != nil {
+							shown = k.Redact(shown)
+						}
+
+						if shown != t {
 							hidden := paint.PushOpacity(gtx.Ops, 0)
 							dims := k.Editor(gtx, ed, o.Hint, o.Mono)
 							hidden.Pop()
-							k.Label(gtx, TextStyle{Mono: o.Mono}, t)
+							k.Label(gtx, TextStyle{Mono: o.Mono, MaxLines: 1}, shown)
 							return dims
 						}
 					}
