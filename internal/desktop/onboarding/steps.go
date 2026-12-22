@@ -17,7 +17,9 @@ import (
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/keys"
 	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
 	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
@@ -82,7 +84,52 @@ func (d *Intro) look(gtx C) D {
 		rows = append(rows, layout.Rigid(func(gtx C) D { return layout.Flex{}.Layout(gtx, cards...) }))
 	}
 
+	rows = append(rows,
+		layout.Rigid(kit.Gap(22)),
+		layout.Rigid(func(gtx C) D {
+			return d.card(gtx, d.row("App icon", "How Windgate looks in the taskbar and Alt+Tab.", func(gtx C) D {
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return d.iconChoice(gtx, &d.iconDark, false) }),
+					layout.Rigid(kit.Gap(10)),
+					layout.Rigid(func(gtx C) D { return d.iconChoice(gtx, &d.iconLight, true) }),
+				)
+			}))
+		}),
+	)
+
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+func (d *Intro) iconChoice(gtx C, clk *widget.Clickable, light bool) D {
+	th := d.h.Kit().Th
+	selected := (d.h.Settings().AppIcon == config.AppIconLight) == light
+
+	return clk.Layout(gtx, func(gtx C) D {
+		side := gtx.Dp(iconTile)
+		box := image.Rect(0, 0, side, side)
+		plate, glyph := mark.IconColors(light)
+		radius := int(float32(side) * iconTileCorner)
+		kit.RRect(gtx, box, radius, plate)
+
+		markSize := mark.Size(gtx, "", unit.Dp(float32(side)*iconTileMark/gtx.Metric.PxPerDp))
+		offset := op.Offset(image.Pt((side-markSize.X)/2, (side-markSize.Y)/2)).Push(gtx.Ops)
+		mark.Paint(gtx, "", unit.Dp(float32(markSize.Y)/gtx.Metric.PxPerDp), glyph)
+		offset.Pop()
+
+		ring := gtx.Dp(3)
+		outer := box.Inset(-ring)
+		line, width := th.Border, float32(1)
+
+		switch {
+		case selected:
+			line, width = th.Accent, 2
+		case clk.Hovered():
+			line = th.TextMuted
+		}
+
+		kit.Border(gtx, outer, radius+ring, width, line)
+		return D{Size: box.Max}
+	})
 }
 
 func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, selected bool) D {
@@ -171,64 +218,69 @@ func (d *Intro) security(gtx C) D {
 	k := d.h.Kit()
 	th := k.Th
 
+	note := func(text string) layout.Widget {
+		return func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, text)
+		}
+	}
+
 	if d.h.Vault().HasPassword() {
-		return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 3}, "Your vault already has a master password. You can change it in Settings → Security.")
+		return d.card(gtx, note("Your vault already has a master password. You can change it in Settings → Security."))
+	}
+
+	keyless := !d.h.Vault().OSUnlock()
+	title, hint := "Master password", fmt.Sprintf("At least %d characters, or leave empty", minPassword)
+	text := "Optional. Asked when Windgate opens or locks."
+
+	if keyless {
+		hint, text = fmt.Sprintf("At least %d characters", minPassword), "Required here, there's no system keyring on this "+vault.Device+"."
 	}
 
 	field := func(ed *widget.Editor, hint string) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(360))
+			return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D {
 				return k.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint, Invalid: d.passErr != ""})
 			})
 		})
 	}
 
-	keyless := !d.h.Vault().OSUnlock()
-	title, hint := "MASTER PASSWORD · OPTIONAL", fmt.Sprintf("At least %d characters, or leave empty", minPassword)
-
-	if keyless {
-		title, hint = "MASTER PASSWORD · REQUIRED", fmt.Sprintf("At least %d characters", minPassword)
-	}
-
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, title) }),
-		layout.Rigid(kit.Gap(10)),
-		field(&d.password, hint),
-		field(&d.confirm, "Repeat it"),
-	}
-
-	if d.passErr != "" {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger}, d.passErr)
-			})
-		}))
-	}
-
-	if keyless {
-		children = append(children,
-			layout.Rigid(kit.Gap(6)),
+	password := func(gtx C) D {
+		children := []layout.FlexChild{
+			layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
 			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "There's no system keyring on this "+vault.Device+", so Windgate asks for this password every time it opens. If you forget it, Windgate can't open the vault again.")
+				return layout.Inset{Top: 2, Bottom: 4}.Layout(gtx, note(text))
 			}),
-		)
+			field(&d.password, hint),
+			field(&d.confirm, "Repeat it"),
+		}
+
+		if d.passErr != "" {
+			children = append(children, layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D {
+					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 3}, d.passErr)
+				})
+			}))
+		}
 
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	}
 
-	children = append(children,
-		layout.Rigid(kit.Gap(6)),
-		layout.Rigid(func(gtx C) D {
-			return k.Checkbox(gtx, &d.osUnlock, "Also open the vault with my "+vault.OSOwner+", without typing it")
-		}),
-		layout.Rigid(kit.Gap(12)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "If you forget the master password and turn the "+vault.OSName+" option off, Windgate can't open the vault again.")
-		}),
-	)
+	if keyless {
+		return d.card(gtx, password, note("Windgate asks for this password every time it opens. If you forget it, Windgate can't open the vault again."))
+	}
 
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	unlock := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return k.Checkbox(gtx, &d.osUnlock, "Also open the vault with my "+vault.OSOwner+", without typing it")
+			}),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 6}.Layout(gtx, note("If you forget the master password and turn the "+vault.OSName+" option off, Windgate can't open the vault again."))
+			}),
+		)
+	}
+
+	return d.card(gtx, password, unlock)
 }
 
 func (d *Intro) servers(gtx C) D {
@@ -366,11 +418,14 @@ func (d *Intro) row(title, text string, control layout.Widget) layout.Widget {
 }
 
 const (
-	thumbHeight  = 64
-	controlWidth = 220
-	cardPadX     = 16
-	cardPadY     = 14
-	cardLift     = 0.04
+	thumbHeight    = 64
+	iconTile       = 44
+	iconTileCorner = 0.22
+	iconTileMark   = 0.3
+	controlWidth   = 220
+	cardPadX       = 16
+	cardPadY       = 14
+	cardLift       = 0.04
 )
 
 func previewLine(t *theme.Theme, i int) color.NRGBA {

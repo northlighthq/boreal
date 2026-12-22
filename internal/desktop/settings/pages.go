@@ -173,6 +173,7 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 	window := []layout.Widget{
 		p.item("Density", "How much room rows and panels take.", p.segmented(&d.density, []string{"Compact", "Normal", "Comfortable"})),
 		p.item("Corners", "", p.segmented(&d.corners, []string{"Sharp", "Normal", "Round"})),
+		p.item("App icon", "In the taskbar and Alt+Tab.", p.segmented(&d.appIcon, []string{"Dark", "Light"})),
 	}
 
 	if backdrop.Supported() {

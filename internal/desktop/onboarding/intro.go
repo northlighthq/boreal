@@ -86,13 +86,16 @@ type Intro struct {
 	step int
 
 	stepAt  time.Time
+	leaveAt time.Time
 	blocker bool
 	body    kit.ScrollList
 
-	themes   []widget.Clickable
-	termFont kit.Select
-	shell    kit.Select
-	cursor   kit.Segmented
+	themes    []widget.Clickable
+	iconDark  widget.Clickable
+	iconLight widget.Clickable
+	termFont  kit.Select
+	shell     kit.Select
+	cursor    kit.Segmented
 
 	password, confirm widget.Editor
 	osUnlock          widget.Bool
@@ -148,9 +151,16 @@ func (d *Intro) apply(fn func(s *config.Settings)) {
 	d.h.UpdateSettings(s)
 }
 
-func (d *Intro) finish() bool {
-	d.apply(func(s *config.Settings) { s.Onboarded = true })
+func (d *Intro) leave(now time.Time) {
+	if !d.leaveAt.IsZero() {
+		return
+	}
 
+	d.leaveAt = now
+	d.apply(func(s *config.Settings) { s.Onboarded = true })
+}
+
+func (d *Intro) finish() bool {
 	if d.openEditor {
 		d.h.OpenDocked(base.Right, hosts.NewEditor(d.h, hosts.Defaults()))
 	}
@@ -214,6 +224,14 @@ func (d *Intro) update(gtx C) bool {
 		}
 	}
 
+	if d.iconDark.Clicked(gtx) {
+		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconDark })
+	}
+
+	if d.iconLight.Clicked(gtx) {
+		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconLight })
+	}
+
 	if f := fonts.TerminalFonts[d.termFont.Value]; f != s.TerminalFont {
 		d.apply(func(s *config.Settings) { s.TerminalFont = f })
 	}
@@ -245,12 +263,14 @@ func (d *Intro) update(gtx C) bool {
 		}
 
 		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			return d.finish()
+			d.leave(now)
+			return false
 		}
 	}
 
 	if d.skip.Clicked(gtx) {
-		return d.finish()
+		d.leave(now)
+		return false
 	}
 
 	if d.back.Clicked(gtx) && d.step > 0 {
@@ -260,7 +280,7 @@ func (d *Intro) update(gtx C) bool {
 	if d.next.Clicked(gtx) {
 		switch {
 		case d.step == stepDone:
-			return d.finish()
+			d.leave(now)
 		case d.step == stepSecurity && !d.savePassword():
 		default:
 			d.goTo(d.step+1, now)
@@ -276,6 +296,10 @@ func (d *Intro) Layout(gtx C) bool {
 
 	if d.stepAt.IsZero() {
 		d.stepAt = gtx.Now
+	}
+
+	if !d.leaveAt.IsZero() {
+		return d.farewell(gtx)
 	}
 
 	if d.update(gtx) {

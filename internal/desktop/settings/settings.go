@@ -70,6 +70,7 @@ type Dialog struct {
 	scheme      kit.Select
 	density     kit.Segmented
 	corners     kit.Segmented
+	appIcon     kit.Segmented
 	tabStyle    kit.Segmented
 	accents     []widget.Clickable
 	accent      string
@@ -158,6 +159,7 @@ func New(a base.Host) *Dialog {
 	d.accents = make([]widget.Clickable, len(theme.Accents))
 	d.density.Value = index(theme.Densities, s.Density)
 	d.corners.Value = index(theme.CornerStyles, s.Corners)
+	d.appIcon.Value = index(appIconStyles, s.AppIcon)
 	d.tabStyle.Value = index(tabStyles, s.TabStyle)
 	d.backdrop.Value = max(0, index(backdropKinds, s.Backdrop))
 	d.frameOpacity.SetText(strconv.Itoa(s.FrameOpacity))
@@ -227,6 +229,7 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.Accent = d.accent
 	s.Density = theme.Densities[d.density.Value]
 	s.Corners = theme.CornerStyles[d.corners.Value]
+	s.AppIcon = appIconStyles[d.appIcon.Value]
 	s.TabStyle = tabStyles[d.tabStyle.Value]
 	s.Backdrop = backdropKinds[d.backdrop.Value]
 
@@ -411,3 +414,5 @@ func (d *Dialog) SetPage(i int) {
 	d.list.Smooth = true
 	d.swap.Set(0)
 }
+
+var appIconStyles = []string{config.AppIconDark, config.AppIconLight}
