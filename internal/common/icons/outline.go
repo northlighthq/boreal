@@ -82,6 +82,10 @@ var (
 	SplitRight    = mingcute("columns_2_line")
 	SplitDown     = mingcute("rows_2_line")
 	Keyboard      = mingcute("keyboard_line")
+	Palette       = mingcute("palette_line")
+	Sparkles      = mingcute("ai_line")
+	ShieldPlain   = mingcute("shield_line")
+	Storage       = mingcute("storage_line")
 )
 
 var (

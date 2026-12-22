@@ -42,14 +42,14 @@ var settingsPages = []struct {
 	title string
 	icon  *icons.Icon
 }{
-	pageAppearance: {"Appearance", icons.Tune},
+	pageAppearance: {"Appearance", icons.Palette},
 	pageTerminal:   {"Terminal", icons.Terminal},
 	pageTriggers:   {"Triggers", icons.LucideBell},
 	pageShortcuts:  {"Keyboard shortcuts", icons.Keyboard},
-	pageSSH:        {"SSH", icons.Lock},
-	pageSecurity:   {"Security", icons.Shield},
-	pageMCP:        {"MCP", icons.CPU},
-	pageData:       {"Data", icons.Download},
+	pageSSH:        {"SSH", icons.Server},
+	pageSecurity:   {"Security", icons.ShieldPlain},
+	pageMCP:        {"MCP", icons.Sparkles},
+	pageData:       {"Data", icons.Storage},
 	pageAbout:      {"About", icons.Info},
 }
 
