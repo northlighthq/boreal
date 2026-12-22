@@ -305,12 +305,14 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 	r := image.Rectangle{Max: size}
 	pillFill, line := th.Selection, th.FieldLine
 
+	trackLine := line
+
 	if th.Chrome.Glass {
-		pillFill, line = th.GlassRaised, color.NRGBA{}
+		pillFill, line, trackLine = th.GlassRaisedHover, color.NRGBA{}, th.FieldLine
 	}
 
 	RRect(gtx, r, radius, th.Field)
-	Border(gtx, r, radius, 1, line)
+	Border(gtx, r, radius, 1, trackLine)
 
 	if s.Value >= 0 && s.Value < len(options) {
 		px := k.Animated(gtx, Key(s, keyPos), float32(xs[s.Value]), Normal)

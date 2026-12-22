@@ -80,13 +80,13 @@ const (
 	glassHoverVeil    = 0x40
 	glassPressedVeil  = 0x59
 	glassSelectVeil   = 0x80
-	glassFieldLine    = 0x2e2e2e
+	glassFieldLine    = 0x3a3a3a
 	glassDividerColor = 0x262626
 	glassRaisedColor  = 0x2a2a2a
-	glassRaisedHover  = 0x333333
-	glassMutedText    = 0xa8a8a8
+	glassRaisedHover  = 0x383838
+	glassMutedText    = 0xb8b8b8
 	glassContentColor = 0x1c1c1c
-	glassFaintText    = 0x7c7c7c
+	glassFaintText    = 0x8e8e8e
 )
 
 func (t *Theme) Translucent(frame, terminal float32) {
