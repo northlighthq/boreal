@@ -73,17 +73,19 @@ func (d *Dialog) schemeGrid(p page) layout.Widget {
 
 		cardWidth, gap := gtx.Dp(thumbWidth), gtx.Dp(thumbGap)
 		columns := max((gtx.Constraints.Max.X+gap)/(cardWidth+gap), 1)
+		cardWidth = (gtx.Constraints.Max.X - gap*(columns-1)) / columns
+		lift := gtx.Dp(thumbLift)
 		cardHeight := gtx.Dp(thumbHeight) + gtx.Dp(thumbLabelGap) + gtx.Sp(k.Th.TextSizeSmall)*3/2
 		rows := (len(names) + columns - 1) / columns
 
 		for index, name := range names {
 			column, row := index%columns, index/columns
-			offset := op.Offset(image.Pt(column*(cardWidth+gap), row*(cardHeight+gap))).Push(gtx.Ops)
+			offset := op.Offset(image.Pt(column*(cardWidth+gap), lift+row*(cardHeight+gap))).Push(gtx.Ops)
 			d.schemeThumb(k, gtx, index, names, name, cardWidth)
 			offset.Pop()
 		}
 
-		return D{Size: image.Pt(gtx.Constraints.Max.X, rows*(cardHeight+gap)-gap)}
+		return D{Size: image.Pt(gtx.Constraints.Max.X, lift+rows*(cardHeight+gap)-gap)}
 	})
 }
 
