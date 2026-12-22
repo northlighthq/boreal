@@ -76,6 +76,50 @@ func refineMidnight(t *Theme) {
 }
 
 const (
+	dockedBorder    = 0.10
+	dockedDivider   = 0.07
+	dockedField     = 0.045
+	dockedFieldLine = 0.15
+	dockedHover     = 0.05
+	dockedPressed   = 0.08
+	dockedSelection = 0.10
+	dockedInactive  = 0.07
+	dockedPopup     = 0.06
+	dockedTermPick  = 0.30
+)
+
+func refineDocked(t *Theme, sp spec) {
+	frame, editor := hex(sp.surface), hex(sp.canvas)
+
+	if !sp.dark {
+		frame, editor = hex(sp.canvas), hex(sp.surface)
+	}
+
+	ink := t.Text
+	tone := func(share float32) color.NRGBA { return Mix(frame, ink, share) }
+
+	t.Window, t.Panel, t.Frame = frame, frame, frame
+	t.Editor, t.Background, t.CursorText = editor, editor, editor
+	t.Border = tone(dockedBorder)
+	t.Divider = tone(dockedDivider)
+	t.Field = tone(dockedField)
+	t.FieldLine = tone(dockedFieldLine)
+	t.Hover = tone(dockedHover)
+	t.Pressed = tone(dockedPressed)
+	t.Selection = tone(dockedSelection)
+	t.Inactive = tone(dockedInactive)
+	t.Popup = tone(dockedPopup)
+	t.FramePanel, t.FrameHover, t.FrameBorder = t.Field, t.Hover, t.Border
+	t.TermSelect = Mix(editor, t.Accent, dockedTermPick)
+
+	if sp.dark {
+		t.OnAccent = editor
+	}
+
+	t.Chrome = midnightChrome
+}
+
+const (
 	glassFieldVeil    = 0x59
 	glassHoverVeil    = 0x40
 	glassPressedVeil  = 0x59
@@ -87,28 +131,81 @@ const (
 	glassMutedText    = 0xb8b8b8
 	glassContentColor = 0x1c1c1c
 	glassFaintText    = 0x8e8e8e
+
+	glassLineShare        = 0.20
+	glassDividerShare     = 0.13
+	glassRaisedShare      = 0.14
+	glassRaisedHoverShare = 0.20
+	glassTextLift         = 0.25
+	glassContentShare     = 0.07
 )
 
+type glassTones struct {
+	veil         color.NRGBA
+	fieldLine    color.NRGBA
+	divider      color.NRGBA
+	raised       color.NRGBA
+	raisedHover  color.NRGBA
+	muted, faint color.NRGBA
+	content      color.NRGBA
+}
+
+func (t *Theme) glassTones() glassTones {
+	if t.Name == Midnight {
+		return glassTones{
+			veil:        hex(0x000000),
+			fieldLine:   hex(glassFieldLine),
+			divider:     hex(glassDividerColor),
+			raised:      hex(glassRaisedColor),
+			raisedHover: hex(glassRaisedHover),
+			muted:       hex(glassMutedText),
+			faint:       hex(glassFaintText),
+			content:     hex(glassContentColor),
+		}
+	}
+
+	veil := hex(0x000000)
+
+	if !t.Dark {
+		veil = hex(0xffffff)
+	}
+
+	frame := t.Window
+
+	return glassTones{
+		veil:        veil,
+		fieldLine:   Mix(frame, t.Text, glassLineShare),
+		divider:     Mix(frame, t.Text, glassDividerShare),
+		raised:      Mix(frame, t.Text, glassRaisedShare),
+		raisedHover: Mix(frame, t.Text, glassRaisedHoverShare),
+		muted:       Mix(t.TextMuted, t.Text, glassTextLift),
+		faint:       Mix(t.TextFaint, t.Text, glassTextLift),
+		content:     Mix(t.Editor, t.Text, glassContentShare),
+	}
+}
+
 func (t *Theme) Translucent(frame, terminal float32) {
+	tones := t.glassTones()
+	themeTerminal := t.Background == t.Editor
 	t.Window = scaleAlpha(t.Window, frame)
 	t.Frame = scaleAlpha(t.Frame, frame)
 	t.Panel = color.NRGBA{}
-	t.Field = alpha(hex(0x000000), glassFieldVeil)
-	t.FieldLine = hex(glassFieldLine)
-	t.Hover = alpha(hex(0x000000), glassHoverVeil)
-	t.Pressed = alpha(hex(0x000000), glassPressedVeil)
-	t.Selection = alpha(hex(0x000000), glassSelectVeil)
+	t.Field = alpha(tones.veil, glassFieldVeil)
+	t.FieldLine = tones.fieldLine
+	t.Hover = alpha(tones.veil, glassHoverVeil)
+	t.Pressed = alpha(tones.veil, glassPressedVeil)
+	t.Selection = alpha(tones.veil, glassSelectVeil)
 	t.Inactive = t.Selection
-	t.Divider = hex(glassDividerColor)
+	t.Divider = tones.divider
 	t.Chrome.Glass = true
-	t.GlassRaised = hex(glassRaisedColor)
-	t.GlassRaisedHover = hex(glassRaisedHover)
-	t.TextMuted = hex(glassMutedText)
-	t.TextFaint = hex(glassFaintText)
+	t.GlassRaised = tones.raised
+	t.GlassRaisedHover = tones.raisedHover
+	t.TextMuted = tones.muted
+	t.TextFaint = tones.faint
 
-	t.Editor = hex(glassContentColor)
+	t.Editor = tones.content
 
-	if t.Background == hex(0x000000) {
+	if themeTerminal {
 		t.Background, t.CursorText = t.Editor, t.Editor
 		t.buildPalette()
 	}

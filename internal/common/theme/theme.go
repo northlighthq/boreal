@@ -357,6 +357,8 @@ func build(sp spec) *Theme {
 
 	if sp.name == Midnight {
 		refineMidnight(t)
+	} else {
+		refineDocked(t, sp)
 	}
 
 	t.buildPalette()
