@@ -25,6 +25,7 @@ const (
 	thumbBorder    = unit.Dp(2)
 	thumbLift      = unit.Dp(3)
 	thumbOutline   = unit.Dp(1)
+	thumbTopRoom   = unit.Dp(8)
 
 	thumbOutlineAlpha = 0.45
 )
@@ -74,7 +75,7 @@ func (d *Dialog) schemeGrid(p page) layout.Widget {
 		cardWidth, gap := gtx.Dp(thumbWidth), gtx.Dp(thumbGap)
 		columns := max((gtx.Constraints.Max.X+gap)/(cardWidth+gap), 1)
 		cardWidth = (gtx.Constraints.Max.X - gap*(columns-1)) / columns
-		lift := gtx.Dp(thumbLift)
+		lift := gtx.Dp(thumbLift) + gtx.Dp(thumbTopRoom)
 		cardHeight := gtx.Dp(thumbHeight) + gtx.Dp(thumbLabelGap) + gtx.Sp(k.Th.TextSizeSmall)*3/2
 		rows := (len(names) + columns - 1) / columns
 
