@@ -34,7 +34,7 @@ type page struct {
 
 func (p page) header(title string) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
-		return layout.Inset{Bottom: 16}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Bottom: 22}.Layout(gtx, func(gtx C) D {
 			return p.k.Label(gtx, kit.TextStyle{Size: p.k.Th.TextSizeLarge, Weight: font.SemiBold}, title)
 		})
 	})

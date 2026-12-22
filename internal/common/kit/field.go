@@ -164,6 +164,11 @@ func (k *Kit) FormRow(gtx C, label string, labelWidth unit.Dp, w W) D {
 	)
 }
 
+const (
+	toggleOffMix   = 0.4
+	toggleHoverMix = 0.3
+)
+
 func (k *Kit) Toggle(gtx C, b *widget.Bool) D {
 	th := k.Th
 	t := k.Animated(gtx, Key(b, keyActive), B2F(b.Value), Normal)
@@ -171,7 +176,7 @@ func (k *Kit) Toggle(gtx C, b *widget.Bool) D {
 
 	return b.Layout(gtx, func(gtx C) D {
 		w, h := gtx.Dp(36), gtx.Dp(20)
-		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, hv*0.5), th.Accent, t)
+		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, toggleOffMix+hv*toggleHoverMix), th.Accent, t)
 		RRect(gtx, image.Rect(0, 0, w, h), h/2, bg)
 
 		pad := gtx.Dp(3)

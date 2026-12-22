@@ -12,7 +12,7 @@ import (
 
 const (
 	sliderWidth      = unit.Dp(200)
-	sliderValueWidth = unit.Dp(52)
+	sliderValueWidth = unit.Dp(84)
 	sliderValueGap   = unit.Dp(12)
 )
 
@@ -26,6 +26,7 @@ var (
 	percentSlider    = sliderSpec{low: 30, high: 100, step: 1, suffix: " %"}
 	fontSizeSlider   = sliderSpec{low: 8, high: 40, step: 1, suffix: " pt"}
 	lineHeightSlider = sliderSpec{low: 1, high: 2, step: 0.05, decimals: 2}
+	scrollbackSlider = sliderSpec{low: 1000, high: 100000, step: 1000, suffix: " lines"}
 )
 
 func (d *Dialog) slider(p page, ed *widget.Editor, spec sliderSpec) layout.Widget {

@@ -245,7 +245,7 @@ func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
 		),
 		p.group("Output",
 			p.item("Highlight", "Color IPs, URLs, paths, dates and errors.", p.toggle(&d.hl)),
-			p.item("Scrollback", "Lines kept above the screen.", p.field(&d.scrollback, "10000", fieldWidth)),
+			p.item("Scrollback", "Lines kept above the screen.", d.slider(p, &d.scrollback, scrollbackSlider)),
 		),
 		p.group("Clipboard",
 			p.item("Copy on select", "Copy text as soon as you select it.", p.toggle(&d.copySel)),
