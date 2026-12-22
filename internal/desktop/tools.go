@@ -251,6 +251,10 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 		}
 
 		kit.Rect(gtx, image.Rect(lineX, 0, lineX+gtx.Dp(dockLine), height), th.Divider)
+
+		if s == base.Right && a.docked[base.Right] != nil {
+			kit.Rect(gtx, image.Rect(0, 0, full, gtx.Dp(dockLine)), th.Divider)
+		}
 	}
 
 	edge := full - 1
