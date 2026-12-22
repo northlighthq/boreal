@@ -2,13 +2,16 @@ package kit
 
 import (
 	"image"
+	"image/color"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -135,13 +138,21 @@ func (k *Kit) Row(gtx C, r *Row, o RowOpts, w W) D {
 
 type ScrollList struct {
 	widget.List
-	last   layout.Position
-	moved  time.Time
-	inside bool
-	fade   Anim
+	Smooth  bool
+	last    layout.Position
+	moved   time.Time
+	inside  bool
+	fade    Anim
+	pending float32
+	wheel   bool
 }
 
-const scrollLinger = 900 * time.Millisecond
+const (
+	scrollLinger     = 900 * time.Millisecond
+	smoothScrollEase = 0.28
+	smoothScrollMax  = 1 << 14
+	edgeFadeHeight   = unit.Dp(20)
+)
 
 func (k *Kit) List(gtx C, l *ScrollList, n int, el layout.ListElement) D {
 	l.Axis = layout.Vertical
@@ -170,6 +181,10 @@ func (k *Kit) List(gtx C, l *ScrollList, n int, el layout.ListElement) D {
 
 	a := l.fade.Animate(gtx, B2F(l.inside || recent), Normal)
 
+	if l.Smooth {
+		l.glide(gtx)
+	}
+
 	area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 	event.Op(gtx.Ops, l)
 
@@ -181,6 +196,72 @@ func (k *Kit) List(gtx C, l *ScrollList, n int, el layout.ListElement) D {
 	st.Track.MinorPadding = 2
 	st.AnchorStrategy = material.Overlay
 	dims := st.Layout(gtx, n, el)
+
+	if l.Smooth {
+		l.edgeFades(gtx, k.Th.Editor, dims.Size)
+		pass := pointer.PassOp{}.Push(gtx.Ops)
+		event.Op(gtx.Ops, &l.wheel)
+		pass.Pop()
+	}
+
 	area.Pop()
 	return dims
+}
+
+func (l *ScrollList) glide(gtx C) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &l.wheel, Kinds: pointer.Scroll, ScrollY: pointer.ScrollRange{Min: -smoothScrollMax, Max: smoothScrollMax}})
+
+		if !ok {
+			break
+		}
+
+		if e, isPointer := ev.(pointer.Event); isPointer {
+			l.pending += e.Scroll.Y
+		}
+	}
+
+	atTop := l.Position.First == 0 && l.Position.Offset <= 0
+
+	if (l.pending > 0 && !l.Position.BeforeEnd) || (l.pending < 0 && atTop) {
+		l.pending = 0
+	}
+
+	if l.pending == 0 {
+		return
+	}
+
+	step := l.pending * smoothScrollEase
+
+	if step > -1 && step < 1 {
+		step = l.pending
+	}
+
+	l.Position.Offset += int(step)
+	l.pending -= float32(int(step))
+
+	if l.pending > -1 && l.pending < 1 {
+		l.pending = 0
+	}
+
+	gtx.Execute(op.InvalidateCmd{})
+}
+
+func (l *ScrollList) edgeFades(gtx C, base color.NRGBA, size image.Point) {
+	height := gtx.Dp(edgeFadeHeight)
+	clear := theme.WithAlpha(base, 0)
+
+	if l.Position.First > 0 || l.Position.Offset > 0 {
+		top := clip.Rect{Max: image.Pt(size.X, height)}.Push(gtx.Ops)
+		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Color1: base, Stop2: f32.Pt(0, float32(height)), Color2: clear}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		top.Pop()
+	}
+
+	if l.Position.BeforeEnd {
+		bottom := clip.Rect{Min: image.Pt(0, size.Y-height), Max: size}.Push(gtx.Ops)
+		paint.LinearGradientOp{Stop1: f32.Pt(0, float32(size.Y)), Color1: base, Stop2: f32.Pt(0, float32(size.Y-height)), Color2: clear}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		bottom.Pop()
+	}
 }

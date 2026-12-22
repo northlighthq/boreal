@@ -23,7 +23,7 @@ const (
 	pageInsetTop       = unit.Dp(28)
 	pageInsetSide      = unit.Dp(32)
 	pageMaxWidth       = unit.Dp(1080)
-	previewHeight      = unit.Dp(176)
+	previewHeight      = unit.Dp(156)
 	previewRail        = unit.Dp(40)
 	previewSidebar     = unit.Dp(132)
 	previewHeader      = unit.Dp(30)

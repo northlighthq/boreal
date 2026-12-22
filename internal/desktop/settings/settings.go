@@ -100,7 +100,7 @@ type Dialog struct {
 	frameOpacity, termOpacity widget.Editor
 	fontNames                 []string
 
-	list layout.List
+	list kit.ScrollList
 }
 
 func New(a base.Host) *Dialog {
@@ -184,7 +184,7 @@ func New(a base.Host) *Dialog {
 	d.sec.lockOnSystem.Value = s.LockOnSystemLock
 	d.sec.hello.Value = s.WindowsHello
 	d.sec.taskbarHosts.Value = s.TaskbarHosts
-	d.list.Axis = layout.Vertical
+	d.list.Smooth = true
 	return d
 }
 
@@ -343,7 +343,7 @@ func (d *Dialog) pageBody(gtx C) D {
 					)
 				}),
 				layout.Flexed(1, func(gtx C) D {
-					return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
+					return k.List(gtx, &d.list, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
 				}),
 			)
 		}),
@@ -404,5 +404,6 @@ type (
 func (d *Dialog) SetPage(i int) {
 	d.page = i
 	d.list.Position = layout.Position{}
+	d.list.Smooth = true
 	d.swap.Set(0)
 }

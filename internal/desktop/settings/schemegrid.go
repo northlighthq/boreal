@@ -24,6 +24,9 @@ const (
 	thumbLineGap   = unit.Dp(7)
 	thumbBorder    = unit.Dp(2)
 	thumbLift      = unit.Dp(3)
+	thumbOutline   = unit.Dp(1)
+
+	thumbOutlineAlpha = 0.45
 )
 
 var thumbLines = [][]struct {
@@ -122,10 +125,10 @@ func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name 
 			top += bar + gtx.Dp(thumbLineGap) - bar/2
 		}
 
-		border := kit.Lerp(kit.Fade(th.FieldLine, hover), th.Accent, chosen)
+		kit.Border(gtx, box, radius, float32(gtx.Dp(thumbOutline)), kit.Fade(th.TextFaint, thumbOutlineAlpha+(1-thumbOutlineAlpha)*hover))
 
-		if border.A > 0 {
-			kit.Border(gtx, box, radius, float32(gtx.Dp(thumbBorder)), border)
+		if chosen > 0 {
+			kit.Border(gtx, box, radius, float32(gtx.Dp(thumbBorder)), kit.Fade(th.Accent, chosen))
 		}
 
 		lift.Pop()
