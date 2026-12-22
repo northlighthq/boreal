@@ -69,6 +69,9 @@ type chrome struct {
 	rename     kit.InlineEdit
 	tabPos     map[*Tab][2]int
 	stripX     int
+	stripSpan  int
+	settingsX  int
+	settingsW  int
 	sheetSize  image.Point
 	strip      tabStrip
 	splitR     widget.Clickable

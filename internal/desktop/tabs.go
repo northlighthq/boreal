@@ -106,10 +106,22 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		}
 	}
 
+	if current := a.ws.current(); current != nil {
+		c.tabEvents(a, gtx, current, w)
+	}
+
+	chipW := a.settingsChipWidth(gtx, maxW)
+	c.settingsEvents(a, gtx, chipW)
+	slot := a.settingsSlot()
+	chipX := -1
 	x := 0
 	pos := map[int][2]int{}
 
 	for _, i := range visible {
+		if chipW > 0 && chipX < 0 && i >= slot {
+			chipX, x = x, x+chipW
+		}
+
 		t := tabs[i]
 		v := t.appear.Animate(gtx, 1, kit.Slow)
 
@@ -124,24 +136,34 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		x += pos[i][1]
 	}
 
+	if chipW > 0 && chipX < 0 {
+		chipX, x = x, x+chipW
+	}
+
+	c.stripSpan = x
+	c.settingsX, c.settingsW = chipX, chipW
 	c.tabPos = map[*Tab][2]int{}
 
 	for i, p := range pos {
 		c.tabPos[tabs[i]] = p
 	}
 
-	chipW := a.settingsChipWidth(gtx, maxW)
 	p, ok := pos[a.activeTerminalTab()]
 
 	if a.showingSettings() {
-		p, ok = [2]int{x, chipW}, true
+		p, ok = [2]int{c.slideX(a, gtx, &a.settingsTab.track, chipX, chipW), chipW}, true
 	}
 
 	if ok {
 		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), kit.Normal))
 
 		if current := a.ws.current(); !a.showingSettings() && current != nil && current.track.dragging {
-			ax = c.tabX(a, gtx, current, p[0])
+			ax = c.tabX(a, gtx, current, p[0], p[1])
+			k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(ax), 0)
+		}
+
+		if a.showingSettings() && a.settingsTab.track.dragging {
+			ax = p[0]
 			k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(ax), 0)
 		}
 
@@ -177,7 +199,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		c.tab(a, gtx, a.ws.active, p[0], p[1], true)
 	}
 
-	x += c.settingsTabChip(a, gtx, x, chipW)
+	c.settingsTabChip(a, gtx, c.slideX(a, gtx, &a.settingsTab.track, chipX, chipW), chipW)
 
 	top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-gtx.Dp(28))/2
 
@@ -349,7 +371,7 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 	th := a.th()
 	t := a.ws.tabs[i]
 	c.tabEvents(a, gtx, t, w)
-	x = c.tabX(a, gtx, t, x)
+	x = c.tabX(a, gtx, t, x, w)
 
 	th0 := gtx.Dp(tabHeight)
 	y := gtx.Constraints.Max.Y - th0

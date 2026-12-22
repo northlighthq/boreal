@@ -83,14 +83,38 @@ type tabTrack struct {
 	dragging bool
 }
 
-func (c *chrome) tabX(a *App, gtx C, t *Tab, target int) int {
-	if t.track.dragging {
-		held := t.track.cursor - t.track.start.X
-		a.kit.Animated(gtx, kit.Key(&t.track, tabSlideKey), held, 0)
+func (c *chrome) tabX(a *App, gtx C, t *Tab, target, width int) int {
+	return c.slideX(a, gtx, &t.track, target, width)
+}
+
+func (c *chrome) slideX(a *App, gtx C, tr *tabTrack, target, width int) int {
+	if tr.dragging {
+		held := min(max(tr.cursor-tr.start.X, 0), float32(max(c.stripSpan-width, 0)))
+		a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), held, 0)
 		return int(held)
 	}
 
-	return int(a.kit.Animated(gtx, kit.Key(&t.track, tabSlideKey), float32(target), kit.Normal))
+	return int(a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), float32(target), kit.Normal))
+}
+
+func (tr *tabTrack) follow(gtx C, e pointer.Event) bool {
+	tr.cursor = float32(tr.placedX) + e.Position.X
+	dx := tr.cursor - tr.pressAt
+
+	if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
+		tr.dragging = true
+	}
+
+	return tr.dragging
+}
+
+func (tr *tabTrack) press(e pointer.Event) {
+	tr.start, tr.down, tr.dragging = e.Position, true, false
+	tr.pressAt, tr.cursor = float32(tr.placedX)+e.Position.X, float32(tr.placedX)+e.Position.X
+}
+
+func (tr *tabTrack) center(width int) float32 {
+	return tr.cursor - tr.start.X + float32(width)/2
 }
 
 func (c *chrome) trackTab(gtx C, t *Tab, drawnX int, size image.Point) {
@@ -131,22 +155,14 @@ func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
 			}
 
 			a.settingsTab.shown = false
-			tr.start, tr.down, tr.dragging = e.Position, true, false
-			tr.pressAt, tr.cursor = float32(x)+e.Position.X, float32(x)+e.Position.X
+			tr.press(e)
 		case pointer.Drag:
 			if !tr.down {
 				continue
 			}
 
-			tr.cursor = float32(x) + e.Position.X
-			dx := tr.cursor - tr.pressAt
-
-			if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
-				tr.dragging = true
-			}
-
-			if tr.dragging {
-				c.reorder(a, t, tr.cursor-tr.start.X+float32(width)/2)
+			if tr.follow(gtx, e) {
+				c.reorder(a, t, tr.center(width))
 				gtx.Execute(op.InvalidateCmd{})
 			}
 		case pointer.Release, pointer.Cancel:
@@ -166,6 +182,10 @@ func (c *chrome) reorder(a *App, t *Tab, at float32) {
 	}
 
 	if from < 0 {
+		return
+	}
+
+	if c.crossSettings(a, from, at) {
 		return
 	}
 
