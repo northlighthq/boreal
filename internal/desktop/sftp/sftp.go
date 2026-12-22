@@ -274,7 +274,7 @@ func (p *Panel) Body(gtx C) D {
 
 						return k.IconButtonSized(gtx, &p.follow, icons.Terminal, false, 26, 18, th.TextMuted)
 					}),
-					layout.Flexed(1, func(gtx C) D { return D{} }),
+					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(func(gtx C) D {
 						if loading {
 							return k.Small(gtx, "Loading…")
