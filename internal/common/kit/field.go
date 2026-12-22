@@ -316,6 +316,10 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 		pillFill, line, trackLine = th.GlassRaisedHover, color.NRGBA{}, th.FieldLine
 	}
 
+	if th.Chrome.Glass && !th.Dark {
+		pillFill = th.GlassRaised
+	}
+
 	RRect(gtx, r, radius, th.Field)
 	Border(gtx, r, radius, 1, trackLine)
 
