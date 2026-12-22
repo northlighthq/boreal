@@ -25,7 +25,7 @@ const (
 	launcherRowInset  = unit.Dp(12)
 	keycapPadX        = unit.Dp(6)
 	keycapHeight      = unit.Dp(20)
-	launcherTitle     = "Boreal"
+	launcherTitle     = "Midnight"
 	launcherSubtitle  = "Connect to a server or start a local terminal."
 	newHostShortcut   = "Ctrl+Shift+N"
 	paletteShortcut   = "Ctrl+Shift+P"
@@ -54,7 +54,7 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 			}),
 			layout.Rigid(kit.Gap(28)),
 			layout.Rigid(func(gtx C) D {
-				return w.card(a, gtx,
+				return w.card(gtx,
 					func(gtx C) D { return w.launcherAction(a, gtx, &w.newTerm, icons.Terminal, "New terminal", "") },
 					func(gtx C) D {
 						return w.launcherAction(a, gtx, &w.newHost, icons.PlusOutline, "New host", newHostShortcut)
@@ -85,7 +85,7 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 				layout.Rigid(func(gtx C) D {
 					return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx C) D { return k.PanelTitle(gtx, "Recent") })
 				}),
-				layout.Rigid(func(gtx C) D { return w.card(a, gtx, rows...) }),
+				layout.Rigid(func(gtx C) D { return w.card(gtx, rows...) }),
 			)
 		}
 
@@ -93,8 +93,7 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 	})
 }
 
-func (w *Screen) card(a base.Host, gtx C, rows ...layout.Widget) D {
-	th := a.Kit().Th
+func (w *Screen) card(gtx C, rows ...layout.Widget) D {
 	padding := gtx.Dp(launcherPadding)
 
 	macro := op.Record(gtx.Ops)
@@ -113,10 +112,6 @@ func (w *Screen) card(a base.Host, gtx C, rows ...layout.Widget) D {
 	call := macro.Stop()
 
 	size := image.Pt(gtx.Constraints.Max.X, content.Size.Y+2*padding)
-	box := image.Rectangle{Max: size}
-	radius := gtx.Dp(th.RadiusLarge)
-	kit.RRect(gtx, box, radius, th.Popup)
-	kit.Border(gtx, box, radius, 1, th.Border)
 	call.Add(gtx.Ops)
 
 	return D{Size: size}
