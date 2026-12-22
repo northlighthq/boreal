@@ -24,10 +24,12 @@ const (
 )
 
 const (
-	buttonHeight = unit.Dp(36)
-	buttonPadX   = unit.Dp(16)
-	iconButton   = unit.Dp(30)
-	iconSize     = unit.Dp(18)
+	buttonHeight     = unit.Dp(36)
+	buttonPadX       = unit.Dp(16)
+	flatButtonHeight = unit.Dp(32)
+	flatButtonPadX   = unit.Dp(14)
+	iconButton       = unit.Dp(30)
+	iconSize         = unit.Dp(18)
 )
 
 func (k *Kit) Button(gtx C, clk *widget.Clickable, kind ButtonKind, ic *icons.Icon, label string) D {
@@ -56,14 +58,21 @@ func (k *Kit) Button(gtx C, clk *widget.Clickable, kind ButtonKind, ic *icons.Ic
 		weight = font.Bold
 	}
 
+	boxHeight, padX, radius := buttonHeight, buttonPadX, buttonHeight/2
+
+	if th.Chrome.FlatButtons {
+		boxHeight, padX, radius = flatButtonHeight, flatButtonPadX, th.Radius
+		weight = font.Medium
+	}
+
 	return clk.Layout(gtx, func(gtx C) D {
-		height := gtx.Dp(buttonHeight)
+		height := gtx.Dp(boxHeight)
 		gtx.Constraints.Min.Y = height
 
 		rec := op.Record(gtx.Ops)
-		dims := Background(gtx, bg, buttonHeight/2, func(gtx C) D {
+		dims := Background(gtx, bg, radius, func(gtx C) D {
 			gtx.Constraints.Min.Y = height
-			return layout.Inset{Left: buttonPadX, Right: buttonPadX}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: padX, Right: padX}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle, Spacing: layout.SpaceSides}.Layout(gtx,
 					layout.Rigid(func(gtx C) D {
 						if ic == nil {
@@ -85,7 +94,7 @@ func (k *Kit) Button(gtx C, clk *widget.Clickable, kind ButtonKind, ic *icons.Ic
 		})
 
 		if line.A > 0 {
-			Border(gtx, image.Rectangle{Max: dims.Size}, height/2, 1, line)
+			Border(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(radius), 1, line)
 		}
 
 		call := rec.Stop()

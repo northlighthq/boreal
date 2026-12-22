@@ -18,6 +18,9 @@ type Chrome struct {
 	CenteredEmpty  bool
 	PlainIcons     bool
 	Launcher       bool
+	FlatButtons    bool
+	TermPadding    unit.Dp
+	OutlinedCards  bool
 }
 
 var defaultChrome = Chrome{
@@ -25,6 +28,7 @@ var defaultChrome = Chrome{
 	RailWidth:      52,
 	LogoSize:       30,
 	LogoGap:        40,
+	TermPadding:    12,
 }
 
 var midnightChrome = Chrome{
@@ -40,6 +44,9 @@ var midnightChrome = Chrome{
 	CenteredEmpty:  true,
 	PlainIcons:     true,
 	Launcher:       true,
+	FlatButtons:    true,
+	TermPadding:    18,
+	OutlinedCards:  true,
 }
 
 func refineMidnight(t *Theme) {
@@ -54,5 +61,7 @@ func refineMidnight(t *Theme) {
 	t.Selection = hex(0x1f1f1f)
 	t.Inactive = hex(0x1a1a1a)
 	t.TextFaint = hex(0x5e5e5e)
+	t.Popup = hex(0x0a0a0a)
+	t.Scrim = alpha(hex(0x000000), 0xb8)
 	t.Chrome = midnightChrome
 }

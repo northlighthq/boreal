@@ -141,6 +141,11 @@ var ansiDark = [16]uint32{
 	0x8cc2ff, 0xdbb0ff, 0x7fe6da, 0xf4f4f4,
 }
 
+var ansiMidnight = [16]uint32{
+	0x3a3a3a, 0xe5676b, 0x8fcf8a, 0xe6c07b, 0x7aa7f0, 0xc49bef, 0x6fc9c4, 0xc8c8c8,
+	0x6a6a6a, 0xf08a8d, 0xaee3a8, 0xf2d49b, 0x9fc1f7, 0xd8b9f5, 0x98dcd8, 0xf2f2f2,
+}
+
 var ansiLight = [16]uint32{
 	0x1f1f1f, 0xc8352f, 0x3d8a26, 0x9a6a00,
 	0x2563c9, 0x8a3fc4, 0x14857a, 0x8a8a8a,
@@ -172,7 +177,7 @@ var specs = map[string]spec{
 		name: Midnight, dark: true,
 		canvas: 0x000000, surface: 0x0a0a0a, raised: 0x1c1c1c, popup: 0x111111,
 		text: 0xeaeaea, muted: 0x8c8c8c, faint: 0x4f4f4f,
-		danger: 0xe0625a, ansi: ansiDark,
+		danger: 0xe0625a, ansi: ansiMidnight,
 	},
 	Paper: {
 		name: Paper, dark: false,
