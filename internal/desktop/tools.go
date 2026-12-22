@@ -217,8 +217,8 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 		layout.Flexed(1, func(gtx C) D {
 			return dockInset(a, layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
 				if s == base.Right && a.docked[base.Right] != nil {
-					return a.chrome.island(a, gtx, func(gtx C) D {
-						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
+					return a.chrome.formIsland(a, gtx, func(gtx C) D {
+						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
 							a.layoutDocked(gtx, base.Right)
 							return D{Size: gtx.Constraints.Max}
 						})
@@ -226,8 +226,8 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 				}
 
 				if leaving := t.leaving[s]; s == base.Right && leaving != nil {
-					return a.chrome.island(a, gtx, func(gtx C) D {
-						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
+					return a.chrome.formIsland(a, gtx, func(gtx C) D {
+						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
 							leaving.Layout(gtx.Disabled())
 							return D{Size: gtx.Constraints.Max}
 						})
@@ -268,6 +268,11 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 
 	return D{Size: outer}
 }
+
+const (
+	dockedFormSide = unit.Dp(20)
+	dockedFormTop  = unit.Dp(14)
+)
 
 func (t *tools) resize(a *App, gtx C, s base.Side) {
 	for {
@@ -360,4 +365,12 @@ func (a *App) layoutDocked(gtx C, s base.Side) bool {
 	}
 
 	return true
+}
+
+func dockedFormInset(a *App) layout.Inset {
+	if a.th().Chrome.Docked {
+		return layout.Inset{Left: dockedFormSide, Right: dockedFormSide, Top: dockedFormTop}
+	}
+
+	return layout.Inset{Left: 8, Right: 8, Top: 8}
 }

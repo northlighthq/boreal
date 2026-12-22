@@ -524,6 +524,18 @@ func (c *chrome) island(a *App, gtx C, w layout.Widget) D {
 	return D{Size: size}
 }
 
+func (c *chrome) formIsland(a *App, gtx C, w layout.Widget) D {
+	if !a.th().Chrome.Docked {
+		return c.island(a, gtx, w)
+	}
+
+	size := gtx.Constraints.Max
+	kit.Rect(gtx, image.Rectangle{Max: size}, a.th().Editor)
+	gtx.Constraints = layout.Exact(size)
+	w(gtx)
+	return D{Size: size}
+}
+
 func (c *chrome) handleNav(a *App, gtx C) {
 	if c.search.Clicked(gtx) {
 		a.palette.Show()
