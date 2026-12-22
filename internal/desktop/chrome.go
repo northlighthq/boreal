@@ -268,6 +268,10 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 }
 
 func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label, shortcut string) {
+	c.placeTooltip(a, gtx, anchor, label, shortcut, tipRight)
+}
+
+func (c *chrome) placeTooltip(a *App, gtx C, anchor image.Point, label, shortcut string, place tipPlacement) {
 	if c.tip.label != label || gtx.Now.Sub(c.tip.seen) > tooltipGap {
 		c.tip.label, c.tip.since = label, gtx.Now
 		c.tip.show.Set(0)
@@ -311,17 +315,34 @@ func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label, shortcut stri
 
 	arrow := gtx.Dp(tooltipArrow)
 	slide := int(float32(gtx.Dp(tooltipSlide)) * (1 - shown))
-	left := anchor.X + arrow + gtx.Dp(2) - slide
-	top := (anchor.Y - text.Size.Y) / 2
 	box := image.Rectangle{Max: text.Size}
+	size := f32.Pt(float32(text.Size.X), float32(text.Size.Y))
+	var origin image.Point
+	var tip, sideA, sideB f32.Point
+
+	switch place {
+	case tipBelowStart, tipBelowEnd:
+		origin = image.Pt(0, anchor.Y+arrow+gtx.Dp(4)-slide)
+		tipX := float32(anchor.X) / 2
+
+		if place == tipBelowEnd {
+			origin.X = anchor.X - text.Size.X
+			tipX = size.X - float32(anchor.X)/2
+		}
+
+		tip, sideA, sideB = f32.Pt(tipX, -float32(arrow)), f32.Pt(tipX-float32(arrow), 0), f32.Pt(tipX+float32(arrow), 0)
+	default:
+		origin = image.Pt(anchor.X+arrow+gtx.Dp(2)-slide, (anchor.Y-text.Size.Y)/2)
+		tip, sideA, sideB = f32.Pt(-float32(arrow), size.Y/2), f32.Pt(0, size.Y/2-float32(arrow)), f32.Pt(0, size.Y/2+float32(arrow))
+	}
 
 	fade := paint.PushOpacity(gtx.Ops, shown)
-	off := op.Offset(image.Pt(left, top)).Push(gtx.Ops)
+	off := op.Offset(origin).Push(gtx.Ops)
 	var tail clip.Path
 	tail.Begin(gtx.Ops)
-	tail.MoveTo(f32.Pt(0, float32(text.Size.Y)/2-float32(arrow)))
-	tail.LineTo(f32.Pt(-float32(arrow), float32(text.Size.Y)/2))
-	tail.LineTo(f32.Pt(0, float32(text.Size.Y)/2+float32(arrow)))
+	tail.MoveTo(sideA)
+	tail.LineTo(tip)
+	tail.LineTo(sideB)
 	tail.Close()
 	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: tail.End()}.Op())
 	kit.RRect(gtx, box, gtx.Dp(th.RadiusSmall), fill)
@@ -592,8 +613,12 @@ func (c *chrome) header(a *App, gtx C) D {
 	moveArea(gtx, size)
 
 	pane := a.ws.activePane()
-	icon := func(clk *widget.Clickable, ic *icons.Icon, active bool) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, titleButton, titleIcon, th.TextMuted) })
+	icon := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			dims := k.IconButtonSized(gtx, clk, ic, false, titleButton, titleIcon, th.TextMuted)
+			c.buttonTip(a, gtx, clk, dims.Size, label, shortcut, tipBelowEnd)
+			return dims
+		})
 	}
 
 	children := []layout.FlexChild{}
@@ -610,7 +635,9 @@ func (c *chrome) header(a *App, gtx C) D {
 		children = append(children,
 			leading(a.trafficLightsGap),
 			leading(func(gtx C) D {
-				return k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
+				dims := k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
+				c.buttonTip(a, gtx, &c.sideToggle, dims.Size, "Show sidebar", "", tipBelowStart)
+				return dims
 			}),
 			leading(kit.Gap(8)),
 		)
@@ -622,7 +649,7 @@ func (c *chrome) header(a *App, gtx C) D {
 	)
 
 	if pane != nil {
-		children = append(children, icon(&c.splitR, icons.SplitRight, false), icon(&c.splitD, icons.SplitDown, false))
+		children = append(children, icon(&c.splitR, icons.SplitRight, "Split right", "Ctrl+Shift+D"), icon(&c.splitD, icons.SplitDown, "Split down", "Ctrl+Shift+E"))
 	}
 
 	if a.docked[base.Right] != nil {
@@ -632,7 +659,7 @@ func (c *chrome) header(a *App, gtx C) D {
 			panelIcon = icons.SidebarRightClose
 		}
 
-		children = append(children, icon(&c.toolPanel, panelIcon, false))
+		children = append(children, icon(&c.toolPanel, panelIcon, "Toggle side panel", ""))
 	}
 
 	children = append(children,
@@ -777,7 +804,11 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return c.windowButton(a, gtx, &c.minimize, icons.Minimize, false) }),
+		layout.Rigid(func(gtx C) D {
+			dims := c.windowButton(a, gtx, &c.minimize, icons.Minimize, false)
+			c.buttonTip(a, gtx, &c.minimize, dims.Size, "Minimize", "", tipBelowEnd)
+			return dims
+		}),
 		layout.Rigid(func(gtx C) D {
 			ic := icons.Maximize
 
@@ -785,9 +816,15 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 				ic = icons.Restore
 			}
 
-			return c.windowButton(a, gtx, &c.maximize, ic, false)
+			dims := c.windowButton(a, gtx, &c.maximize, ic, false)
+			c.buttonTip(a, gtx, &c.maximize, dims.Size, maximizeLabel(a.maximized), "", tipBelowEnd)
+			return dims
 		}),
-		layout.Rigid(func(gtx C) D { return c.windowButton(a, gtx, &c.close, icons.WindowClose, true) }),
+		layout.Rigid(func(gtx C) D {
+			dims := c.windowButton(a, gtx, &c.close, icons.WindowClose, true)
+			c.buttonTip(a, gtx, &c.close, dims.Size, "Close", "", tipBelowEnd)
+			return dims
+		}),
 	)
 }
 
@@ -847,6 +884,14 @@ func upgradeLabel(info base.UpdateInfo) string {
 	return ""
 }
 
+type tipPlacement int
+
+const (
+	tipRight tipPlacement = iota
+	tipBelowStart
+	tipBelowEnd
+)
+
 type tooltipState struct {
 	label string
 	since time.Time
@@ -864,6 +909,20 @@ const (
 	toolShortcutCount = 6
 	settingsShortcut  = "Ctrl+Alt+S"
 )
+
+func (c *chrome) buttonTip(a *App, gtx C, clk *widget.Clickable, size image.Point, label, shortcut string, place tipPlacement) {
+	if clk.Hovered() {
+		c.placeTooltip(a, gtx, size, label, shortcut, place)
+	}
+}
+
+func maximizeLabel(maximized bool) string {
+	if maximized {
+		return "Restore"
+	}
+
+	return "Maximize"
+}
 
 func toolShortcut(index int) string {
 	if index < 0 || index >= toolShortcutCount {
