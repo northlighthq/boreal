@@ -180,22 +180,23 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 	}
 
 	if glass {
-		window = append(window, p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %.", p.field(&d.frameOpacity, "70", fieldWidth)))
+		window = append(window, p.item("Frame opacity", "Sidebar, icon bar and tab bar.", d.slider(p, &d.frameOpacity, percentSlider)))
 	}
 
 	terminal := []layout.Widget{
 		p.item("Font", "", p.choose(&d.termFont, d.fontNames)),
-		p.item("Size", "Points, from 8 to 40.", p.field(&d.fontSize, "13", fieldWidth)),
-		p.item("Line height", "From 1 to 2.", p.field(&d.lineHeight, "1.2", fieldWidth)),
+		p.item("Size", "", d.slider(p, &d.fontSize, fontSizeSlider)),
+		p.item("Line height", "", d.slider(p, &d.lineHeight, lineHeightSlider)),
 		p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),
-		p.item("Color scheme", "The theme's palette, a classic scheme or one you imported.", p.choose(&d.scheme, theme.Schemes())),
+		p.item("Color scheme", "The theme's palette, a classic scheme or one you imported.", nil),
+		d.schemeGrid(p),
 		d.schemeTools(p),
 	}
 
 	terminal = append(terminal, d.termImageRows(p)...)
 
 	if glass {
-		terminal = append(terminal, p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", p.field(&d.termOpacity, "100", fieldWidth)))
+		terminal = append(terminal, p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", d.slider(p, &d.termOpacity, percentSlider)))
 	}
 
 	terminal = append(terminal,

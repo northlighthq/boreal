@@ -141,7 +141,7 @@ func (d *Dialog) termImageRows(p page) []layout.Widget {
 		return rows
 	}
 
-	rows = append(rows, p.item("Image opacity", "Lower it to let the acrylic or Mica show through the image, from 30 to 100 %.", p.field(&d.image.opacity, "100", fieldWidth)))
+	rows = append(rows, p.item("Image opacity", "Lower it to let the acrylic or Mica show through the image.", d.slider(p, &d.image.opacity, percentSlider)))
 
-	return append(rows, p.item("Image dim", "How much the terminal color covers the image, from 30 to 100 %.", p.field(&d.image.dim, "85", fieldWidth)))
+	return append(rows, p.item("Image dim", "How much the terminal color covers the image.", d.slider(p, &d.image.dim, percentSlider)))
 }

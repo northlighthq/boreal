@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
@@ -59,7 +60,6 @@ type Dialog struct {
 	s       config.Settings
 	page    int
 	swap    kit.Anim
-	dlg     kit.Dialog
 
 	pages       []widget.Clickable
 	theme       kit.Select
@@ -85,17 +85,22 @@ type Dialog struct {
 	linksJob                                            async
 	skipTags                                            widget.Editor
 
-	schemes  schemeImport
-	live     livePreview
-	editor   schemeEditor
-	image    termImagePicker
-	backdrop kit.Segmented
+	schemes schemeImport
+	live    livePreview
+	sliders map[*widget.Editor]*kit.Slider
+	thumbs  []widget.Clickable
+
+	pending         bool
+	pendingSettings config.Settings
+	pendingSince    time.Time
+	editor          schemeEditor
+	image           termImagePicker
+	backdrop        kit.Segmented
 
 	frameOpacity, termOpacity widget.Editor
 	fontNames                 []string
 
-	ok, apply, cancel widget.Clickable
-	list              layout.List
+	list layout.List
 }
 
 func New(a base.Host) *Dialog {
@@ -279,13 +284,13 @@ func (d *Dialog) commit(a base.Host) {
 	a.Toasts().Success("Settings saved", "Your changes are applied.")
 }
 
-func (d *Dialog) Layout(gtx C) bool {
+func (d *Dialog) handle(gtx C) {
 	a := d.h
 	d.sec.update(a, gtx)
+
 	if d.page == pageMCP {
 		d.mcp.update(a, gtx)
 	}
-	k := a.Kit()
 
 	if err, ok := d.linksJob.poll(); ok {
 		if err != nil {
@@ -307,71 +312,85 @@ func (d *Dialog) Layout(gtx C) bool {
 	d.updateEditor(a, gtx)
 	d.updateTermImage(a, gtx)
 
-	if d.ok.Clicked(gtx) {
-		d.commit(a)
-		return true
-	}
-
-	if d.apply.Clicked(gtx) {
-		d.commit(a)
-	}
-
-	if d.cancel.Clicked(gtx) {
-		return true
-	}
-
 	for i := range d.pages {
 		if d.pages[i].Clicked(gtx) && i != d.page {
 			d.SetPage(i)
 		}
 	}
+}
 
-	closed := k.Dialog(gtx, &d.dlg, kit.DialogOpts{
-		Title: "Settings",
-		Width: dialogWidth,
-		Body: func(gtx C) D {
-			h := min(gtx.Constraints.Max.Y, gtx.Dp(dialogBodyHeight))
-			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
-				layout.Rigid(kit.Gap(32)),
-				layout.Flexed(1, func(gtx C) D {
-					shown := d.swap.Animate(gtx, 1, kit.Slow)
+func (d *Dialog) pageBody(gtx C) D {
+	a := d.h
+	k := a.Kit()
 
-					if shown < 1 {
-						defer paint.PushOpacity(gtx.Ops, shown).Pop()
+	return layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
+		layout.Rigid(kit.Gap(32)),
+		layout.Flexed(1, func(gtx C) D {
+			shown := d.swap.Animate(gtx, 1, kit.Slow)
+
+			if shown < 1 {
+				defer paint.PushOpacity(gtx.Ops, shown).Pop()
+			}
+
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					if d.page != pageAppearance {
+						return D{}
 					}
 
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							if d.page != pageAppearance {
-								return D{}
-							}
-
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								page{k: k}.header(settingsPages[pageAppearance].title),
-								layout.Rigid(func(gtx C) D { return d.livePreviewView(a, gtx) }),
-							)
-						}),
-						layout.Flexed(1, func(gtx C) D {
-							return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
-						}),
+						page{k: k}.header(settingsPages[pageAppearance].title),
+						layout.Rigid(func(gtx C) D { return d.livePreviewView(a, gtx) }),
 					)
 				}),
+				layout.Flexed(1, func(gtx C) D {
+					return d.list.Layout(gtx, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
+				}),
 			)
-		},
-		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &d.apply, kit.Secondary, nil, "Apply") },
-			func(gtx C) D { return k.Button(gtx, &d.ok, kit.Primary, nil, "OK") },
-		),
+		}),
+	)
+}
+
+func (d *Dialog) Page(gtx C) D {
+	a := d.h
+	d.handle(gtx)
+	d.applyWhenSettled(gtx)
+
+	dims := layout.Inset{Top: pageInsetTop, Left: pageInsetSide, Right: pageInsetSide}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pageMaxWidth))
+		gtx.Constraints.Min = gtx.Constraints.Max
+		return d.pageBody(gtx)
 	})
 
 	if d.mcp.confirming {
 		d.mcp.confirm(a, gtx)
 	}
 
-	return closed
+	return dims
+}
+
+func (d *Dialog) applyWhenSettled(gtx C) {
+	collected := d.collect(d.h)
+
+	if collected == d.s && !d.trig.changed() {
+		d.pending = false
+		return
+	}
+
+	if !d.pending || collected != d.pendingSettings {
+		d.pending, d.pendingSettings, d.pendingSince = true, collected, gtx.Now
+	}
+
+	wait := d.pendingSince.Add(applyDelay)
+
+	if gtx.Now.Before(wait) {
+		gtx.Execute(op.InvalidateCmd{At: wait})
+		return
+	}
+
+	d.pending = false
+	d.commit(d.h)
 }
 
 func vaultSummary(a base.Host) string {

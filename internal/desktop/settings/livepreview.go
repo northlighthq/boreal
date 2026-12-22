@@ -3,6 +3,7 @@ package settings
 import (
 	"image"
 	"image/color"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/layout"
@@ -18,8 +19,10 @@ import (
 )
 
 const (
-	dialogWidth        = 880
-	dialogBodyHeight   = 600
+	applyDelay         = 400 * time.Millisecond
+	pageInsetTop       = unit.Dp(28)
+	pageInsetSide      = unit.Dp(32)
+	pageMaxWidth       = unit.Dp(1080)
 	previewHeight      = unit.Dp(176)
 	previewRail        = unit.Dp(40)
 	previewSidebar     = unit.Dp(132)

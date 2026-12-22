@@ -1,0 +1,144 @@
+package settings
+
+import (
+	"image"
+	"image/color"
+
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget"
+
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+)
+
+const (
+	thumbWidth     = unit.Dp(132)
+	thumbHeight    = unit.Dp(64)
+	thumbGap       = unit.Dp(10)
+	thumbLabelGap  = unit.Dp(6)
+	thumbBarHeight = unit.Dp(5)
+	thumbInset     = unit.Dp(10)
+	thumbLineGap   = unit.Dp(7)
+	thumbBorder    = unit.Dp(2)
+)
+
+var thumbLines = [][]struct {
+	slot  int
+	share int
+}{
+	{{ansiGreen, 34}, {ansiBlue, 22}, {-1, 20}},
+	{{-1, 26}, {ansiMagenta, 18}},
+	{{ansiRed, 30}, {-1, 36}},
+	{{ansiYellow, 22}, {-1, 28}},
+}
+
+func (d *Dialog) schemeColors(index int, names []string) (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
+	if bg, fg, palette, ok := theme.SchemePreview(names[index]); ok {
+		for slot, value := range palette {
+			ansi[slot] = rgb(value)
+		}
+
+		return rgb(bg), rgb(fg), ansi
+	}
+
+	if d.schemes.themeColors == nil {
+		d.schemes.themeColors = theme.Build(d.s.Theme, theme.Options{})
+	}
+
+	colors := d.schemes.themeColors
+	return colors.Background, colors.Foreground, colors.ANSI
+}
+
+func (d *Dialog) schemeGrid(p page) layout.Widget {
+	return p.block(func(gtx C) D {
+		k := p.k
+		names := theme.Schemes()
+
+		for len(d.thumbs) < len(names) {
+			d.thumbs = append(d.thumbs, widget.Clickable{})
+		}
+
+		for index := range names {
+			if d.thumbs[index].Clicked(gtx) {
+				d.scheme.Value = index
+			}
+		}
+
+		cardWidth, gap := gtx.Dp(thumbWidth), gtx.Dp(thumbGap)
+		columns := max((gtx.Constraints.Max.X+gap)/(cardWidth+gap), 1)
+		cardHeight := gtx.Dp(thumbHeight) + gtx.Dp(thumbLabelGap) + gtx.Sp(k.Th.TextSizeSmall)*3/2
+		rows := (len(names) + columns - 1) / columns
+
+		for index, name := range names {
+			column, row := index%columns, index/columns
+			offset := op.Offset(image.Pt(column*(cardWidth+gap), row*(cardHeight+gap))).Push(gtx.Ops)
+			d.schemeThumb(k, gtx, index, names, name, cardWidth)
+			offset.Pop()
+		}
+
+		return D{Size: image.Pt(gtx.Constraints.Max.X, rows*(cardHeight+gap)-gap)}
+	})
+}
+
+func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name string, width int) {
+	th := k.Th
+	height := gtx.Dp(thumbHeight)
+	background, foreground, ansi := d.schemeColors(index, names)
+	selected := index == d.scheme.Value
+	click := &d.thumbs[index]
+
+	gtx.Constraints = layout.Exact(image.Pt(width, height+gtx.Dp(thumbLabelGap)+gtx.Sp(th.TextSizeSmall)*3/2))
+	click.Layout(gtx, func(gtx C) D {
+		radius := gtx.Dp(th.Radius)
+		box := image.Rect(0, 0, width, height)
+		kit.RRect(gtx, box, radius, background)
+
+		inset, bar := gtx.Dp(thumbInset), gtx.Dp(thumbBarHeight)
+		usable := width - 2*inset
+		top := inset
+
+		for _, line := range thumbLines {
+			left := inset
+
+			for _, piece := range line {
+				tint := foreground
+
+				if piece.slot >= 0 {
+					tint = ansi[piece.slot]
+				}
+
+				right := left + usable*piece.share/100
+				kit.RRect(gtx, image.Rect(left, top, right, top+bar), bar/2, tint)
+				left = right + bar
+			}
+
+			top += bar + gtx.Dp(thumbLineGap) - bar/2
+		}
+
+		border := th.FieldLine
+
+		if selected {
+			border = th.Accent
+		}
+
+		if selected || click.Hovered() {
+			kit.Border(gtx, box, radius, float32(gtx.Dp(thumbBorder)), border)
+		}
+
+		label := th.TextMuted
+
+		if selected {
+			label = th.Text
+		}
+
+		offset := op.Offset(image.Pt(0, height+gtx.Dp(thumbLabelGap))).Push(gtx.Ops)
+		k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: label, MaxLines: 1}, name)
+		offset.Pop()
+
+		kit.Cursor(gtx, gtx.Constraints.Max, pointer.CursorPointer)
+		return D{Size: gtx.Constraints.Max}
+	})
+}
