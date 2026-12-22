@@ -56,6 +56,9 @@ type chrome struct {
 
 	search     widget.Clickable
 	newTab     widget.Clickable
+	newTabMenu kit.Menu
+	newTabTag  bool
+	newTabAt   image.Point
 	moreTabs   widget.Clickable
 	metrics    metrics.Bar
 	tabMenu    kit.Menu

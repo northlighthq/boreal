@@ -68,6 +68,8 @@ func (a *App) duplicateTab(t *Tab) {
 	}
 }
 
+const newTabMenuWidth = 240
+
 type tabTrack struct {
 	start    f32.Point
 	down     bool
@@ -235,4 +237,34 @@ func (c *chrome) renameField(a *App, gtx C, t *Tab) D {
 	}
 
 	return dims
+}
+
+func (c *chrome) handleNewTabMenu(a *App, gtx C) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &c.newTabTag, Kinds: pointer.Press})
+
+		if !ok {
+			break
+		}
+
+		press, isPointer := ev.(pointer.Event)
+
+		if !isPointer || !press.Buttons.Contain(pointer.ButtonSecondary) {
+			continue
+		}
+
+		profiles := a.Profiles()
+		items := make([]kit.MenuItem, len(profiles))
+
+		for i, profile := range profiles {
+			items[i] = kit.MenuItem{Label: profile.Name, Icon: icons.Terminal}
+		}
+
+		c.newTabMenu.Width = newTabMenuWidth
+		c.newTabMenu.Open(items, c.newTabAt)
+	}
+
+	if i, ok := c.newTabMenu.Chosen(); ok && i < len(a.Profiles()) {
+		a.NewLocalTab(a.Profiles()[i])
+	}
 }

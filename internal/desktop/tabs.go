@@ -48,6 +48,8 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		a.NewLocalTab(a.DefaultProfile())
 	}
 
+	c.handleNewTabMenu(a, gtx)
+
 	if i, ok := c.tabMenu.Chosen(); ok && i < len(c.hiddenTabs) {
 		a.ws.active = c.hiddenTabs[i]
 		a.ws.focusActive()
@@ -201,8 +203,15 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	k.Menu(gtx, &c.tabCtx)
 
 	st := op.Offset(image.Pt(x+gtx.Dp(4), top)).Push(gtx.Ops)
-	k.IconButtonSized(gtx, &c.newTab, icons.PlusOutline, false, 28, 16, th.TextMuted)
+	plusDims := k.IconButtonSized(gtx, &c.newTab, icons.PlusOutline, false, 28, 16, th.TextMuted)
+	plusArea := clip.Rect{Max: plusDims.Size}.Push(gtx.Ops)
+	plusPass := pointer.PassOp{}.Push(gtx.Ops)
+	event.Op(gtx.Ops, &c.newTabTag)
+	plusPass.Pop()
+	plusArea.Pop()
 	st.Pop()
+	c.newTabAt = image.Pt(x+gtx.Dp(4), top+gtx.Dp(32))
+	k.Menu(gtx, &c.newTabMenu)
 
 	size := image.Pt(max(x+plus, gtx.Constraints.Max.X), h)
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
