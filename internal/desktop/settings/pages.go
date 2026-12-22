@@ -168,6 +168,41 @@ func (d *Dialog) content(a base.Host, gtx C) D {
 }
 
 func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
+	glass := backdrop.Supported() && backdropKinds[d.backdrop.Value] != config.BackdropNone
+
+	window := []layout.Widget{
+		p.item("Density", "How much room rows and panels take.", p.segmented(&d.density, []string{"Compact", "Normal", "Comfortable"})),
+		p.item("Corners", "", p.segmented(&d.corners, []string{"Sharp", "Normal", "Round"})),
+	}
+
+	if backdrop.Supported() {
+		window = append(window, p.item("Background", "Let the desktop show through, blurred, behind the app.", p.segmented(&d.backdrop, []string{"Solid", "Mica", "Acrylic"})))
+	}
+
+	if glass {
+		window = append(window, p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %.", p.field(&d.frameOpacity, "70", fieldWidth)))
+	}
+
+	terminal := []layout.Widget{
+		p.item("Font", "", p.choose(&d.termFont, d.fontNames)),
+		p.item("Size", "Points, from 8 to 40.", p.field(&d.fontSize, "13", fieldWidth)),
+		p.item("Line height", "From 1 to 2.", p.field(&d.lineHeight, "1.2", fieldWidth)),
+		p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),
+		p.item("Color scheme", "The theme's palette, a classic scheme or one you imported.", p.choose(&d.scheme, theme.Schemes())),
+		d.schemeTools(p),
+	}
+
+	terminal = append(terminal, d.termImageRows(p)...)
+
+	if glass {
+		terminal = append(terminal, p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", p.field(&d.termOpacity, "100", fieldWidth)))
+	}
+
+	terminal = append(terminal,
+		p.item("Cursor", "", p.segmented(&d.cur, []string{"Block", "Bar", "Underline"})),
+		p.item("Blinking cursor", "", p.toggle(&d.blink)),
+	)
+
 	hosts := []layout.Widget{
 		p.item("Icons", "Show each host's operating system, or a terminal icon for all of them.", p.segmented(&d.hostIcon, []string{"Operating system", "Terminal"})),
 	}
@@ -178,16 +213,13 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 
 	hosts = append(hosts, p.item("Hide IP addresses", "Blur addresses on screen, for screenshots and streaming.", p.toggle(&d.hideIPs)))
 
-	children := []layout.FlexChild{
-		p.header(settingsPages[pageAppearance].title),
+	return []layout.FlexChild{
 		p.group("Theme",
 			p.item("Theme", "Colors for the whole app.", p.choose(&d.theme, theme.Labels)),
 			p.item("Accent color", "Buttons, switches and the active item.", func(gtx C) D { return d.swatches(a, gtx) }),
 		),
-		p.group("Layout",
-			p.item("Density", "How much room rows and panels take.", p.segmented(&d.density, []string{"Compact", "Normal", "Comfortable"})),
-			p.item("Corners", "", p.segmented(&d.corners, []string{"Sharp", "Normal", "Round"})),
-		),
+		p.group("Window", window...),
+		p.group("Terminal", terminal...),
 		p.group("Tabs",
 			p.item("Style", "", p.segmented(&d.tabStyle, []string{"Classic", "Pill", "Underline"})),
 			p.item("Icons", "Show the host or shell icon in each tab.", p.toggle(&d.tabIcons)),
@@ -195,23 +227,6 @@ func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
 		),
 		p.group("Hosts", hosts...),
 	}
-
-	if !backdrop.Supported() {
-		return children
-	}
-
-	window := []layout.Widget{
-		p.item("Background", "Let the desktop show through, blurred, behind the app.", p.segmented(&d.backdrop, []string{"Solid", "Mica", "Acrylic"})),
-	}
-
-	if backdropKinds[d.backdrop.Value] != config.BackdropNone {
-		window = append(window,
-			p.item("Frame opacity", "Sidebar, icon bar and tab bar, from 30 to 100 %.", p.field(&d.frameOpacity, "70", fieldWidth)),
-			p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", p.field(&d.termOpacity, "100", fieldWidth)),
-		)
-	}
-
-	return append(children, p.group("Window", window...))
 }
 
 func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
@@ -226,21 +241,6 @@ func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
 		p.group("Shell",
 			p.item("Default shell", keys.Label("Opens with Ctrl+Shift+T and the + button."), p.choose(&d.shell, names)),
 			p.item("Reopen tabs on start", "Bring back the tabs and panes from last time.", p.toggle(&d.restore)),
-		),
-		p.group("Text",
-			p.item("Font", "", p.choose(&d.termFont, d.fontNames)),
-			p.item("Size", "Points, from 8 to 40.", p.field(&d.fontSize, "13", fieldWidth)),
-			p.item("Line height", "From 1 to 2.", p.field(&d.lineHeight, "1.2", fieldWidth)),
-			p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),
-		),
-		p.group("Colors", append([]layout.Widget{
-			p.item("Scheme", "The theme's palette, a classic scheme or one you imported.", p.choose(&d.scheme, theme.Schemes())),
-			d.schemePreview(p),
-			d.schemeTools(p),
-		}, d.termImageRows(p)...)...),
-		p.group("Cursor",
-			p.item("Style", "", p.segmented(&d.cur, []string{"Block", "Bar", "Underline"})),
-			p.item("Blink", "", p.toggle(&d.blink)),
 		),
 		p.group("Output",
 			p.item("Highlight", "Color IPs, URLs, paths, dates and errors.", p.toggle(&d.hl)),
