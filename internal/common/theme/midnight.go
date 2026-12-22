@@ -106,10 +106,8 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	t.TextMuted = hex(glassMutedText)
 	t.TextFaint = hex(glassFaintText)
 
-	t.Editor = hex(glassContentColor)
-
 	if t.Background == hex(0x000000) {
-		t.Background, t.CursorText = t.Editor, t.Editor
+		t.Editor, t.Background, t.CursorText = hex(glassContentColor), hex(glassContentColor), hex(glassContentColor)
 		t.buildPalette()
 	}
 

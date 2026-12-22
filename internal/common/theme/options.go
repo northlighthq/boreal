@@ -164,6 +164,7 @@ func Build(name string, o Options) *Theme {
 		}
 
 		t.Background, t.Foreground = hex(s.bg), hex(s.fg)
+		t.Editor = t.Background
 
 		for i, v := range s.ansi {
 			t.ANSI[i] = hex(v)
