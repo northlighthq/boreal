@@ -3,9 +3,12 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"image"
 	"sync"
 
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -16,6 +19,7 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/base"
 	"github.com/northlighthq/windgate/internal/platform/hello"
 	"github.com/northlighthq/windgate/internal/platform/jumplist"
+	"github.com/northlighthq/windgate/internal/platform/open"
 	"github.com/northlighthq/windgate/internal/platform/sessionlock"
 )
 
@@ -39,6 +43,7 @@ type security struct {
 	failed                 bool
 
 	export, imp, sshConfig widget.Clickable
+	openData               widget.Clickable
 }
 
 func (s *security) init(lockAfter int) {
@@ -124,6 +129,22 @@ func (s *security) update(a base.Host, gtx C) {
 
 	if s.sshConfig.Clicked(gtx) {
 		a.ExportSSHConfig()
+	}
+
+	if s.openData.Clicked(gtx) {
+		openDataFolder(a)
+	}
+}
+
+func openDataFolder(a base.Host) {
+	dir, err := config.Dir()
+
+	if err == nil {
+		err = open.File(dir)
+	}
+
+	if err != nil {
+		a.Toasts().Error("Couldn't open the data folder", err.Error())
 	}
 }
 
@@ -250,9 +271,11 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	return children
 }
 
-func (d *Dialog) dataPage(p page) []layout.FlexChild {
+func (d *Dialog) dataPage(a base.Host, p page) []layout.FlexChild {
 	k := p.k
+	th := k.Th
 	s := &d.sec
+	folder, _ := config.Dir()
 
 	action := func(clk *widget.Clickable, ic *icons.Icon, label string) layout.Widget {
 		return func(gtx C) D { return k.Button(gtx, clk, kit.Secondary, ic, label) }
@@ -260,14 +283,45 @@ func (d *Dialog) dataPage(p page) []layout.FlexChild {
 
 	return []layout.FlexChild{
 		p.header(settingsPages[pageData].title),
+		layout.Rigid(func(gtx C) D {
+			return heroCard(k, gtx, hero{
+				art:      func(gtx C) D { return dataBadge(k, gtx) },
+				title:    "Your vault",
+				subtitle: vaultSummary(a) + " Encrypted with XChaCha20-Poly1305.",
+				pill:     folder,
+				action:   func(gtx C) D { return k.Button(gtx, &s.openData, kit.Ghost, icons.FolderOpen, "Open folder") },
+			})
+		}),
 		p.group("Backup",
-			p.item("Export", "Save hosts, keys, snippets and more to a .windgate file encrypted with a password of your choice. Passwords are left out unless you include them.", action(&s.export, icons.Upload, "Export…")),
-			p.item("Import", "Add the contents of a .windgate or .platty file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
+			p.item("Export", "An encrypted .windgate file with hosts, keys, snippets and more. Passwords stay out unless you include them.", action(&s.export, icons.Upload, "Export…")),
+			p.item("Import", "Merge a .windgate or .platty file. Nothing is deleted and trusted host keys are kept.", action(&s.imp, icons.Download, "Import…")),
 		),
 		p.group("Other tools",
-			p.item("SSH config", "Write your hosts in ~/.ssh/config format, without passwords or keys, to use them with other tools.", action(&s.sshConfig, icons.File, "Export…")),
+			p.item("SSH config", "Your hosts in ~/.ssh/config format, without passwords or keys.", action(&s.sshConfig, icons.File, "Export…")),
 		),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: 2}.Layout(gtx, func(gtx C) D {
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Backups never leave this computer unless you move the file yourself.")
+			})
+		}),
 	}
+}
+
+const (
+	dataBadgeSize = unit.Dp(44)
+	dataBadgeIcon = 22
+)
+
+func dataBadge(k *kit.Kit, gtx C) D {
+	th := k.Th
+	side := gtx.Dp(dataBadgeSize)
+	box := image.Rectangle{Max: image.Pt(side, side)}
+	kit.RRect(gtx, box, gtx.Dp(th.Radius), th.Field)
+	kit.Border(gtx, box, gtx.Dp(th.Radius), 1, th.FieldLine)
+	inset := (side - gtx.Dp(dataBadgeIcon)) / 2
+	defer op.Offset(image.Pt(inset, inset)).Push(gtx.Ops).Pop()
+	icons.Storage.Layout(gtx, dataBadgeIcon, th.Text)
+	return D{Size: box.Max}
 }
 
 var storageDir = sync.OnceValue(func() string {

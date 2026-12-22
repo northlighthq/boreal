@@ -159,7 +159,7 @@ func (d *Dialog) content(a base.Host, gtx C) D {
 	case pageMCP:
 		children = d.mcpPage(a, p)
 	case pageData:
-		children = d.dataPage(p)
+		children = d.dataPage(a, p)
 	case pageAbout:
 		children = append([]layout.FlexChild{p.header(settingsPages[pageAbout].title)}, d.aboutPage(a, p)...)
 	}
