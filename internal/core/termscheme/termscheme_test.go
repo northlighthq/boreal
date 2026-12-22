@@ -132,15 +132,9 @@ func TestParseRejects(t *testing.T) {
 }
 
 func TestImportAndLoad(t *testing.T) {
-	source := filepath.Join(t.TempDir(), "camp:bell.json")
-
-	if err := os.WriteFile(source, []byte(sampleWindowsScheme), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	folder := filepath.Join(t.TempDir(), "themes")
 
-	if _, err := Import(folder, source); err != nil {
+	if _, err := Import(folder, "camp:bell.json", []byte(sampleWindowsScheme)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -160,6 +154,22 @@ func TestImportAndLoad(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(folder, "camp-bell.json")); err != nil {
 		t.Fatalf("got %v, want the file saved with a safe name", err)
+	}
+}
+
+func TestImportGuessesFormatWithoutExtension(t *testing.T) {
+	folder := t.TempDir()
+
+	for _, data := range []string{sampleWindowsScheme, sampleWarpTheme} {
+		if _, err := Import(folder, "download", []byte(data)); err != nil {
+			t.Fatalf("got %v, want the format guessed from the content", err)
+		}
+	}
+
+	schemes, err := Load(folder)
+
+	if err != nil || len(schemes) != 2 {
+		t.Fatalf("got %d schemes, %v, want 2", len(schemes), err)
 	}
 }
 

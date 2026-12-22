@@ -85,6 +85,8 @@ type Dialog struct {
 	linksJob                                            async
 	skipTags                                            widget.Editor
 
+	schemes schemeImport
+
 	ok, apply, cancel widget.Clickable
 	list              layout.List
 }
@@ -273,6 +275,8 @@ func (d *Dialog) Layout(gtx C) bool {
 			d.linksJob.run(a, func() error { return urlhandler.Set(on) })
 		}
 	}
+
+	d.updateSchemes(a, gtx)
 
 	if d.ok.Clicked(gtx) {
 		d.commit(a)

@@ -1,5 +1,11 @@
 package theme
 
+import (
+	"sync"
+
+	"github.com/northlighthq/windgate/internal/core/termscheme"
+)
+
 type Options struct {
 	Accent   string
 	Density  string
@@ -39,10 +45,21 @@ var Accents = []Swatch{
 var accentSlots = map[string]int{"red": 9, "green": 10, "yellow": 11, "blue": 12, "magenta": 13, "cyan": 14}
 
 type scheme struct {
-	name   string
-	bg, fg uint32
-	ansi   [16]uint32
+	name      string
+	bg, fg    uint32
+	ansi      [16]uint32
+	cursor    uint32
+	selection uint32
+	hasCursor bool
+	hasSelect bool
 }
+
+const ThemeScheme = "Theme"
+
+var (
+	customMu      sync.RWMutex
+	customSchemes []scheme
+)
 
 var schemes = []scheme{
 	{name: "Dracula", bg: 0x282a36, fg: 0xf8f8f2, ansi: [16]uint32{
@@ -75,14 +92,52 @@ var schemes = []scheme{
 	}},
 }
 
-func Schemes() []string {
-	out := []string{"Theme"}
+func SetCustomSchemes(list []termscheme.Scheme) {
+	converted := make([]scheme, 0, len(list))
 
-	for _, s := range schemes {
+	for _, custom := range list {
+		converted = append(converted, scheme{
+			name: custom.Name, bg: custom.Background, fg: custom.Foreground, ansi: custom.ANSI,
+			cursor: custom.Cursor, selection: custom.Selection, hasCursor: custom.HasCursor, hasSelect: custom.HasSelect,
+		})
+	}
+
+	customMu.Lock()
+	defer customMu.Unlock()
+	customSchemes = converted
+}
+
+func Schemes() []string {
+	out := []string{ThemeScheme}
+	seen := map[string]struct{}{ThemeScheme: {}}
+
+	for _, s := range allSchemes() {
+		if _, dup := seen[s.name]; dup {
+			continue
+		}
+
+		seen[s.name] = struct{}{}
 		out = append(out, s.name)
 	}
 
 	return out
+}
+
+func SchemePreview(name string) (background, foreground uint32, ansi [16]uint32, ok bool) {
+	for _, s := range allSchemes() {
+		if s.name == name {
+			return s.bg, s.fg, s.ansi, true
+		}
+	}
+
+	return 0, 0, ansi, false
+}
+
+func allSchemes() []scheme {
+	customMu.RLock()
+	defer customMu.RUnlock()
+
+	return append(append([]scheme{}, schemes...), customSchemes...)
 }
 
 func Build(name string, o Options) *Theme {
@@ -103,7 +158,7 @@ func Build(name string, o Options) *Theme {
 	t := build(sp)
 	t.Metrics = scaled(o.Density, o.Corners)
 
-	for _, s := range schemes {
+	for _, s := range allSchemes() {
 		if s.name != o.Terminal {
 			continue
 		}
@@ -114,9 +169,19 @@ func Build(name string, o Options) *Theme {
 			t.ANSI[i] = hex(v)
 		}
 
+		if s.hasCursor {
+			t.Cursor = hex(s.cursor)
+		}
+
 		t.CursorText = t.Background
 		t.TermSelect = Mix(t.Background, t.Cursor, 0.28)
+
+		if s.hasSelect {
+			t.TermSelect = hex(s.selection)
+		}
+
 		t.buildPalette()
+		break
 	}
 
 	return t

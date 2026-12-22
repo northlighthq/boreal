@@ -125,14 +125,12 @@ func Load(dir string) ([]Scheme, error) {
 	return schemes, errors.Join(failures...)
 }
 
-func Import(dir, path string) ([]Scheme, error) {
-	data, err := os.ReadFile(path)
-
-	if err != nil {
-		return nil, fmt.Errorf("termscheme: read file: %w", err)
+func Import(dir, name string, data []byte) ([]Scheme, error) {
+	if !supported(name) {
+		name = fileNameFallback + guessExtension(data)
 	}
 
-	schemes, err := Parse(path, data)
+	schemes, err := Parse(name, data)
 
 	if err != nil {
 		return nil, err
@@ -142,13 +140,23 @@ func Import(dir, path string) ([]Scheme, error) {
 		return nil, fmt.Errorf("termscheme: create folder: %w", err)
 	}
 
-	target := filepath.Join(dir, safeFileName(filepath.Base(path)))
+	target := filepath.Join(dir, safeFileName(filepath.Base(name)))
 
 	if err := os.WriteFile(target, data, schemeFilePerm); err != nil {
 		return nil, fmt.Errorf("termscheme: save file: %w", err)
 	}
 
 	return schemes, nil
+}
+
+func guessExtension(data []byte) string {
+	trimmed := strings.TrimSpace(string(data))
+
+	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+		return jsonExtension
+	}
+
+	return yamlExtension
 }
 
 func supported(name string) bool {

@@ -9,8 +9,9 @@ import (
 var legacyDirs = []string{"Boreal", "Platty"}
 
 const (
-	appDir       = "Windgate"
-	settingsFile = "settings.json"
+	appDir        = "Windgate"
+	settingsFile  = "settings.json"
+	schemesFolder = "themes"
 )
 
 const (
@@ -139,6 +140,16 @@ func Dir() (string, error) {
 	}
 
 	return dir, nil
+}
+
+func SchemesDir() (string, error) {
+	dir, err := Dir()
+
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(dir, schemesFolder), nil
 }
 
 func Load() Settings {
