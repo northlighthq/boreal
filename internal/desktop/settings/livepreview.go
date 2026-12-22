@@ -89,19 +89,16 @@ func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
 	tabLeft := content.Min.X + gtx.Dp(previewInset)
 	tab := image.Rect(tabLeft, header-gtx.Dp(previewHeader)+gtx.Dp(previewBar), tabLeft+gtx.Dp(previewTabWidth), header+1)
 	cornerRadius := gtx.Dp(preview.Radius)
-	paint.FillShape(gtx.Ops, background, clip.RRect{Rect: tab, NW: cornerRadius, NE: cornerRadius}.Op(gtx.Ops))
+	tabShape := clip.RRect{Rect: tab, NW: cornerRadius, NE: cornerRadius}
+	imageBox := image.Rect(content.Min.X, tab.Min.Y, content.Max.X, content.Max.Y)
+	d.previewImage(gtx, tabShape, imageBox)
+	paint.FillShape(gtx.Ops, background, tabShape.Op(gtx.Ops))
 	bar(gtx, image.Rect(tab.Min.X+gtx.Dp(previewInset), tab.Min.Y+tab.Dy()/2-gtx.Dp(2), tab.Max.X-gtx.Dp(previewInset*3), tab.Min.Y+tab.Dy()/2+gtx.Dp(2)), preview.Text)
 
 	sheetRadius := gtx.Dp(preview.RadiusLarge)
 	sheet := clip.RRect{Rect: image.Rectangle{Min: content.Min, Max: content.Max.Add(image.Pt(sheetRadius, sheetRadius))}, NW: sheetRadius}
 
-	if d.live.settings.TermImage != "" && d.image.thumb.ready {
-		area := sheet.Push(gtx.Ops)
-		opacity := paint.PushOpacity(gtx.Ops, float32(d.live.settings.TermImageOpacity)/100)
-		d.image.thumb.paintCover(gtx, content)
-		opacity.Pop()
-		area.Pop()
-	}
+	d.previewImage(gtx, sheet, imageBox)
 
 	paint.FillShape(gtx.Ops, background, sheet.Op(gtx.Ops))
 	previewTerminal(k, gtx, content, foreground, ansi)
@@ -110,6 +107,16 @@ func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
 	kit.Border(gtx, image.Rectangle{Max: size}, radius, 1, k.Th.Border)
 
 	return D{Size: image.Pt(size.X, size.Y+gtx.Dp(previewBelowGap))}
+}
+
+func (d *Dialog) previewImage(gtx C, shape clip.RRect, box image.Rectangle) {
+	if d.live.settings.TermImage == "" || !d.image.thumb.ready {
+		return
+	}
+
+	defer shape.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, float32(d.live.settings.TermImageOpacity)/100).Pop()
+	d.image.thumb.paintCover(gtx, box)
 }
 
 func previewRailIcons(gtx C, preview *theme.Theme, rail int) {
