@@ -120,6 +120,11 @@ func (t *Theme) Translucent(frame, terminal float32) {
 	}
 }
 
+func (t *Theme) TerminalVeil(opacity float32) {
+	t.Background = scaleAlpha(t.Background, opacity)
+	t.buildPalette()
+}
+
 func scaleAlpha(c color.NRGBA, opacity float32) color.NRGBA {
 	c.A = uint8(float32(c.A) * min(max(opacity, 0), 1))
 	return c

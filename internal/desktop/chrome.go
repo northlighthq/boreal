@@ -497,6 +497,11 @@ func (c *chrome) card(a *App, gtx C) D {
 
 		paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
 		content := sheet.Push(gtx.Ops)
+
+		if a.ws.current() != nil {
+			a.paintTermImage(gtx, size)
+		}
+
 		gtx.Constraints = layout.Exact(size)
 		body(gtx)
 		content.Pop()
@@ -506,6 +511,11 @@ func (c *chrome) card(a *App, gtx C) D {
 
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
+
+	if a.ws.current() != nil {
+		a.paintTermImage(gtx, size)
+	}
+
 	gtx.Constraints = layout.Exact(size)
 	body(gtx)
 	content.Pop()

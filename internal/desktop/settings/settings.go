@@ -87,6 +87,7 @@ type Dialog struct {
 
 	schemes  schemeImport
 	editor   schemeEditor
+	image    termImagePicker
 	backdrop kit.Segmented
 
 	frameOpacity, termOpacity widget.Editor
@@ -155,6 +156,7 @@ func New(a base.Host) *Dialog {
 	d.backdrop.Value = max(0, index(backdropKinds, s.Backdrop))
 	d.frameOpacity.SetText(strconv.Itoa(s.FrameOpacity))
 	d.termOpacity.SetText(strconv.Itoa(s.TermOpacity))
+	d.loadTermImage(s)
 	d.hostIcon.Value = index(hostIconModes, s.HostIcons)
 	d.hostTint.Value = index(hostIconTints, s.HostIconTint)
 	d.scheme.Value = max(0, index(theme.Schemes(), s.TermScheme))
@@ -225,6 +227,8 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	if v, err := strconv.Atoi(d.frameOpacity.Text()); err == nil {
 		s.FrameOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
 	}
+
+	d.collectTermImage(&s)
 
 	if v, err := strconv.Atoi(d.termOpacity.Text()); err == nil {
 		s.TermOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
@@ -300,6 +304,7 @@ func (d *Dialog) Layout(gtx C) bool {
 
 	d.updateSchemes(a, gtx)
 	d.updateEditor(a, gtx)
+	d.updateTermImage(a, gtx)
 
 	if d.ok.Clicked(gtx) {
 		d.commit(a)

@@ -60,13 +60,14 @@ const (
 )
 
 type App struct {
-	win      *gioapp.Window
-	view     uintptr
-	explorer *explorer.Explorer
-	kit      *kit.Kit
-	shaper   *text.Shaper
-	face     font.Font
-	glyphs   *glyphs.Set
+	win       *gioapp.Window
+	view      uintptr
+	termImage termImage
+	explorer  *explorer.Explorer
+	kit       *kit.Kit
+	shaper    *text.Shaper
+	face      font.Font
+	glyphs    *glyphs.Set
 
 	settings config.Settings
 	vault    *vault.Vault
@@ -160,6 +161,7 @@ func Run(args []string) error {
 	}
 
 	a.toasts.OnChange(a.Invalidate)
+	a.loadTermImage()
 
 	a.win.Option(
 		gioapp.Title(appName),
@@ -493,6 +495,10 @@ func (a *App) buildTheme() *theme.Theme {
 		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
 	}
 
+	if s.TermImage != "" {
+		built.TerminalVeil(percent(s.TermImageDim))
+	}
+
 	return built
 }
 
@@ -515,6 +521,8 @@ func percent(value int) float32 {
 }
 
 func (a *App) applySettings() {
+	a.loadTermImage()
+
 	if g, err := fonts.Glyphs(a.settings.TerminalFont); err == nil {
 		a.glyphs = g
 	}

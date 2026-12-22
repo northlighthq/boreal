@@ -233,11 +233,11 @@ func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
 			p.item("Line height", "From 1 to 2.", p.field(&d.lineHeight, "1.2", fieldWidth)),
 			p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),
 		),
-		p.group("Colors",
+		p.group("Colors", append([]layout.Widget{
 			p.item("Scheme", "The theme's palette, a classic scheme or one you imported.", p.choose(&d.scheme, theme.Schemes())),
 			d.schemePreview(p),
 			d.schemeTools(p),
-		),
+		}, d.termImageRows(p)...)...),
 		p.group("Cursor",
 			p.item("Style", "", p.segmented(&d.cur, []string{"Block", "Bar", "Underline"})),
 			p.item("Blink", "", p.toggle(&d.blink)),

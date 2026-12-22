@@ -12,6 +12,7 @@ const (
 	appDir        = "Windgate"
 	settingsFile  = "settings.json"
 	schemesFolder = "themes"
+	imagesFolder  = "backgrounds"
 )
 
 const (
@@ -36,6 +37,7 @@ const (
 	BackdropMica    = "mica"
 	BackdropAcrylic = "acrylic"
 	defaultOpacity  = 70
+	defaultImageDim = 85
 	MinOpacity      = 30
 	MaxOpacity      = 100
 )
@@ -81,6 +83,8 @@ type Settings struct {
 	Backdrop      string  `json:"backdrop"`
 	FrameOpacity  int     `json:"frameOpacity"`
 	TermOpacity   int     `json:"terminalOpacity"`
+	TermImage     string  `json:"terminalImage"`
+	TermImageDim  int     `json:"terminalImageDim"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
@@ -130,6 +134,7 @@ func Defaults() Settings {
 		Backdrop:         BackdropNone,
 		FrameOpacity:     defaultOpacity,
 		TermOpacity:      MaxOpacity,
+		TermImageDim:     defaultImageDim,
 		DesignVersion:    designVersion,
 	}
 }
@@ -155,6 +160,16 @@ func Dir() (string, error) {
 	}
 
 	return dir, nil
+}
+
+func ImagesDir() (string, error) {
+	dir, err := Dir()
+
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(dir, imagesFolder), nil
 }
 
 func SchemesDir() (string, error) {
