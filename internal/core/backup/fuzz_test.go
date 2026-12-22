@@ -17,7 +17,7 @@ func FuzzParse(f *testing.F) {
 
 	f.Add(raw)
 	f.Add([]byte(`{"format":"platty-export","version":1}`))
-	f.Add([]byte(`{"format":"boreal-export","version":99}`))
+	f.Add([]byte(`{"format":"windgate-export","version":99}`))
 
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		parse(raw)

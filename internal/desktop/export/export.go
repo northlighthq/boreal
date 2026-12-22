@@ -239,7 +239,7 @@ func (d *Dialog) Layout(gtx C) bool {
 }
 
 func Import(h base.Host) {
-	f, err := h.Explorer().ChooseFile(backup.Extension, backup.LegacyExtension)
+	f, err := h.Explorer().ChooseFile(append([]string{backup.Extension}, backup.LegacyExtensions...)...)
 
 	if err != nil {
 		return
