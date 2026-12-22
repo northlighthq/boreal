@@ -39,9 +39,10 @@ const folderIndent = 16
 const dragThreshold = 6
 
 const (
-	actionButton  = 26
-	actionButtons = 3
-	moreMenuWidth = 240
+	actionButton     = 26
+	actionButtons    = 3
+	moreMenuWidth    = 240
+	emptyHeaderSpace = 52
 )
 
 const (
@@ -75,12 +76,15 @@ const (
 type Panel struct {
 	h base.Host
 
-	sideList  kit.ScrollList
-	add       widget.Clickable
-	addFolder widget.Clickable
-	more      widget.Clickable
-	moreMenu  kit.Menu
-	list      kit.ScrollList
+	sideList    kit.ScrollList
+	add         widget.Clickable
+	emptyAdd    widget.Clickable
+	emptyImport widget.Clickable
+	listHeight  int
+	addFolder   widget.Clickable
+	more        widget.Clickable
+	moreMenu    kit.Menu
+	list        kit.ScrollList
 
 	hosts   []vault.Host
 	folders []string
@@ -176,8 +180,12 @@ func (p *Panel) Actions(gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
 
-	if p.add.Clicked(gtx) {
+	if p.add.Clicked(gtx) || p.emptyAdd.Clicked(gtx) {
 		a.OpenDocked(base.Right, NewEditor(a, Defaults()))
+	}
+
+	if p.emptyImport.Clicked(gtx) {
+		a.ImportSSHConfig()
 	}
 
 	if p.addFolder.Clicked(gtx) {
@@ -782,6 +790,7 @@ func (p *Panel) Sidebar(gtx C) D {
 	if len(hosts) == 0 {
 		items = append(items, sideItem{empty: true})
 	}
+	p.listHeight = gtx.Constraints.Max.Y
 
 	dims := layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
 		return k.List(gtx, &p.sideList, len(items), func(gtx C, i int) D {
@@ -834,6 +843,16 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
+
+	if th.CenteredEmpty {
+		gtx.Constraints.Max.Y = max(p.listHeight-gtx.Dp(emptyHeaderSpace), 0)
+		return k.EmptyState(gtx, icons.Server, "No hosts yet",
+			"Add a server to connect with a double click, or bring your existing ones in.",
+			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New host") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyImport, kit.Secondary, icons.Download, "Import…") },
+		)
+	}
+
 	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
 		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No saved hosts yet")
 	})
