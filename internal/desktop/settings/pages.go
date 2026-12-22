@@ -46,7 +46,7 @@ var settingsPages = []struct {
 	pageTerminal:   {"Terminal", icons.Terminal},
 	pageTriggers:   {"Triggers", icons.LucideBell},
 	pageShortcuts:  {"Keyboard shortcuts", icons.Keyboard},
-	pageSSH:        {"SSH", icons.Server},
+	pageSSH:        {"SSH", icons.LucideCable},
 	pageSecurity:   {"Security", icons.ShieldPlain},
 	pageMCP:        {"MCP", icons.Sparkles},
 	pageData:       {"Data", icons.Storage},

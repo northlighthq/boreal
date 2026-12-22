@@ -18,7 +18,7 @@ import (
 
 const (
 	heroPadding  = unit.Dp(24)
-	heroMarkSize = 56
+	heroMarkSize = 40
 	heroLift     = 0.06
 )
 
@@ -158,6 +158,7 @@ func (d *Dialog) aboutHero(k *kit.Kit, gtx C, build string) D {
 
 func versionPill(k *kit.Kit, gtx C, build string) D {
 	th := k.Th
+	gtx.Constraints.Min.X = 0
 	macro := op.Record(gtx.Ops)
 	dims := layout.Inset{Left: 10, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
 		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, build)
