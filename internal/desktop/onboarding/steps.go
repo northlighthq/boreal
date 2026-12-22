@@ -106,18 +106,9 @@ func (d *Intro) iconChoice(gtx C, clk *widget.Clickable, light bool) D {
 
 	return clk.Layout(gtx, func(gtx C) D {
 		side := gtx.Dp(iconTile)
-		box := image.Rect(0, 0, side, side)
-		plate, glyph := mark.IconColors(light)
+		ring := gtx.Dp(iconRing)
 		radius := int(float32(side) * iconTileCorner)
-		kit.RRect(gtx, box, radius, plate)
-
-		markSize := mark.Size(gtx, "", unit.Dp(float32(side)*iconTileMark/gtx.Metric.PxPerDp))
-		offset := op.Offset(image.Pt((side-markSize.X)/2, (side-markSize.Y)/2)).Push(gtx.Ops)
-		mark.Paint(gtx, "", unit.Dp(float32(markSize.Y)/gtx.Metric.PxPerDp), glyph)
-		offset.Pop()
-
-		ring := gtx.Dp(3)
-		outer := box.Inset(-ring)
+		outer := image.Rect(0, 0, side+2*ring, side+2*ring)
 		line, width := th.Border, float32(1)
 
 		switch {
@@ -128,7 +119,16 @@ func (d *Intro) iconChoice(gtx C, clk *widget.Clickable, light bool) D {
 		}
 
 		kit.Border(gtx, outer, radius+ring, width, line)
-		return D{Size: box.Max}
+
+		tile := op.Offset(image.Pt(ring, ring)).Push(gtx.Ops)
+		plate, glyph := mark.IconColors(light)
+		kit.RRect(gtx, image.Rect(0, 0, side, side), radius, plate)
+		markSize := mark.Size(gtx, "", unit.Dp(float32(side)*iconTileMark/gtx.Metric.PxPerDp))
+		offset := op.Offset(image.Pt((side-markSize.X)/2, (side-markSize.Y)/2)).Push(gtx.Ops)
+		mark.Paint(gtx, "", unit.Dp(float32(markSize.Y)/gtx.Metric.PxPerDp), glyph)
+		offset.Pop()
+		tile.Pop()
+		return D{Size: outer.Max}
 	})
 }
 
@@ -421,7 +421,8 @@ const (
 	thumbHeight    = 64
 	iconTile       = 44
 	iconTileCorner = 0.22
-	iconTileMark   = 0.3
+	iconTileMark   = 0.28
+	iconRing       = 4
 	controlWidth   = 220
 	cardPadX       = 16
 	cardPadY       = 14
