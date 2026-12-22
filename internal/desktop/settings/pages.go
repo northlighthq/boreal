@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/windgate/internal/common/fonts"
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/keys"
 	"github.com/northlighthq/windgate/internal/common/kit"
@@ -211,7 +210,7 @@ func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
 			p.item("Reopen tabs on start", "Bring back the tabs and panes from last time.", p.toggle(&d.restore)),
 		),
 		p.group("Text",
-			p.item("Font", "", p.choose(&d.termFont, fonts.TerminalFonts)),
+			p.item("Font", "", p.choose(&d.termFont, d.fontNames)),
 			p.item("Size", "Points, from 8 to 40.", p.field(&d.fontSize, "13", fieldWidth)),
 			p.item("Line height", "From 1 to 2.", p.field(&d.lineHeight, "1.2", fieldWidth)),
 			p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),

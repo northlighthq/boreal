@@ -2,6 +2,7 @@ package fonts
 
 import (
 	"embed"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -60,11 +61,24 @@ var (
 )
 
 func Glyphs(family string) (*glyphs.Set, error) {
+	var source fs.FS = data
+	var paths [4]string
 	files, ok := terminalFiles[family]
 
+	for slot, file := range files {
+		paths[slot] = "data/" + file
+	}
+
 	if !ok {
-		family = TerminalFonts[0]
-		files = terminalFiles[family]
+		if installedPaths, found := installedFiles(family); found {
+			source, paths = absoluteFS{}, installedPaths
+		} else {
+			family = TerminalFonts[0]
+
+			for slot, file := range terminalFiles[family] {
+				paths[slot] = "data/" + file
+			}
+		}
 	}
 
 	glyphMu.Lock()
@@ -74,13 +88,7 @@ func Glyphs(family string) (*glyphs.Set, error) {
 		return s, nil
 	}
 
-	var paths [4]string
-
-	for i, f := range files {
-		paths[i] = "data/" + f
-	}
-
-	s, err := glyphs.NewSet(data, paths)
+	s, err := glyphs.NewSet(source, paths)
 
 	if err != nil {
 		return nil, err

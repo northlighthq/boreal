@@ -85,7 +85,8 @@ type Dialog struct {
 	linksJob                                            async
 	skipTags                                            widget.Editor
 
-	schemes schemeImport
+	schemes   schemeImport
+	fontNames []string
 
 	ok, apply, cancel widget.Clickable
 	list              layout.List
@@ -151,7 +152,10 @@ func New(a base.Host) *Dialog {
 	d.autoUpdate.Value = s.AutoUpdate
 	d.links.Value = urlhandler.Registered()
 
-	for i, name := range fonts.TerminalFonts {
+	fonts.ScanInstalled()
+	d.fontNames = fonts.TerminalFamilies()
+
+	for i, name := range d.fontNames {
 		if name == s.TerminalFont {
 			d.termFont.Value = i
 		}
@@ -172,7 +176,7 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.Theme = theme.Names[d.theme.Value]
 	s.CursorStyle = cursorStyles[d.cur.Value]
 	s.Clipboard = clipboardModes[d.clip.Value]
-	s.TerminalFont = fonts.TerminalFonts[d.termFont.Value]
+	s.TerminalFont = d.fontNames[d.termFont.Value]
 
 	if d.shell.Value < len(a.Profiles()) {
 		s.Shell = a.Profiles()[d.shell.Value].ID
