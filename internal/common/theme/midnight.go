@@ -199,7 +199,7 @@ func (t *Theme) glassTones() glassTones {
 		raisedHover: Mix(frame, t.Text, glassRaisedHoverShare),
 		muted:       Mix(t.TextMuted, t.Text, glassTextLift),
 		faint:       Mix(t.TextFaint, t.Text, glassTextLift),
-		content:     Mix(t.Editor, t.Text, glassContentShare),
+		content:     Mix(frame, t.Text, glassContentShare),
 	}
 }
 
