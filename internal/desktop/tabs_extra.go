@@ -7,6 +7,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -68,12 +69,27 @@ func (a *App) duplicateTab(t *Tab) {
 	}
 }
 
-const newTabMenuWidth = 240
+const (
+	newTabMenuWidth = 240
+	tabSlideKey     = 11
+)
 
 type tabTrack struct {
 	start    f32.Point
+	pressAt  float32
+	cursor   float32
 	down     bool
 	dragging bool
+}
+
+func (c *chrome) tabX(a *App, gtx C, t *Tab, target int) int {
+	if t.track.dragging {
+		held := t.track.cursor - t.track.start.X
+		a.kit.Animated(gtx, kit.Key(&t.track, tabSlideKey), held, 0)
+		return int(held)
+	}
+
+	return int(a.kit.Animated(gtx, kit.Key(&t.track, tabSlideKey), float32(target), kit.Normal))
 }
 
 func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
@@ -106,19 +122,22 @@ func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
 
 			a.settingsTab.shown = false
 			tr.start, tr.down, tr.dragging = e.Position, true, false
+			tr.pressAt, tr.cursor = float32(x)+e.Position.X, float32(x)+e.Position.X
 		case pointer.Drag:
 			if !tr.down {
 				continue
 			}
 
-			dx := e.Position.X - tr.start.X
+			tr.cursor = float32(x) + e.Position.X
+			dx := tr.cursor - tr.pressAt
 
 			if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
 				tr.dragging = true
 			}
 
 			if tr.dragging {
-				c.reorder(a, t, float32(x)+e.Position.X)
+				c.reorder(a, t, tr.cursor-tr.start.X+float32(size.X)/2)
+				gtx.Execute(op.InvalidateCmd{})
 			}
 		case pointer.Release, pointer.Cancel:
 			tr.down, tr.dragging = false, false
