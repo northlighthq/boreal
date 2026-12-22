@@ -4,7 +4,10 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"time"
 
+	"gioui.org/f32"
+	"gioui.org/font"
 	"gioui.org/io/pointer"
 	"gioui.org/io/system"
 	"gioui.org/layout"
@@ -47,6 +50,7 @@ var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
 
 type chrome struct {
 	tipOff     *kit.Row
+	tip        tooltipState
 	sideToggle widget.Clickable
 	sideShown  int
 	sideSwap   kit.Anim
@@ -154,7 +158,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 				tw := a.tools.list[i]
 				active := a.tools.open[base.Left] == i && a.docked[base.Left] == nil
 				items = append(items, layout.Rigid(func(gtx C) D {
-					return c.activityButton(a, gtx, &a.tools.rows[i], it.icon, tw.Title(), active, false)
+					return c.activityButton(a, gtx, &a.tools.rows[i], it.icon, tw.Title(), toolShortcut(i), active, false)
 				}))
 			}
 
@@ -168,11 +172,11 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 				return D{}
 			}
 
-			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, false, true)
+			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, "", false, true)
 		}),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return c.activityButton(a, gtx, &c.settings, icons.LucideGear, "Settings", false, false)
+				return c.activityButton(a, gtx, &c.settings, icons.LucideGear, "Settings", settingsShortcut, false, false)
 			})
 		}),
 	)
@@ -203,7 +207,7 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 	off.Pop()
 
 	if c.home.Hovered() {
-		c.tooltip(a, gtx, size, "Home")
+		c.tooltip(a, gtx, size, "Home", "")
 	}
 
 	return D{Size: size}
@@ -216,7 +220,7 @@ func homeBox(gtx C, th *theme.Theme) image.Point {
 	return image.Pt(max(box, logo.X+gtx.Dp(homeButtonPadding)), box)
 }
 
-func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label string, active, lit bool) D {
+func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label, shortcut string, active, lit bool) D {
 	k := a.kit
 	th := a.th()
 	width := gtx.Dp(a.th().RailWidth)
@@ -257,29 +261,74 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 	}
 
 	if r.Hovered() && c.tipOff != r {
-		c.tooltip(a, gtx, size, label)
+		c.tooltip(a, gtx, size, label, shortcut)
 	}
 
 	return D{Size: size}
 }
 
-func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label string) {
+func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label, shortcut string) {
+	if c.tip.label != label || gtx.Now.Sub(c.tip.seen) > tooltipGap {
+		c.tip.label, c.tip.since = label, gtx.Now
+		c.tip.show.Set(0)
+	}
+
+	c.tip.seen = gtx.Now
+
+	if wait := c.tip.since.Add(tooltipDelay); gtx.Now.Before(wait) {
+		gtx.Execute(op.InvalidateCmd{At: wait})
+		return
+	}
+
 	k := a.kit
 	th := a.th()
+	shown := c.tip.show.Animate(gtx, 1, kit.Fast)
+	fill := th.Popup
+
+	if th.Chrome.Glass {
+		fill = th.GlassRaised
+	}
+
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(260), gtx.Dp(40))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tooltipMaxWidth), gtx.Dp(tooltipMaxHeight))}
 	macro := op.Record(g.Ops)
-	text := layout.Inset{Left: 9, Right: 9, Top: 5, Bottom: 5}.Layout(g, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Text}, label)
+	text := layout.Inset{Left: 10, Right: 8, Top: 6, Bottom: 6}.Layout(g, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Text, Weight: font.Medium}, label)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if shortcut == "" {
+					return D{}
+				}
+
+				return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return k.Shortcut(gtx, shortcut) })
+			}),
+		)
 	})
 	body := macro.Stop()
+
+	arrow := gtx.Dp(tooltipArrow)
+	slide := int(float32(gtx.Dp(tooltipSlide)) * (1 - shown))
+	left := anchor.X + arrow + gtx.Dp(2) - slide
+	top := (anchor.Y - text.Size.Y) / 2
 	box := image.Rectangle{Max: text.Size}
-	off := op.Offset(image.Pt(anchor.X+gtx.Dp(2), (anchor.Y-text.Size.Y)/2)).Push(gtx.Ops)
-	kit.RRect(gtx, box, gtx.Dp(th.RadiusSmall), th.Popup)
+
+	fade := paint.PushOpacity(gtx.Ops, shown)
+	off := op.Offset(image.Pt(left, top)).Push(gtx.Ops)
+	var tail clip.Path
+	tail.Begin(gtx.Ops)
+	tail.MoveTo(f32.Pt(0, float32(text.Size.Y)/2-float32(arrow)))
+	tail.LineTo(f32.Pt(-float32(arrow), float32(text.Size.Y)/2))
+	tail.LineTo(f32.Pt(0, float32(text.Size.Y)/2+float32(arrow)))
+	tail.Close()
+	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: tail.End()}.Op())
+	kit.RRect(gtx, box, gtx.Dp(th.RadiusSmall), fill)
 	kit.Border(gtx, box, gtx.Dp(th.RadiusSmall), 1, th.Border)
 	body.Add(gtx.Ops)
 	off.Pop()
+	fade.Pop()
 	op.Defer(gtx.Ops, rec.Stop())
 }
 
@@ -796,4 +845,30 @@ func upgradeLabel(info base.UpdateInfo) string {
 	}
 
 	return ""
+}
+
+type tooltipState struct {
+	label string
+	since time.Time
+	seen  time.Time
+	show  kit.Anim
+}
+
+const (
+	tooltipDelay      = 350 * time.Millisecond
+	tooltipGap        = 120 * time.Millisecond
+	tooltipMaxWidth   = unit.Dp(280)
+	tooltipMaxHeight  = unit.Dp(40)
+	tooltipArrow      = unit.Dp(5)
+	tooltipSlide      = unit.Dp(6)
+	toolShortcutCount = 6
+	settingsShortcut  = "Ctrl+Alt+S"
+)
+
+func toolShortcut(index int) string {
+	if index < 0 || index >= toolShortcutCount {
+		return ""
+	}
+
+	return "Alt+" + strconv.Itoa(index+1)
 }
