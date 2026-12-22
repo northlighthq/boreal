@@ -51,6 +51,7 @@ type schemeEditor struct {
 	edit    widget.Clickable
 	save    widget.Clickable
 	discard widget.Clickable
+	picker  kit.ColorPicker
 }
 
 func (d *Dialog) updateEditor(a base.Host, gtx C) {
@@ -73,6 +74,7 @@ func (d *Dialog) updateEditor(a base.Host, gtx C) {
 		if editor.swatch[slot].Clicked(gtx) {
 			editor.slot = slot
 			editor.hex.SetText(hexText(editor.colors[slot]))
+			editor.picker.Set(editor.colors[slot])
 		}
 	}
 
@@ -89,7 +91,13 @@ func (d *Dialog) updateEditor(a base.Host, gtx C) {
 
 		if value, err := termscheme.ParseColor(editor.hex.Text()); err == nil {
 			editor.colors[editor.slot] = rgb(value)
+			editor.picker.Set(editor.colors[editor.slot])
 		}
+	}
+
+	if editor.picker.Changed() {
+		editor.colors[editor.slot] = editor.picker.Color()
+		editor.hex.SetText(hexText(editor.colors[editor.slot]))
 	}
 
 	if editor.save.Clicked(gtx) {
@@ -107,6 +115,7 @@ func (d *Dialog) startEditing() {
 	copy(editor.colors[slotANSI:], ansi[:])
 	editor.slot = slotBackground
 	editor.hex.SetText(hexText(background))
+	editor.picker.Set(background)
 	editor.name.SetText(d.editorStartName())
 	editor.open = true
 }
@@ -192,18 +201,28 @@ func (d *Dialog) schemeEditorView(p page) layout.Widget {
 			rowLabel("Bright"),
 			swatchRow(slotANSI+len(ansiLabels), len(ansiLabels)),
 			layout.Rigid(func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, slotName(editor.slot))
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return k.ColorPicker(gtx, &editor.picker) }),
+					layout.Rigid(kit.Gap(20)),
+					layout.Flexed(1, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx C) D {
+								return k.Label(gtx, kit.TextStyle{Color: th.Text, Weight: font.Medium}, slotName(editor.slot))
+							}),
+							layout.Rigid(kit.Gap(8)),
+							layout.Rigid(p.width(hexFieldWidth, func(gtx C) D {
+								return k.Field(gtx, &editor.hex, kit.FieldOpts{Hint: "#rrggbb", Mono: true})
+							})),
+							layout.Rigid(kit.Gap(18)),
+							layout.Rigid(func(gtx C) D {
+								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, "Name")
+							}),
+							layout.Rigid(kit.Gap(6)),
+							layout.Rigid(p.width(nameFieldWidth, func(gtx C) D {
+								return k.Field(gtx, &editor.name, kit.FieldOpts{Hint: "Scheme name"})
+							})),
+						)
 					}),
-					layout.Rigid(kit.Gap(12)),
-					layout.Rigid(p.width(hexFieldWidth, func(gtx C) D {
-						return k.Field(gtx, &editor.hex, kit.FieldOpts{Hint: "#rrggbb", Mono: true})
-					})),
-					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-					layout.Rigid(p.width(nameFieldWidth, func(gtx C) D {
-						return k.Field(gtx, &editor.name, kit.FieldOpts{Hint: "Scheme name"})
-					})),
 				)
 			}),
 			layout.Rigid(kit.Gap(editorRowGap)),
