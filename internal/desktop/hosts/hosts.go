@@ -75,16 +75,13 @@ const (
 type Panel struct {
 	h base.Host
 
-	sideList    kit.ScrollList
-	add         widget.Clickable
-	emptyAdd    widget.Clickable
-	emptyImport widget.Clickable
-	emptyBackup widget.Clickable
-	listHeight  int
-	addFolder   widget.Clickable
-	more        widget.Clickable
-	moreMenu    kit.Menu
-	list        kit.ScrollList
+	sideList   kit.ScrollList
+	add        widget.Clickable
+	listHeight int
+	addFolder  widget.Clickable
+	more       widget.Clickable
+	moreMenu   kit.Menu
+	list       kit.ScrollList
 
 	hosts   []vault.Host
 	folders []string
@@ -180,16 +177,8 @@ func (p *Panel) Actions(gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
 
-	if p.add.Clicked(gtx) || p.emptyAdd.Clicked(gtx) {
+	if p.add.Clicked(gtx) {
 		a.OpenDocked(base.Right, NewEditor(a, Defaults()))
-	}
-
-	if p.emptyImport.Clicked(gtx) {
-		a.ImportSSHConfig()
-	}
-
-	if p.emptyBackup.Clicked(gtx) {
-		a.ImportData()
 	}
 
 	if p.addFolder.Clicked(gtx) {
@@ -848,12 +837,8 @@ func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
 
-	if th.CenteredEmpty {
-		return p.gettingStarted(a, gtx)
-	}
-
 	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No saved hosts yet")
+		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No hosts yet")
 	})
 }
 
