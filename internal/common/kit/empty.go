@@ -18,12 +18,7 @@ const (
 	emptyTile       = 44
 	emptyIconLarge  = 30
 
-	emptyColumn     = unit.Dp(232)
-	emptyBadge      = unit.Dp(56)
-	emptyHalo       = unit.Dp(10)
-	emptyBadgeIcon  = 24
-	emptyHaloAlpha  = 0.35
-	emptyActionsGap = unit.Dp(20)
+	quietActionsGap = unit.Dp(12)
 )
 
 func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...layout.Widget) D {
@@ -128,67 +123,35 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 	})
 }
 
-func (k *Kit) centeredEmpty(gtx C, ic *icons.Icon, title, hint string, actions []layout.Widget) D {
+func (k *Kit) centeredEmpty(gtx C, _ *icons.Icon, title, hint string, actions []layout.Widget) D {
 	th := k.Th
 
-	return layout.Inset{Bottom: emptyCenteredUp, Left: 20, Right: 20}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min = gtx.Constraints.Max
+	return layout.Inset{Left: 12, Right: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
+		children := []layout.FlexChild{
+			layout.Rigid(func(gtx C) D {
+				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
+			}),
+		}
 
-		return layout.Center.Layout(gtx, func(gtx C) D {
-			column := min(gtx.Constraints.Max.X, gtx.Dp(emptyColumn))
-			gtx.Constraints = layout.Constraints{Max: image.Pt(column, gtx.Constraints.Max.Y)}
-
-			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return k.emptyBadge(gtx, ic) }),
-				layout.Rigid(Gap(16)),
+		if hint != "" {
+			children = append(children,
+				layout.Rigid(Gap(4)),
 				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, TextStyle{Size: th.TextSizeLarge, Weight: font.SemiBold}, title)
+					return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 3}, hint)
 				}),
+			)
+		}
+
+		for i, act := range actions {
+			gap := Gap(6)
+
+			if i == 0 {
+				gap = Gap(quietActionsGap)
 			}
 
-			if hint != "" {
-				children = append(children,
-					layout.Rigid(Gap(6)),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, TextStyle{Color: th.TextMuted, Size: th.TextSizeSmall, MaxLines: 4, Align: text.Middle}, hint)
-					}),
-				)
-			}
+			children = append(children, layout.Rigid(gap), layout.Rigid(act))
+		}
 
-			for i, act := range actions {
-				gap := Gap(8)
-
-				if i == 0 {
-					gap = Gap(emptyActionsGap)
-				}
-
-				children = append(children, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Min.X = column
-					return act(gtx)
-				}))
-			}
-
-			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
-		})
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
-}
-
-func (k *Kit) emptyBadge(gtx C, ic *icons.Icon) D {
-	th := k.Th
-	halo := gtx.Dp(emptyHalo)
-	side := gtx.Dp(emptyBadge)
-	full := side + 2*halo
-	outer := image.Rectangle{Max: image.Pt(full, full)}
-	inner := image.Rect(halo, halo, halo+side, halo+side)
-
-	RRect(gtx, outer, full/2, Fade(th.Field, emptyHaloAlpha))
-	RRect(gtx, inner, side/2, th.Field)
-	Border(gtx, inner, side/2, 1, th.FieldLine)
-
-	iconSide := gtx.Dp(unit.Dp(emptyBadgeIcon))
-	offset := op.Offset(image.Pt((full-iconSide)/2, (full-iconSide)/2)).Push(gtx.Ops)
-	ic.Layout(gtx, emptyBadgeIcon, th.Text)
-	offset.Pop()
-
-	return D{Size: outer.Max}
 }

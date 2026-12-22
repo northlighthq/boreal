@@ -77,7 +77,7 @@ func (p *Panel) Body(gtx C) D {
 
 		return a.Kit().EmptyState(gtx, icons.Snippet, "No snippets",
 			"Save commands you run often and launch them in any session with one click.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New snippet") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New snippet") },
 		)
 	}
 

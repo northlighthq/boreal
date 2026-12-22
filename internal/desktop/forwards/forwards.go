@@ -141,7 +141,7 @@ func (p *Panel) Body(gtx C) D {
 
 		return a.Kit().EmptyState(gtx, icons.Forward, "No rules",
 			"Create local or remote tunnels, or a SOCKS5 proxy, through your hosts.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New rule") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New rule") },
 		)
 	}
 
