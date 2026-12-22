@@ -7,10 +7,15 @@ type Chrome struct {
 	RailIndicator  bool
 	RailGroupGap   unit.Dp
 	SearchOutlined bool
+	LogoAtStart    bool
+	LogoSize       unit.Dp
+	LogoGap        unit.Dp
 }
 
 var defaultChrome = Chrome{
 	RailItemHeight: 44,
+	LogoSize:       30,
+	LogoGap:        40,
 }
 
 var midnightChrome = Chrome{
@@ -18,6 +23,9 @@ var midnightChrome = Chrome{
 	RailIndicator:  true,
 	RailGroupGap:   14,
 	SearchOutlined: true,
+	LogoAtStart:    true,
+	LogoSize:       26,
+	LogoGap:        28,
 }
 
 func refineMidnight(t *Theme) {
