@@ -589,6 +589,11 @@ func (c *chrome) card(a *App, gtx C) D {
 
 	if th.Chrome.Docked {
 		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
+
+		if a.docked[base.Right] != nil && a.tools.open[base.Right] >= 0 {
+			sheet = clip.RRect{Rect: image.Rect(0, 0, size.X, size.Y+radius), NW: radius, NE: radius}
+		}
+
 		c.sheetSize = size
 		fill := th.Editor
 
