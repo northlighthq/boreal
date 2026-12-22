@@ -39,10 +39,9 @@ const folderIndent = 16
 const dragThreshold = 6
 
 const (
-	actionButton     = 26
-	actionButtons    = 3
-	moreMenuWidth    = 240
-	emptyHeaderSpace = 52
+	actionButton  = 26
+	actionButtons = 3
+	moreMenuWidth = 240
 )
 
 const (
@@ -80,6 +79,7 @@ type Panel struct {
 	add         widget.Clickable
 	emptyAdd    widget.Clickable
 	emptyImport widget.Clickable
+	emptyBackup widget.Clickable
 	listHeight  int
 	addFolder   widget.Clickable
 	more        widget.Clickable
@@ -186,6 +186,10 @@ func (p *Panel) Actions(gtx C) D {
 
 	if p.emptyImport.Clicked(gtx) {
 		a.ImportSSHConfig()
+	}
+
+	if p.emptyBackup.Clicked(gtx) {
+		a.ImportData()
 	}
 
 	if p.addFolder.Clicked(gtx) {
@@ -845,12 +849,7 @@ func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 	th := a.Kit().Th
 
 	if th.CenteredEmpty {
-		gtx.Constraints.Max.Y = max(p.listHeight-gtx.Dp(emptyHeaderSpace), 0)
-		return k.EmptyState(gtx, icons.LucideMonitor, "No hosts yet",
-			"Add a server to connect with a double click, or bring your existing ones in.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New host") },
-			func(gtx C) D { return k.Button(gtx, &p.emptyImport, kit.Secondary, icons.Download, "Import…") },
-		)
+		return p.gettingStarted(a, gtx)
 	}
 
 	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
