@@ -7,7 +7,6 @@ import (
 	"gioui.org/unit"
 
 	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/desktop/settings"
 )
 
 const (
@@ -23,10 +22,10 @@ func (c *chrome) avatarButton(a *App, gtx C) D {
 	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
-	hovered := k.Hover(gtx, kit.Key(&c.profile, 9), c.profile.Hovered())
+	hovered := k.Hover(gtx, kit.Key(&c.settings, 9), c.settings.Hovered())
 	row := gtx
 	row.Constraints.Min, row.Constraints.Max = size, size
-	k.Row(row, &c.profile, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
+	k.Row(row, &c.settings, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
 
 	if ring := kit.Fade(th.Selection, hovered); ring.A > 0 {
 		box := gtx.Dp(avatarRingSize)
@@ -40,12 +39,12 @@ func (c *chrome) avatarButton(a *App, gtx C) D {
 	c.photo.Layout(gtx, account.Picture, a.settings.AvatarSeed, px)
 	offset.Pop()
 
-	if !c.profile.Hovered() && c.tipOff == &c.profile {
+	if !c.settings.Hovered() && c.tipOff == &c.settings {
 		c.tipOff = nil
 	}
 
-	if c.profile.Hovered() && c.tipOff != &c.profile {
-		c.tooltip(a, gtx, size, a.profileName(), "")
+	if c.settings.Hovered() && c.tipOff != &c.settings {
+		c.tooltip(a, gtx, size, a.profileName()+" · Settings", settingsShortcut)
 	}
 
 	return D{Size: size}
@@ -59,9 +58,4 @@ func (a *App) profileName() string {
 	}
 
 	return account.Name
-}
-
-func (a *App) OpenProfile() {
-	a.OpenSettings()
-	a.settingsTab.page.SetPage(settings.ProfilePage)
 }

@@ -20,8 +20,6 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/urlhandler"
 )
 
-const ProfilePage = pageProfile
-
 const (
 	pageProfile = iota
 	pageAppearance

@@ -43,7 +43,6 @@ type chrome struct {
 	sideSwap   kit.Anim
 	home       kit.Row
 	settings   kit.Row
-	profile    kit.Row
 	photo      avatar.Photo
 	upgrade    kit.Row
 

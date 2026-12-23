@@ -78,11 +78,8 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 
 			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, "", false, true)
 		}),
-		layout.Rigid(func(gtx C) D { return c.avatarButton(a, gtx) }),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return c.activityButton(a, gtx, &c.settings, icons.LucideGear, "Settings", settingsShortcut, false, false)
-			})
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D { return c.avatarButton(a, gtx) })
 		}),
 	)
 
@@ -189,11 +186,6 @@ func (c *chrome) handleNav(a *App, gtx C) {
 	if ev := c.settings.Update(gtx); ev.Click {
 		c.tipOff = &c.settings
 		a.OpenSettings()
-	}
-
-	if ev := c.profile.Update(gtx); ev.Click {
-		c.tipOff = &c.profile
-		a.OpenProfile()
 	}
 
 	for i := range a.tools.list {
