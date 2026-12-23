@@ -192,7 +192,7 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 	k := a.kit
 
 	if ev := c.home.Update(gtx); ev.Click {
-		a.ws.active = -1
+		a.ws.show(-1)
 	}
 
 	size := homeBox(gtx, k.Th)

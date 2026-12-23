@@ -99,7 +99,7 @@ func (a *App) splitWith(p *Pane, vertical bool) {
 	leaf, _ := t.root.find(cur, nil)
 	leaf.split(p, vertical)
 	t.active = p
-	p.view.Focus()
+	a.ws.show(a.ws.active)
 }
 
 var errRuleWithoutHost = errors.New("this rule's host no longer exists")

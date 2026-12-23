@@ -50,6 +50,7 @@ func (a *App) paletteEntries() []palette.Entry {
 		{"Broadcast input to this tab", "Ctrl+Shift+B", icons.ArrowsOutline, a.toggleActiveBroadcast},
 		{"Find in terminal", "Ctrl+Shift+F", icons.Search, func() {
 			if pn := a.ws.activePane(); pn != nil {
+				a.hideSettings()
 				pn.view.OpenSearch()
 			}
 		}},

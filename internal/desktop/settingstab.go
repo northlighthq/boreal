@@ -168,6 +168,23 @@ func (c *chrome) crossSettings(a *App, from int, center float32) bool {
 	return false
 }
 
+func (a *App) hideSettings() {
+	if !a.showingSettings() {
+		return
+	}
+
+	a.settingsTab.shown = false
+}
+
+func (a *App) closeCurrent() {
+	if a.showingSettings() {
+		a.closeSettings()
+		return
+	}
+
+	a.ws.closeActivePane(a)
+}
+
 func (a *App) closeSettings() {
 	a.settingsTab.lit = a.settingsTab.shown
 	a.settingsTab.shown, a.settingsTab.closing = false, true

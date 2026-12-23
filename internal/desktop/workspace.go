@@ -117,6 +117,7 @@ func (t *Tab) title() string {
 type workspace struct {
 	tabs   []*Tab
 	active int
+	onShow func()
 
 	menu   kit.Menu
 	recent []string
@@ -138,12 +139,20 @@ func (w *workspace) activePane() *Pane {
 	return nil
 }
 
+func (w *workspace) show(i int) {
+	w.active = i
+	w.focusActive()
+
+	if w.onShow != nil {
+		w.onShow()
+	}
+}
+
 func (w *workspace) addTab(p *Pane) {
 	t := &Tab{root: &node{pane: p}, active: p}
 	t.appear.Set(0)
 	w.tabs = append(w.tabs, t)
-	w.active = len(w.tabs) - 1
-	p.view.Focus()
+	w.show(len(w.tabs) - 1)
 }
 
 func (w *workspace) addGrid(panes []*Pane) {
@@ -178,8 +187,7 @@ func (w *workspace) cycle(dir int) {
 		i := ((w.active+dir*step)%n + n) % n
 
 		if !w.tabs[i].closing {
-			w.active = i
-			w.focusActive()
+			w.show(i)
 			return
 		}
 	}
@@ -205,7 +213,7 @@ func (w *workspace) split(a *App, vertical bool) {
 	leaf, _ := t.root.find(cur, nil)
 	leaf.split(p, vertical)
 	t.active = p
-	p.view.Focus()
+	w.show(w.active)
 }
 
 func (w *workspace) closePane(p *Pane) {

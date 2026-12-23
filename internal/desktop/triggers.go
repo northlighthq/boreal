@@ -153,7 +153,7 @@ func (a *App) revealPending() {
 	}
 
 	a.focusPane(p)
-	a.ws.focusActive()
+	a.ws.show(a.ws.active)
 }
 
 func (a *App) claimTrigger(p *Pane, id string, now time.Time) (vault.Trigger, bool) {
