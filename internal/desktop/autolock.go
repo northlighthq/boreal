@@ -49,7 +49,7 @@ func (a *App) systemLock() {
 		return
 	}
 
-	a.LockVault()
+	a.lockInstantly()
 }
 
 func (a *App) HelloAvailable() bool {
