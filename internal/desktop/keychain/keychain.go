@@ -27,7 +27,8 @@ const (
 )
 
 type Panel struct {
-	h base.Host
+	enter kit.Entrance
+	h     base.Host
 
 	generate widget.Clickable
 	imp      widget.Clickable
@@ -90,6 +91,8 @@ func (p *Panel) Actions(gtx C) D {
 }
 
 func (p *Panel) Body(gtx C) D {
+	defer p.enter.Ready()
+
 	a := p.h
 	k := a.Kit()
 	th := a.Kit().Th
@@ -117,111 +120,113 @@ func (p *Panel) Body(gtx C) D {
 	}
 
 	dims := k.List(gtx, &p.list, len(p.keys), func(gtx C, i int) D {
-		key := p.keys[i]
-		r := p.rows[key.ID]
+		return p.enter.Layout(gtx, p.keys[i].ID, func(gtx C) D {
+			key := p.keys[i]
+			r := p.rows[key.ID]
 
-		if r == nil {
-			r = &kit.Row{}
-			p.rows[key.ID] = r
-		}
+			if r == nil {
+				r = &kit.Row{}
+				p.rows[key.ID] = r
+			}
 
-		ev := r.Update(gtx)
+			ev := r.Update(gtx)
 
-		if ev.Click {
-			p.selected = key.ID
-			a.OpenDocked(base.Right, NewKeyDetail(a, key))
-		}
+			if ev.Click {
+				p.selected = key.ID
+				a.OpenDocked(base.Right, NewKeyDetail(a, key))
+			}
 
-		if ev.DoubleClick {
-			p.startRename(a, key)
-		}
+			if ev.DoubleClick {
+				p.startRename(a, key)
+			}
 
-		if p.copyBtn == nil {
-			p.copyBtn, p.edit = map[string]*widget.Clickable{}, map[string]*widget.Clickable{}
-		}
+			if p.copyBtn == nil {
+				p.copyBtn, p.edit = map[string]*widget.Clickable{}, map[string]*widget.Clickable{}
+			}
 
-		cp, ed := p.copyBtn[key.ID], p.edit[key.ID]
+			cp, ed := p.copyBtn[key.ID], p.edit[key.ID]
 
-		if cp == nil {
-			cp, ed = &widget.Clickable{}, &widget.Clickable{}
-			p.copyBtn[key.ID], p.edit[key.ID] = cp, ed
-		}
+			if cp == nil {
+				cp, ed = &widget.Clickable{}, &widget.Clickable{}
+				p.copyBtn[key.ID], p.edit[key.ID] = cp, ed
+			}
 
-		if cp.Clicked(gtx) {
-			p.copyPublic(a, gtx, key)
-		}
+			if cp.Clicked(gtx) {
+				p.copyPublic(a, gtx, key)
+			}
 
-		if ed.Clicked(gtx) {
-			p.startRename(a, key)
-		}
+			if ed.Clicked(gtx) {
+				p.startRename(a, key)
+			}
 
-		if ev.Context {
-			p.selected = key.ID
-			p.menuKey = key
-			p.menu.Open([]kit.MenuItem{
-				keyMenuCopy:   {Label: "Copy public key", Icon: icons.Copy},
-				keyMenuRename: {Label: "Rename…", Icon: icons.Edit},
-				keyMenuCert:   certItem(key),
-				keyMenuSep:    kit.Separator(),
-				keyMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
-			}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
-		}
+			if ev.Context {
+				p.selected = key.ID
+				p.menuKey = key
+				p.menu.Open([]kit.MenuItem{
+					keyMenuCopy:   {Label: "Copy public key", Icon: icons.Copy},
+					keyMenuRename: {Label: "Rename…", Icon: icons.Edit},
+					keyMenuCert:   certItem(key),
+					keyMenuSep:    kit.Separator(),
+					keyMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
+				}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+			}
 
-		return k.Row(gtx, r, kit.RowOpts{Selected: p.selected == key.ID, Focused: true, Height: 62}, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icons.Key.Layout(gtx, 18, th.TextMuted) }),
-				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							if p.renaming == key.ID {
-								dims, res := p.rename.Layout(gtx, a.Kit(), "Key name")
+			return k.Row(gtx, r, kit.RowOpts{Selected: p.selected == key.ID, Focused: true, Height: 62}, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return icons.Key.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(kit.Gap(10)),
+					layout.Flexed(1, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx C) D {
+								if p.renaming == key.ID {
+									dims, res := p.rename.Layout(gtx, a.Kit(), "Key name")
 
-								switch res {
-								case kit.EditCommit:
-									p.commitRename(a, key)
-								case kit.EditCancel:
-									p.renaming = ""
-								}
-
-								return dims
-							}
-
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D {
-									gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(78), 0)
-									return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, key.Label)
-								}),
-								layout.Rigid(kit.Gap(6)),
-								layout.Rigid(func(gtx C) D {
-									return k.Badge(gtx, strings.ToUpper(strings.TrimPrefix(key.Type, "ssh-")), th.TextMuted)
-								}),
-								layout.Rigid(func(gtx C) D {
-									if key.Certificate == "" {
-										return D{}
+									switch res {
+									case kit.EditCommit:
+										p.commitRename(a, key)
+									case kit.EditCancel:
+										p.renaming = ""
 									}
 
-									return layout.Inset{Left: 6}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, "CERT", th.TextMuted) })
-								}),
-							)
-						}),
-						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, sshx.Fingerprint(key.Public))
-						}),
-					)
-				}),
-				layout.Rigid(func(gtx C) D {
-					if p.renaming == key.ID || !(r.Hovered() || cp.Hovered() || ed.Hovered()) {
-						return D{}
-					}
+									return dims
+								}
 
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, ed, icons.Edit, false, 26, 15, th.TextMuted) }),
-						layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, cp, icons.Copy, false, 26, 15, th.TextMuted) }),
-					)
-				}),
-			)
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Rigid(func(gtx C) D {
+										gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(78), 0)
+										return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, key.Label)
+									}),
+									layout.Rigid(kit.Gap(6)),
+									layout.Rigid(func(gtx C) D {
+										return k.Badge(gtx, strings.ToUpper(strings.TrimPrefix(key.Type, "ssh-")), th.TextMuted)
+									}),
+									layout.Rigid(func(gtx C) D {
+										if key.Certificate == "" {
+											return D{}
+										}
+
+										return layout.Inset{Left: 6}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, "CERT", th.TextMuted) })
+									}),
+								)
+							}),
+							layout.Rigid(kit.Gap(4)),
+							layout.Rigid(func(gtx C) D {
+								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, sshx.Fingerprint(key.Public))
+							}),
+						)
+					}),
+					layout.Rigid(func(gtx C) D {
+						if p.renaming == key.ID || !(r.Hovered() || cp.Hovered() || ed.Hovered()) {
+							return D{}
+						}
+
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, ed, icons.Edit, false, 26, 15, th.TextMuted) }),
+							layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, cp, icons.Copy, false, 26, 15, th.TextMuted) }),
+						)
+					}),
+				)
+			})
 		})
 	})
 

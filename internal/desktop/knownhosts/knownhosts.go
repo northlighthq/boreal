@@ -17,7 +17,8 @@ import (
 )
 
 type Panel struct {
-	h base.Host
+	enter kit.Entrance
+	h     base.Host
 
 	list   kit.ScrollList
 	menu   kit.Menu
@@ -42,6 +43,8 @@ func (p *Panel) Actions(gtx C) D {
 }
 
 func (p *Panel) Body(gtx C) D {
+	defer p.enter.Ready()
+
 	a := p.h
 	k := a.Kit()
 	th := a.Kit().Th
@@ -63,65 +66,67 @@ func (p *Panel) Body(gtx C) D {
 	}
 
 	dims := k.List(gtx, &p.list, len(p.known), func(gtx C, i int) D {
-		kh := p.known[i]
-		r := p.rows[kh.Host]
+		return p.enter.Layout(gtx, p.known[i].Host, func(gtx C) D {
+			kh := p.known[i]
+			r := p.rows[kh.Host]
 
-		if r == nil {
-			r = &kit.Row{}
-			p.rows[kh.Host] = r
-		}
+			if r == nil {
+				r = &kit.Row{}
+				p.rows[kh.Host] = r
+			}
 
-		if ev := r.Update(gtx); ev.Context {
-			p.pick = kh
-			p.menu.Open([]kit.MenuItem{{Label: "Forget", Icon: icons.Delete, Danger: true}}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
-		}
+			if ev := r.Update(gtx); ev.Context {
+				p.pick = kh
+				p.menu.Open([]kit.MenuItem{{Label: "Forget", Icon: icons.Delete, Danger: true}}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+			}
 
-		if p.forget == nil {
-			p.forget = map[string]*widget.Clickable{}
-		}
+			if p.forget == nil {
+				p.forget = map[string]*widget.Clickable{}
+			}
 
-		fg := p.forget[kh.Host]
+			fg := p.forget[kh.Host]
 
-		if fg == nil {
-			fg = &widget.Clickable{}
-			p.forget[kh.Host] = fg
-		}
+			if fg == nil {
+				fg = &widget.Clickable{}
+				p.forget[kh.Host] = fg
+			}
 
-		if fg.Clicked(gtx) {
-			host := kh.Host
-			a.Open(dialogs.NewConfirm(a.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
-				a.Vault().ForgetHost(host)
-			}))
-		}
+			if fg.Clicked(gtx) {
+				host := kh.Host
+				a.Open(dialogs.NewConfirm(a.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
+					a.Vault().ForgetHost(host)
+				}))
+			}
 
-		return k.Row(gtx, r, kit.RowOpts{Height: 62}, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icons.Shield.Layout(gtx, 18, th.TextMuted) }),
-				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx C) D { return hostLabel(k, gtx, kh.Host) }),
-								layout.Rigid(func(gtx C) D {
-									return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
-								}),
-							)
-						}),
-						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, kh.Fingerprint)
-						}),
-					)
-				}),
-				layout.Rigid(func(gtx C) D {
-					if !(r.Hovered() || fg.Hovered()) {
-						return D{}
-					}
+			return k.Row(gtx, r, kit.RowOpts{Height: 62}, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return icons.Shield.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(kit.Gap(10)),
+					layout.Flexed(1, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx C) D {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx C) D { return hostLabel(k, gtx, kh.Host) }),
+									layout.Rigid(func(gtx C) D {
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
+									}),
+								)
+							}),
+							layout.Rigid(kit.Gap(4)),
+							layout.Rigid(func(gtx C) D {
+								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, kh.Fingerprint)
+							}),
+						)
+					}),
+					layout.Rigid(func(gtx C) D {
+						if !(r.Hovered() || fg.Hovered()) {
+							return D{}
+						}
 
-					return k.IconButtonSized(gtx, fg, icons.Delete, false, 26, 15, th.TextMuted)
-				}),
-			)
+						return k.IconButtonSized(gtx, fg, icons.Delete, false, 26, 15, th.TextMuted)
+					}),
+				)
+			})
 		})
 	})
 

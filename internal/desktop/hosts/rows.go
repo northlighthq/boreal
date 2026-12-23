@@ -21,6 +21,21 @@ import (
 )
 
 func (p *Panel) item(a base.Host, gtx C, it hostItem) D {
+	return p.enter.Layout(gtx, it.key(), func(gtx C) D { return p.foldedItem(a, gtx, it) })
+}
+
+func (it hostItem) key() string {
+	switch {
+	case it.host != nil:
+		return "host:" + it.host.ID
+	case it.newDir:
+		return "new:" + it.folder
+	}
+
+	return "folder:" + it.folder
+}
+
+func (p *Panel) foldedItem(a base.Host, gtx C, it hostItem) D {
 	shown, folding := p.foldShown[it.fold]
 
 	if !folding || shown >= 1 {

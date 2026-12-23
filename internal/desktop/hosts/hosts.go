@@ -60,7 +60,8 @@ const (
 )
 
 type Panel struct {
-	h base.Host
+	enter kit.Entrance
+	h     base.Host
 
 	sideList   kit.ScrollList
 	add        widget.Clickable
@@ -263,6 +264,8 @@ func (p *Panel) buildItems() []hostItem {
 }
 
 func (p *Panel) Body(gtx C) D {
+	defer p.enter.Ready()
+
 	a := p.h
 	p.ensure()
 	p.handleMenus(a, gtx)
@@ -326,6 +329,8 @@ type sideItem struct {
 }
 
 func (p *Panel) Sidebar(gtx C) D {
+	defer p.enter.Ready()
+
 	a := p.h
 	k := a.Kit()
 	p.ensure()
