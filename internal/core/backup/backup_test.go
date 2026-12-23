@@ -41,7 +41,7 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestLegacyImport(t *testing.T) {
-	for _, format := range []string{borealFormat, plattyFormat} {
+	for _, format := range []string{borealFormat} {
 		t.Run(format, func(t *testing.T) {
 			plain, _ := json.Marshal(vault.Data{Snippets: []vault.Snippet{{ID: "s1", Command: "uptime"}}})
 			kdf := secure.NewKDF(1, 8*1024)

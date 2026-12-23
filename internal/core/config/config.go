@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-var legacyDirs = []string{"Boreal", "Platty"}
+var legacyDirs = []string{"Boreal"}
 
 const (
 	appDir        = "Windgate"

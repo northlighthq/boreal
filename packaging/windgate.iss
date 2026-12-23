@@ -53,9 +53,9 @@ Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
-Type: filesandordirs; Name: "{localappdata}\Programs\Platty"
-Type: files; Name: "{autoprograms}\Platty.lnk"
-Type: files; Name: "{autodesktop}\Platty.lnk"
+Type: filesandordirs; Name: "{localappdata}\Programs\Boreal"
+Type: files; Name: "{autoprograms}\Boreal.lnk"
+Type: files; Name: "{autodesktop}\Boreal.lnk"
 
 [Icons]
 Name: "{autoprograms}\Windgate"; Filename: "{app}\windgate.exe"

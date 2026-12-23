@@ -90,7 +90,7 @@ jobs:
       - name: Sign
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: go run ./packaging/sign dist/windgate-* dist/platty-*
+        run: go run ./packaging/sign dist/windgate-* dist/boreal-*
 
       - name: Publish
         run: |

@@ -47,6 +47,7 @@ jobs:
           mkdir -p AppDir/usr/share/doc/windgate dist
           cp LICENSE THIRD_PARTY_NOTICES.md AppDir/usr/share/doc/windgate/
           LDAI_OUTPUT="dist/windgate-$VERSION-linux-$ARCH.AppImage" ./linuxdeploy --appdir AppDir -e build/windgate -d packaging/linux/windgate.desktop -i packaging/windgate.png --output appimage
+          cp "dist/windgate-$VERSION-linux-$ARCH.AppImage" "dist/boreal-$VERSION-linux-$ARCH.AppImage"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

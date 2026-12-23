@@ -37,7 +37,7 @@ jobs:
 
       - name: Checksums
         run: |
-          rm -f dist/platty-*
+          rm -f dist/boreal-*
           cd dist && sha256sum windgate-* > checksums.txt
 
       - name: Release notes

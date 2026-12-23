@@ -14,8 +14,8 @@ import (
 
 const (
 	fileFormat   = "windgate-vault"
-	fileVersion  = 3
-	legacyFormat = "platty-vault"
+	fileVersion  = 4
+	legacyFormat = "boreal-vault"
 
 	vaultKDFTime   = 3
 	vaultKDFMemory = 64 * 1024
@@ -32,8 +32,8 @@ var (
 
 	dataAAD       = []byte("windgate-vault-v3")
 	keyAAD        = []byte("windgate-vault-key-v3")
-	legacyDataAAD = []byte("platty-vault-v2")
-	legacyKeyAAD  = []byte("platty-vault-key")
+	legacyDataAAD = []byte("boreal-vault-v3")
+	legacyKeyAAD  = []byte("boreal-vault-key-v3")
 )
 
 type envelope struct {
@@ -58,12 +58,26 @@ func (e envelope) dataAAD() []byte {
 	return dataAAD
 }
 
-func (w *wrapped) aad() []byte {
+func (w *wrapped) aads() [][]byte {
 	if w.Version < fileVersion {
-		return legacyKeyAAD
+		return [][]byte{legacyKeyAAD, keyAAD}
 	}
 
-	return keyAAD
+	return [][]byte{keyAAD}
+}
+
+func openWrapped(kek []byte, w *wrapped) ([]byte, error) {
+	var err error
+
+	for _, aad := range w.aads() {
+		var key []byte
+
+		if key, err = secure.Open(kek, w.Key, aad); err == nil {
+			return key, nil
+		}
+	}
+
+	return nil, err
 }
 
 func OpenAt(path string) (*Vault, error) {
@@ -355,7 +369,7 @@ func (v *Vault) passwordKey(password string) ([]byte, error) {
 	defer secure.Wipe(kek)
 
 	w := v.env.Password
-	key, err := secure.Open(kek, w.Key, w.aad())
+	key, err := openWrapped(kek, w)
 
 	if err != nil {
 		return nil, ErrWrongPassword
