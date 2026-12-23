@@ -7,7 +7,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -145,23 +144,34 @@ func splitPort(address string) (string, string) {
 func hostLabel(k *kit.Kit, gtx C, address string) D {
 	th := k.Th
 	name, port := splitPort(address)
-	suffix := op.Record(gtx.Ops)
-	portDims := D{}
+	suffix := ""
 
 	if port != "" {
-		portDims = k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, ":"+port)
+		suffix = ":" + port
 	}
 
-	suffixCall := suffix.Stop()
-	label := gtx
-	label.Constraints.Min.X = 0
-	label.Constraints.Max.X = max(gtx.Constraints.Max.X-portDims.Size.X, 0)
-	nameDims := k.Label(label, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, name)
-	shift := op.Offset(image.Pt(nameDims.Size.X, nameDims.Size.Y-portDims.Size.Y)).Push(gtx.Ops)
-	suffixCall.Add(gtx.Ops)
-	shift.Pop()
-	return D{Size: image.Pt(gtx.Constraints.Max.X, nameDims.Size.Y)}
+	reserve := gtx.Dp(portReserve) * len([]rune(suffix)) / portReserveChars
+
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-reserve, 0)
+			return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, name)
+		}),
+		layout.Rigid(func(gtx C) D {
+			if suffix == "" {
+				return D{}
+			}
+
+			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 1}, suffix)
+		}),
+	)
 }
+
+const (
+	portReserve      = 48
+	portReserveChars = 5
+)
 
 func keyTypeLabel(keyType string) string {
 	switch {
