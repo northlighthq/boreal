@@ -16,7 +16,7 @@ The first stable release, out of beta. Boreal is now Windgate, with new branding
 - The terminal can show a background image, with its own dim and opacity.
 
 ### Hosts
-- Hosts can be imported from Bitvise profiles (`.tlp`), with their folders, from the hosts menu or the command list.
+- Hosts can be imported from Bitvise profiles (`.tlp`) into a Bitvise folder, from the hosts menu or the command list.
 
 ### Interface
 - Settings open in a tab instead of a dialog, apply at once and show a live preview.
