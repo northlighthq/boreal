@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -262,7 +261,7 @@ func (d *Dialog) profilePage(a base.Host, p page) []layout.FlexChild {
 	state := a.Vault().Sync()
 	children := []layout.FlexChild{
 		p.header(settingsPages[pageProfile].title),
-		p.group("", p.block(func(gtx C) D { return d.accountCard(a, state, gtx) })),
+		layout.Rigid(func(gtx C) D { return d.accountCard(a, state, gtx) }),
 	}
 
 	switch {
@@ -277,35 +276,30 @@ func (d *Dialog) profilePage(a base.Host, p page) []layout.FlexChild {
 
 func (d *Dialog) accountCard(a base.Host, state vault.SyncState, gtx C) D {
 	k := a.Kit()
-	th := k.Th
 	panel := &d.account
-	title, subtitle := "Sign in to sync", "Keep your hosts, keys and snippets on every computer. End-to-end encrypted: only you can read them."
+	card := hero{
+		title:    "Sign in to sync",
+		subtitle: "Keep your hosts, keys and snippets on every computer. End-to-end encrypted: only you can read them.",
+	}
 	var picture []byte
 
 	if state.SignedIn() {
-		title, subtitle, picture = state.Account.Name, state.Account.Email, state.Account.Picture
+		card.title, card.subtitle, picture = state.Account.Name, state.Account.Email, state.Account.Picture
 	}
 
-	text := layout.Flexed(1, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge, Weight: font.SemiBold, MaxLines: 1}, title)
-			}),
-			layout.Rigid(kit.Gap(4)),
-			layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, subtitle) }),
-		)
-	})
+	switch {
+	case state.SignedIn():
+	case panel.busy():
+		card.pill = "Waiting for your browser…"
+	case !google.Configured():
+		card.pill = "Sign-in isn't available in this build"
+	}
+
+	card.art = func(gtx C) D { return d.accountAvatar(gtx, picture, state.SignedIn()) }
+	card.action = d.accountAction(k, state)
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return d.accountAvatar(gtx, picture, state.SignedIn()) }),
-				layout.Rigid(kit.Gap(16)),
-				text,
-				layout.Rigid(kit.Gap(16)),
-				layout.Rigid(func(gtx C) D { return d.accountAction(k, state, gtx) }),
-			)
-		}),
+		layout.Rigid(func(gtx C) D { return heroCard(k, gtx, card) }),
 		layout.Rigid(func(gtx C) D { return d.accountMessage(k, gtx, panel) }),
 	)
 }
@@ -321,25 +315,19 @@ func (d *Dialog) accountAvatar(gtx C, picture []byte, signedIn bool) D {
 	return panel.newSeed.Layout(gtx, func(gtx C) D { return avatar.Layout(gtx, d.avatarSeed, size) })
 }
 
-func (d *Dialog) accountAction(k *kit.Kit, state vault.SyncState, gtx C) D {
+func (d *Dialog) accountAction(k *kit.Kit, state vault.SyncState) layout.Widget {
 	panel := &d.account
 
 	switch {
 	case state.SignedIn():
-		return k.Button(gtx, &panel.signOut, kit.Secondary, nil, "Sign out")
+		return func(gtx C) D { return k.Button(gtx, &panel.signOut, kit.Secondary, nil, "Sign out") }
 	case panel.busy():
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted}, "Waiting for your browser…")
-			}),
-			layout.Rigid(kit.Gap(12)),
-			layout.Rigid(func(gtx C) D { return k.Button(gtx, &panel.cancel, kit.Secondary, nil, "Cancel") }),
-		)
+		return func(gtx C) D { return k.Button(gtx, &panel.cancel, kit.Secondary, nil, "Cancel") }
 	case !google.Configured():
-		return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted}, "Sign-in isn't available in this build.")
-	default:
-		return k.Button(gtx, &panel.signIn, kit.Primary, icons.Google, "Continue with Google")
+		return nil
 	}
+
+	return func(gtx C) D { return k.Button(gtx, &panel.signIn, kit.Primary, icons.Google, "Continue with Google") }
 }
 
 func (d *Dialog) accountMessage(k *kit.Kit, gtx C, panel *accountPanel) D {
@@ -353,8 +341,8 @@ func (d *Dialog) accountMessage(k *kit.Kit, gtx C, panel *accountPanel) D {
 		color = k.Th.Danger
 	}
 
-	return layout.Inset{Top: unit.Dp(12)}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Color: color}, panel.message)
+	return layout.Inset{Bottom: groupGap}.Layout(gtx, func(gtx C) D {
+		return k.Label(gtx, kit.TextStyle{Color: color, MaxLines: 3}, panel.message)
 	})
 }
 
