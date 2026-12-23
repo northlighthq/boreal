@@ -17,13 +17,14 @@ type Entrance struct {
 	leaving   map[string]*Anim
 	ghosts    map[string]ghost
 	prev      []string
+	prevOrder []string
 	lastItems map[string]any
 	ready     bool
 }
 
 type ghost struct {
 	item  any
-	index int
+	after string
 }
 
 func (e *Entrance) Ready() {
@@ -65,7 +66,13 @@ func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) b
 				anim := &Anim{}
 				anim.Set(1)
 				e.leaving[k] = anim
-				e.ghosts[k] = ghost{item: old, index: i}
+				after := ""
+
+				if i > 0 {
+					after = e.prev[i-1]
+				}
+
+				e.ghosts[k] = ghost{item: old, after: after}
 			}
 		}
 	}
@@ -78,6 +85,11 @@ func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) b
 	}
 
 	e.prev = keys
+
+	if len(e.ghosts) == 0 {
+		e.prevOrder = keys
+	}
+
 	e.lastItems = make(map[string]any, len(items))
 
 	for i, item := range items {
@@ -89,19 +101,30 @@ func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) b
 	}
 
 	merged := append([]T(nil), items...)
+	order := append([]string(nil), keys...)
 
-	for k, g := range e.ghosts {
+	for _, k := range e.prevOrder {
+		g, pending := e.ghosts[k]
 		item, ok := g.item.(T)
 
-		if !ok {
+		if !pending || !ok {
 			continue
 		}
 
-		at := min(g.index, len(merged))
+		at := 0
+
+		for i, existing := range order {
+			if existing == g.after {
+				at = i + 1
+			}
+		}
+
 		merged = append(merged[:at], append([]T{item}, merged[at:]...)...)
+		order = append(order[:at], append([]string{k}, order[at:]...)...)
 		e.lastItems[k] = item
 	}
 
+	e.prevOrder = order
 	return merged
 }
 
