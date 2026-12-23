@@ -372,13 +372,16 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 		full = gtx.Dp(sidebarFormWidth)
 	}
 
+	room := gtx.Constraints.Max.X - gtx.Dp(minMainWidth)
+	full = min(full, room)
+
 	if i := a.tools.open[base.Left]; i >= 0 {
 		a.tools.shown[base.Left] = i
 	}
 
 	target := float32(0)
 
-	if a.tools.open[base.Left] >= 0 {
+	if a.tools.open[base.Left] >= 0 && full >= gtx.Dp(minPanelWidth) {
 		target = float32(full)
 	}
 

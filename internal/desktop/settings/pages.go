@@ -36,9 +36,12 @@ const (
 )
 
 const (
-	sidebarWidth = unit.Dp(196)
-	navRowHeight = unit.Dp(32)
-	agentRefresh = 3 * time.Second
+	sidebarWidth     = unit.Dp(196)
+	compactNavWidth  = unit.Dp(36)
+	compactNavGap    = unit.Dp(16)
+	compactPageWidth = unit.Dp(720)
+	navRowHeight     = unit.Dp(32)
+	agentRefresh     = 3 * time.Second
 )
 
 var settingsPages = []struct {
@@ -71,6 +74,11 @@ func (d *Dialog) sidebar(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := k.Th
 	w := gtx.Dp(sidebarWidth)
+
+	if d.compact {
+		w = gtx.Dp(compactNavWidth)
+	}
+
 	gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
 
 	var children []layout.FlexChild
@@ -81,6 +89,10 @@ func (d *Dialog) sidebar(a base.Host, gtx C) D {
 
 			if gi == 0 {
 				top = 0
+			}
+
+			if d.compact {
+				return D{Size: image.Pt(w, gtx.Dp(top/2))}
 			}
 
 			return layout.Inset{Top: top, Left: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
@@ -113,6 +125,19 @@ func (d *Dialog) navItem(a base.Host, gtx C, i, w int) D {
 		}
 
 		gtx.Constraints = layout.Exact(size)
+
+		if d.compact {
+			c := th.TextFaint
+
+			if on {
+				c = th.Accent
+			}
+
+			layout.Center.Layout(gtx, func(gtx C) D { return pg.icon.Layout(gtx, 16, c) })
+			kit.Cursor(gtx, size, pointer.CursorPointer)
+			return D{Size: size}
+		}
+
 		layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {

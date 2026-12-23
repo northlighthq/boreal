@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/fonts"
@@ -53,6 +54,7 @@ type Dialog struct {
 	h       base.Host
 	sec     security
 	account accountPanel
+	compact bool
 	mcp     mcpSettings
 	agent   string
 	agentAt time.Time
@@ -335,9 +337,16 @@ func (d *Dialog) pageBody(gtx C) D {
 	a := d.h
 	k := a.Kit()
 
+	d.compact = gtx.Constraints.Max.X < gtx.Dp(compactPageWidth)
+	gap := unit.Dp(32)
+
+	if d.compact {
+		gap = compactNavGap
+	}
+
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
-		layout.Rigid(kit.Gap(32)),
+		layout.Rigid(kit.Gap(gap)),
 		layout.Flexed(1, func(gtx C) D {
 			shown := d.swap.Animate(gtx, 1, kit.Slow)
 
