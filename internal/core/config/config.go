@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -97,6 +98,8 @@ type Settings struct {
 	LockOnSystemLock bool `json:"lockOnSystemLock"`
 	WindowsHello     bool `json:"windowsHello"`
 	TaskbarHosts     bool `json:"taskbarHosts"`
+
+	AvatarSeed string `json:"avatarSeed"`
 }
 
 const designVersion = 3
@@ -108,6 +111,7 @@ var renamedThemes = map[string]string{"ember": "gruvbox", "tide": "tokyonight", 
 func Defaults() Settings {
 	return Settings{
 		Theme:        "midnight",
+		AvatarSeed:   NewAvatarSeed(),
 		FontSize:     13,
 		LineHeight:   1.2,
 		CursorStyle:  CursorBlock,
@@ -227,6 +231,10 @@ func Save(s Settings) error {
 func (s Settings) sanitized() Settings {
 	d := Defaults()
 
+	if s.AvatarSeed == "" {
+		s.AvatarSeed = NewAvatarSeed()
+	}
+
 	if s.DesignVersion < designVersion {
 		if s.Theme == "light" {
 			s.Theme = "paper"
@@ -309,4 +317,8 @@ func writeAtomic(path string, data []byte) error {
 
 func WriteAtomic(path string, data []byte) error {
 	return writeAtomic(path, data)
+}
+
+func NewAvatarSeed() string {
+	return rand.Text()
 }

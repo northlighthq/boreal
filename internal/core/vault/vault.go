@@ -159,6 +159,7 @@ type Data struct {
 	KnownHosts []KnownHost `json:"knownHosts"`
 	Folders    []string    `json:"folders,omitempty"`
 	MCP        MCPPolicy   `json:"mcp,omitzero"`
+	Sync       SyncState   `json:"sync,omitzero"`
 }
 
 type Vault struct {

@@ -15,6 +15,8 @@ var (
 	LucideCable       = mingcute("plugin_line")
 	LucideFingerprint = mingcute("fingerprint_line")
 	LucideGear        = mingcute("settings_3_line")
+	LucideUser        = mingcute("user_3_line")
+	Google            = mingcute("google_line")
 	LucideBell        = mingcute("notification_line")
 	Nested            = mingcute("corner_down_right_line")
 	FolderOutline     = mingcute("folder_line")
