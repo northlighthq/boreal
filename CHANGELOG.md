@@ -8,6 +8,7 @@ Boreal is now Windgate, with the Midnight design as the default.
 
 ### Windgate
 - Boreal is now Windgate: new name, the W mark and app icon. Settings and the vault move from `%AppData%\Boreal` on first launch, and `.boreal` and `.platty` exports still import.
+- Boreal updates itself to Windgate: releases also ship the Boreal file names, and the installer removes the old Boreal program and shortcuts.
 - The app icon can be dark or light, from the intro or Settings › Appearance.
 
 ### Sync
