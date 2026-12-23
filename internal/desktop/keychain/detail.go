@@ -35,6 +35,9 @@ type KeyDetail struct {
 	copy   widget.Clickable
 	remove widget.Clickable
 	cert   widget.Clickable
+	rev    uint64
+	users  []string
+	gone   bool
 }
 
 func NewKeyDetail(h base.Host, key vault.Key) *KeyDetail {
@@ -49,9 +52,7 @@ func (d *KeyDetail) Layout(gtx C) bool {
 	a := d.h
 	k := a.Kit()
 
-	if fresh, ok := findKey(a, d.key.ID); ok {
-		d.key = fresh
-	}
+	d.refresh()
 
 	if d.copy.Clicked(gtx) {
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(d.key.Public))})
@@ -86,12 +87,42 @@ func (d *KeyDetail) Layout(gtx C) bool {
 			func(gtx C) D { return k.Button(gtx, &d.remove, kit.Ghost, icons.Delete, "Delete") },
 			func(gtx C) D { return k.Button(gtx, &d.copy, kit.Primary, icons.Copy, "Copy public key") },
 		),
-	}) || d.gone()
+	}) || d.gone
 }
 
-func (d *KeyDetail) gone() bool {
-	_, ok := findKey(d.h, d.key.ID)
-	return !ok
+func (d *KeyDetail) refresh() {
+	v := d.h.Vault()
+	rev := v.Revision()
+
+	if rev == d.rev && d.rev != 0 {
+		return
+	}
+
+	d.rev = rev
+	snapshot := v.Snapshot()
+	d.gone = true
+
+	for _, key := range snapshot.Keys {
+		if key.ID == d.key.ID {
+			d.key, d.gone = key, false
+		}
+	}
+
+	d.users = d.users[:0]
+
+	for _, host := range snapshot.Hosts {
+		if host.KeyID != d.key.ID {
+			continue
+		}
+
+		name := host.Label
+
+		if name == "" {
+			name = host.Address
+		}
+
+		d.users = append(d.users, name)
+	}
 }
 
 func (d *KeyDetail) toggleCertificate(a base.Host) {
@@ -148,17 +179,7 @@ func (d *KeyDetail) usedBy(a base.Host, k *kit.Kit, gtx C) D {
 	th := k.Th
 	var rows []layout.Widget
 
-	for _, host := range a.Vault().Snapshot().Hosts {
-		if host.KeyID != d.key.ID {
-			continue
-		}
-
-		name := host.Label
-
-		if name == "" {
-			name = host.Address
-		}
-
+	for _, name := range d.users {
 		rows = append(rows, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return icons.LucideMonitor.Layout(gtx, 14, th.TextMuted) }),
@@ -230,14 +251,4 @@ func detailRow(k *kit.Kit, label string, value layout.Widget) layout.Widget {
 
 func keyKind(key vault.Key) string {
 	return strings.ToUpper(strings.TrimPrefix(key.Type, "ssh-"))
-}
-
-func findKey(a base.Host, id string) (vault.Key, bool) {
-	for _, key := range a.Vault().Snapshot().Keys {
-		if key.ID == id {
-			return key, true
-		}
-	}
-
-	return vault.Key{}, false
 }
