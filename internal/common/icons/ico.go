@@ -35,14 +35,25 @@ type dibHeader struct {
 }
 
 func (i *Icon) ICO(tint color.NRGBA, inset float32) []byte {
+	rasters := make([]*image.NRGBA, len(icoSizes))
+
+	for index, size := range icoSizes {
+		rasters[index] = i.raster(size, tint, inset)
+	}
+
+	return EncodeICO(rasters)
+}
+
+func EncodeICO(rasters []*image.NRGBA) []byte {
 	var entries, images bytes.Buffer
-	offset := icoHeaderSize + icoEntrySize*len(icoSizes)
+	offset := icoHeaderSize + icoEntrySize*len(rasters)
 
-	binary.Write(&entries, binary.LittleEndian, []uint16{0, icoType, uint16(len(icoSizes))})
+	binary.Write(&entries, binary.LittleEndian, []uint16{0, icoType, uint16(len(rasters))})
 
-	for _, size := range icoSizes {
+	for _, raster := range rasters {
+		size := raster.Rect.Dx()
 		start := images.Len()
-		writeDIB(&images, i.raster(size, tint, inset))
+		writeDIB(&images, raster)
 		binary.Write(&entries, binary.LittleEndian, icoEntry{
 			Width:  uint8(size),
 			Height: uint8(size),

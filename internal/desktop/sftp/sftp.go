@@ -14,6 +14,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -259,6 +260,7 @@ func (p *Panel) Body(gtx C) D {
 						return k.IconButtonSized(gtx, clk, ic, false, 26, 18, th.TextMuted)
 					})
 				}
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					btn(&p.up, icons.ArrowUp),
 					btn(&p.reload, icons.Refresh),
@@ -272,7 +274,7 @@ func (p *Panel) Body(gtx C) D {
 
 						return k.IconButtonSized(gtx, &p.follow, icons.Terminal, false, 26, 18, th.TextMuted)
 					}),
-					layout.Flexed(1, func(gtx C) D { return D{} }),
+					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(func(gtx C) D {
 						if loading {
 							return k.Small(gtx, "Loading…")
@@ -285,7 +287,8 @@ func (p *Panel) Body(gtx C) D {
 		}),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return k.Field(gtx, &p.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen})
+				fit := max(gtx.Constraints.Max.X-gtx.Dp(pathChrome), 0) * monoAdvanceDen / (max(gtx.Sp(th.TextSize), 1) * monoAdvanceNum)
+				return k.Field(gtx, &p.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen, Display: func(path string) string { return pathTail(path, fit) }})
 			})
 		}),
 		layout.Flexed(1, func(gtx C) D {
@@ -503,4 +506,27 @@ func (p *Panel) Dir(sessID string) string {
 
 	cwd, _, _, _ := c.snapshot()
 	return cwd
+}
+
+const (
+	pathChrome     = unit.Dp(48)
+	monoAdvanceNum = 3
+	monoAdvanceDen = 5
+	pathEllipsis   = "…"
+)
+
+func pathTail(path string, fit int) string {
+	runes := []rune(path)
+
+	if fit <= 1 || len(runes) <= fit {
+		return path
+	}
+
+	tail := string(runes[len(runes)-fit+1:])
+
+	if cut := strings.Index(tail, "/"); cut > 0 {
+		tail = tail[cut:]
+	}
+
+	return pathEllipsis + tail
 }

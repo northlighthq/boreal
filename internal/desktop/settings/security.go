@@ -3,7 +3,6 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"sync"
 
 	"gioui.org/layout"
 	"gioui.org/widget"
@@ -16,6 +15,7 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/base"
 	"github.com/northlighthq/windgate/internal/platform/hello"
 	"github.com/northlighthq/windgate/internal/platform/jumplist"
+	"github.com/northlighthq/windgate/internal/platform/open"
 	"github.com/northlighthq/windgate/internal/platform/sessionlock"
 )
 
@@ -39,6 +39,7 @@ type security struct {
 	failed                 bool
 
 	export, imp, sshConfig widget.Clickable
+	openData               widget.Clickable
 }
 
 func (s *security) init(lockAfter int) {
@@ -125,6 +126,22 @@ func (s *security) update(a base.Host, gtx C) {
 	if s.sshConfig.Clicked(gtx) {
 		a.ExportSSHConfig()
 	}
+
+	if s.openData.Clicked(gtx) {
+		openDataFolder(a)
+	}
+}
+
+func openDataFolder(a base.Host) {
+	dir, err := config.Dir()
+
+	if err == nil {
+		err = open.File(dir)
+	}
+
+	if err != nil {
+		a.Toasts().Error("Couldn't open the data folder", err.Error())
+	}
 }
 
 func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
@@ -139,11 +156,13 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	var lock []layout.Widget
 
 	if helloRow {
-		lock = append(lock, p.item(hello.Name, "Ask for "+hello.Name+" to unlock Windgate after it locks.", p.toggle(&s.hello)))
+		helloText := "Ask for " + hello.Name + " to unlock Windgate after it locks."
 
 		if !has {
-			lock = append(lock, p.note(hello.Name+" locks Windgate's window, but programs running as you could still read the vault. Set a master password to encrypt it with something only you know.", th.Warning))
+			helloText += " It locks the window, but programs running as you could still read the vault: set a master password below for that."
 		}
+
+		lock = append(lock, p.item(hello.Name, helloText, p.toggle(&s.hello)))
 	}
 
 	switch {
@@ -168,7 +187,7 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	}
 
 	vaultRows := []layout.Widget{
-		p.item("Storage", "Encrypted with XChaCha20-Poly1305"+storageDir()+". "+vaultSummary(a), nil),
+		p.item("Storage", "Encrypted with XChaCha20-Poly1305. "+vaultSummary(a)+" The folder is in Data.", nil),
 		p.item("Master password", status, nil),
 	}
 
@@ -250,9 +269,11 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	return children
 }
 
-func (d *Dialog) dataPage(p page) []layout.FlexChild {
+func (d *Dialog) dataPage(a base.Host, p page) []layout.FlexChild {
 	k := p.k
+	th := k.Th
 	s := &d.sec
+	folder, _ := config.Dir()
 
 	action := func(clk *widget.Clickable, ic *icons.Icon, label string) layout.Widget {
 		return func(gtx C) D { return k.Button(gtx, clk, kit.Secondary, ic, label) }
@@ -260,22 +281,32 @@ func (d *Dialog) dataPage(p page) []layout.FlexChild {
 
 	return []layout.FlexChild{
 		p.header(settingsPages[pageData].title),
+		layout.Rigid(func(gtx C) D {
+			return heroCard(k, gtx, hero{
+				art:      func(gtx C) D { return dataBadge(k, gtx) },
+				title:    "Your vault",
+				subtitle: vaultSummary(a) + " Encrypted with XChaCha20-Poly1305.",
+				pill:     folder,
+				action:   func(gtx C) D { return k.Button(gtx, &s.openData, kit.Ghost, icons.FolderOpen, "Open folder") },
+			})
+		}),
 		p.group("Backup",
-			p.item("Export", "Save hosts, keys, snippets and more to a .windgate file encrypted with a password of your choice. Passwords are left out unless you include them.", action(&s.export, icons.Upload, "Export…")),
-			p.item("Import", "Add the contents of a .windgate or .boreal file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
+			p.item("Export", "An encrypted .windgate file with hosts, keys, snippets and more. Passwords stay out unless you include them.", action(&s.export, icons.Upload, "Export…")),
+			p.item("Import", "Merge a .windgate or .boreal file. Nothing is deleted and trusted host keys are kept.", action(&s.imp, icons.Download, "Import…")),
 		),
 		p.group("Other tools",
-			p.item("SSH config", "Write your hosts in ~/.ssh/config format, without passwords or keys, to use them with other tools.", action(&s.sshConfig, icons.File, "Export…")),
+			p.item("SSH config", "Your hosts in ~/.ssh/config format, without passwords or keys.", action(&s.sshConfig, icons.File, "Export…")),
 		),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: 2}.Layout(gtx, func(gtx C) D {
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Backups never leave this computer unless you move the file yourself.")
+			})
+		}),
 	}
 }
 
-var storageDir = sync.OnceValue(func() string {
-	dir, err := config.Dir()
+const dataArtSize = 40
 
-	if err != nil {
-		return ""
-	}
-
-	return " in " + dir
-})
+func dataBadge(k *kit.Kit, gtx C) D {
+	return icons.Disk.Layout(gtx, dataArtSize, k.Th.Text)
+}

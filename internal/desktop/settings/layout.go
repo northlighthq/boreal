@@ -24,7 +24,8 @@ const (
 	selectWidth  = unit.Dp(220)
 	fieldWidth   = unit.Dp(100)
 	wideField    = unit.Dp(260)
-	dividerAlpha = 0.5
+	dividerAlpha = 0.7
+	cardLift     = 0.04
 )
 
 type page struct {
@@ -33,7 +34,7 @@ type page struct {
 
 func (p page) header(title string) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
-		return layout.Inset{Bottom: 16}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Bottom: 22}.Layout(gtx, func(gtx C) D {
 			return p.k.Label(gtx, kit.TextStyle{Size: p.k.Th.TextSizeLarge, Weight: font.SemiBold}, title)
 		})
 	})
@@ -68,7 +69,7 @@ func (p page) card(gtx C, rows []layout.Widget) D {
 			items = append(items, layout.Rigid(func(gtx C) D {
 				return layout.Inset{Left: rowPadX}.Layout(gtx, func(gtx C) D {
 					size := image.Pt(gtx.Constraints.Max.X, max(gtx.Dp(1)/2, 1))
-					kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.Divider, dividerAlpha))
+					kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.FieldLine, dividerAlpha))
 					return D{Size: size}
 				})
 			}))
@@ -83,6 +84,7 @@ func (p page) card(gtx C, rows []layout.Widget) D {
 	r := image.Rectangle{Max: dims.Size}
 	radius := gtx.Dp(th.Radius)
 	if th.Chrome.OutlinedCards {
+		kit.RRect(gtx, r, radius, kit.Lerp(th.Editor, th.Text, cardLift))
 		call.Add(gtx.Ops)
 		kit.Border(gtx, r, radius, 1, th.Border)
 		return dims

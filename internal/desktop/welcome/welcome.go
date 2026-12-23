@@ -17,8 +17,9 @@ import (
 )
 
 type Screen struct {
-	h      base.Host
-	Hidden bool
+	shownAt time.Time
+	h       base.Host
+	Hidden  bool
 
 	newTerm  kit.Row
 	newHost  kit.Row

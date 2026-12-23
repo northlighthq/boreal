@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image"
+	"image/color"
 	"strings"
 
 	"gioui.org/layout"
@@ -50,8 +51,14 @@ func (k *Kit) keycap(gtx C, label string) D {
 
 	box := image.Rectangle{Max: image.Pt(max(text.Size.X, height), height)}
 	radius := gtx.Dp(th.RadiusSmall)
-	RRect(gtx, box, radius, th.Field)
-	Border(gtx, box, radius, 1, th.FieldLine)
+	fill, line := th.Field, th.FieldLine
+
+	if th.Chrome.Glass {
+		fill, line = th.GlassRaised, color.NRGBA{}
+	}
+
+	RRect(gtx, box, radius, fill)
+	Border(gtx, box, radius, 1, line)
 	offset := op.Offset(image.Pt((box.Max.X-text.Size.X)/2, 0)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
 	offset.Pop()

@@ -23,9 +23,9 @@ const (
 	Dawn       = "dawn"
 )
 
-var Names = []string{Northlight, Carbon, Graphite, Midnight, Paper, Catppuccin, RosePine, Nord, Everforest, Gruvbox, TokyoNight, Latte, Dawn}
+var Names = []string{Midnight, Northlight, Carbon, Graphite, Paper, Catppuccin, RosePine, Nord, Everforest, Gruvbox, TokyoNight, Latte, Dawn}
 
-var Labels = []string{"Northlight", "Carbon", "Graphite", "Midnight", "Paper", "Catppuccin", "Rosé Pine", "Nord", "Everforest", "Gruvbox", "Tokyo Night", "Latte", "Rosé Pine Dawn"}
+var Labels = []string{"Midnight", "Northlight", "Carbon", "Graphite", "Paper", "Catppuccin", "Rosé Pine", "Nord", "Everforest", "Gruvbox", "Tokyo Night", "Latte", "Rosé Pine Dawn"}
 
 type Metrics struct {
 	ToolbarHeight unit.Dp
@@ -57,20 +57,22 @@ type Theme struct {
 	FrameHover  color.NRGBA
 	FrameBorder color.NRGBA
 
-	Window    color.NRGBA
-	Panel     color.NRGBA
-	Editor    color.NRGBA
-	Popup     color.NRGBA
-	Field     color.NRGBA
-	Border    color.NRGBA
-	Divider   color.NRGBA
-	FieldLine color.NRGBA
-	Hover     color.NRGBA
-	Pressed   color.NRGBA
-	Selection color.NRGBA
-	Inactive  color.NRGBA
-	Scrim     color.NRGBA
-	Dim       color.NRGBA
+	Window           color.NRGBA
+	Panel            color.NRGBA
+	Editor           color.NRGBA
+	Popup            color.NRGBA
+	Field            color.NRGBA
+	Border           color.NRGBA
+	Divider          color.NRGBA
+	FieldLine        color.NRGBA
+	Hover            color.NRGBA
+	Pressed          color.NRGBA
+	Selection        color.NRGBA
+	Inactive         color.NRGBA
+	Scrim            color.NRGBA
+	GlassRaised      color.NRGBA
+	GlassRaisedHover color.NRGBA
+	Dim              color.NRGBA
 
 	Text      color.NRGBA
 	TextMuted color.NRGBA
@@ -267,6 +269,16 @@ var specs = map[string]spec{
 	},
 }
 
+func MarkColor(name string) color.NRGBA {
+	sp, ok := specs[name]
+
+	if !ok {
+		return hex(specs[Midnight].text)
+	}
+
+	return hex(sp.text)
+}
+
 func New(name string) *Theme {
 	return Build(name, Options{})
 }
@@ -355,6 +367,8 @@ func build(sp spec) *Theme {
 
 	if sp.name == Midnight {
 		refineMidnight(t)
+	} else {
+		refineDocked(t, sp)
 	}
 
 	t.buildPalette()

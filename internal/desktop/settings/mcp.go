@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"image"
 	"io"
 	"os"
 	"slices"
@@ -11,6 +12,10 @@ import (
 
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -21,6 +26,9 @@ import (
 )
 
 const (
+	mcpRevealKey    = 7
+	mcpRevealHidden = 0.001
+	mcpRevealRise   = unit.Dp(12)
 	recentActivity  = 6
 	activityRefresh = 2 * time.Second
 	hostsAll        = 0
@@ -289,10 +297,6 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 		p.group("Model Context Protocol", main...),
 	}
 
-	if !s.enabled.Value {
-		return children
-	}
-
 	hosts := []layout.Widget{
 		p.item("Reach", "Every host, or only the folders you pick.", p.segmented(&s.scope, []string{"All hosts", "Chosen folders"})),
 	}
@@ -381,16 +385,43 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 
 	perms = append(perms, p.item("Start tunnels", "Start and stop the tunnels saved for the hosts below, only those that listen on this computer. They stop after their time limit, when the client disconnects or when you turn this off.", p.toggle(&s.tunnels)))
 
-	return append(children,
-		p.group("Permissions", perms...),
-		p.group("Hosts", hosts...),
-		p.group("Connect a client",
-			p.note("Add this to your MCP client's configuration:", th.TextMuted),
-			p.block(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
-			}),
-			p.block(func(gtx C) D { return k.Button(gtx, &s.copy, kit.Secondary, icons.Copy, "Copy configuration") }),
-		),
-		p.group("Recent activity", activity...),
-	)
+	return append(children, layout.Rigid(func(gtx C) D {
+		return mcpReveal(k, gtx, &s.enabled,
+			p.group("Permissions", perms...),
+			p.group("Hosts", hosts...),
+			p.group("Connect a client",
+				p.note("Add this to your MCP client's configuration:", th.TextMuted),
+				p.block(func(gtx C) D {
+					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
+				}),
+				p.block(func(gtx C) D { return k.Button(gtx, &s.copy, kit.Secondary, icons.Copy, "Copy configuration") }),
+			),
+			p.group("Recent activity", activity...),
+		)
+	}))
+}
+
+func mcpReveal(k *kit.Kit, gtx C, enabled *widget.Bool, groups ...layout.FlexChild) D {
+	shown := k.Animated(gtx, kit.Key(enabled, mcpRevealKey), kit.B2F(enabled.Value), kit.Slow)
+
+	if shown <= mcpRevealHidden {
+		return D{}
+	}
+
+	macro := op.Record(gtx.Ops)
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, groups...)
+	call := macro.Stop()
+
+	if shown >= 1 {
+		call.Add(gtx.Ops)
+		return dims
+	}
+
+	height := int(float32(dims.Size.Y) * shown)
+	rise := int(float32(gtx.Dp(mcpRevealRise)) * (1 - shown))
+	defer clip.Rect{Max: image.Pt(dims.Size.X, height)}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, shown).Pop()
+	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
+	call.Add(gtx.Ops)
+	return D{Size: image.Pt(dims.Size.X, height)}
 }

@@ -20,6 +20,8 @@ func (a *App) attachView(ev gioapp.ViewEvent) {
 		dragdrop.Enable(hwnd, a.dropFiles, a.dragHover)
 		extkeys.Enable(hwnd, a.extKey)
 	})
+	a.applyBackdrop()
+	a.applyAppIcon()
 }
 
 func (a *App) extKey(name string) {

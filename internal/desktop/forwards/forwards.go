@@ -1,6 +1,7 @@
 package forwards
 
 import (
+	"fmt"
 	"image"
 	"sort"
 	"strconv"
@@ -141,7 +142,7 @@ func (p *Panel) Body(gtx C) D {
 
 		return a.Kit().EmptyState(gtx, icons.Forward, "No rules",
 			"Create local or remote tunnels, or a SOCKS5 proxy, through your hosts.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New rule") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New rule") },
 		)
 	}
 
@@ -192,26 +193,40 @@ func (p *Panel) Body(gtx C) D {
 		case st.Starting:
 			status, color = "Connecting…", th.TextMuted
 		case st.Tunnel != nil:
-			status, color = "Active", th.Text
+			status, color = "Active", th.Accent
 		}
 
 		return k.Row(gtx, &fr.row, kit.RowOpts{Height: 74}, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return kit.Dot(gtx, color, 8) }),
-				layout.Rigid(kit.Gap(10)),
 				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, tunnel.Label(r)) }),
+						layout.Rigid(func(gtx C) D {
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Flexed(1, func(gtx C) D {
+									return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, tunnel.Label(r))
+								}),
+								layout.Rigid(func(gtx C) D {
+									return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, kindLabels[r.Kind], th.TextMuted) })
+								}),
+							)
+						}),
 						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, sshx.Describe(r))
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, route(r))
 						}),
-						layout.Rigid(kit.Gap(3)),
+						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted}, "via "+host+" · "+status)
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return kit.Dot(gtx, color, 6) }),
+								layout.Rigid(kit.Gap(6)),
+								layout.Rigid(func(gtx C) D {
+									return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, status+" · via "+host)
+								}),
+							)
 						}),
 					)
 				}),
+				layout.Rigid(kit.Gap(12)),
 				layout.Rigid(func(gtx C) D { return k.Toggle(gtx, &fr.toggle) }),
 			)
 		})
@@ -527,3 +542,25 @@ type (
 	C = base.C
 	D = base.D
 )
+
+var kindLabels = map[string]string{
+	vault.ForwardLocal:   "Local",
+	vault.ForwardRemote:  "Remote",
+	vault.ForwardDynamic: "SOCKS",
+}
+
+func route(r vault.Forward) string {
+	bind := r.BindAddr
+
+	if bind == "" {
+		bind = defaultBind
+	}
+
+	if r.Kind == vault.ForwardDynamic {
+		return fmt.Sprintf("%s:%d", bind, r.BindPort)
+	}
+
+	return fmt.Sprintf("%s:%d → %s:%d", bind, r.BindPort, r.DestHost, r.DestPort)
+}
+
+const defaultBind = "127.0.0.1"

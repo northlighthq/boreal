@@ -11,7 +11,6 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/keychain"
 	"github.com/northlighthq/windgate/internal/desktop/onboarding"
 	"github.com/northlighthq/windgate/internal/desktop/palette"
-	"github.com/northlighthq/windgate/internal/desktop/settings"
 	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
@@ -54,7 +53,7 @@ func (a *App) paletteEntries() []palette.Entry {
 			}
 		}},
 		{"Open SFTP", "Alt+6", icons.Folder, func() { a.tools.show(a, a.tools.sftp) }},
-		{"Settings", "Ctrl+Alt+S", icons.Settings, func() { a.Open(settings.New(a)) }},
+		{"Settings", "Ctrl+Alt+S", icons.Settings, func() { a.OpenSettings() }},
 		{"Lock Windgate", "Ctrl+Shift+L", icons.Lock, a.LockVault},
 		{"Show the introduction", "", icons.Info, func() { a.Open(onboarding.New(a)) }},
 		{"Export data…", "", icons.Upload, a.ExportData},

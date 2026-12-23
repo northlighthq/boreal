@@ -274,11 +274,23 @@ func Dot(gtx C, c color.NRGBA, size unit.Dp) D {
 }
 
 func (k *Kit) Badge(gtx C, s string, c color.NRGBA) D {
-	bg := theme.WithAlpha(c, 0x2e)
-	return Background(gtx, bg, k.Th.RadiusSmall, PadXY(6, 2, func(gtx C) D {
+	macro := op.Record(gtx.Ops)
+	dims := PadXY(6, 1, func(gtx C) D {
 		return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall - 1, Color: c, Weight: font.Medium}, s)
-	}))
+	})(gtx)
+	call := macro.Stop()
+	box := image.Rectangle{Max: dims.Size}
+	radius := gtx.Dp(k.Th.RadiusSmall)
+	RRect(gtx, box, radius, Fade(c, badgeFill))
+	Border(gtx, box, radius, 1, Fade(c, badgeLine))
+	call.Add(gtx.Ops)
+	return dims
 }
+
+const (
+	badgeFill = 0.06
+	badgeLine = 0.35
+)
 
 func (k *Kit) Kbd(gtx C, s string) D {
 	return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextFaint}, keys.Label(s))

@@ -9,10 +9,13 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 var tabStyles = []string{"classic", "pill", "underline"}
+
+var backdropKinds = []string{config.BackdropNone, config.BackdropMica, config.BackdropAcrylic}
 
 func index(list []string, v string) int {
 	for i, s := range list {

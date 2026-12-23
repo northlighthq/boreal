@@ -2,10 +2,12 @@ package welcome
 
 import (
 	"image"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
 
@@ -24,6 +26,7 @@ const (
 	launcherTitle    = "Windgate"
 	launcherSubtitle = "Connect to a server or start a local terminal."
 	newHostShortcut  = "Ctrl+Shift+N"
+	newTermShortcut  = "Ctrl+Shift+T"
 	paletteShortcut  = "Ctrl+Shift+P"
 )
 
@@ -31,26 +34,38 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 	k := a.Kit()
 	th := k.Th
 
+	if w.shownAt.IsZero() && a.Settings().Onboarded {
+		w.shownAt = gtx.Now
+	}
+
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		width := min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(launcherWidth))
 		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
 
+		step := 0
+		rise := func(widget layout.Widget) layout.FlexChild {
+			step++
+			return layout.Rigid(w.rise(widget, step-1))
+		}
+
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D {
+			rise(func(gtx C) D {
 				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Layout(gtx, th.Name, th.LogoSize) })
 			}),
 			layout.Rigid(kit.Gap(20)),
-			layout.Rigid(func(gtx C) D {
+			rise(func(gtx C) D {
 				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold, Align: text.Middle}, launcherTitle)
 			}),
 			layout.Rigid(kit.Gap(6)),
-			layout.Rigid(func(gtx C) D {
+			rise(func(gtx C) D {
 				return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, Align: text.Middle}, launcherSubtitle)
 			}),
 			layout.Rigid(kit.Gap(28)),
-			layout.Rigid(func(gtx C) D {
+			rise(func(gtx C) D {
 				return w.card(gtx,
-					func(gtx C) D { return w.launcherAction(a, gtx, &w.newTerm, icons.Terminal, "New terminal", "") },
+					func(gtx C) D {
+						return w.launcherAction(a, gtx, &w.newTerm, icons.Terminal, "New terminal", newTermShortcut)
+					},
 					func(gtx C) D {
 						return w.launcherAction(a, gtx, &w.newHost, icons.PlusOutline, "New host", newHostShortcut)
 					},
@@ -77,16 +92,43 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 
 			children = append(children,
 				layout.Rigid(kit.Gap(24)),
-				layout.Rigid(func(gtx C) D {
+				rise(func(gtx C) D {
 					return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx C) D { return k.PanelTitle(gtx, "Recent") })
 				}),
-				layout.Rigid(func(gtx C) D { return w.card(gtx, rows...) }),
+				rise(func(gtx C) D { return w.card(gtx, rows...) }),
 			)
 		}
 
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
+
+func (w *Screen) rise(widget layout.Widget, step int) layout.Widget {
+	return func(gtx C) D {
+		if w.shownAt.IsZero() {
+			return widget(gtx)
+		}
+
+		elapsed := gtx.Now.Sub(w.shownAt) - time.Duration(step)*riseStagger
+		progress := min(max(float32(elapsed.Seconds()/riseDuration.Seconds()), 0), 1)
+
+		if progress >= 1 {
+			return widget(gtx)
+		}
+
+		gtx.Execute(op.InvalidateCmd{})
+		eased := 1 - (1-progress)*(1-progress)*(1-progress)
+		defer paint.PushOpacity(gtx.Ops, eased).Pop()
+		defer op.Offset(image.Pt(0, int((1-eased)*float32(gtx.Dp(riseDistance))))).Push(gtx.Ops).Pop()
+		return widget(gtx)
+	}
+}
+
+const (
+	riseDuration = 420 * time.Millisecond
+	riseStagger  = 55 * time.Millisecond
+	riseDistance = unit.Dp(10)
+)
 
 func (w *Screen) card(gtx C, rows ...layout.Widget) D {
 	padding := gtx.Dp(launcherPadding)

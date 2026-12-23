@@ -16,32 +16,26 @@ const (
 	emptyTop        = 56
 	emptyCenteredUp = 64
 	emptyTile       = 44
-	emptyTileLarge  = 52
 	emptyIconLarge  = 30
+
+	quietActionsGap = unit.Dp(12)
 )
 
 func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...layout.Widget) D {
 	th := k.Th
-	inset := layout.Inset{Top: emptyTop, Left: 24, Right: 24}
-	anchor := layout.N
-	tile := unit.Dp(emptyTile)
-	tileFill, iconColor := th.Hover, th.TextMuted
 
 	if th.CenteredEmpty {
-		inset = layout.Inset{Bottom: emptyCenteredUp, Left: 24, Right: 24}
-		anchor = layout.Center
-		tile = emptyTileLarge
-		tileFill, iconColor = th.Field, th.Text
+		return k.centeredEmpty(gtx, ic, title, hint, actions)
 	}
+
+	inset := layout.Inset{Top: emptyTop, Left: 24, Right: 24}
+	tile := unit.Dp(emptyTile)
+	tileFill, iconColor := th.Hover, th.TextMuted
 
 	return inset.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-		if th.CenteredEmpty {
-			gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
-		}
-
-		return anchor.Layout(gtx, func(gtx C) D {
+		return layout.N.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min = image.Point{}
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(280))
 
@@ -126,5 +120,41 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
 		})
+	})
+}
+
+func (k *Kit) centeredEmpty(gtx C, _ *icons.Icon, title, hint string, actions []layout.Widget) D {
+	th := k.Th
+
+	return layout.Inset{Left: 12, Right: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
+		children := []layout.FlexChild{
+			layout.Rigid(func(gtx C) D {
+				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
+			}),
+		}
+
+		if hint != "" {
+			children = append(children,
+				layout.Rigid(Gap(4)),
+				layout.Rigid(func(gtx C) D {
+					return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 3}, hint)
+				}),
+			)
+		}
+
+		for i, act := range actions {
+			gap := Gap(6)
+
+			if i == 0 {
+				gap = Gap(quietActionsGap)
+			}
+
+			children = append(children, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return act(gtx)
+			}))
+		}
+
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
