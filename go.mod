@@ -35,6 +35,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/northlighthq/glyphs v0.0.0
 	github.com/northlighthq/pty v0.0.0
+	github.com/northlighthq/tlpconv v0.1.0
 	github.com/northlighthq/vt v0.0.0
 	gopkg.in/yaml.v3 v3.0.1
 )
