@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 var withExecute = vault.MCPPolicy{Enabled: true, Read: true, Execute: true, Folders: []string{"Production"}}

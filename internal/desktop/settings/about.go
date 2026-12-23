@@ -5,11 +5,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/core/version"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/core/version"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 type about struct {
@@ -121,12 +121,12 @@ func (d *Dialog) aboutPage(a base.Host, gtx C) []layout.FlexChild {
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 40) }),
+				layout.Rigid(func(gtx C) D { return mark.Layout(gtx, k.Th.Name, 40) }),
 				layout.Rigid(kit.Gap(16)),
 				layout.Rigid(func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, "Boreal")
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, "Windgate")
 						}),
 						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {

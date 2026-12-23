@@ -7,10 +7,10 @@ import (
 
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/platform/sound"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/platform/sound"
 )
 
 const (

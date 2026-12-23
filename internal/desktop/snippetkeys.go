@@ -5,9 +5,9 @@ import (
 
 	"gioui.org/io/event"
 
-	"github.com/northlighthq/boreal/internal/core/placeholder"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/core/placeholder"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
 type snippetKeys struct {

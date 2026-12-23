@@ -3,11 +3,11 @@ package desktop
 import (
 	"fmt"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
-const protectHint = "Boreal can't reach a system keyring on this computer, so it can't keep your hosts and keys safe on its own. Choose a master password: Boreal asks for it every time it opens."
+const protectHint = "Windgate can't reach a system keyring on this computer, so it can't keep your hosts and keys safe on its own. Choose a master password: Windgate asks for it every time it opens."
 
 func (a *App) requireProtection() {
 	if a.protecting != nil || !a.vault.NeedsPassword() {
@@ -33,7 +33,7 @@ func (a *App) requireProtection() {
 		}
 
 		a.protecting = nil
-		a.toasts.Success("Vault protected", "Boreal will ask for this password when it opens.")
+		a.toasts.Success("Vault protected", "Windgate will ask for this password when it opens.")
 		return true
 	}
 

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/export"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/export"
 )
 
 type passphrases struct {

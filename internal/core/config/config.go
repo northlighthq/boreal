@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 )
 
+var legacyDirs = []string{"Boreal"}
+
 const (
-	appDir       = "Boreal"
-	legacyDir    = "Platty"
+	appDir       = "Windgate"
 	settingsFile = "settings.json"
 )
 
@@ -126,8 +127,11 @@ func Dir() (string, error) {
 
 	dir := filepath.Join(base, appDir)
 
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		os.Rename(filepath.Join(base, legacyDir), dir)
+	for _, legacy := range legacyDirs {
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			break
+		}
+		os.Rename(filepath.Join(base, legacy), dir)
 	}
 
 	if err := os.MkdirAll(dir, 0o700); err != nil {

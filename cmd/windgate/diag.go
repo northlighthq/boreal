@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/config"
-	boreal "github.com/northlighthq/boreal/internal/desktop"
+	"github.com/northlighthq/windgate/internal/core/config"
+	windgate "github.com/northlighthq/windgate/internal/desktop"
 )
 
 const (
@@ -27,7 +27,7 @@ func init() {
 		}
 	}
 
-	dir := os.Getenv("BOREAL_DIAG")
+	dir := os.Getenv("WINDGATE_DIAG")
 
 	if dir == "" {
 		return
@@ -53,7 +53,7 @@ func init() {
 	go func() {
 		for {
 			time.Sleep(diagInterval)
-			n := boreal.Frames.Swap(0)
+			n := windgate.Frames.Swap(0)
 			os.WriteFile(filepath.Join(dir, "fps.txt"), []byte(strconv.FormatFloat(float64(n)/diagInterval.Seconds(), 'f', 1, 64)), 0o644)
 
 			if f, err := os.Create(filepath.Join(dir, "goroutines.txt")); err == nil {

@@ -15,10 +15,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/northlighthq/boreal/internal/core/access"
-	"github.com/northlighthq/boreal/internal/core/remotefs"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/access"
+	"github.com/northlighthq/windgate/internal/core/remotefs"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
@@ -139,7 +139,7 @@ func setup(t *testing.T, p vault.MCPPolicy) *fixture {
 			{ID: "db", Label: "db-01", Address: "10.0.0.2", Username: "root", Auth: vault.AuthPassword, Password: secretPassword, Group: "Private"},
 		},
 		Keys: []vault.Key{
-			{ID: "own", Label: "Boreal key", Type: "ssh-ed25519", Public: ownLine, Private: secretPrivate, Passphrase: secretPassword},
+			{ID: "own", Label: "Windgate key", Type: "ssh-ed25519", Public: ownLine, Private: secretPrivate, Passphrase: secretPassword},
 			{ID: "team", Label: "Teammate", Type: "ssh-ed25519", Public: teamLine, Private: secretPrivate},
 		},
 		Snippets: []vault.Snippet{{ID: "s", Label: "Disk", Command: "df -h"}},
@@ -311,7 +311,7 @@ func TestGrantAndRevoke(t *testing.T) {
 
 	file := f.view.files["web"]
 
-	if !strings.Contains(string(file.content), `from="10.0.0.0/8",no-pty `) || !strings.Contains(string(file.content), "Teammate (boreal)") {
+	if !strings.Contains(string(file.content), `from="10.0.0.0/8",no-pty `) || !strings.Contains(string(file.content), "Teammate (windgate)") {
 		t.Fatalf("authorized_keys = %q", file.content)
 	}
 
@@ -321,7 +321,7 @@ func TestGrantAndRevoke(t *testing.T) {
 
 	text, isErr = f.call(t, toolGetAccess, map[string]any{"host": "web"})
 
-	if isErr || !strings.Contains(text, `"keyLabel":"Teammate"`) || !strings.Contains(text, `"keyLabel":"Boreal key"`) {
+	if isErr || !strings.Contains(text, `"keyLabel":"Teammate"`) || !strings.Contains(text, `"keyLabel":"Windgate key"`) {
 		t.Fatalf("get_access = %v %q", isErr, text)
 	}
 
@@ -332,13 +332,13 @@ func TestGrantAndRevoke(t *testing.T) {
 	}
 }
 
-func TestRevokeRefusesTheKeyBorealSignsInWith(t *testing.T) {
+func TestRevokeRefusesTheKeyWindgateSignsInWith(t *testing.T) {
 	f := setup(t, withAccess)
 	before := string(f.view.files["web"].content)
 
 	text, isErr := f.call(t, toolRevokeAccess, map[string]any{"host": "web", "key": "own"})
 
-	if !isErr || !strings.Contains(text, "lock Boreal out") {
+	if !isErr || !strings.Contains(text, "lock Windgate out") {
 		t.Fatalf("revoke own key = %v %q", isErr, text)
 	}
 
@@ -396,7 +396,7 @@ func TestEveryCallIsLogged(t *testing.T) {
 	}
 }
 
-func TestGrantRefusesToRestrictTheKeyBorealSignsInWith(t *testing.T) {
+func TestGrantRefusesToRestrictTheKeyWindgateSignsInWith(t *testing.T) {
 	f := setup(t, withAccess)
 	text, isErr := f.call(t, toolGrantAccess, map[string]any{"host": "web", "key": "own", "restrictions": map[string]any{"command": "true"}})
 
@@ -416,7 +416,7 @@ func TestAgentKeysOfAnAgentHostAreProtected(t *testing.T) {
 
 	text, isErr := f.call(t, toolRevokeAccess, map[string]any{"host": "db", "key": "team"})
 
-	if !isErr || !strings.Contains(text, "lock Boreal out") {
+	if !isErr || !strings.Contains(text, "lock Windgate out") {
 		t.Fatalf("revoke of an agent key on an agent host = %v %q", isErr, text)
 	}
 }
@@ -428,7 +428,7 @@ func TestKeysOfOtherHostsWithTheSameLoginAreProtected(t *testing.T) {
 
 	text, isErr := f.call(t, toolRevokeAccess, map[string]any{"host": "web", "key": "team"})
 
-	if !isErr || !strings.Contains(text, "lock Boreal out") {
+	if !isErr || !strings.Contains(text, "lock Windgate out") {
 		t.Fatalf("revoke of a key another saved host signs in with = %v %q", isErr, text)
 	}
 }

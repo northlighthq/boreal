@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	stagingPattern = "boreal-drag-"
-	pipeName       = "boreal-drag"
+	stagingPattern = "windgate-drag-"
+	pipeName       = "windgate-drag"
 	uriSeparator   = "\r\n"
 )
 

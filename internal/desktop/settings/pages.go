@@ -9,15 +9,15 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/urlhandler"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/urlhandler"
 )
 
 const (
@@ -59,7 +59,7 @@ var settingsGroups = []struct {
 }{
 	{"General", []int{pageAppearance, pageTerminal, pageTriggers, pageShortcuts}},
 	{"SSH and security", []int{pageSSH, pageSecurity, pageMCP}},
-	{"Boreal", []int{pageData, pageAbout}},
+	{"Windgate", []int{pageData, pageAbout}},
 }
 
 func (d *Dialog) sidebar(a base.Host, gtx C) D {
@@ -256,7 +256,7 @@ func (d *Dialog) sshPage(p page, now time.Time) []layout.FlexChild {
 		p.header(settingsPages[pageSSH].title),
 		p.group("Connections",
 			p.item("Keep-alive", "Seconds between keep-alive messages, so idle sessions stay open. 0 turns them off.", p.field(&d.keepAlive, "30", fieldWidth)),
-			p.item("Confirm on quit", "Ask before closing Boreal while SSH sessions or tunnels are open.", p.toggle(&d.confirm)),
+			p.item("Confirm on quit", "Ask before closing Windgate while SSH sessions or tunnels are open.", p.toggle(&d.confirm)),
 			p.item("SSH agent", agent, nil),
 		),
 		p.group("Known hosts",
@@ -267,7 +267,7 @@ func (d *Dialog) sshPage(p page, now time.Time) []layout.FlexChild {
 
 	if urlhandler.Supported {
 		children = append(children, p.group("Links",
-			p.item("Open ssh:// links", "ssh:// and sftp:// links open in Boreal. "+urlhandler.Hint, p.toggle(&d.links)),
+			p.item("Open ssh:// links", "ssh:// and sftp:// links open in Windgate. "+urlhandler.Hint, p.toggle(&d.links)),
 		))
 	}
 

@@ -3,11 +3,11 @@ package desktop
 import (
 	"gioui.org/io/system"
 
-	"github.com/northlighthq/boreal/internal/core/launch"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/platform/instance"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/platform/instance"
 )
 
 func (a *App) startLaunches(args []string) {
@@ -78,7 +78,7 @@ func (a *App) openLaunch(r launch.Request) {
 	h, ok := a.launchHost(r)
 
 	if !ok {
-		a.toasts.Error("Host not found", "It may have been deleted from Boreal.")
+		a.toasts.Error("Host not found", "It may have been deleted from Windgate.")
 		return
 	}
 

@@ -8,7 +8,7 @@
 #include "_cgo_export.h"
 
 static NSDragOperation pl_entered(id self, SEL _cmd, id<NSDraggingInfo> info) {
-	borealDragHover(1);
+	windgateDragHover(1);
 	return NSDragOperationCopy;
 }
 
@@ -17,7 +17,7 @@ static NSDragOperation pl_updated(id self, SEL _cmd, id<NSDraggingInfo> info) {
 }
 
 static void pl_exited(id self, SEL _cmd, id<NSDraggingInfo> info) {
-	borealDragHover(0);
+	windgateDragHover(0);
 }
 
 static BOOL pl_prepare(id self, SEL _cmd, id<NSDraggingInfo> info) {
@@ -25,7 +25,7 @@ static BOOL pl_prepare(id self, SEL _cmd, id<NSDraggingInfo> info) {
 }
 
 static BOOL pl_perform(id self, SEL _cmd, id<NSDraggingInfo> info) {
-	borealDragHover(0);
+	windgateDragHover(0);
 	NSArray<NSURL *> *urls = [[info draggingPasteboard] readObjectsForClasses:@[[NSURL class]]
 	                                                                  options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
 
@@ -40,7 +40,7 @@ static BOOL pl_perform(id self, SEL _cmd, id<NSDraggingInfo> info) {
 		[joined appendString:@"\n"];
 	}
 
-	borealDrop((char *)joined.UTF8String);
+	windgateDrop((char *)joined.UTF8String);
 	return YES;
 }
 
@@ -50,7 +50,7 @@ static void pl_add(Class viewClass, SEL sel, IMP imp, const char *types) {
 	}
 }
 
-void borealEnableDrop(uintptr_t view) {
+void windgateEnableDrop(uintptr_t view) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSView *gioView = (__bridge NSView *)(void *)view;
 		Class viewClass = object_getClass(gioView);
@@ -63,13 +63,13 @@ void borealEnableDrop(uintptr_t view) {
 	});
 }
 
-@interface BorealPromise : NSObject <NSFilePromiseProviderDelegate, NSDraggingSource>
+@interface WindgatePromise : NSObject <NSFilePromiseProviderDelegate, NSDraggingSource>
 @property(nonatomic) uintptr_t handle;
 @property(nonatomic, copy) NSString *name;
 @property(nonatomic, strong) NSOperationQueue *queue;
 @end
 
-@implementation BorealPromise
+@implementation WindgatePromise
 
 - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)fileType {
 	return self.name;
@@ -80,7 +80,7 @@ void borealEnableDrop(uintptr_t view) {
 }
 
 - (void)filePromiseProvider:(NSFilePromiseProvider *)provider writePromiseToURL:(NSURL *)url completionHandler:(void (^)(NSError *))done {
-	char *err = borealWritePromise(self.handle, (char *)url.path.UTF8String);
+	char *err = windgateWritePromise(self.handle, (char *)url.path.UTF8String);
 
 	if (err == NULL) {
 		done(nil);
@@ -89,7 +89,7 @@ void borealEnableDrop(uintptr_t view) {
 
 	NSString *msg = [NSString stringWithUTF8String:err];
 	free(err);
-	done([NSError errorWithDomain:@"Boreal" code:1 userInfo:@{NSLocalizedDescriptionKey: msg}]);
+	done([NSError errorWithDomain:@"Windgate" code:1 userInfo:@{NSLocalizedDescriptionKey: msg}]);
 }
 
 - (NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
@@ -98,7 +98,7 @@ void borealEnableDrop(uintptr_t view) {
 
 - (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)promise operation:(NSDragOperation)operation {
 	if (operation == NSDragOperationNone) {
-		borealPromiseDone(self.handle);
+		windgatePromiseDone(self.handle);
 	}
 }
 
@@ -106,7 +106,7 @@ void borealEnableDrop(uintptr_t view) {
 
 static NSMutableSet *pl_live;
 
-int borealDragPromise(uintptr_t view, uintptr_t handle, const char *name, int dir) {
+int windgateDragPromise(uintptr_t view, uintptr_t handle, const char *name, int dir) {
 	if (([NSEvent pressedMouseButtons] & 1) == 0) {
 		return 1;
 	}
@@ -122,7 +122,7 @@ int borealDragPromise(uintptr_t view, uintptr_t handle, const char *name, int di
 		pl_live = [NSMutableSet set];
 	}
 
-	BorealPromise *promise = [BorealPromise new];
+	WindgatePromise *promise = [WindgatePromise new];
 	promise.handle = handle;
 	promise.name = [NSString stringWithUTF8String:name];
 	promise.queue = [NSOperationQueue new];
@@ -152,8 +152,8 @@ int borealDragPromise(uintptr_t view, uintptr_t handle, const char *name, int di
 	return 0;
 }
 
-void borealReleasePromise(uintptr_t handle) {
-	for (BorealPromise *promise in [pl_live copy]) {
+void windgateReleasePromise(uintptr_t handle) {
+	for (WindgatePromise *promise in [pl_live copy]) {
 		if (promise.handle == handle) {
 			[pl_live removeObject:promise];
 		}

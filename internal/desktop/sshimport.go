@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/northlighthq/boreal/internal/core/sshconfig"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshconfig"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (

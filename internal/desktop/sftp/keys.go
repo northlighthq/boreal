@@ -7,9 +7,9 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry) {

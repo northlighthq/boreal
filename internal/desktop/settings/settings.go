@@ -10,13 +10,13 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
-	"github.com/northlighthq/boreal/internal/platform/urlhandler"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/platform/urlhandler"
 )
 
 var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}
@@ -45,7 +45,7 @@ var keymap = [][2]string{
 	{"Font size", "Ctrl+= / Ctrl+- / Ctrl+0"},
 	{"Open link", "Ctrl+click"},
 	{"Settings", "Ctrl+Alt+S · Ctrl+,"},
-	{"Lock Boreal", "Ctrl+Shift+L"},
+	{"Lock Windgate", "Ctrl+Shift+L"},
 }
 
 type Dialog struct {

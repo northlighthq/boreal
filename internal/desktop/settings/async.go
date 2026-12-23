@@ -1,6 +1,6 @@
 package settings
 
-import "github.com/northlighthq/boreal/internal/desktop/base"
+import "github.com/northlighthq/windgate/internal/desktop/base"
 
 type async struct {
 	done chan error

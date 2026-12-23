@@ -21,27 +21,27 @@ import (
 	"gioui.org/x/explorer"
 	"github.com/northlighthq/glyphs"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/launch"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/core/tunnel"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/onboarding"
-	"github.com/northlighthq/boreal/internal/desktop/palette"
-	"github.com/northlighthq/boreal/internal/desktop/settings"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
-	"github.com/northlighthq/boreal/internal/desktop/welcome"
-	"github.com/northlighthq/boreal/internal/platform/open"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/core/tunnel"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/onboarding"
+	"github.com/northlighthq/windgate/internal/desktop/palette"
+	"github.com/northlighthq/windgate/internal/desktop/settings"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/desktop/welcome"
+	"github.com/northlighthq/windgate/internal/platform/open"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 type (
@@ -50,7 +50,7 @@ type (
 )
 
 const (
-	appName      = "Boreal"
+	appName      = "Windgate"
 	windowWidth  = 1280
 	windowHeight = 800
 	minWidth     = 640
@@ -224,7 +224,7 @@ func (a *App) confirmClose() bool {
 	}
 
 	msg := fmt.Sprintf("There are %d SSH sessions and %d active tunnels. All of them will be closed.", ssh, tunnels)
-	a.Open(dialogs.NewConfirm(a.kit, "Quit Boreal?", msg, "Quit", func() {
+	a.Open(dialogs.NewConfirm(a.kit, "Quit Windgate?", msg, "Quit", func() {
 		a.closing = true
 		a.win.Perform(system.ActionClose)
 	}))

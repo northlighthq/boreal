@@ -1,0 +1,73 @@
+package theme
+
+import (
+	"gioui.org/font"
+	"gioui.org/unit"
+)
+
+type Chrome struct {
+	RailItemHeight unit.Dp
+	RailIndicator  bool
+	RailGroupGap   unit.Dp
+	SearchOutlined bool
+	RailWidth      unit.Dp
+	Typeface       font.Typeface
+	LogoSize       unit.Dp
+	LogoGap        unit.Dp
+	StrongTitles   bool
+	CenteredEmpty  bool
+	PlainIcons     bool
+	Launcher       bool
+	FlatButtons    bool
+	TermPadding    unit.Dp
+	OutlinedCards  bool
+	Spotlight      bool
+	Docked         bool
+}
+
+var defaultChrome = Chrome{
+	RailItemHeight: 44,
+	RailWidth:      52,
+	LogoSize:       30,
+	LogoGap:        40,
+	TermPadding:    12,
+}
+
+var midnightChrome = Chrome{
+	RailItemHeight: 46,
+	RailIndicator:  true,
+	RailGroupGap:   14,
+	SearchOutlined: true,
+	RailWidth:      60,
+	Typeface:       "Geist",
+	LogoSize:       30,
+	LogoGap:        32,
+	StrongTitles:   true,
+	CenteredEmpty:  true,
+	PlainIcons:     true,
+	Launcher:       true,
+	FlatButtons:    true,
+	TermPadding:    18,
+	OutlinedCards:  true,
+	Spotlight:      true,
+	Docked:         true,
+}
+
+func refineMidnight(t *Theme) {
+	t.Window = hex(0x0a0a0a)
+	t.Panel = hex(0x0a0a0a)
+	t.Editor = hex(0x000000)
+	t.Background = hex(0x000000)
+	t.Border = hex(0x232323)
+	t.Divider = hex(0x1c1c1c)
+	t.Field = hex(0x141414)
+	t.FieldLine = hex(0x2a2a2a)
+	t.Hover = hex(0x161616)
+	t.Pressed = hex(0x1d1d1d)
+	t.Selection = hex(0x1f1f1f)
+	t.Inactive = hex(0x1a1a1a)
+	t.TextFaint = hex(0x5e5e5e)
+	t.Popup = hex(0x0a0a0a)
+	t.Scrim = alpha(hex(0x000000), 0xb8)
+	t.Chrome = midnightChrome
+}

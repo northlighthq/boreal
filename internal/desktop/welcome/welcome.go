@@ -8,12 +8,12 @@ import (
 
 	"gioui.org/layout"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
 )
 
 type Screen struct {
@@ -83,6 +83,10 @@ func (w *Screen) Layout(gtx C) D {
 	th := k.Th
 	recent := w.recentHosts(a.Vault())
 
+	if th.Launcher {
+		return w.launcher(a, gtx, recent)
+	}
+
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(360))
@@ -90,9 +94,9 @@ func (w *Screen) Layout(gtx C) D {
 
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D {
-				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) })
+				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Paint(gtx, th.Name, th.LogoSize, kit.Fade(th.TextFaint, 0.55)) })
 			}),
-			layout.Rigid(kit.Gap(40)),
+			layout.Rigid(kit.Gap(th.LogoGap)),
 			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.newTerm, icons.Terminal, "New terminal", "") }),
 			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.newHost, icons.PlusOutline, "New host", "") }),
 			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.import_, icons.Download, "Import from ~/.ssh/config", "") }),

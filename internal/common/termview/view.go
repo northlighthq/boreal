@@ -15,14 +15,13 @@ import (
 	"github.com/northlighthq/glyphs"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 const (
 	minTextSize  = unit.Sp(8)
 	maxTextSize  = unit.Sp(40)
-	padding      = unit.Dp(12)
 	blinkTimeout = 30 * time.Second
 	resizeDelay  = 100 * time.Millisecond
 )
@@ -257,7 +256,7 @@ func (v *View) updateMetrics(gtx layout.Context) {
 }
 
 func (v *View) updateGrid(gtx layout.Context, size image.Point) {
-	pad := gtx.Dp(padding)
+	pad := gtx.Dp(v.theme.Chrome.TermPadding)
 	cols := max((size.X-2*pad)/v.m.w, 1)
 	rows := max((size.Y-2*pad)/v.m.h, 1)
 	v.gridOff = image.Pt(pad, pad)

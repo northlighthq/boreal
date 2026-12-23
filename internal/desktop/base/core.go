@@ -6,16 +6,16 @@ import (
 	"gioui.org/layout"
 	"gioui.org/x/explorer"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/core/tunnel"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/platform/dragdrop"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/core/tunnel"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/platform/dragdrop"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 type (
@@ -123,13 +123,13 @@ func (i UpdateInfo) Label() string {
 	case UpdateChecking:
 		return "Checking for updates…"
 	case UpdateCurrent:
-		return "Boreal is up to date."
+		return "Windgate is up to date."
 	case UpdateAvailable:
 		return "Version " + i.Version + " is available."
 	case UpdateDownloading:
 		return "Downloading version " + i.Version + "… " + strconv.Itoa(int(i.Progress*100)) + "%"
 	case UpdateReady:
-		return "Version " + i.Version + " is ready. It installs when Boreal closes."
+		return "Version " + i.Version + " is ready. It installs when Windgate closes."
 	case UpdateFailed:
 		return "Couldn't update. " + i.Err
 	}

@@ -16,9 +16,9 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/session"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/session"
 )
 
 const (
@@ -468,6 +468,16 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 		pad := gtx.Dp(10)
 		kit.RRect(gtx, image.Rect(pad, h-bar-gtx.Dp(2), w-pad, h-gtx.Dp(2)), bar/2, th.Accent)
 	default:
+		if th.Chrome.Docked {
+			radius := gtx.Dp(th.Radius)
+			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+radius), NW: radius, NE: radius}
+			paint.FillShape(gtx.Ops, th.Editor, tab.Op(gtx.Ops))
+			outline := clip.Rect(image.Rect(-radius, -radius, w+radius, h)).Push(gtx.Ops)
+			paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: tab.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
+			outline.Pop()
+			return
+		}
+
 		paint.FillShape(gtx.Ops, th.Editor, clip.Outline{Path: tabShape(gtx, image.Pt(w, h+1))}.Op())
 	}
 }

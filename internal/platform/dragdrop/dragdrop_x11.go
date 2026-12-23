@@ -5,9 +5,9 @@ package dragdrop
 /*
 #cgo pkg-config: x11
 
-int borealX11Setup(unsigned long target);
-void borealX11Loop(void);
-int borealX11StartDrag(void);
+int windgateX11Setup(unsigned long target);
+void windgateX11Loop(void);
+int windgateX11StartDrag(void);
 */
 import "C"
 
@@ -33,25 +33,25 @@ func EnableX11(window uintptr, onDrop func(paths []string), onHover func(over bo
 		x11.drop = onDrop
 		x11.Unlock()
 
-		if C.borealX11Setup(C.ulong(window)) != 0 {
+		if C.windgateX11Setup(C.ulong(window)) != 0 {
 			return
 		}
 
-		go C.borealX11Loop()
+		go C.windgateX11Loop()
 		setBackend(startX11Drag)
 	})
 }
 
 func startX11Drag() error {
-	if C.borealX11StartDrag() != 0 {
+	if C.windgateX11StartDrag() != 0 {
 		return ErrReleased
 	}
 
 	return nil
 }
 
-//export borealX11URIs
-func borealX11URIs() *C.char {
+//export windgateX11URIs
+func windgateX11URIs() *C.char {
 	uris, err := stagedURIs()
 
 	if err != nil {
@@ -61,8 +61,8 @@ func borealX11URIs() *C.char {
 	return C.CString(uris)
 }
 
-//export borealX11Drop
-func borealX11Drop(data *C.char, length C.int) {
+//export windgateX11Drop
+func windgateX11Drop(data *C.char, length C.int) {
 	paths := parseURIList(strings.NewReader(C.GoStringN(data, length)))
 
 	x11.Lock()

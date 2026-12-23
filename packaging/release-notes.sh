@@ -26,18 +26,18 @@ $notes
 ### Install
 
 **Windows**
-- **boreal-$version-setup.exe** installs Boreal for your user, without administrator rights.
-- **boreal-$version-windows-amd64.zip** is the portable version: unzip it and run \`boreal.exe\`.
-- On Windows on ARM (Snapdragon, Surface Pro X), use **boreal-$version-arm64-setup.exe** or **boreal-$version-windows-arm64.zip**.
+- **windgate-$version-setup.exe** installs Windgate for your user, without administrator rights.
+- **windgate-$version-windows-amd64.zip** is the portable version: unzip it and run \`windgate.exe\`.
+- On Windows on ARM (Snapdragon, Surface Pro X), use **windgate-$version-arm64-setup.exe** or **windgate-$version-windows-arm64.zip**.
 
 Beta builds aren't code-signed yet. If SmartScreen stops the download or the first launch, choose *More info* and then *Run anyway*.
 
 **macOS** (12 or later)
-- Use **boreal-$version-macos-apple-silicon.dmg** on M1 and newer, **boreal-$version-macos-intel.dmg** on older Macs.
-- Drag Boreal to Applications. It isn't notarized yet: the first time, open it from System Settings › Privacy & Security › Open Anyway.
+- Use **windgate-$version-macos-apple-silicon.dmg** on M1 and newer, **windgate-$version-macos-intel.dmg** on older Macs.
+- Drag Windgate to Applications. It isn't notarized yet: the first time, open it from System Settings › Privacy & Security › Open Anyway.
 
 **Linux**
-- Use **boreal-$version-linux-x86_64.AppImage** on most PCs, **boreal-$version-linux-aarch64.AppImage** on ARM.
+- Use **windgate-$version-linux-x86_64.AppImage** on most PCs, **windgate-$version-linux-aarch64.AppImage** on ARM.
 - Run \`chmod +x\` on the file and open it. It needs Wayland or X11 with OpenGL ES or Vulkan. Without FUSE, add \`--appimage-extract-and-run\`.
 - Without a system keyring (GNOME Keyring, KWallet), set a master password in Settings › Security.
 

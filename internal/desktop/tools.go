@@ -11,15 +11,15 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/forwards"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/keychain"
-	"github.com/northlighthq/boreal/internal/desktop/knownhosts"
-	"github.com/northlighthq/boreal/internal/desktop/sftp"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/forwards"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/keychain"
+	"github.com/northlighthq/windgate/internal/desktop/knownhosts"
+	"github.com/northlighthq/windgate/internal/desktop/sftp"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
 const (
@@ -215,7 +215,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	g.Constraints = layout.Exact(panel.Size())
 	layout.Flex{Axis: layout.Vertical}.Layout(g,
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}.Layout(gtx, func(gtx C) D {
+			return dockInset(a, layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
 				if s == base.Right && a.docked[base.Right] != nil {
 					return a.chrome.island(a, gtx, func(gtx C) D {
 						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
@@ -242,6 +242,16 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 			})
 		}),
 	)
+
+	if th.Chrome.Docked {
+		lineX := 0
+
+		if s == base.Left {
+			lineX = full - gtx.Dp(dockLine)
+		}
+
+		kit.Rect(gtx, image.Rect(lineX, 0, lineX+gtx.Dp(dockLine), height), th.Divider)
+	}
 
 	edge := full - 1
 

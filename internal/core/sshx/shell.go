@@ -8,7 +8,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const tmuxFallback = `exec "${SHELL:-sh}" -l`
@@ -47,7 +47,7 @@ func OpenShell(c *Client, cols, rows int, h vault.Host) (*Shell, error) {
 	}
 
 	sess.Setenv("COLORTERM", "truecolor")
-	sess.Setenv("TERM_PROGRAM", "Boreal")
+	sess.Setenv("TERM_PROGRAM", "Windgate")
 
 	stdin, err := sess.StdinPipe()
 

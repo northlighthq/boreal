@@ -11,7 +11,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/kit"
 )
 
 const (
@@ -82,6 +82,12 @@ func (p page) card(gtx C, rows []layout.Widget) D {
 	call := rec.Stop()
 	r := image.Rectangle{Max: dims.Size}
 	radius := gtx.Dp(th.Radius)
+	if th.Chrome.OutlinedCards {
+		call.Add(gtx.Ops)
+		kit.Border(gtx, r, radius, 1, th.Border)
+		return dims
+	}
+
 	kit.RRect(gtx, r, radius, th.Panel)
 	defer clip.UniformRRect(r, radius).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)

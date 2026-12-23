@@ -4,9 +4,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/common/metrics"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/common/metrics"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
 )
 
 const statsEvery = 3 * time.Second

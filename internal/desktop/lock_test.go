@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func TestWindowsHelloSetting(t *testing.T) {
@@ -33,7 +33,7 @@ func TestWindowsHelloSetting(t *testing.T) {
 	}
 
 	if a.CanLock() {
-		t.Fatal("without Windows Hello or a password, Boreal must not lock: it couldn't open again")
+		t.Fatal("without Windows Hello or a password, Windgate must not lock: it couldn't open again")
 	}
 
 	if !v.OSUnlock() {

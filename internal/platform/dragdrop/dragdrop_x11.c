@@ -160,7 +160,7 @@ static void pl_serve(XSelectionRequestEvent *request) {
 		XChangeProperty(pl_dpy, request->requestor, request->property, XA_ATOM, 32, PropModeReplace, (unsigned char *)offered, 2);
 		reply.xselection.property = request->property;
 	} else if (request->target == a_uris) {
-		char *uris = borealX11URIs();
+		char *uris = windgateX11URIs();
 
 		if (uris != NULL) {
 			XChangeProperty(pl_dpy, request->requestor, request->property, a_uris, 8, PropModeReplace, (unsigned char *)uris, strlen(uris));
@@ -217,7 +217,7 @@ static void pl_selection(XSelectionEvent *selection) {
 	unsigned char *data = NULL;
 
 	if (XGetWindowProperty(pl_dpy, pl_proxy, a_prop, 0, 1 << 18, True, AnyPropertyType, &type, &format, &count, &after, &data) == Success && data != NULL) {
-		borealX11Drop((char *)data, (int)count);
+		windgateX11Drop((char *)data, (int)count);
 		XFree(data);
 	}
 
@@ -239,12 +239,12 @@ static void pl_message(XClientMessageEvent *message) {
 		pl_send(pl_source, a_status, pl_target, pl_accept ? 1 : 0, 0, 0, pl_accept ? a_copy : None);
 
 		if (pl_accept) {
-			borealDragHover(1);
+			windgateDragHover(1);
 		}
 	} else if (message->message_type == a_leave) {
-		borealDragHover(0);
+		windgateDragHover(0);
 	} else if (message->message_type == a_drop) {
-		borealDragHover(0);
+		windgateDragHover(0);
 		pl_source = (Window)message->data.l[0];
 
 		if (!pl_accept) {
@@ -257,7 +257,7 @@ static void pl_message(XClientMessageEvent *message) {
 	}
 }
 
-int borealX11Setup(unsigned long target) {
+int windgateX11Setup(unsigned long target) {
 	pl_dpy = XOpenDisplay(NULL);
 
 	if (pl_dpy == NULL) {
@@ -278,7 +278,7 @@ int borealX11Setup(unsigned long target) {
 	a_selection = XInternAtom(pl_dpy, "XdndSelection", False);
 	a_copy = XInternAtom(pl_dpy, "XdndActionCopy", False);
 	a_uris = XInternAtom(pl_dpy, "text/uri-list", False);
-	a_prop = XInternAtom(pl_dpy, "BOREAL_DROP", False);
+	a_prop = XInternAtom(pl_dpy, "WINDGATE_DROP", False);
 	a_targets = XInternAtom(pl_dpy, "TARGETS", False);
 
 	if (pipe(pl_wake) != 0) {
@@ -316,7 +316,7 @@ static int pl_button_held(void) {
 	return (mask & Button1Mask) != 0;
 }
 
-int borealX11StartDrag(void) {
+int windgateX11StartDrag(void) {
 	if (pl_wake[1] < 0 || !pl_button_held()) {
 		return -1;
 	}
@@ -332,7 +332,7 @@ static void pl_begin_drag(void) {
 	pl_drag_tick();
 }
 
-void borealX11Loop(void) {
+void windgateX11Loop(void) {
 	XEvent event;
 	int connection = ConnectionNumber(pl_dpy);
 

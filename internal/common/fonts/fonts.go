@@ -34,11 +34,8 @@ var uiFiles = []string{
 func Load() (*text.Shaper, font.Font) {
 	faces := embedded(monoFiles)
 
-	if ui := systemUI(); len(ui) > 0 {
-		faces = append(faces, ui...)
-	} else {
-		faces = append(faces, embedded(uiFiles)...)
-	}
+	faces = append(faces, systemUI()...)
+	faces = append(faces, embedded(uiFiles)...)
 
 	return text.NewShaper(text.NoSystemFonts(), text.WithCollection(faces)), font.Font{Typeface: Mono}
 }

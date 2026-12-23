@@ -15,17 +15,17 @@ import (
 const (
 	sshDir         = ".ssh"
 	authorizedName = "authorized_keys"
-	backupSuffix   = ".boreal-backup"
-	tmpSuffix      = ".boreal-tmp"
+	backupSuffix   = ".windgate-backup"
+	tmpSuffix      = ".windgate-tmp"
 	maxFileSize    = 1 << 20
 	dirMode        = 0o700
 	fileMode       = 0o600
 )
 
 var (
-	ErrChanged = errors.New("authorized_keys changed on the server while Boreal was editing it; try again")
-	ErrLink    = errors.New("authorized_keys is a link on the server, so Boreal won't rewrite it")
-	ErrTooBig  = errors.New("authorized_keys is larger than 1 MB, so Boreal won't edit it")
+	ErrChanged = errors.New("authorized_keys changed on the server while Windgate was editing it; try again")
+	ErrLink    = errors.New("authorized_keys is a link on the server, so Windgate won't rewrite it")
+	ErrTooBig  = errors.New("authorized_keys is larger than 1 MB, so Windgate won't edit it")
 )
 
 type Files interface {
