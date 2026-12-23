@@ -85,7 +85,7 @@ func (p *accountPanel) report(err error, ok string) {
 	case errors.Is(err, google.ErrDenied):
 		p.message = "Sign-in was cancelled."
 	case errors.Is(err, cloudsync.ErrNewerVersion):
-		p.message = "Another computer synced with a newer Boreal. Update this one to keep syncing."
+		p.message = "Another computer synced with a newer Windgate. Update this one to keep syncing."
 	default:
 		p.message = err.Error()
 	}
@@ -377,7 +377,7 @@ func (d *Dialog) keyRows(p page) []layout.Widget {
 	}
 
 	return []layout.Widget{
-		p.note("Everything is encrypted on this computer before it's uploaded, so Google only ever stores sealed data. Pick a key only you know: Boreal can't recover it.", k.Th.TextMuted),
+		p.note("Everything is encrypted on this computer before it's uploaded, so Google only ever stores sealed data. Pick a key only you know: Windgate can't recover it.", k.Th.TextMuted),
 		p.item("Encryption key", fmt.Sprintf("At least %d characters. You'll enter it once on each computer.", minSyncKey), field(&panel.syncKey, "Encryption key")),
 		p.item("Repeat it", "", field(&panel.confirm, "Encryption key again")),
 		d.keyButton(p, "Turn on sync"),

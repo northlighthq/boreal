@@ -18,8 +18,8 @@ const (
 	loopbackAddress = "127.0.0.1:0"
 	stateSize       = 24
 	promptConsent   = "consent"
-	doneTitle       = "Signed in to Boreal"
-	failedTitle     = "Boreal couldn't sign you in"
+	doneTitle       = "Signed in to Windgate"
+	failedTitle     = "Windgate couldn't sign you in"
 	donePage        = `<!doctype html><meta charset="utf-8"><title>%s</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0c0e;color:#e6e7ea;font:15px system-ui,sans-serif"><div style="text-align:center"><h1 style="font-size:20px;font-weight:600;margin:0 0 8px">%s</h1><p style="color:#8b8e96;margin:0">%s</p></div>`
 )
 
@@ -55,10 +55,10 @@ func SignIn(ctx context.Context, openBrowser func(string)) (string, error) {
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		result := callbackFrom(query.Get("state"), state, query.Get("code"), query.Get("error"))
-		title, detail := doneTitle, "You can close this tab and go back to Boreal."
+		title, detail := doneTitle, "You can close this tab and go back to Windgate."
 
 		if result.err != nil {
-			title, detail = failedTitle, "Close this tab and try again from Boreal."
+			title, detail = failedTitle, "Close this tab and try again from Windgate."
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

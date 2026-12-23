@@ -10,8 +10,8 @@ import (
 
 const (
 	Provider        = "google"
-	clientIDEnv     = "BOREAL_GOOGLE_CLIENT_ID"
-	clientSecretEnv = "BOREAL_GOOGLE_CLIENT_SECRET"
+	clientIDEnv     = "WINDGATE_GOOGLE_CLIENT_ID"
+	clientSecretEnv = "WINDGATE_GOOGLE_CLIENT_SECRET"
 	scopeAppData    = "https://www.googleapis.com/auth/drive.appdata"
 	authURL         = "https://accounts.google.com/o/oauth2/auth"
 	tokenURL        = "https://oauth2.googleapis.com/token"

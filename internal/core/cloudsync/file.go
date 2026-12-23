@@ -12,16 +12,16 @@ import (
 )
 
 const (
-	FileName      = "boreal-sync.vault"
-	formatName    = "boreal-sync"
+	FileName      = "windgate-sync.vault"
+	formatName    = "windgate-sync"
 	formatVersion = 1
 	kdfTime       = 4
 	kdfMemory     = 128 * 1024
 )
 
 var (
-	ErrNotSyncFile  = errors.New("cloudsync: not a boreal sync file")
-	ErrNewerVersion = errors.New("cloudsync: sync file was written by a newer boreal")
+	ErrNotSyncFile  = errors.New("cloudsync: not a windgate sync file")
+	ErrNewerVersion = errors.New("cloudsync: sync file was written by a newer windgate")
 	ErrNoFile       = errors.New("cloudsync: nothing synced yet")
 )
 
