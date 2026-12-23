@@ -18,7 +18,6 @@ const (
 	fileFormat   = "windgate-export"
 	fileVersion  = 3
 	borealFormat = "boreal-export"
-	plattyFormat = "platty-export"
 
 	kdfTime   = 4
 	kdfMemory = 128 * 1024
@@ -30,12 +29,11 @@ var (
 	ErrWrongPassword = errors.New("wrong password, or the file is damaged")
 	ErrShortPassword = errors.New("the password must be at least 12 characters long")
 
-	LegacyExtensions = []string{".boreal", ".platty"}
+	LegacyExtensions = []string{".boreal"}
 
 	formatAAD = map[string][]byte{
 		fileFormat:   []byte("windgate-export-v3"),
 		borealFormat: []byte("boreal-export-v3"),
-		plattyFormat: []byte("platty-export-v1"),
 	}
 )
 
@@ -174,7 +172,7 @@ func parse(raw []byte) (file, error) {
 		return file{}, ErrNotExport
 	}
 
-	if f.Format != plattyFormat && f.Version > fileVersion {
+	if f.Version > fileVersion {
 		return file{}, ErrNewerVersion
 	}
 

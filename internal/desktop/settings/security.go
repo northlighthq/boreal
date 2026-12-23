@@ -262,7 +262,7 @@ func (d *Dialog) dataPage(p page) []layout.FlexChild {
 		p.header(settingsPages[pageData].title),
 		p.group("Backup",
 			p.item("Export", "Save hosts, keys, snippets and more to a .windgate file encrypted with a password of your choice. Passwords are left out unless you include them.", action(&s.export, icons.Upload, "Export…")),
-			p.item("Import", "Add the contents of a .windgate or .platty file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
+			p.item("Import", "Add the contents of a .windgate or .boreal file to this vault. Nothing is deleted, and host keys you already trust are kept.", action(&s.imp, icons.Download, "Import…")),
 		),
 		p.group("Other tools",
 			p.item("SSH config", "Write your hosts in ~/.ssh/config format, without passwords or keys, to use them with other tools.", action(&s.sshConfig, icons.File, "Export…")),

@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root "dist"
-$legacyNames = @("boreal", "platty")
+$legacyNames = @("boreal")
 
 Push-Location $root
 
