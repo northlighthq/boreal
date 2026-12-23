@@ -156,13 +156,6 @@ func Dir() (string, error) {
 
 	dir := filepath.Join(base, appDir)
 
-	for _, legacy := range legacyDirs {
-		if _, err := os.Stat(dir); !os.IsNotExist(err) {
-			break
-		}
-		os.Rename(filepath.Join(base, legacy), dir)
-	}
-
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
