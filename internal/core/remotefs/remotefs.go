@@ -22,7 +22,7 @@ const (
 	MaxWrite   = 1 << 20
 	MaxEntries = 500
 	newMode    = 0o644
-	tmpPrefix  = ".boreal-tmp-"
+	tmpPrefix  = ".windgate-tmp-"
 	sshDir     = ".ssh"
 	keysName   = "authorized_keys"
 	maxHops    = 40
@@ -41,11 +41,11 @@ var (
 	ErrNotDir    = errors.New("this path isn't a folder")
 	ErrNoParent  = errors.New("the folder this file would go in doesn't exist")
 	ErrExists    = errors.New("the file already exists. Pass overwrite to replace it")
-	ErrLink      = errors.New("this path is a link, so Boreal won't overwrite it. Write to the file it points to instead")
-	ErrSpecial   = errors.New("this path isn't a regular file, so Boreal won't overwrite it")
-	ErrProtected = errors.New("Boreal won't write SSH sign-in files (anything in ~/.ssh or named authorized_keys). Use grant_access and revoke_access to change who can sign in")
+	ErrLink      = errors.New("this path is a link, so Windgate won't overwrite it. Write to the file it points to instead")
+	ErrSpecial   = errors.New("this path isn't a regular file, so Windgate won't overwrite it")
+	ErrProtected = errors.New("Windgate won't write SSH sign-in files (anything in ~/.ssh or named authorized_keys). Use grant_access and revoke_access to change who can sign in")
 	ErrTooBig    = fmt.Errorf("the content is larger than %d KB", MaxWrite>>10)
-	ErrShortName = errors.New("Boreal won't write to a path with a Windows short name like SSH~1. Use the full folder and file names")
+	ErrShortName = errors.New("Windgate won't write to a path with a Windows short name like SSH~1. Use the full folder and file names")
 	errLoop      = errors.New("the path goes through too many links")
 	shortName    = regexp.MustCompile(`~[0-9]`)
 )

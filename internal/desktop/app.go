@@ -21,27 +21,28 @@ import (
 	"gioui.org/x/explorer"
 	"github.com/northlighthq/glyphs"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/launch"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/core/tunnel"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/onboarding"
-	"github.com/northlighthq/boreal/internal/desktop/palette"
-	"github.com/northlighthq/boreal/internal/desktop/settings"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
-	"github.com/northlighthq/boreal/internal/desktop/welcome"
-	"github.com/northlighthq/boreal/internal/platform/open"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/core/tunnel"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/onboarding"
+	"github.com/northlighthq/windgate/internal/desktop/palette"
+	"github.com/northlighthq/windgate/internal/desktop/settings"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/desktop/welcome"
+	"github.com/northlighthq/windgate/internal/platform/backdrop"
+	"github.com/northlighthq/windgate/internal/platform/open"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 type (
@@ -50,7 +51,7 @@ type (
 )
 
 const (
-	appName      = "Boreal"
+	appName      = "Windgate"
 	windowWidth  = 1280
 	windowHeight = 800
 	minWidth     = 640
@@ -59,13 +60,15 @@ const (
 )
 
 type App struct {
-	win      *gioapp.Window
-	view     uintptr
-	explorer *explorer.Explorer
-	kit      *kit.Kit
-	shaper   *text.Shaper
-	face     font.Font
-	glyphs   *glyphs.Set
+	win         *gioapp.Window
+	view        uintptr
+	termImage   termImage
+	settingsTab settingsTab
+	explorer    *explorer.Explorer
+	kit         *kit.Kit
+	shaper      *text.Shaper
+	face        font.Font
+	glyphs      *glyphs.Set
 
 	settings config.Settings
 	vault    *vault.Vault
@@ -139,6 +142,8 @@ func Run(args []string) error {
 	a.syncLive()
 	a.shaper, a.face = fonts.Load()
 	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
+	settings.ReloadSchemes()
+	go fonts.ScanInstalled()
 	a.kit = kit.New(a.buildTheme(), a.shaper)
 	a.explorer = explorer.NewExplorer(a.win)
 	a.tunnels = a.newTunnels()
@@ -157,6 +162,7 @@ func Run(args []string) error {
 	}
 
 	a.toasts.OnChange(a.Invalidate)
+	a.loadTermImage()
 
 	a.win.Option(
 		gioapp.Title(appName),
@@ -224,7 +230,7 @@ func (a *App) confirmClose() bool {
 	}
 
 	msg := fmt.Sprintf("There are %d SSH sessions and %d active tunnels. All of them will be closed.", ssh, tunnels)
-	a.Open(dialogs.NewConfirm(a.kit, "Quit Boreal?", msg, "Quit", func() {
+	a.Open(dialogs.NewConfirm(a.kit, "Quit Windgate?", msg, "Quit", func() {
 		a.closing = true
 		a.win.Perform(system.ActionClose)
 	}))
@@ -471,7 +477,7 @@ func (a *App) shortcut(e key.Event) {
 	case key.NameDownArrow:
 		a.ws.moveFocus(0, 1)
 	case ",", "S":
-		a.Open(settings.New(a))
+		a.OpenSettings()
 	}
 }
 
@@ -483,11 +489,40 @@ func (a *App) SetTheme(name string) {
 }
 
 func (a *App) buildTheme() *theme.Theme {
-	s := a.settings
-	return theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+	return a.PreviewTheme(a.settings)
+}
+
+func (a *App) PreviewTheme(s config.Settings) *theme.Theme {
+	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+
+	if s.Backdrop != config.BackdropNone && backdrop.Supported() {
+		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
+	}
+
+	if s.TermImage != "" {
+		built.TerminalVeil(percent(s.TermImageDim))
+	}
+
+	return built
+}
+
+func (a *App) applyBackdrop() {
+	view, kind := a.view, a.settings.Backdrop
+
+	if view == 0 || !backdrop.Supported() {
+		return
+	}
+
+	go a.win.Run(func() { backdrop.Apply(view, kind) })
+}
+
+func percent(value int) float32 {
+	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
 }
 
 func (a *App) applySettings() {
+	a.loadTermImage()
+
 	if g, err := fonts.Glyphs(a.settings.TerminalFont); err == nil {
 		a.glyphs = g
 	}

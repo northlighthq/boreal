@@ -14,13 +14,13 @@ import (
 	"gioui.org/op"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/secure"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 const (
@@ -116,7 +116,7 @@ func (p *Panel) Body(gtx C) D {
 
 		return a.Kit().EmptyState(gtx, icons.Key, "Keychain is empty",
 			"Generate an Ed25519, ECDSA or RSA key or import an existing one. Keys are encrypted with your "+vault.OSOwner+".",
-			func(gtx C) D { return k.Button(gtx, &p.emptyGen, kit.Primary, icons.Add, "Generate key") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyGen, kit.Secondary, icons.Add, "Generate key") },
 			func(gtx C) D { return k.Button(gtx, &p.emptyImp, kit.Secondary, icons.Download, "Import…") },
 		)
 	}
@@ -134,6 +134,7 @@ func (p *Panel) Body(gtx C) D {
 
 		if ev.Click {
 			p.selected = key.ID
+			a.OpenDocked(base.Right, NewKeyDetail(a, key))
 		}
 
 		if ev.DoubleClick {
@@ -307,7 +308,7 @@ func NewGenerateKey(a base.Host) *GenerateKey {
 		label := strings.TrimSpace(v[0])
 
 		if label == "" {
-			label = "boreal"
+			label = "windgate"
 		}
 
 		key, err := sshx.GenerateKey(sshx.KeyKind(g.kind.Value), g.bits(), label, v[1])

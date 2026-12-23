@@ -3,8 +3,8 @@ package base
 import (
 	"image/color"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/core/config"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/core/config"
 )
 
 // HostIcon picks the icon for a host. A zero color means monochrome: the caller

@@ -7,9 +7,9 @@ package urlhandler
 */
 import "C"
 
-import "github.com/northlighthq/boreal/internal/platform/instance"
+import "github.com/northlighthq/windgate/internal/platform/instance"
 
-//export borealOpenURL
-func borealOpenURL(link *C.char) {
+//export windgateOpenURL
+func windgateOpenURL(link *C.char) {
 	instance.Deliver([]string{C.GoString(link)})
 }

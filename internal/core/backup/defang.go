@@ -3,8 +3,8 @@ package backup
 import (
 	"slices"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func Defang(d *vault.Data) []string {

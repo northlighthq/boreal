@@ -10,7 +10,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/icons"
 )
 
 type InlineEdit struct {

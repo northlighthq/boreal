@@ -6,8 +6,8 @@ import "testing"
 
 func TestQuoteExecEscapesDesktopEntrySpecials(t *testing.T) {
 	cases := map[string]string{
-		"/opt/Boreal/boreal":        `"/opt/Boreal/boreal"`,
-		"/home/a b/Boreal.AppImage": `"/home/a b/Boreal.AppImage"`,
+		"/opt/Windgate/windgate":        `"/opt/Windgate/windgate"`,
+		"/home/a b/Windgate.AppImage": `"/home/a b/Windgate.AppImage"`,
 		`/tmp/$x"y`:                 `"/tmp/\\$x\\"y"`,
 		`/tmp/back\slash`:           `"/tmp/back\\\\slash"`,
 	}

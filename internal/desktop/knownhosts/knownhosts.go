@@ -2,16 +2,17 @@ package knownhosts
 
 import (
 	"image"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 type Panel struct {
@@ -99,11 +100,18 @@ func (p *Panel) Body(gtx C) D {
 				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, kh.Host)
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Flexed(1, func(gtx C) D {
+									return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, strings.TrimSuffix(kh.Host, defaultPortSuffix))
+								}),
+								layout.Rigid(func(gtx C) D {
+									return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
+								}),
+							)
 						}),
 						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, kh.Fingerprint)
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, kh.Fingerprint)
 						}),
 					)
 				}),
@@ -120,6 +128,21 @@ func (p *Panel) Body(gtx C) D {
 
 	k.Menu(gtx, &p.menu)
 	return dims
+}
+
+const defaultPortSuffix = ":22"
+
+func keyTypeLabel(keyType string) string {
+	switch {
+	case strings.Contains(keyType, "ed25519"):
+		return "ED25519"
+	case strings.HasPrefix(keyType, "ecdsa"):
+		return "ECDSA"
+	case strings.Contains(keyType, "rsa"):
+		return "RSA"
+	}
+
+	return strings.ToUpper(strings.TrimPrefix(keyType, "ssh-"))
 }
 
 func New(h base.Host) *Panel {

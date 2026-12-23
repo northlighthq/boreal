@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/font"
 	"gioui.org/io/event"
@@ -10,13 +11,14 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 type FieldOpts struct {
@@ -25,6 +27,7 @@ type FieldOpts struct {
 	Mono     bool
 	Invalid  bool
 	Trailing W
+	Display  func(string) string
 }
 
 func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
@@ -71,11 +74,23 @@ func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
 				return layout.W.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-					if k.Redact != nil && !gtx.Focused(ed) {
-						if t := ed.Text(); k.Redact(t) != t {
+					if !gtx.Focused(ed) && (k.Redact != nil || o.Display != nil) {
+						t := ed.Text()
+						shown := t
+
+						if o.Display != nil {
+							shown = o.Display(shown)
+						}
+
+						if k.Redact != nil {
+							shown = k.Redact(shown)
+						}
+
+						if shown != t {
+							hidden := paint.PushOpacity(gtx.Ops, 0)
 							dims := k.Editor(gtx, ed, o.Hint, o.Mono)
-							Rect(gtx, image.Rectangle{Max: dims.Size}, k.Th.Field)
-							k.Label(gtx, TextStyle{Mono: o.Mono}, t)
+							hidden.Pop()
+							k.Label(gtx, TextStyle{Mono: o.Mono, MaxLines: 1}, shown)
 							return dims
 						}
 					}
@@ -163,6 +178,11 @@ func (k *Kit) FormRow(gtx C, label string, labelWidth unit.Dp, w W) D {
 	)
 }
 
+const (
+	toggleOffMix   = 0.4
+	toggleHoverMix = 0.3
+)
+
 func (k *Kit) Toggle(gtx C, b *widget.Bool) D {
 	th := k.Th
 	t := k.Animated(gtx, Key(b, keyActive), B2F(b.Value), Normal)
@@ -170,7 +190,7 @@ func (k *Kit) Toggle(gtx C, b *widget.Bool) D {
 
 	return b.Layout(gtx, func(gtx C) D {
 		w, h := gtx.Dp(36), gtx.Dp(20)
-		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, hv*0.5), th.Accent, t)
+		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, toggleOffMix+hv*toggleHoverMix), th.Accent, t)
 		RRect(gtx, image.Rect(0, 0, w, h), h/2, bg)
 
 		pad := gtx.Dp(3)
@@ -302,15 +322,27 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 
 	size := image.Pt(inner.Size.X+2*pad, inner.Size.Y)
 	r := image.Rectangle{Max: size}
+	pillFill, line := th.Selection, th.FieldLine
+
+	trackLine := line
+
+	if th.Chrome.Glass {
+		pillFill, line, trackLine = th.GlassRaisedHover, color.NRGBA{}, th.FieldLine
+	}
+
+	if th.Chrome.Glass && !th.Dark {
+		pillFill = th.GlassRaised
+	}
+
 	RRect(gtx, r, radius, th.Field)
-	Border(gtx, r, radius, 1, th.FieldLine)
+	Border(gtx, r, radius, 1, trackLine)
 
 	if s.Value >= 0 && s.Value < len(options) {
 		px := k.Animated(gtx, Key(s, keyPos), float32(xs[s.Value]), Normal)
 		pw := k.Animated(gtx, Key(s, keyWidth), float32(xs[s.Value+1]-xs[s.Value]), Normal)
 		pill := image.Rect(int(px), pad, int(px+pw), size.Y-pad)
-		RRect(gtx, pill, radius-pad, th.Selection)
-		Border(gtx, pill, radius-pad, 1, th.FieldLine)
+		RRect(gtx, pill, radius-pad, pillFill)
+		Border(gtx, pill, radius-pad, 1, line)
 	}
 
 	call.Add(gtx.Ops)
@@ -319,7 +351,7 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 
 func (k *Kit) Editor(gtx C, ed *widget.Editor, hint string, mono bool) D {
 	st := material.Editor(k.Mat, ed, hint)
-	st.Font = Font(font.Normal)
+	st.Font = k.Font(font.Normal)
 
 	if mono {
 		st.Font = font.Font{Typeface: fonts.Mono}

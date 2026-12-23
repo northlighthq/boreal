@@ -4,7 +4,10 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"time"
 
+	"gioui.org/f32"
+	"gioui.org/font"
 	"gioui.org/io/pointer"
 	"gioui.org/io/system"
 	"gioui.org/layout"
@@ -14,35 +17,40 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/common/metrics"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/settings"
-	"github.com/northlighthq/boreal/internal/platform/titlebar"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/common/metrics"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/titlebar"
 )
 
 const (
-	sidebarWidth      = unit.Dp(260)
-	sidebarFormWidth  = unit.Dp(330)
-	sidebarTopHeight  = unit.Dp(60)
-	macLogoHeight     = unit.Dp(40)
-	headerHeight      = unit.Dp(52)
-	cardMargin        = unit.Dp(8)
-	windowButtonWidth = unit.Dp(38)
-	titleButton       = unit.Dp(28)
-	titleIcon         = unit.Dp(16)
-	titleTop          = headerHeight - tabHeight + (tabHeight-titleButton)/2
-	navRowHeight      = unit.Dp(32)
-	activityWidth     = unit.Dp(52)
+	sidebarWidth        = unit.Dp(260)
+	sidebarFormWidth    = unit.Dp(330)
+	sidebarTopHeight    = unit.Dp(60)
+	macLogoHeight       = unit.Dp(40)
+	headerHeight        = unit.Dp(52)
+	cardMargin          = unit.Dp(8)
+	dockLine            = unit.Dp(1)
+	windowButtonWidth   = unit.Dp(38)
+	titleButton         = unit.Dp(28)
+	titleIcon           = unit.Dp(16)
+	titleTop            = headerHeight - tabHeight + (tabHeight-titleButton)/2
+	navRowHeight        = unit.Dp(32)
+	homeButtonSize      = unit.Dp(36)
+	homeButtonPadding   = unit.Dp(10)
+	railIndicatorWidth  = unit.Dp(2)
+	railIndicatorHeight = unit.Dp(18)
 )
 
 var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
 
 type chrome struct {
 	tipOff     *kit.Row
+	tip        tooltipState
 	sideToggle widget.Clickable
 	sideShown  int
 	sideSwap   kit.Anim
@@ -52,6 +60,9 @@ type chrome struct {
 
 	search     widget.Clickable
 	newTab     widget.Clickable
+	newTabMenu kit.Menu
+	newTabTag  bool
+	newTabAt   image.Point
 	moreTabs   widget.Clickable
 	metrics    metrics.Bar
 	tabMenu    kit.Menu
@@ -61,6 +72,11 @@ type chrome struct {
 	renaming   *Tab
 	rename     kit.InlineEdit
 	tabPos     map[*Tab][2]int
+	stripX     int
+	stripSpan  int
+	settingsX  int
+	settingsW  int
+	sheetSize  image.Point
 	strip      tabStrip
 	splitR     widget.Clickable
 	splitD     widget.Clickable
@@ -100,7 +116,7 @@ type activityItem struct {
 
 func (t *tools) activity() []activityItem {
 	return []activityItem{
-		{t.indexOf(t.hosts), icons.LucideMonitor},
+		{t.indexOf(t.hosts), icons.LucideServer},
 		{t.indexOf(t.sftp), icons.LucideFolder},
 		{t.indexOf(t.snippets), icons.LucideCode},
 		{t.indexOf(t.keys), icons.LucideKey},
@@ -113,7 +129,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	c.handleNav(a, gtx)
 
 	height := gtx.Constraints.Max.Y
-	width := gtx.Dp(activityWidth)
+	width := gtx.Dp(a.th().RailWidth)
 	size := image.Pt(width, height)
 	gtx.Constraints = layout.Exact(size)
 
@@ -128,11 +144,12 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(width, top))
-			box := gtx.Dp(36)
-			defer op.Offset(image.Pt((width-box)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-box/2)).Push(gtx.Ops).Pop()
+			home := homeBox(gtx, a.th())
+			defer op.Offset(image.Pt((width-home.X)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-home.Y/2)).Push(gtx.Ops).Pop()
 			c.homeButton(a, gtx)
 			return D{Size: image.Pt(width, top)}
 		}),
+		layout.Rigid(kit.Gap(a.th().RailGroupGap)),
 		layout.Rigid(func(gtx C) D {
 			var items []layout.FlexChild
 
@@ -141,7 +158,7 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 				tw := a.tools.list[i]
 				active := a.tools.open[base.Left] == i && a.docked[base.Left] == nil
 				items = append(items, layout.Rigid(func(gtx C) D {
-					return c.activityButton(a, gtx, &a.tools.rows[i], it.icon, tw.Title(), active, false)
+					return c.activityButton(a, gtx, &a.tools.rows[i], it.icon, tw.Title(), toolShortcut(i), active, false)
 				}))
 			}
 
@@ -155,11 +172,11 @@ func (c *chrome) activityBar(a *App, gtx C) D {
 				return D{}
 			}
 
-			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, false, true)
+			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, "", false, true)
 		}),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return c.activityButton(a, gtx, &c.settings, icons.LucideGear, "Settings", false, false)
+				return c.activityButton(a, gtx, &c.settings, icons.LucideGear, "Settings", settingsShortcut, false, false)
 			})
 		}),
 	)
@@ -178,29 +195,36 @@ func (c *chrome) homeButton(a *App, gtx C) D {
 		a.ws.active = -1
 	}
 
-	box := gtx.Dp(36)
-	size := image.Pt(box, box)
+	size := homeBox(gtx, k.Th)
 	g := gtx
 	g.Constraints = layout.Exact(size)
-	k.Row(g, &c.home, kit.RowOpts{Height: 36, Plain: true}, func(gtx C) D { return D{} })
+	k.Row(g, &c.home, kit.RowOpts{Height: homeButtonSize, Plain: true}, func(gtx C) D { return D{} })
 
-	px := gtx.Dp(20)
-	off := op.Offset(image.Pt((box-px)/2, (box-px)/2)).Push(gtx.Ops)
-	mark.Layout(gtx, 20)
+	logoSize := mark.IconSize(k.Th.Name)
+	logo := mark.Size(gtx, k.Th.Name, logoSize)
+	off := op.Offset(image.Pt((size.X-logo.X)/2, (size.Y-logo.Y)/2)).Push(gtx.Ops)
+	mark.Layout(gtx, k.Th.Name, logoSize)
 	off.Pop()
 
 	if c.home.Hovered() {
-		c.tooltip(a, gtx, size, "Home")
+		c.tooltip(a, gtx, size, "Home", "")
 	}
 
 	return D{Size: size}
 }
 
-func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label string, active, lit bool) D {
+func homeBox(gtx C, th *theme.Theme) image.Point {
+	box := gtx.Dp(homeButtonSize)
+	logo := mark.Size(gtx, th.Name, mark.IconSize(th.Name))
+
+	return image.Pt(max(box, logo.X+gtx.Dp(homeButtonPadding)), box)
+}
+
+func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label, shortcut string, active, lit bool) D {
 	k := a.kit
 	th := a.th()
-	width := gtx.Dp(activityWidth)
-	height := gtx.Dp(44)
+	width := gtx.Dp(a.th().RailWidth)
+	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
 	hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
@@ -213,12 +237,18 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 
 	g := gtx
 	g.Constraints = layout.Exact(size)
-	k.Row(g, r, kit.RowOpts{Height: 44, Plain: true}, func(gtx C) D { return D{} })
+	k.Row(g, r, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
 
-	if bg := kit.Lerp(kit.Fade(th.Hover, hv), th.Selection, on); bg.A > 0 {
+	if bg := kit.Lerp(kit.Fade(th.Hover, hv), th.Selection, on); bg.A > 0 && !th.PlainIcons {
 		box := gtx.Dp(36)
 		x, y := (width-box)/2, (height-box)/2
 		kit.RRect(gtx, image.Rect(x, y, x+box, y+box), gtx.Dp(th.Radius), bg)
+	}
+
+	if th.RailIndicator && on > 0 {
+		bar := gtx.Dp(railIndicatorHeight)
+		y := (height - bar) / 2
+		kit.RRect(gtx, image.Rect(0, y, gtx.Dp(railIndicatorWidth), y+bar), gtx.Dp(railIndicatorWidth), kit.Fade(th.Text, on))
 	}
 
 	px := gtx.Dp(20)
@@ -231,29 +261,95 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 	}
 
 	if r.Hovered() && c.tipOff != r {
-		c.tooltip(a, gtx, size, label)
+		c.tooltip(a, gtx, size, label, shortcut)
 	}
 
 	return D{Size: size}
 }
 
-func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label string) {
+func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label, shortcut string) {
+	c.placeTooltip(a, gtx, anchor, label, shortcut, tipRight)
+}
+
+func (c *chrome) placeTooltip(a *App, gtx C, anchor image.Point, label, shortcut string, place tipPlacement) {
+	if c.tip.label != label || gtx.Now.Sub(c.tip.seen) > tooltipGap {
+		c.tip.label, c.tip.since = label, gtx.Now
+		c.tip.show.Set(0)
+	}
+
+	c.tip.seen = gtx.Now
+
+	if wait := c.tip.since.Add(tooltipDelay); gtx.Now.Before(wait) {
+		gtx.Execute(op.InvalidateCmd{At: wait})
+		return
+	}
+
 	k := a.kit
 	th := a.th()
+	shown := c.tip.show.Animate(gtx, 1, kit.Fast)
+	fill := th.Popup
+
+	if th.Chrome.Glass {
+		fill = th.GlassRaised
+	}
+
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(260), gtx.Dp(40))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tooltipMaxWidth), gtx.Dp(tooltipMaxHeight))}
 	macro := op.Record(g.Ops)
-	text := layout.Inset{Left: 9, Right: 9, Top: 5, Bottom: 5}.Layout(g, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Text}, label)
+	text := layout.Inset{Left: 10, Right: 8, Top: 6, Bottom: 6}.Layout(g, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Text, Weight: font.Medium}, label)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if shortcut == "" {
+					return D{}
+				}
+
+				return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return k.Shortcut(gtx, shortcut) })
+			}),
+		)
 	})
 	body := macro.Stop()
+
+	arrow := gtx.Dp(tooltipArrow)
+	slide := int(float32(gtx.Dp(tooltipSlide)) * (1 - shown))
 	box := image.Rectangle{Max: text.Size}
-	off := op.Offset(image.Pt(anchor.X+gtx.Dp(2), (anchor.Y-text.Size.Y)/2)).Push(gtx.Ops)
-	kit.RRect(gtx, box, gtx.Dp(th.RadiusSmall), th.Popup)
+	size := f32.Pt(float32(text.Size.X), float32(text.Size.Y))
+	var origin image.Point
+	var tip, sideA, sideB f32.Point
+
+	switch place {
+	case tipBelowStart, tipBelowEnd:
+		origin = image.Pt(0, anchor.Y+arrow+gtx.Dp(4)-slide)
+		tipX := float32(anchor.X) / 2
+
+		if place == tipBelowEnd {
+			origin.X = anchor.X - text.Size.X
+			tipX = size.X - float32(anchor.X)/2
+		}
+
+		tip, sideA, sideB = f32.Pt(tipX, -float32(arrow)), f32.Pt(tipX-float32(arrow), 0), f32.Pt(tipX+float32(arrow), 0)
+	default:
+		origin = image.Pt(anchor.X+arrow+gtx.Dp(2)-slide, (anchor.Y-text.Size.Y)/2)
+		tip, sideA, sideB = f32.Pt(-float32(arrow), size.Y/2), f32.Pt(0, size.Y/2-float32(arrow)), f32.Pt(0, size.Y/2+float32(arrow))
+	}
+
+	fade := paint.PushOpacity(gtx.Ops, shown)
+	off := op.Offset(origin).Push(gtx.Ops)
+	var tail clip.Path
+	tail.Begin(gtx.Ops)
+	tail.MoveTo(sideA)
+	tail.LineTo(tip)
+	tail.LineTo(sideB)
+	tail.Close()
+	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: tail.End()}.Op())
+	kit.RRect(gtx, box, gtx.Dp(th.RadiusSmall), fill)
 	kit.Border(gtx, box, gtx.Dp(th.RadiusSmall), 1, th.Border)
 	body.Add(gtx.Ops)
 	off.Pop()
+	fade.Pop()
 	op.Defer(gtx.Ops, rec.Stop())
 }
 
@@ -316,7 +412,7 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return c.sidebarTop(a, gtx) }),
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Right: cardMargin, Bottom: cardMargin}.Layout(gtx, func(gtx C) D {
+			return dockInset(a, layout.Inset{Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
 				return c.island(a, gtx, func(gtx C) D {
 					if a.docked[base.Left] != nil {
 						return layout.Inset{Left: 8, Right: 8, Top: 8}.Layout(gtx, func(gtx C) D {
@@ -361,7 +457,6 @@ func (c *chrome) sidebar(a *App, gtx C) D {
 
 func (c *chrome) toolView(a *App, gtx C, tw base.Tool) D {
 	k := a.kit
-	th := a.th()
 
 	return layout.Inset{Left: 8, Right: 8, Bottom: 8}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -370,7 +465,7 @@ func (c *chrome) toolView(a *App, gtx C, tw base.Tool) D {
 					gtx.Constraints.Min.Y = gtx.Dp(26)
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Flexed(1, func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, tw.Title())
+							return k.PanelTitle(gtx, tw.Title())
 						}),
 						layout.Rigid(func(gtx C) D { return tw.Actions(gtx) }),
 					)
@@ -413,6 +508,13 @@ func (c *chrome) island(a *App, gtx C, w layout.Widget) D {
 	r := image.Rectangle{Max: size}
 	radius := gtx.Dp(th.RadiusLarge)
 
+	if th.Chrome.Docked {
+		kit.Rect(gtx, r, th.Panel)
+		gtx.Constraints = layout.Exact(size)
+		w(gtx)
+		return D{Size: size}
+	}
+
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
 	gtx.Constraints = layout.Exact(size)
@@ -420,6 +522,29 @@ func (c *chrome) island(a *App, gtx C, w layout.Widget) D {
 	content.Pop()
 	kit.Border(gtx, r, radius, 1, th.Border)
 	return D{Size: size}
+}
+
+const formSheetGap = unit.Dp(8)
+
+func (c *chrome) formIsland(a *App, gtx C, w layout.Widget) D {
+	if !a.th().Chrome.Docked {
+		return c.island(a, gtx, w)
+	}
+
+	th := a.th()
+	full := gtx.Constraints.Max
+	gap := gtx.Dp(formSheetGap)
+	radius := gtx.Dp(th.RadiusLarge)
+	sheet := clip.RRect{Rect: image.Rect(gap, 0, full.X+radius, full.Y+radius), NW: radius}
+	paint.FillShape(gtx.Ops, th.Editor, sheet.Op(gtx.Ops))
+	content := sheet.Push(gtx.Ops)
+	offset := op.Offset(image.Pt(gap, 0)).Push(gtx.Ops)
+	gtx.Constraints = layout.Exact(image.Pt(full.X-gap, full.Y))
+	w(gtx)
+	offset.Pop()
+	content.Pop()
+	paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: sheet.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
+	return D{Size: full}
 }
 
 func (c *chrome) handleNav(a *App, gtx C) {
@@ -438,7 +563,7 @@ func (c *chrome) handleNav(a *App, gtx C) {
 
 	if ev := c.settings.Update(gtx); ev.Click {
 		c.tipOff = &c.settings
-		a.Open(settings.New(a))
+		a.OpenSettings()
 	}
 
 	for i := range a.tools.list {
@@ -455,14 +580,52 @@ func (c *chrome) card(a *App, gtx C) D {
 	size := gtx.Constraints.Max
 	r := image.Rectangle{Max: size}
 	radius := gtx.Dp(th.RadiusLarge)
+	body := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { return a.ws.layout(a, gtx) }),
+			layout.Rigid(func(gtx C) D { return c.statusBar(a, gtx) }),
+		)
+	}
+
+	if th.Chrome.Docked {
+		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
+
+		if a.docked[base.Right] != nil && a.tools.open[base.Right] >= 0 {
+			sheet = clip.RRect{Rect: image.Rect(0, 0, size.X, size.Y+radius), NW: radius, NE: radius}
+		}
+
+		c.sheetSize = size
+		fill := th.Editor
+
+		if a.showingTerminal() {
+			fill = th.Background
+		}
+
+		if !a.showingTerminal() || !a.termImage.loaded {
+			paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
+		}
+		content := sheet.Push(gtx.Ops)
+
+		if a.showingTerminal() {
+			a.paintTermImage(gtx, size, gtx.Dp(headerHeight))
+		}
+
+		gtx.Constraints = layout.Exact(size)
+		body(gtx)
+		content.Pop()
+		paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: sheet.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
+		return D{Size: size}
+	}
 
 	kit.RRect(gtx, r, radius, th.Editor)
 	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
+
+	if a.showingTerminal() {
+		a.paintTermImage(gtx, size, 0)
+	}
+
 	gtx.Constraints = layout.Exact(size)
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return a.ws.layout(a, gtx) }),
-		layout.Rigid(func(gtx C) D { return c.statusBar(a, gtx) }),
-	)
+	body(gtx)
 	content.Pop()
 	kit.Border(gtx, r, radius, 1, th.Border)
 	return D{Size: size}
@@ -478,14 +641,34 @@ func (c *chrome) header(a *App, gtx C) D {
 	moveArea(gtx, size)
 
 	pane := a.ws.activePane()
-	icon := func(clk *widget.Clickable, ic *icons.Icon, active bool) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, active, titleButton, titleIcon, th.TextMuted) })
+	icon := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			dims := k.IconButtonSized(gtx, clk, ic, false, titleButton, titleIcon, th.TextMuted)
+			c.buttonTip(a, gtx, clk, dims.Size, label, shortcut, tipBelowEnd)
+			return dims
+		})
 	}
 
 	children := []layout.FlexChild{}
+	c.stripX = 0
+	leading := func(child layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			dims := child(gtx)
+			c.stripX += dims.Size.X
+			return dims
+		})
+	}
 
 	if a.tools.open[base.Left] < 0 {
-		children = append(children, layout.Rigid(a.trafficLightsGap), icon(&c.sideToggle, icons.SidebarLeftOpen, false), layout.Rigid(kit.Gap(8)))
+		children = append(children,
+			leading(a.trafficLightsGap),
+			leading(func(gtx C) D {
+				dims := k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
+				c.buttonTip(a, gtx, &c.sideToggle, dims.Size, "Show sidebar", "", tipBelowStart)
+				return dims
+			}),
+			leading(kit.Gap(8)),
+		)
 	}
 
 	children = append(children,
@@ -494,7 +677,7 @@ func (c *chrome) header(a *App, gtx C) D {
 	)
 
 	if pane != nil {
-		children = append(children, icon(&c.splitR, icons.SplitRight, false), icon(&c.splitD, icons.SplitDown, false))
+		children = append(children, icon(&c.splitR, icons.SplitRight, "Split right", "Ctrl+Shift+D"), icon(&c.splitD, icons.SplitDown, "Split down", "Ctrl+Shift+E"))
 	}
 
 	if a.docked[base.Right] != nil {
@@ -504,7 +687,7 @@ func (c *chrome) header(a *App, gtx C) D {
 			panelIcon = icons.SidebarRightClose
 		}
 
-		children = append(children, icon(&c.toolPanel, panelIcon, false))
+		children = append(children, icon(&c.toolPanel, panelIcon, "Toggle side panel", ""))
 	}
 
 	children = append(children,
@@ -575,7 +758,16 @@ func (c *chrome) searchBar(a *App, gtx C) D {
 		radius := gtx.Dp(th.RadiusSmall)
 
 		hv := k.Hover(gtx, kit.Key(&c.search, 0), c.search.Hovered())
-		kit.RRect(gtx, r, radius, kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv))
+		fill := kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv)
+
+		if th.SearchOutlined {
+			fill = kit.Lerp(th.Field, th.Selection, hv)
+		}
+		kit.RRect(gtx, r, radius, fill)
+
+		if th.SearchOutlined {
+			kit.Border(gtx, r, radius, 1, kit.Lerp(th.FieldLine, th.TextFaint, hv))
+		}
 
 		gtx.Constraints = layout.Exact(size)
 		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
@@ -640,7 +832,11 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return c.windowButton(a, gtx, &c.minimize, icons.Minimize, false) }),
+		layout.Rigid(func(gtx C) D {
+			dims := c.windowButton(a, gtx, &c.minimize, icons.Minimize, false)
+			c.buttonTip(a, gtx, &c.minimize, dims.Size, "Minimize", "", tipBelowEnd)
+			return dims
+		}),
 		layout.Rigid(func(gtx C) D {
 			ic := icons.Maximize
 
@@ -648,9 +844,15 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 				ic = icons.Restore
 			}
 
-			return c.windowButton(a, gtx, &c.maximize, ic, false)
+			dims := c.windowButton(a, gtx, &c.maximize, ic, false)
+			c.buttonTip(a, gtx, &c.maximize, dims.Size, maximizeLabel(a.maximized), "", tipBelowEnd)
+			return dims
 		}),
-		layout.Rigid(func(gtx C) D { return c.windowButton(a, gtx, &c.close, icons.WindowClose, true) }),
+		layout.Rigid(func(gtx C) D {
+			dims := c.windowButton(a, gtx, &c.close, icons.WindowClose, true)
+			c.buttonTip(a, gtx, &c.close, dims.Size, "Close", "", tipBelowEnd)
+			return dims
+		}),
 	)
 }
 
@@ -675,7 +877,7 @@ func (c *chrome) main(a *App, gtx C) D {
 				in.Right = 0
 			}
 
-			return in.Layout(gtx, func(gtx C) D { return c.card(a, gtx) })
+			return dockInset(a, in).Layout(gtx, func(gtx C) D { return c.card(a, gtx) })
 		}),
 		layout.Rigid(func(gtx C) D { return a.tools.panel(a, gtx, base.Right) }),
 	)
@@ -683,6 +885,14 @@ func (c *chrome) main(a *App, gtx C) D {
 
 	header.Add(gtx.Ops)
 	return D{Size: size}
+}
+
+func dockInset(a *App, inset layout.Inset) layout.Inset {
+	if a.th().Chrome.Docked {
+		return layout.Inset{}
+	}
+
+	return inset
 }
 
 func upgradeLabel(info base.UpdateInfo) string {
@@ -700,4 +910,52 @@ func upgradeLabel(info base.UpdateInfo) string {
 	}
 
 	return ""
+}
+
+type tipPlacement int
+
+const (
+	tipRight tipPlacement = iota
+	tipBelowStart
+	tipBelowEnd
+)
+
+type tooltipState struct {
+	label string
+	since time.Time
+	seen  time.Time
+	show  kit.Anim
+}
+
+const (
+	tooltipDelay      = 350 * time.Millisecond
+	tooltipGap        = 120 * time.Millisecond
+	tooltipMaxWidth   = unit.Dp(280)
+	tooltipMaxHeight  = unit.Dp(40)
+	tooltipArrow      = unit.Dp(5)
+	tooltipSlide      = unit.Dp(6)
+	toolShortcutCount = 6
+	settingsShortcut  = "Ctrl+Alt+S"
+)
+
+func (c *chrome) buttonTip(a *App, gtx C, clk *widget.Clickable, size image.Point, label, shortcut string, place tipPlacement) {
+	if clk.Hovered() {
+		c.placeTooltip(a, gtx, size, label, shortcut, place)
+	}
+}
+
+func maximizeLabel(maximized bool) string {
+	if maximized {
+		return "Restore"
+	}
+
+	return "Maximize"
+}
+
+func toolShortcut(index int) string {
+	if index < 0 || index >= toolShortcutCount {
+		return ""
+	}
+
+	return "Alt+" + strconv.Itoa(index+1)
 }

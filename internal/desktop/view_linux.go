@@ -5,7 +5,7 @@ package desktop
 import (
 	gioapp "gioui.org/app"
 
-	"github.com/northlighthq/boreal/internal/platform/dragdrop"
+	"github.com/northlighthq/windgate/internal/platform/dragdrop"
 )
 
 func (a *App) attachView(event gioapp.ViewEvent) {

@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	Repo    = "https://github.com/northlighthq/boreal"
+	Repo    = "https://github.com/northlighthq/windgate"
 	Website = "https://northlighthq.github.io/plattyssh.github.io/"
 )
 

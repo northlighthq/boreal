@@ -10,7 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/northlighthq/boreal/internal/core/remotefs"
+	"github.com/northlighthq/windgate/internal/core/remotefs"
 )
 
 const (
@@ -28,12 +28,12 @@ var (
 	errNoWrite     = errors.New("writing files on hosts isn't allowed. It can be allowed in " + settingsPath)
 	errEncoding    = errors.New(`encoding must be "utf-8" or "base64"`)
 	errBadBase64   = errors.New("the content isn't valid base64")
-	errFileTimeout = errors.New("the server took too long, so Boreal stopped")
+	errFileTimeout = errors.New("the server took too long, so Windgate stopped")
 )
 
 type ListFilesIn struct {
 	Host string `json:"host" jsonschema:"id or label of a host from list_hosts"`
-	Path string `json:"path,omitempty" jsonschema:"folder to list. Relative paths start in the home folder of the user Boreal signs in as. The home folder by default"`
+	Path string `json:"path,omitempty" jsonschema:"folder to list. Relative paths start in the home folder of the user Windgate signs in as. The home folder by default"`
 }
 
 type FileEntry struct {

@@ -30,7 +30,7 @@ func Explain(err error, port int) (title, hint string) {
 
 	switch {
 	case errors.Is(err, ErrHostKeyRejected):
-		return "Server key rejected", "The server's identity wasn't trusted, so Boreal didn't connect."
+		return "Server key rejected", "The server's identity wasn't trusted, so Windgate didn't connect."
 	case has("no such host", "server misbehaving", "name resolution", "lookup "):
 		return "Can't find this server", "The address didn't resolve. Check it for typos, or that you're on the right network or VPN."
 	case has("timeout", "timed out", "deadline exceeded"):

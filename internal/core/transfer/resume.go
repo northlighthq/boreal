@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	PartSuffix = ".boreal-part"
+	PartSuffix = ".windgate-part"
 	verifySize = 64 << 10
 )
 

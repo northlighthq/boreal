@@ -14,10 +14,10 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/session"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/session"
 )
 
 const (
@@ -419,12 +419,20 @@ func (w *workspace) applySettings(a *App) {
 
 func (w *workspace) layout(a *App, gtx C) D {
 	th := a.th()
-	kit.Fill(gtx, th.Editor)
-
 	t := w.current()
 
+	if a.showingSettings() {
+		kit.Fill(gtx, th.Editor)
+		return a.settingsPage(gtx)
+	}
+
 	if t == nil {
+		kit.Fill(gtx, th.Editor)
 		return a.welcome.Layout(gtx)
+	}
+
+	if !th.Chrome.Docked {
+		kit.Fill(gtx, th.Background)
 	}
 
 	a.welcome.Hidden = true

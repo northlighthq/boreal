@@ -81,11 +81,11 @@ static void pl_dev_enter(void *data, struct wl_data_device *device, uint32_t ser
 		wl_data_offer_set_actions(offer, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
 	}
 
-	borealDragHover(1);
+	windgateDragHover(1);
 }
 
 static void pl_dev_leave(void *data, struct wl_data_device *device) {
-	borealDragHover(0);
+	windgateDragHover(0);
 
 	if (pl_current != NULL) {
 		pl_destroy_offer(pl_current);
@@ -98,7 +98,7 @@ static void pl_dev_motion(void *data, struct wl_data_device *device, uint32_t t,
 static void pl_dev_drop(void *data, struct wl_data_device *device) {
 	struct wl_data_offer *offer = pl_current;
 	pl_current = NULL;
-	borealDragHover(0);
+	windgateDragHover(0);
 
 	if (offer == NULL) {
 		return;
@@ -111,7 +111,7 @@ static void pl_dev_drop(void *data, struct wl_data_device *device) {
 		return;
 	}
 
-	borealWaylandDrop((uintptr_t)offer);
+	windgateWaylandDrop((uintptr_t)offer);
 }
 
 static void pl_dev_selection(void *data, struct wl_data_device *device, struct wl_data_offer *offer) {
@@ -170,7 +170,7 @@ static const struct wl_pointer_listener pl_pointer_listener = {
 static void pl_source_target(void *data, struct wl_data_source *source, const char *mime) {}
 
 static void pl_source_send(void *data, struct wl_data_source *source, const char *mime, int32_t fd) {
-	borealWaylandSend(fd);
+	windgateWaylandSend(fd);
 }
 
 static void pl_source_done(struct wl_data_source *source) {
@@ -215,7 +215,7 @@ static const struct wl_registry_listener pl_registry_listener = {
 	.global_remove = pl_global_remove,
 };
 
-int borealWaylandSetup(uintptr_t handle, uintptr_t surface) {
+int windgateWaylandSetup(uintptr_t handle, uintptr_t surface) {
 	struct wl_display *display = (struct wl_display *)handle;
 	pl_surface = (struct wl_surface *)surface;
 	pl_queue = wl_display_create_queue(display);
@@ -239,7 +239,7 @@ int borealWaylandSetup(uintptr_t handle, uintptr_t surface) {
 	return 0;
 }
 
-int borealWaylandStartDrag(void) {
+int windgateWaylandStartDrag(void) {
 	if (pl_device == NULL || !pl_pressed) {
 		return -1;
 	}
@@ -258,17 +258,17 @@ int borealWaylandStartDrag(void) {
 	return 0;
 }
 
-void borealWaylandDispatch(uintptr_t display) {
+void windgateWaylandDispatch(uintptr_t display) {
 	while (wl_display_dispatch_queue((struct wl_display *)display, pl_queue) >= 0) {
 	}
 }
 
-void borealWaylandReceive(uintptr_t display, uintptr_t offer, int fd) {
+void windgateWaylandReceive(uintptr_t display, uintptr_t offer, int fd) {
 	wl_data_offer_receive((struct wl_data_offer *)offer, URI_LIST, fd);
 	wl_display_flush((struct wl_display *)display);
 }
 
-void borealWaylandFinish(uintptr_t display, uintptr_t offer) {
+void windgateWaylandFinish(uintptr_t display, uintptr_t offer) {
 	struct wl_data_offer *state = (struct wl_data_offer *)offer;
 
 	if (pl_manager_version >= 3) {

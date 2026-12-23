@@ -9,8 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
@@ -32,13 +32,13 @@ var (
 type RunIn struct {
 	Host           string `json:"host" jsonschema:"id or label of a host from list_hosts"`
 	Command        string `json:"command" jsonschema:"the command to run in the user's shell on the host, without a terminal"`
-	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"seconds before Boreal stops the command, from 1 to 300. 30 by default"`
+	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"seconds before Windgate stops the command, from 1 to 300. 30 by default"`
 }
 
 type RunSnippetIn struct {
 	Host           string `json:"host" jsonschema:"id or label of a host from list_hosts"`
 	Snippet        string `json:"snippet" jsonschema:"id or label of a snippet from list_snippets"`
-	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"seconds before Boreal stops the command, from 1 to 300. 30 by default"`
+	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"seconds before Windgate stops the command, from 1 to 300. 30 by default"`
 }
 
 type RunOut struct {
@@ -89,7 +89,7 @@ func (s *Server) addExec(srv *mcp.Server) {
 	ann := &mcp.ToolAnnotations{DestructiveHint: &destructive, OpenWorldHint: &closed}
 
 	mcp.AddTool(srv, &mcp.Tool{Name: toolRunCommand, Description: fmt.Sprintf("Run a command on a host shared over MCP and return its exit code, stdout and stderr. It runs in the user's shell without a terminal, so interactive programs won't work. Output is capped at %d KB per stream and the command is stopped after the timeout.", sshx.MaxRunOutput>>10), Annotations: ann}, s.runCommand)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolRunSnippet, Description: "Run a snippet saved in Boreal on a host shared over MCP. Works like run_command.", Annotations: ann}, s.runSnippet)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolRunSnippet, Description: "Run a snippet saved in Windgate on a host shared over MCP. Works like run_command.", Annotations: ann}, s.runSnippet)
 }
 
 func (s *Server) recordRun(tool, host, cmd string, err error) {
@@ -146,7 +146,7 @@ func findSnippet(d vault.Data, ref string) (vault.Snippet, error) {
 
 	switch len(found) {
 	case 0:
-		return vault.Snippet{}, fmt.Errorf("there's no snippet %q in Boreal", ref)
+		return vault.Snippet{}, fmt.Errorf("there's no snippet %q in Windgate", ref)
 	case 1:
 		return found[0], nil
 	}

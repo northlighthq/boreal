@@ -13,13 +13,13 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/format"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/open"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/format"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/open"
 )
 
 const (
@@ -205,7 +205,7 @@ func unique(p string) string {
 }
 
 func (p *Panel) edit(a base.Host, c *sftpConn, src, cwd string) {
-	dir, err := os.MkdirTemp("", "boreal-edit-")
+	dir, err := os.MkdirTemp("", "windgate-edit-")
 
 	if err != nil {
 		a.Toasts().Error("Couldn't edit", err.Error())
@@ -227,7 +227,7 @@ func (p *Panel) edit(a base.Host, c *sftpConn, src, cwd string) {
 			return
 		}
 
-		a.Toasts().Info("Editing "+name, "Save it in your editor and Boreal uploads it back.")
+		a.Toasts().Info("Editing "+name, "Save it in your editor and Windgate uploads it back.")
 		go p.watch(a, c, local, src, cwd, info.ModTime())
 	})
 }

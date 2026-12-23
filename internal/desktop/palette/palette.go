@@ -2,9 +2,11 @@ package palette
 
 import (
 	"image"
+	"image/color"
 	"sort"
 	"strings"
 
+	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -14,15 +16,24 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 const (
-	paletteWidth   = unit.Dp(640)
-	paletteMaxRows = 12
+	paletteWidth     = unit.Dp(640)
+	paletteMaxRows   = 12
+	paletteHint      = "Search, or type user@host to connect"
+	rowHeight        = unit.Dp(30)
+	spotlightRow     = unit.Dp(36)
+	spotlightSearch  = unit.Dp(54)
+	spotlightPadX    = unit.Dp(18)
+	spotlightFooter  = unit.Dp(38)
+	spotlightHintGap = unit.Dp(18)
+	selectedRowLift  = 0.09
 )
 
 type Entry struct {
@@ -222,11 +233,16 @@ func (p *Palette) Layout(gtx C) {
 
 	gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y-y-gtx.Dp(40))}
 
+	spotlight := th.Chrome.Spotlight
 	rec := op.Record(gtx.Ops)
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
+			if spotlight {
+				return p.spotlightSearch(gtx)
+			}
+
 			return layout.UniformInset(10).Layout(gtx, func(gtx C) D {
-				return k.Field(gtx, &p.editor, kit.FieldOpts{Hint: "Search hosts, snippets or actions · user@host to connect", Icon: icons.Search})
+				return k.Field(gtx, &p.editor, kit.FieldOpts{Hint: paletteHint, Icon: icons.Search})
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -234,7 +250,7 @@ func (p *Palette) Layout(gtx C) {
 				return layout.UniformInset(16).Layout(gtx, func(gtx C) D { return k.Muted(gtx, "No results") })
 			}
 
-			rowH := gtx.Dp(30)
+			rowH := gtx.Dp(p.rowHeight())
 			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, rowH*paletteMaxRows+gtx.Dp(40))
 			p.list.Axis = layout.Vertical
 			return layout.Inset{Top: 4, Bottom: 6}.Layout(gtx, func(gtx C) D {
@@ -242,6 +258,13 @@ func (p *Palette) Layout(gtx C) {
 					return p.row(gtx, i)
 				})
 			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			if !spotlight {
+				return D{}
+			}
+
+			return p.spotlightFooter(gtx)
 		}),
 	)
 	call := rec.Stop()
@@ -282,11 +305,11 @@ func (p *Palette) row(gtx C, i int) D {
 			}
 
 			return p.rows[i].Layout(gtx, func(gtx C) D {
-				h := gtx.Dp(30)
+				h := gtx.Dp(p.rowHeight())
 				size := image.Pt(gtx.Constraints.Max.X, h)
 
 				if i == p.sel {
-					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), h), gtx.Dp(th.RadiusSmall), th.Selection)
+					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), h), gtx.Dp(th.RadiusSmall), kit.Lerp(th.Popup, th.Text, selectedRowLift))
 				}
 
 				gtx.Constraints = layout.Exact(size)
@@ -311,6 +334,10 @@ func (p *Palette) row(gtx C, i int) D {
 								return D{}
 							}
 
+							if th.Chrome.Spotlight {
+								return k.Shortcut(gtx, e.Detail)
+							}
+
 							return k.Label(gtx, kit.TextStyle{Color: th.TextFaint, Size: th.TextSizeSmall}, e.Detail)
 						}),
 					)
@@ -320,6 +347,89 @@ func (p *Palette) row(gtx C, i int) D {
 			})
 		}),
 	)
+}
+
+func (p *Palette) rowHeight() unit.Dp {
+	if p.k.Th.Chrome.Spotlight {
+		return spotlightRow
+	}
+
+	return rowHeight
+}
+
+func (p *Palette) spotlightSearch(gtx C) D {
+	k := p.k
+	th := k.Th
+	height := gtx.Dp(spotlightSearch)
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, height)
+			gtx.Constraints.Max.Y = height
+
+			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return icons.Search.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(kit.Gap(12)),
+					layout.Flexed(1, func(gtx C) D {
+						gtx.Constraints.Min.Y = height
+						return layout.W.Layout(gtx, func(gtx C) D {
+							gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+							editor := material.Editor(k.Mat, &p.editor, paletteHint)
+							editor.Font = k.Font(font.Normal)
+							editor.TextSize = th.TextSizeLarge
+							editor.Color = th.Text
+							editor.HintColor = th.TextFaint
+							editor.SelectionColor = theme.WithAlpha(th.Text, 0x30)
+							return editor.Layout(gtx)
+						})
+					}),
+				)
+			})
+		}),
+		layout.Rigid(func(gtx C) D { return divider(gtx, th.Divider) }),
+	)
+}
+
+func (p *Palette) spotlightFooter(gtx C) D {
+	k := p.k
+	th := k.Th
+	hint := func(label string, keys ...string) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			return layout.Inset{Right: spotlightHintGap}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return k.Keycaps(gtx, keys...) }),
+					layout.Rigid(kit.Gap(8)),
+					layout.Rigid(func(gtx C) D {
+						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, label)
+					}),
+				)
+			})
+		})
+	}
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return divider(gtx, th.Divider) }),
+		layout.Rigid(func(gtx C) D {
+			height := gtx.Dp(spotlightFooter)
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, height)
+			gtx.Constraints.Max.Y = height
+
+			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					hint("Navigate", "↑", "↓"),
+					hint("Open", "↵"),
+					hint("Close", "Esc"),
+				)
+			})
+		}),
+	)
+}
+
+func divider(gtx C, c color.NRGBA) D {
+	size := image.Pt(gtx.Constraints.Max.X, max(gtx.Dp(1), 1))
+	kit.Rect(gtx, image.Rectangle{Max: size}, c)
+	return D{Size: size}
 }
 
 func (p *Palette) reveal() {

@@ -10,8 +10,8 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/northlighthq/boreal/internal/core/remotefs"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/remotefs"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 var withFiles = vault.MCPPolicy{Enabled: true, Read: true, Files: true, Folders: []string{"Production"}}

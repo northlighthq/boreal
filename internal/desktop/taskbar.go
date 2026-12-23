@@ -9,13 +9,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/launch"
-	"github.com/northlighthq/boreal/internal/core/privacy"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/jumplist"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	"github.com/northlighthq/windgate/internal/core/privacy"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/jumplist"
 )
 
 const (
@@ -250,7 +250,7 @@ func taskbarMenu(content taskbarContent, hidden map[string]time.Time, files task
 	}
 
 	if content.canLock {
-		menu.Tasks = append(menu.Tasks, jumplist.Item{Title: "Lock Boreal", Args: launch.FlagLock, Icon: files.glyph("lock", icons.Lock)})
+		menu.Tasks = append(menu.Tasks, jumplist.Item{Title: "Lock Windgate", Args: launch.FlagLock, Icon: files.glyph("lock", icons.Lock)})
 	}
 
 	return menu, used

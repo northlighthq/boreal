@@ -23,9 +23,9 @@ const (
 	Dawn       = "dawn"
 )
 
-var Names = []string{Northlight, Carbon, Graphite, Midnight, Paper, Catppuccin, RosePine, Nord, Everforest, Gruvbox, TokyoNight, Latte, Dawn}
+var Names = []string{Midnight, Northlight, Carbon, Graphite, Paper, Catppuccin, RosePine, Nord, Everforest, Gruvbox, TokyoNight, Latte, Dawn}
 
-var Labels = []string{"Northlight", "Carbon", "Graphite", "Midnight", "Paper", "Catppuccin", "Rosé Pine", "Nord", "Everforest", "Gruvbox", "Tokyo Night", "Latte", "Rosé Pine Dawn"}
+var Labels = []string{"Midnight", "Northlight", "Carbon", "Graphite", "Paper", "Catppuccin", "Rosé Pine", "Nord", "Everforest", "Gruvbox", "Tokyo Night", "Latte", "Rosé Pine Dawn"}
 
 type Metrics struct {
 	ToolbarHeight unit.Dp
@@ -48,6 +48,7 @@ type Theme struct {
 	Name string
 	Dark bool
 	Metrics
+	Chrome
 
 	Frame       color.NRGBA
 	FrameText   color.NRGBA
@@ -56,20 +57,22 @@ type Theme struct {
 	FrameHover  color.NRGBA
 	FrameBorder color.NRGBA
 
-	Window    color.NRGBA
-	Panel     color.NRGBA
-	Editor    color.NRGBA
-	Popup     color.NRGBA
-	Field     color.NRGBA
-	Border    color.NRGBA
-	Divider   color.NRGBA
-	FieldLine color.NRGBA
-	Hover     color.NRGBA
-	Pressed   color.NRGBA
-	Selection color.NRGBA
-	Inactive  color.NRGBA
-	Scrim     color.NRGBA
-	Dim       color.NRGBA
+	Window           color.NRGBA
+	Panel            color.NRGBA
+	Editor           color.NRGBA
+	Popup            color.NRGBA
+	Field            color.NRGBA
+	Border           color.NRGBA
+	Divider          color.NRGBA
+	FieldLine        color.NRGBA
+	Hover            color.NRGBA
+	Pressed          color.NRGBA
+	Selection        color.NRGBA
+	Inactive         color.NRGBA
+	Scrim            color.NRGBA
+	GlassRaised      color.NRGBA
+	GlassRaisedHover color.NRGBA
+	Dim              color.NRGBA
 
 	Text      color.NRGBA
 	TextMuted color.NRGBA
@@ -140,6 +143,11 @@ var ansiDark = [16]uint32{
 	0x8cc2ff, 0xdbb0ff, 0x7fe6da, 0xf4f4f4,
 }
 
+var ansiMidnight = [16]uint32{
+	0x3a3a3a, 0xe5676b, 0x8fcf8a, 0xe6c07b, 0x7aa7f0, 0xc49bef, 0x6fc9c4, 0xc8c8c8,
+	0x6a6a6a, 0xf08a8d, 0xaee3a8, 0xf2d49b, 0x9fc1f7, 0xd8b9f5, 0x98dcd8, 0xf2f2f2,
+}
+
 var ansiLight = [16]uint32{
 	0x1f1f1f, 0xc8352f, 0x3d8a26, 0x9a6a00,
 	0x2563c9, 0x8a3fc4, 0x14857a, 0x8a8a8a,
@@ -169,9 +177,9 @@ var specs = map[string]spec{
 	},
 	Midnight: {
 		name: Midnight, dark: true,
-		canvas: 0x0b0d12, surface: 0x12151c, raised: 0x1d212b, popup: 0x171a22,
-		text: 0xe6e9ef, muted: 0x8b919c, faint: 0x575d68,
-		danger: 0xe0625a, ansi: ansiDark,
+		canvas: 0x000000, surface: 0x0a0a0a, raised: 0x1c1c1c, popup: 0x111111,
+		text: 0xeaeaea, muted: 0x8c8c8c, faint: 0x4f4f4f,
+		danger: 0xe0625a, ansi: ansiMidnight,
 	},
 	Paper: {
 		name: Paper, dark: false,
@@ -261,6 +269,16 @@ var specs = map[string]spec{
 	},
 }
 
+func MarkColor(name string) color.NRGBA {
+	sp, ok := specs[name]
+
+	if !ok {
+		return hex(specs[Midnight].text)
+	}
+
+	return hex(sp.text)
+}
+
 func New(name string) *Theme {
 	return Build(name, Options{})
 }
@@ -344,6 +362,14 @@ func build(sp spec) *Theme {
 	canvas := hex(sp.canvas)
 	t.Frame, t.FrameText, t.FrameMuted = canvas, t.Text, t.TextMuted
 	t.FramePanel, t.FrameHover, t.FrameBorder = Mix(canvas, fg, 0.06), Mix(canvas, fg, 0.05), Mix(canvas, fg, 0.07)
+
+	t.Chrome = defaultChrome
+
+	if sp.name == Midnight {
+		refineMidnight(t)
+	} else {
+		refineDocked(t, sp)
+	}
 
 	t.buildPalette()
 	return t

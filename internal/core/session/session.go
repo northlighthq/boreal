@@ -14,8 +14,8 @@ import (
 	"github.com/northlighthq/pty"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
@@ -340,7 +340,7 @@ func (s *Session) connect() {
 			Dir:     localDir(dir),
 			Cols:    cols,
 			Rows:    rows,
-			Env:     []string{"TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=Boreal"},
+			Env:     []string{"TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=Windgate"},
 		})
 	case SSH:
 		client, t, err = s.dialSSH(cols, rows)
@@ -439,7 +439,7 @@ func (s *Session) readLoop(gen int, t Transport) {
 
 		if n > 0 {
 			if _, werr := s.term.Write(buf[:n]); werr != nil {
-				s.print("\r\n" + styleError + "Boreal reset this terminal after an internal error." + styleReset + "\r\n")
+				s.print("\r\n" + styleError + "Windgate reset this terminal after an internal error." + styleReset + "\r\n")
 			}
 
 			s.writeLog(buf[:n])

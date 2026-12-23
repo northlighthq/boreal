@@ -9,9 +9,9 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/paint"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
 )
 
 func (a *App) stepList(gtx C, p *Pane, live bool) D {
@@ -104,7 +104,7 @@ func (a *App) brandStage(gtx C, opacity float32, live bool, title string, titleC
 		w := min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(380))
 		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, gtx.Constraints.Max.Y)}
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) }),
+			layout.Rigid(func(gtx C) D { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) }),
 			layout.Rigid(kit.Gap(28)),
 			layout.Rigid(func(gtx C) D {
 				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge, Weight: font.Medium, Color: titleColor, MaxLines: 2}, title)

@@ -45,13 +45,13 @@ import (
 const (
 	Supported  = true
 	Hint       = "If another app keeps opening them, turn this off and on again."
-	bundleID   = "io.github.borealssh.boreal"
+	bundleID   = "io.github.windgatessh.windgate"
 	fallbackID = "com.apple.Terminal"
 )
 
 var schemes = []string{"ssh", "sftp"}
 
-var errNoBundle = errors.New("Links can only be registered when Boreal runs from Boreal.app")
+var errNoBundle = errors.New("Links can only be registered when Windgate runs from Windgate.app")
 
 func Registered() bool {
 	for _, scheme := range schemes {

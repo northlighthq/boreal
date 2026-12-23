@@ -1,6 +1,6 @@
 # Third-party notices
 
-Boreal includes the following third-party material.
+Windgate includes the following third-party material.
 
 ## MingCute Icon 2.9.72
 
@@ -220,7 +220,7 @@ Operating system logos in `internal/common/icons/brand_data.go`, from https://si
 - Rocky Linux: CC BY-SA 4.0
 - Fedora: https://docs.fedoraproject.org/en-US/project/brand/
 
-All logos are trademarks of their owners and only identify the system a host runs. Boreal is not affiliated with or endorsed by them.
+All logos are trademarks of their owners and only identify the system a host runs. Windgate is not affiliated with or endorsed by them.
 
 ## Fonts
 

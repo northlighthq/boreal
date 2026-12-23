@@ -22,16 +22,16 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 const (
-	hostMime   = "application/x-boreal-host"
-	folderMime = "application/x-boreal-folder"
+	hostMime   = "application/x-windgate-host"
+	folderMime = "application/x-windgate-folder"
 )
 
 const folderIndent = 16
@@ -76,12 +76,13 @@ const (
 type Panel struct {
 	h base.Host
 
-	sideList  kit.ScrollList
-	add       widget.Clickable
-	addFolder widget.Clickable
-	more      widget.Clickable
-	moreMenu  kit.Menu
-	list      kit.ScrollList
+	sideList   kit.ScrollList
+	add        widget.Clickable
+	listHeight int
+	addFolder  widget.Clickable
+	more       widget.Clickable
+	moreMenu   kit.Menu
+	list       kit.ScrollList
 
 	hosts   []vault.Host
 	folders []string
@@ -786,6 +787,7 @@ func (p *Panel) Sidebar(gtx C) D {
 	if len(hosts) == 0 {
 		items = append(items, sideItem{empty: true})
 	}
+	p.listHeight = gtx.Constraints.Max.Y
 
 	dims := layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
 		return k.List(gtx, &p.sideList, len(items), func(gtx C, i int) D {
@@ -807,7 +809,6 @@ func (p *Panel) Sidebar(gtx C) D {
 
 func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 	k := a.Kit()
-	th := a.Kit().Th
 
 	if hosts {
 		p.acceptDrop(a, gtx, &p.rootDrop, "")
@@ -817,7 +818,7 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 		gtx.Constraints.Min.Y = gtx.Dp(26)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, title)
+				return k.PanelTitle(gtx, title)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if !hosts {
@@ -839,8 +840,9 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
+
 	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No saved hosts yet")
+		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No hosts yet")
 	})
 }
 

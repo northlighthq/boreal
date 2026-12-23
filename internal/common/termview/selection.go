@@ -13,7 +13,7 @@ import (
 	"gioui.org/layout"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/keys"
 )
 
 type selectMode uint8

@@ -16,9 +16,9 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/session"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/session"
 )
 
 const (
@@ -48,6 +48,8 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		a.NewLocalTab(a.DefaultProfile())
 	}
 
+	c.handleNewTabMenu(a, gtx)
+
 	if i, ok := c.tabMenu.Chosen(); ok && i < len(c.hiddenTabs) {
 		a.ws.active = c.hiddenTabs[i]
 		a.ws.focusActive()
@@ -59,6 +61,10 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	more := gtx.Dp(48)
 	avail := gtx.Constraints.Max.X - plus
 	minW, maxW := gtx.Dp(tabMinWidth), gtx.Dp(tabMaxWidth)
+
+	if a.settingsTab.page != nil {
+		avail -= maxW
+	}
 
 	n := len(tabs)
 	fit := n
@@ -100,10 +106,22 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		}
 	}
 
+	if current := a.ws.current(); current != nil {
+		c.tabEvents(a, gtx, current, w)
+	}
+
+	chipW := a.settingsChipWidth(gtx, maxW)
+	c.settingsEvents(a, gtx, chipW)
+	slot := a.settingsSlot()
+	chipX := -1
 	x := 0
 	pos := map[int][2]int{}
 
 	for _, i := range visible {
+		if chipW > 0 && chipX < 0 && i >= slot {
+			chipX, x = x, x+chipW
+		}
+
 		t := tabs[i]
 		v := t.appear.Animate(gtx, 1, kit.Slow)
 
@@ -118,25 +136,48 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		x += pos[i][1]
 	}
 
+	if chipW > 0 && chipX < 0 {
+		chipX, x = x, x+chipW
+	}
+
+	c.stripSpan = x
+	c.settingsX, c.settingsW = chipX, chipW
 	c.tabPos = map[*Tab][2]int{}
 
 	for i, p := range pos {
 		c.tabPos[tabs[i]] = p
 	}
 
-	if p, ok := pos[a.ws.active]; ok {
+	p, ok := pos[a.activeTerminalTab()]
+
+	if a.showingSettings() {
+		p, ok = [2]int{c.slideX(a, gtx, &a.settingsTab.track, chipX, chipW), chipW}, true
+	}
+
+	if ok {
 		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), kit.Normal))
+
+		if current := a.ws.current(); !a.showingSettings() && current != nil && current.track.dragging {
+			ax = c.tabX(a, gtx, current, p[0], p[1])
+			k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(ax), 0)
+		}
+
+		if a.showingSettings() && a.settingsTab.track.dragging {
+			ax = p[0]
+			k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(ax), 0)
+		}
+
 		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), kit.Normal))
 		th0 := gtx.Dp(tabHeight)
 		st := op.Offset(image.Pt(ax, h-th0)).Push(gtx.Ops)
-		c.activeTab(a, gtx, aw, th0)
+		c.activeTab(a, gtx, ax, aw, th0)
 		st.Pop()
 	}
 
 	for j, i := range visible {
 		p, ok := pos[i]
 
-		if !ok || i == a.ws.active {
+		if !ok || i == a.activeTerminalTab() {
 			continue
 		}
 
@@ -147,16 +188,18 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 			next = visible[j+1]
 		}
 
-		if next != a.ws.active && !tabs[i].row.Hovered() && (next < 0 || !tabs[next].row.Hovered()) {
+		if next != a.activeTerminalTab() && !tabs[i].row.Hovered() && (next < 0 || !tabs[next].row.Hovered()) {
 			lh := gtx.Dp(16)
 			top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-lh)/2
 			kit.Rect(gtx, image.Rect(p[0]+p[1]-1, top, p[0]+p[1], top+lh), th.Divider)
 		}
 	}
 
-	if p, ok := pos[a.ws.active]; ok {
+	if p, ok := pos[a.activeTerminalTab()]; ok {
 		c.tab(a, gtx, a.ws.active, p[0], p[1], true)
 	}
+
+	c.settingsTabChip(a, gtx, c.slideX(a, gtx, &a.settingsTab.track, chipX, chipW), chipW)
 
 	top := h - gtx.Dp(tabHeight) + (gtx.Dp(tabHeight)-gtx.Dp(28))/2
 
@@ -188,8 +231,16 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	k.Menu(gtx, &c.tabCtx)
 
 	st := op.Offset(image.Pt(x+gtx.Dp(4), top)).Push(gtx.Ops)
-	k.IconButtonSized(gtx, &c.newTab, icons.PlusOutline, false, 28, 16, th.TextMuted)
+	plusDims := k.IconButtonSized(gtx, &c.newTab, icons.PlusOutline, false, 28, 16, th.TextMuted)
+	c.buttonTip(a, gtx, &c.newTab, plusDims.Size, "New terminal · right click for more", "Ctrl+Shift+T", tipBelowStart)
+	plusArea := clip.Rect{Max: plusDims.Size}.Push(gtx.Ops)
+	plusPass := pointer.PassOp{}.Push(gtx.Ops)
+	event.Op(gtx.Ops, &c.newTabTag)
+	plusPass.Pop()
+	plusArea.Pop()
 	st.Pop()
+	c.newTabAt = image.Pt(x+gtx.Dp(4), top+gtx.Dp(32))
+	k.Menu(gtx, &c.newTabMenu)
 
 	size := image.Pt(max(x+plus, gtx.Constraints.Max.X), h)
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
@@ -320,6 +371,8 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 	k := a.kit
 	th := a.th()
 	t := a.ws.tabs[i]
+	c.tabEvents(a, gtx, t, w)
+	x = c.tabX(a, gtx, t, x, w)
 
 	th0 := gtx.Dp(tabHeight)
 	y := gtx.Constraints.Max.Y - th0
@@ -399,7 +452,7 @@ func (c *chrome) tab(a *App, gtx C, i, x, w int, active bool) {
 		return D{Size: size}
 	})
 
-	c.trackTab(a, gtx, t, x, size)
+	c.trackTab(gtx, t, x, size)
 }
 
 func (c *chrome) tabIcon(a *App, gtx C, t *Tab, fg color.NRGBA) D {
@@ -452,7 +505,7 @@ func (c *chrome) tabBusy(t *Tab) bool {
 	return t.active.sess.Kind == session.SSH && (st == session.Connecting || st == session.Failed)
 }
 
-func (c *chrome) activeTab(a *App, gtx C, w, h int) {
+func (c *chrome) activeTab(a *App, gtx C, x, w, h int) {
 	if w < gtx.Dp(24) {
 		return
 	}
@@ -468,8 +521,35 @@ func (c *chrome) activeTab(a *App, gtx C, w, h int) {
 		pad := gtx.Dp(10)
 		kit.RRect(gtx, image.Rect(pad, h-bar-gtx.Dp(2), w-pad, h-gtx.Dp(2)), bar/2, th.Accent)
 	default:
+		if th.Chrome.Docked {
+			radius := gtx.Dp(th.Radius)
+			tab := clip.RRect{Rect: image.Rect(0, 0, w, h+gtx.Dp(dockLine)), NW: radius, NE: radius}
+			fill := th.Editor
+
+			if a.showingTerminal() {
+				fill = th.Background
+				c.paintTabImage(a, gtx, tab, x, h)
+			}
+
+			paint.FillShape(gtx.Ops, fill, tab.Op(gtx.Ops))
+			outline := clip.Rect(image.Rect(-radius, -radius, w+radius, h)).Push(gtx.Ops)
+			paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: tab.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
+			outline.Pop()
+			return
+		}
+
 		paint.FillShape(gtx.Ops, th.Editor, clip.Outline{Path: tabShape(gtx, image.Pt(w, h+1))}.Op())
 	}
+}
+
+func (c *chrome) paintTabImage(a *App, gtx C, tab clip.RRect, x, h int) {
+	if !a.termImage.loaded || c.sheetSize == (image.Point{}) {
+		return
+	}
+
+	defer tab.Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(-(c.stripX + x), h)).Push(gtx.Ops).Pop()
+	a.paintTermImage(gtx, c.sheetSize, gtx.Dp(headerHeight))
 }
 
 func spinner(gtx C, px int, c color.NRGBA, now time.Time) {

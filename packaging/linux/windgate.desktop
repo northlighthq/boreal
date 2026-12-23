@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Windgate
+GenericName=SSH Client
+Comment=A fast, native SSH client and terminal
+Exec=windgate %u
+Icon=windgate
+Terminal=false
+Categories=Network;System;TerminalEmulator;
+Keywords=ssh;sftp;terminal;shell;
+MimeType=x-scheme-handler/ssh;x-scheme-handler/sftp;
+Actions=terminal;new-host;search;
+
+[Desktop Action terminal]
+Name=New Terminal
+Exec=windgate --terminal
+
+[Desktop Action new-host]
+Name=New Host
+Exec=windgate --new-host
+
+[Desktop Action search]
+Name=Search Hosts and Commands
+Exec=windgate --search

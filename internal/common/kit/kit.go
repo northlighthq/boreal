@@ -19,10 +19,10 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/shape"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/shape"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 type (
@@ -66,14 +66,22 @@ func (k *Kit) SetTheme(th *theme.Theme) {
 
 	m := material.NewTheme()
 	m.Shaper = k.Shaper
-	m.Face = fonts.UI
+	m.Face = k.typeface()
 	m.TextSize = th.TextSize
 	m.Palette = material.Palette{Fg: th.Text, Bg: th.Panel, ContrastBg: th.Accent, ContrastFg: th.OnAccent}
 	k.Mat = m
 }
 
-func Font(w font.Weight) font.Font {
-	return font.Font{Typeface: fonts.UI, Weight: w}
+func (k *Kit) Font(weight font.Weight) font.Font {
+	return font.Font{Typeface: k.typeface(), Weight: weight}
+}
+
+func (k *Kit) typeface() font.Typeface {
+	if k.Th == nil || k.Th.Typeface == "" {
+		return fonts.UI
+	}
+
+	return k.Th.Typeface
 }
 
 type TextStyle struct {
@@ -102,7 +110,7 @@ func (k *Kit) Label(gtx C, st TextStyle, s string) D {
 		st.MaxLines = 1
 	}
 
-	f := Font(st.Weight)
+	f := k.Font(st.Weight)
 
 	if st.Mono {
 		f = font.Font{Typeface: fonts.Mono, Weight: st.Weight}
@@ -266,14 +274,34 @@ func Dot(gtx C, c color.NRGBA, size unit.Dp) D {
 }
 
 func (k *Kit) Badge(gtx C, s string, c color.NRGBA) D {
-	bg := theme.WithAlpha(c, 0x2e)
-	return Background(gtx, bg, k.Th.RadiusSmall, PadXY(6, 2, func(gtx C) D {
+	macro := op.Record(gtx.Ops)
+	dims := PadXY(6, 1, func(gtx C) D {
 		return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall - 1, Color: c, Weight: font.Medium}, s)
-	}))
+	})(gtx)
+	call := macro.Stop()
+	box := image.Rectangle{Max: dims.Size}
+	radius := gtx.Dp(k.Th.RadiusSmall)
+	RRect(gtx, box, radius, Fade(c, badgeFill))
+	Border(gtx, box, radius, 1, Fade(c, badgeLine))
+	call.Add(gtx.Ops)
+	return dims
 }
+
+const (
+	badgeFill = 0.06
+	badgeLine = 0.35
+)
 
 func (k *Kit) Kbd(gtx C, s string) D {
 	return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextFaint}, keys.Label(s))
+}
+
+func (k *Kit) PanelTitle(gtx C, title string) D {
+	if k.Th.StrongTitles {
+		return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.SemiBold}, title)
+	}
+
+	return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextFaint}, title)
 }
 
 func (k *Kit) SectionTitle(gtx C, s string) D {
