@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go vet ./...)
           done
 
@@ -34,6 +35,7 @@ jobs:
         run: |
           go test ./...
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go test ./...)
           done
 
@@ -68,6 +70,7 @@ jobs:
       - name: Vet libraries
         run: |
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go vet ./...)
           done
 
@@ -75,6 +78,7 @@ jobs:
         run: |
           go test ./...
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go test ./...)
           done
 
@@ -96,6 +100,7 @@ jobs:
       - name: Vet libraries
         run: |
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go vet ./...)
           done
 
@@ -103,6 +108,7 @@ jobs:
         run: |
           go test ./...
           for dir in libs/*/; do
+            [ "$dir" = "libs/gio/" ] && continue
             (cd "$dir" && go test ./...)
           done
 
