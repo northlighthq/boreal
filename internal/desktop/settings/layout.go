@@ -25,7 +25,6 @@ const (
 	fieldWidth   = unit.Dp(100)
 	wideField    = unit.Dp(260)
 	dividerAlpha = 0.7
-	cardLift     = 0.04
 )
 
 type page struct {
@@ -78,17 +77,15 @@ func (p page) card(gtx C, rows []layout.Widget) D {
 		items = append(items, layout.Rigid(r))
 	}
 
+	if th.Chrome.OutlinedCards {
+		return p.k.Raised(gtx, func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...) })
+	}
+
 	rec := op.Record(gtx.Ops)
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
 	call := rec.Stop()
 	r := image.Rectangle{Max: dims.Size}
 	radius := gtx.Dp(th.Radius)
-	if th.Chrome.OutlinedCards {
-		kit.RRect(gtx, r, radius, kit.Lerp(th.Editor, th.Text, cardLift))
-		call.Add(gtx.Ops)
-		kit.Border(gtx, r, radius, 1, th.Border)
-		return dims
-	}
 
 	kit.RRect(gtx, r, radius, th.Panel)
 	defer clip.UniformRRect(r, radius).Push(gtx.Ops).Pop()

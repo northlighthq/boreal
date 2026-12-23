@@ -1,14 +1,12 @@
 package keychain
 
 import (
-	"image"
 	"io"
 	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -191,34 +189,26 @@ func detailCard(k *kit.Kit, gtx C, title string, rows ...layout.Widget) D {
 
 	children = append(children, layout.Rigid(func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		macro := op.Record(gtx.Ops)
-		dims := layout.UniformInset(detailCardPad).Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			items := make([]layout.FlexChild, 0, 2*len(rows))
+		return k.Raised(gtx, func(gtx C) D {
+			return layout.UniformInset(detailCardPad).Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				items := make([]layout.FlexChild, 0, 2*len(rows))
 
-			for i, row := range rows {
-				if i > 0 {
-					items = append(items, layout.Rigid(kit.Gap(detailRowGap)))
+				for i, row := range rows {
+					if i > 0 {
+						items = append(items, layout.Rigid(kit.Gap(detailRowGap)))
+					}
+
+					items = append(items, layout.Rigid(row))
 				}
 
-				items = append(items, layout.Rigid(row))
-			}
-
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+			})
 		})
-		call := macro.Stop()
-		box := image.Rectangle{Max: dims.Size}
-		radius := gtx.Dp(th.Radius)
-		kit.RRect(gtx, box, radius, kit.Lerp(th.Editor, th.Text, cardLift))
-		kit.Border(gtx, box, radius, 1, th.Border)
-		call.Add(gtx.Ops)
-		return dims
 	}))
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
-
-const cardLift = 0.04
 
 func detailRow(k *kit.Kit, label string, value layout.Widget) layout.Widget {
 	th := k.Th

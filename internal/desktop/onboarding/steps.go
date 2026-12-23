@@ -290,37 +290,32 @@ func (d *Intro) servers(gtx C) D {
 	option := func(clk *widget.Clickable, ic *icons.Icon, title, text, button string, done bool) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
 			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D {
-				m := op.Record(gtx.Ops)
-				dims := layout.UniformInset(14).Layout(gtx, func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 20, th.TextMuted) }),
-						layout.Rigid(kit.Gap(14)),
-						layout.Flexed(1, func(gtx C) D {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
-								layout.Rigid(kit.Gap(2)),
-								layout.Rigid(func(gtx C) D {
-									return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
-								}),
-							)
-						}),
-						layout.Rigid(kit.Gap(12)),
-						layout.Rigid(func(gtx C) D {
-							if done {
-								return icons.Check.Layout(gtx, 18, th.Text)
-							}
+				return k.Raised(gtx, func(gtx C) D {
+					return layout.UniformInset(14).Layout(gtx, func(gtx C) D {
+						gtx.Constraints.Min.X = gtx.Constraints.Max.X
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 20, th.TextMuted) }),
+							layout.Rigid(kit.Gap(14)),
+							layout.Flexed(1, func(gtx C) D {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+									layout.Rigid(kit.Gap(2)),
+									layout.Rigid(func(gtx C) D {
+										return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+									}),
+								)
+							}),
+							layout.Rigid(kit.Gap(12)),
+							layout.Rigid(func(gtx C) D {
+								if done {
+									return icons.Check.Layout(gtx, 18, th.Text)
+								}
 
-							return k.Button(gtx, clk, kit.Secondary, nil, button)
-						}),
-					)
+								return k.Button(gtx, clk, kit.Secondary, nil, button)
+							}),
+						)
+					})
 				})
-				call := m.Stop()
-				r := image.Rectangle{Max: dims.Size}
-				kit.RRect(gtx, r, gtx.Dp(th.Radius), kit.Lerp(th.Editor, th.Text, cardLift))
-				kit.Border(gtx, r, gtx.Dp(th.Radius), 1, th.Border)
-				call.Add(gtx.Ops)
-				return dims
 			})
 		})
 	}
@@ -360,9 +355,9 @@ func (d *Intro) done(gtx C) D {
 }
 
 func (d *Intro) card(gtx C, rows ...layout.Widget) D {
-	th := d.h.Kit().Th
+	k := d.h.Kit()
+	th := k.Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	macro := op.Record(gtx.Ops)
 	items := make([]layout.FlexChild, 0, 2*len(rows))
 
 	for i, row := range rows {
@@ -381,14 +376,7 @@ func (d *Intro) card(gtx C, rows ...layout.Widget) D {
 		}))
 	}
 
-	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
-	call := macro.Stop()
-	box := image.Rectangle{Max: dims.Size}
-	radius := gtx.Dp(th.Radius)
-	kit.RRect(gtx, box, radius, kit.Lerp(th.Editor, th.Text, cardLift))
-	kit.Border(gtx, box, radius, 1, th.Border)
-	call.Add(gtx.Ops)
-	return dims
+	return k.Raised(gtx, func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...) })
 }
 
 func (d *Intro) row(title, text string, control layout.Widget) layout.Widget {
@@ -426,7 +414,6 @@ const (
 	controlWidth   = 220
 	cardPadX       = 16
 	cardPadY       = 14
-	cardLift       = 0.04
 )
 
 func previewLine(t *theme.Theme, i int) color.NRGBA {
