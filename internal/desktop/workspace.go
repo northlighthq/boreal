@@ -418,13 +418,26 @@ func (w *workspace) applySettings(a *App) {
 }
 
 func (w *workspace) layout(a *App, gtx C) D {
-	th := a.th()
-	t := w.current()
-
 	if a.showingSettings() {
-		kit.Fill(gtx, th.Editor)
 		return a.settingsPage(gtx)
 	}
+
+	leaving := a.settingsExit(gtx)
+
+	if leaving <= 0 {
+		return w.content(a, gtx)
+	}
+
+	entering := paint.PushOpacity(gtx.Ops, max(1-2*leaving, 0))
+	dims := w.content(a, gtx)
+	entering.Pop()
+	a.paintSettings(gtx.Disabled(), max(2*leaving-1, 0))
+	return dims
+}
+
+func (w *workspace) content(a *App, gtx C) D {
+	th := a.th()
+	t := w.current()
 
 	if t == nil {
 		kit.Fill(gtx, th.Editor)

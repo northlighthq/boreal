@@ -62,9 +62,8 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	avail := gtx.Constraints.Max.X - plus
 	minW, maxW := gtx.Dp(tabMinWidth), gtx.Dp(tabMaxWidth)
 
-	if a.settingsTab.page != nil {
-		avail -= maxW
-	}
+	chipW := a.settingsChipWidth(gtx, maxW)
+	avail -= chipW
 
 	n := len(tabs)
 	fit := n
@@ -110,7 +109,6 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		c.tabEvents(a, gtx, current, w)
 	}
 
-	chipW := a.settingsChipWidth(gtx, maxW)
 	c.settingsEvents(a, gtx, chipW)
 	slot := a.settingsSlot()
 	chipX := -1
@@ -154,8 +152,15 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 		p, ok = [2]int{c.slideX(a, gtx, &a.settingsTab.track, chipX, chipW), chipW}, true
 	}
 
+	follow := kit.Normal
+
+	if !ok && chipW > 0 && a.settingsTab.closing && a.settingsTab.lit {
+		p, ok = [2]int{chipX, chipW}, true
+		follow = 0
+	}
+
 	if ok {
-		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), kit.Normal))
+		ax := int(k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(p[0]), follow))
 
 		if current := a.ws.current(); !a.showingSettings() && current != nil && current.track.dragging {
 			ax = c.tabX(a, gtx, current, p[0], p[1])
@@ -167,7 +172,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 			k.Animated(gtx, kit.Key(&c.tabPos, 0), float32(ax), 0)
 		}
 
-		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), kit.Normal))
+		aw := int(k.Animated(gtx, kit.Key(&c.tabPos, 1), float32(p[1]), follow))
 		th0 := gtx.Dp(tabHeight)
 		st := op.Offset(image.Pt(ax, h-th0)).Push(gtx.Ops)
 		c.activeTab(a, gtx, ax, aw, th0)
