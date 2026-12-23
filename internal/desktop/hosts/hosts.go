@@ -271,7 +271,7 @@ func (p *Panel) Body(gtx C) D {
 	p.handleMenus(a, gtx)
 	p.stepFolds(gtx)
 
-	items := p.items()
+	items := kit.TrackGone(&p.enter, p.items(), hostItem.key, p.removed)
 	dims := a.Kit().List(gtx, &p.list, len(items), func(gtx C, i int) D {
 		return p.item(a, gtx, items[i])
 	})
@@ -340,7 +340,7 @@ func (p *Panel) Sidebar(gtx C) D {
 
 	var items []sideItem
 	items = append(items, sideItem{header: "Hosts"})
-	hosts := p.items()
+	hosts := kit.TrackGone(&p.enter, p.items(), hostItem.key, p.removed)
 
 	for _, it := range hosts {
 		items = append(items, sideItem{host: it})

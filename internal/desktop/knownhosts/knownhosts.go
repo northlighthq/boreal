@@ -65,9 +65,10 @@ func (p *Panel) Body(gtx C) D {
 			"Servers show up here once you accept their fingerprint.")
 	}
 
-	dims := k.List(gtx, &p.list, len(p.known), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, p.known[i].Host, func(gtx C) D {
-			kh := p.known[i]
+	shown := kit.Track(&p.enter, p.known, func(known vault.KnownHost) string { return known.Host })
+	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
+		return p.enter.Layout(gtx, shown[i].Host, func(gtx C) D {
+			kh := shown[i]
 			r := p.rows[kh.Host]
 
 			if r == nil {

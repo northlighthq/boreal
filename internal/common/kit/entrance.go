@@ -12,18 +12,118 @@ import (
 const entranceDuration = 260 * time.Millisecond
 
 type Entrance struct {
-	seen  map[string]bool
-	anims map[string]*Anim
-	ready bool
+	seen      map[string]bool
+	anims     map[string]*Anim
+	leaving   map[string]*Anim
+	ghosts    map[string]ghost
+	prev      []string
+	lastItems map[string]any
+	ready     bool
+}
+
+type ghost struct {
+	item  any
+	index int
 }
 
 func (e *Entrance) Ready() {
 	e.ready = true
 }
 
+func (e *Entrance) init() {
+	if e.seen != nil {
+		return
+	}
+
+	e.seen, e.anims = map[string]bool{}, map[string]*Anim{}
+	e.leaving, e.ghosts = map[string]*Anim{}, map[string]ghost{}
+}
+
+func Track[T any](e *Entrance, items []T, key func(T) string) []T {
+	return TrackGone(e, items, key, nil)
+}
+
+func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) bool) []T {
+	e.init()
+	current := make(map[string]bool, len(items))
+	keys := make([]string, len(items))
+
+	for i, item := range items {
+		keys[i] = key(item)
+		current[keys[i]] = true
+	}
+
+	if e.ready && e.lastItems != nil {
+		for i, k := range e.prev {
+			if current[k] || e.leaving[k] != nil {
+				continue
+			}
+
+			old, ok := e.lastItems[k].(T)
+
+			if ok && (gone == nil || gone(old)) {
+				anim := &Anim{}
+				anim.Set(1)
+				e.leaving[k] = anim
+				e.ghosts[k] = ghost{item: old, index: i}
+			}
+		}
+	}
+
+	for k := range e.leaving {
+		if current[k] {
+			delete(e.leaving, k)
+			delete(e.ghosts, k)
+		}
+	}
+
+	e.prev = keys
+	e.lastItems = make(map[string]any, len(items))
+
+	for i, item := range items {
+		e.lastItems[keys[i]] = item
+	}
+
+	if len(e.ghosts) == 0 {
+		return items
+	}
+
+	merged := append([]T(nil), items...)
+
+	for k, g := range e.ghosts {
+		item, ok := g.item.(T)
+
+		if !ok {
+			continue
+		}
+
+		at := min(g.index, len(merged))
+		merged = append(merged[:at], append([]T{item}, merged[at:]...)...)
+		e.lastItems[k] = item
+	}
+
+	return merged
+}
+
+func (e *Entrance) Skip(key string) {
+	e.init()
+	e.seen[key] = true
+}
+
 func (e *Entrance) Layout(gtx C, key string, content W) D {
-	if e.seen == nil {
-		e.seen, e.anims = map[string]bool{}, map[string]*Anim{}
+	e.init()
+
+	if anim := e.leaving[key]; anim != nil {
+		shown := anim.Animate(gtx, 0, entranceDuration)
+
+		if shown <= 0 {
+			delete(e.leaving, key)
+			delete(e.ghosts, key)
+			return D{}
+		}
+
+		gtx.Execute(op.InvalidateCmd{})
+		return e.partial(gtx.Disabled(), shown, content)
 	}
 
 	if !e.seen[key] {
@@ -50,6 +150,10 @@ func (e *Entrance) Layout(gtx C, key string, content W) D {
 	}
 
 	gtx.Execute(op.InvalidateCmd{})
+	return e.partial(gtx, shown, content)
+}
+
+func (e *Entrance) partial(gtx C, shown float32, content W) D {
 	macro := op.Record(gtx.Ops)
 	dims := content(gtx)
 	call := macro.Stop()

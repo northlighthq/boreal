@@ -84,9 +84,10 @@ func (p *Panel) Body(gtx C) D {
 		)
 	}
 
-	dims := k.List(gtx, &p.list, len(p.snippets), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, p.snippets[i].ID, func(gtx C) D {
-			s := p.snippets[i]
+	shown := kit.Track(&p.enter, p.snippets, func(snippet vault.Snippet) string { return snippet.ID })
+	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
+		return p.enter.Layout(gtx, shown[i].ID, func(gtx C) D {
+			s := shown[i]
 			r := p.rows[s.ID]
 
 			if r == nil {

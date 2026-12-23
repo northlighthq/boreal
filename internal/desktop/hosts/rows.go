@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"io"
 	"math"
+	"slices"
 	"strings"
 
 	"gioui.org/f32"
@@ -21,6 +22,10 @@ import (
 )
 
 func (p *Panel) item(a base.Host, gtx C, it hostItem) D {
+	if it.fold != "" {
+		p.enter.Skip(it.key())
+	}
+
 	return p.enter.Layout(gtx, it.key(), func(gtx C) D { return p.foldedItem(a, gtx, it) })
 }
 
@@ -247,4 +252,21 @@ func (p *Panel) hostRow(a base.Host, gtx C, h *vault.Host, depth int) D {
 	}
 
 	return dims
+}
+
+func (p *Panel) removed(it hostItem) bool {
+	switch {
+	case it.newDir:
+		return true
+	case it.host != nil:
+		for i := range p.hosts {
+			if p.hosts[i].ID == it.host.ID {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	return !slices.Contains(p.folders, it.folder)
 }

@@ -149,13 +149,14 @@ func (p *Panel) Body(gtx C) D {
 		)
 	}
 
-	dims := k.List(gtx, &p.list, len(p.items), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, p.itemKey(i), func(gtx C) D {
-			if p.items[i].rule == nil {
-				return p.profileHeader(gtx, p.items[i].profile)
+	shown := kit.Track(&p.enter, p.items, item.key)
+	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
+		return p.enter.Layout(gtx, shown[i].key(), func(gtx C) D {
+			if shown[i].rule == nil {
+				return p.profileHeader(gtx, shown[i].profile)
 			}
 
-			r := *p.items[i].rule
+			r := *shown[i].rule
 			fr := p.rows[r.ID]
 
 			if fr == nil {
@@ -570,10 +571,10 @@ func route(r vault.Forward) string {
 
 const defaultBind = "127.0.0.1"
 
-func (p *Panel) itemKey(i int) string {
-	if rule := p.items[i].rule; rule != nil {
-		return rule.ID
+func (it item) key() string {
+	if it.rule != nil {
+		return it.rule.ID
 	}
 
-	return "profile:" + p.items[i].profile
+	return "profile:" + it.profile
 }
