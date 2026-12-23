@@ -124,7 +124,7 @@ func (e *InlineEdit) Layout(gtx C, k *Kit, hint string) (D, EditResult) {
 	Border(gtx, r.Inset(-halo), radius+halo, float32(halo), Fade(th.Accent, inlineEditHaloAlpha))
 	RRect(gtx, r, radius, th.Field)
 	Border(gtx, r, radius, 1, Fade(th.Accent, inlineEditLineAlpha))
-	return layout.Inset{Left: 8, Right: 2}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: 8, Right: 2}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
@@ -140,7 +140,8 @@ func (e *InlineEdit) Layout(gtx C, k *Kit, hint string) (D, EditResult) {
 				return k.IconButtonSized(gtx, &e.cancel, icons.Close, false, 22, 12, th.TextMuted)
 			}),
 		)
-	}), Editing
+	})
+	return D{Size: size}, Editing
 }
 
 func (e *InlineEdit) Editor() *widget.Editor {
