@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root "dist"
+$legacyNames = @("boreal", "platty")
 
 Push-Location $root
 
@@ -48,12 +49,14 @@ try {
         Copy-Item LICENSE, README.md, THIRD_PARTY_NOTICES.md $stage
         Compress-Archive -Path (Join-Path $stage "*") -DestinationPath (Join-Path $dist "windgate-$Version-windows-$a.zip")
 
-        $legacy = Join-Path $dist "legacy-$a"
-        New-Item -ItemType Directory -Force $legacy | Out-Null
-        Copy-Item (Join-Path $stage "*") $legacy
-        Rename-Item (Join-Path $legacy "windgate.exe") "platty.exe"
-        Compress-Archive -Path (Join-Path $legacy "*") -DestinationPath (Join-Path $dist "platty-$Version-windows-$a.zip")
-        Remove-Item $legacy -Recurse -Force
+        foreach ($name in $legacyNames) {
+            $legacy = Join-Path $dist "legacy-$name-$a"
+            New-Item -ItemType Directory -Force $legacy | Out-Null
+            Copy-Item (Join-Path $stage "*") $legacy
+            Rename-Item (Join-Path $legacy "windgate.exe") "$name.exe"
+            Compress-Archive -Path (Join-Path $legacy "*") -DestinationPath (Join-Path $dist "$name-$Version-windows-$a.zip")
+            Remove-Item $legacy -Recurse -Force
+        }
 
         if ($Installer) {
             & $iscc "/DVersion=$Version" "/DArch=$a" "/DSourceDir=$stage" "/O$dist" "packaging/windgate.iss"
@@ -63,7 +66,9 @@ try {
             }
 
             $setup = if ($a -eq "amd64") { "$Version-setup.exe" } else { "$Version-$a-setup.exe" }
-            Copy-Item (Join-Path $dist "windgate-$setup") (Join-Path $dist "platty-$setup")
+            foreach ($name in $legacyNames) {
+                Copy-Item (Join-Path $dist "windgate-$setup") (Join-Path $dist "$name-$setup")
+            }
         }
     }
 
