@@ -51,8 +51,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 	c.handleNewTabMenu(a, gtx)
 
 	if i, ok := c.tabMenu.Chosen(); ok && i < len(c.hiddenTabs) {
-		a.ws.active = c.hiddenTabs[i]
-		a.ws.focusActive()
+		a.ws.show(c.hiddenTabs[i])
 	}
 
 	tabs := a.ws.tabs

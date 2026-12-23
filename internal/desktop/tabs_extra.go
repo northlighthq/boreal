@@ -154,7 +154,7 @@ func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
 				continue
 			}
 
-			a.settingsTab.shown = false
+			a.hideSettings()
 			tr.press(e)
 		case pointer.Drag:
 			if !tr.down {

@@ -154,6 +154,7 @@ func Run(args []string) error {
 		a.transfers.Persist(filepath.Join(dir, transferFile))
 	}
 	a.tools.init(a)
+	a.ws.onShow = a.hideSettings
 	a.started = time.Now()
 	a.welcome = welcome.New(a)
 	a.palette = palette.New(a.kit, a.paletteEntries, a.paletteQuick, a.ws.focusActive)
@@ -470,7 +471,7 @@ func (a *App) shortcut(e key.Event) {
 	case "T":
 		a.NewLocalTab(a.DefaultProfile())
 	case "W":
-		a.ws.closeActivePane(a)
+		a.closeCurrent()
 	case "D":
 		a.ws.split(a, true)
 	case "E":
