@@ -35,7 +35,6 @@ type KeyDetail struct {
 	key    vault.Key
 	dlg    kit.Dialog
 	copy   widget.Clickable
-	rename widget.Clickable
 	remove widget.Clickable
 	cert   widget.Clickable
 }

@@ -41,12 +41,6 @@ func TestAsks(t *testing.T) {
 	}
 }
 
-func TestUsesHost(t *testing.T) {
-	if !UsesHost("ping {{host}}") || UsesHost("ping {{ask:Target}}") || UsesHost("uptime") {
-		t.Fatal("unexpected UsesHost result")
-	}
-}
-
 func FuzzFill(f *testing.F) {
 	f.Add("a {{host}} {{ask:x}} {{ {{ }} }}")
 

@@ -87,7 +87,6 @@ type Dialog struct {
 	linksJob                                            async
 	skipTags                                            widget.Editor
 	avatarSeed                                          string
-	newAvatar                                           widget.Clickable
 
 	schemes schemeImport
 	live    livePreview

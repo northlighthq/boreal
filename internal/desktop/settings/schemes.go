@@ -1,13 +1,11 @@
 package settings
 
 import (
-	"image"
 	"image/color"
 	"io"
 	"os"
 
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -23,8 +21,6 @@ import (
 const (
 	previewPadding    = unit.Dp(14)
 	previewLineGap    = unit.Dp(4)
-	swatchSize        = unit.Dp(18)
-	swatchGap         = unit.Dp(4)
 	swatchTopGap      = unit.Dp(12)
 	importedName      = "scheme"
 	schemesFolderPerm = 0o700
@@ -136,46 +132,6 @@ func openSchemesFolder(a base.Host) {
 	}
 }
 
-func (d *Dialog) schemePreview(p page) layout.Widget {
-	return p.block(func(gtx C) D {
-		k := p.k
-		background, foreground, ansi := d.previewColors()
-		radius := gtx.Dp(k.Th.Radius)
-
-		macro := op.Record(gtx.Ops)
-		dims := layout.UniformInset(previewPadding).Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			lines := [][]previewSpan{
-				{{"deploy@web-01", ansi[ansiGreen]}, {":", foreground}, {"~/app", ansi[ansiBlue]}, {"$ git status", foreground}},
-				{{"On branch ", foreground}, {"main", ansi[ansiMagenta]}},
-				{{"modified:   ", ansi[ansiRed]}, {"config.yaml", foreground}},
-				{{"warning: ", ansi[ansiYellow]}, {"2 files changed", foreground}},
-				{{"# last deploy 3 minutes ago", ansi[ansiBrightBlack]}},
-			}
-			children := make([]layout.FlexChild, 0, len(lines)+1)
-
-			for _, line := range lines {
-				children = append(children, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Bottom: previewLineGap}.Layout(gtx, func(gtx C) D { return previewLine(k, gtx, line) })
-				}))
-			}
-
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: swatchTopGap}.Layout(gtx, func(gtx C) D { return swatches(gtx, ansi) })
-			}))
-
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-		})
-		call := macro.Stop()
-		box := image.Rectangle{Max: dims.Size}
-		kit.RRect(gtx, box, radius, background)
-		kit.Border(gtx, box, radius, 1, k.Th.Border)
-		call.Add(gtx.Ops)
-
-		return dims
-	})
-}
-
 func (d *Dialog) schemeActions(p page) layout.Widget {
 	k := p.k
 
@@ -227,18 +183,6 @@ func previewLine(k *kit.Kit, gtx C, spans []previewSpan) D {
 	}
 
 	return layout.Flex{}.Layout(gtx, children...)
-}
-
-func swatches(gtx C, ansi [16]color.NRGBA) D {
-	size, gap := gtx.Dp(swatchSize), gtx.Dp(swatchGap)
-	radius := gtx.Dp(swatchSize) / 4
-
-	for slot, value := range ansi {
-		x := slot * (size + gap)
-		kit.RRect(gtx, image.Rect(x, 0, x+size, size), radius, value)
-	}
-
-	return D{Size: image.Pt(len(ansi)*(size+gap)-gap, size)}
 }
 
 func rgb(value uint32) color.NRGBA {

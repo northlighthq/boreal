@@ -40,12 +40,11 @@ const (
 )
 
 type accountOutcome struct {
-	account   *vault.Account
-	remote    []byte
-	probed    bool
-	result    *cloudsync.Result
-	keyChosen bool
-	err       error
+	account *vault.Account
+	remote  []byte
+	probed  bool
+	result  *cloudsync.Result
+	err     error
 }
 
 type accountPanel struct {
