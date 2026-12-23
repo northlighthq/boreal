@@ -151,7 +151,9 @@ func (a *App) lockLayout(gtx C) {
 	}
 
 	size := gtx.Constraints.Max
-	kit.Rect(gtx, image.Rectangle{Max: size}, th.Window)
+	opaque := th.Window
+	opaque.A = 0xff
+	kit.Rect(gtx, image.Rectangle{Max: size}, opaque)
 	a.TitleBar(gtx)
 
 	layout.Center.Layout(gtx, func(gtx C) D {
