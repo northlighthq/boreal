@@ -116,8 +116,6 @@ type fieldArea struct {
 	ed *widget.Editor
 }
 
-// FieldArea makes the whole box of a text field clickable. Lay it out before the
-// editor: the editor stays on top and only the padding around it lands here.
 func (k *Kit) FieldArea(gtx C, ed *widget.Editor, size image.Point) {
 	tag := fieldArea{ed}
 

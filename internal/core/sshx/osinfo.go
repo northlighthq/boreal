@@ -49,7 +49,6 @@ var kernelNames = map[string]string{
 	"Linux":   osGeneric,
 }
 
-// DetectOS asks the server what it runs. It returns "" for a system it doesn't know.
 func DetectOS(c *Client) (string, error) {
 	sess, err := c.NewSession()
 

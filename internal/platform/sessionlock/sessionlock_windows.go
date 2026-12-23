@@ -13,7 +13,6 @@ const (
 	wtsSessionInfoEx = 25
 	sessionLocked    = 0
 
-	// Level, padding, SessionId, SessionState
 	flagsOffset = 16
 	infoSize    = flagsOffset + 4
 )

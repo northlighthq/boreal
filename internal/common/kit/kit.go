@@ -222,8 +222,6 @@ func PadXY(x, y unit.Dp, w W) W {
 	}
 }
 
-// IconTint keeps a brand color legible on the current theme. A zero tint means the
-// icon has no color of its own, so it takes fallback.
 func (k *Kit) IconTint(tint, fallback color.NRGBA) color.NRGBA {
 	if tint.A == 0 {
 		return fallback
