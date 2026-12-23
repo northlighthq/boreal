@@ -52,6 +52,8 @@ type node struct {
 	drag     gesture.Drag
 	dragFrom float32
 	size     int
+	open     kit.Anim
+	leaving  *leavingPane
 }
 
 func (n *node) leaf() bool {
@@ -201,12 +203,7 @@ func (w *workspace) split(a *App, vertical bool) {
 	}
 
 	leaf, _ := t.root.find(cur, nil)
-	*leaf = node{
-		vertical: vertical,
-		ratio:    0.5,
-		a:        &node{pane: cur},
-		b:        &node{pane: p},
-	}
+	leaf.split(p, vertical)
 	t.active = p
 	p.view.Focus()
 }
@@ -219,6 +216,7 @@ func (w *workspace) closePane(p *Pane) {
 			continue
 		}
 
+		blank := p.failed() || p.isConnecting()
 		p.sess.Close()
 
 		if parent == nil {
@@ -232,7 +230,12 @@ func (w *workspace) closePane(p *Pane) {
 			sibling = parent.b
 		}
 
+		leaving := parent.leave(leaf, blank)
 		*parent = *sibling
+
+		if t == w.current() {
+			parent.leaving = leaving
+		}
 
 		if t.active == p {
 			t.active = parent.panes(nil)[0]
@@ -522,6 +525,10 @@ func (w *workspace) update(a *App, gtx C) {
 }
 
 func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Point) D {
+	if n.leaving != nil {
+		return w.layoutLeaving(a, gtx, t, n, origin)
+	}
+
 	size := gtx.Constraints.Max
 
 	if n.leaf() {
@@ -532,8 +539,10 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 		a.paneOverlay(gtx, n.pane)
 		a.protectedBorder(gtx, n.pane, size)
 
-		if t.root != n && t.active != n.pane {
-			kit.Rect(gtx, image.Rectangle{Max: size}, a.th().Dim)
+		dim := a.kit.Animated(gtx, kit.Key(n.pane, 0), kit.B2F(t.root != n && t.active != n.pane), kit.Normal)
+
+		if dim > 0 {
+			kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(a.th().Dim, dim))
 		}
 
 		if t.broadcast {
@@ -556,6 +565,12 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	first := int(float32(total-div) * n.ratio)
 	second := total - div - first
+	opened := n.open.Animate(gtx, 1, kit.Slow)
+
+	if opened < 1 {
+		defer clipRect(gtx, size).Pop()
+		first = total - int(float32(total-first)*opened)
+	}
 
 	var firstSize, secondSize, divOff image.Point
 
