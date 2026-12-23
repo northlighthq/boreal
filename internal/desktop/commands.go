@@ -42,6 +42,7 @@ func (a *App) paletteEntries() []palette.Entry {
 		{"New host", "Ctrl+Shift+N", icons.Add, func() { a.OpenDocked(base.Right, hosts.NewEditor(a, hosts.Defaults())) }},
 		{"Generate SSH key", "", icons.Key, func() { a.OpenIn(a.tools.keys, keychain.NewGenerateKey(a)) }},
 		{"Import ~/.ssh/config", "", icons.Download, func() { a.ImportSSHConfig() }},
+		{"Import Bitvise profiles", "", icons.Download, a.ImportBitvise},
 		{"New port forwarding rule", "", icons.Forward, func() { a.tools.show(a, a.tools.forwards) }},
 		{"New snippet", "", icons.Snippet, func() { a.OpenIn(a.tools.snippets, snippets.NewEditor(a, vault.Snippet{})) }},
 		{"Split right", "Ctrl+Shift+D", icons.SplitRight, func() { a.ws.split(a, true) }},
