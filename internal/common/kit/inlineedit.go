@@ -130,7 +130,7 @@ func (e *InlineEdit) Layout(gtx C, k *Kit, hint string) (D, EditResult) {
 				gtx.Constraints.Min.Y = h
 				return layout.W.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return k.Editor(gtx, &e.editor, hint, false)
+					return layout.Inset{Top: inlineEditNudge}.Layout(gtx, func(gtx C) D { return k.Editor(gtx, &e.editor, hint, false) })
 				})
 			}),
 			layout.Rigid(func(gtx C) D {
@@ -150,6 +150,7 @@ func (e *InlineEdit) Editor() *widget.Editor {
 const (
 	inlineEditHeight    = 28
 	inlineEditHalo      = 2
-	inlineEditHaloAlpha = 0.18
-	inlineEditLineAlpha = 0.7
+	inlineEditHaloAlpha = 0.08
+	inlineEditLineAlpha = 0.4
+	inlineEditNudge     = 2
 )
