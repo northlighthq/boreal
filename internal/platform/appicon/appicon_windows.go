@@ -22,7 +22,9 @@ var (
 	user32          = windows.NewLazySystemDLL("user32.dll")
 	loadImage       = user32.NewProc("LoadImageW")
 	sendMessage     = user32.NewProc("SendMessageW")
+	destroyIcon     = user32.NewProc("DestroyIcon")
 	getDpiForWindow = user32.NewProc("GetDpiForWindow")
+	owned           = map[uintptr]bool{}
 )
 
 func Apply(window uintptr, path string) error {
@@ -48,7 +50,14 @@ func Apply(window uintptr, path string) error {
 			return fmt.Errorf("appicon: load: %w", callErr)
 		}
 
-		sendMessage.Call(window, messageSetIcon, slot.kind, handle)
+		previous, _, _ := sendMessage.Call(window, messageSetIcon, slot.kind, handle)
+
+		if owned[previous] {
+			destroyIcon.Call(previous)
+			delete(owned, previous)
+		}
+
+		owned[handle] = true
 	}
 
 	return nil
