@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"net/url"
@@ -26,6 +27,7 @@ import (
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/accountsync"
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/launch"
 	"github.com/northlighthq/windgate/internal/core/session"
@@ -82,6 +84,9 @@ type App struct {
 	toasts    toast.Stack
 	tunnels   *tunnel.Manager
 	transfers *transfer.Queue
+	cloud     *accountsync.Syncer
+
+	conflictsSeen string
 
 	modal       base.Modal
 	leaving     base.Modal
@@ -148,6 +153,7 @@ func Run(args []string) error {
 	a.explorer = explorer.NewExplorer(a.win)
 	a.tunnels = a.newTunnels()
 	a.transfers = transfer.New(a.Invalidate)
+	a.cloud = accountsync.New(v, a.Invalidate)
 
 	if dir, err := config.Dir(); err == nil {
 		a.transfers.Persist(filepath.Join(dir, transferFile))
@@ -173,6 +179,7 @@ func Run(args []string) error {
 
 	a.startUpdates()
 	a.startAutoLock()
+	a.cloud.Start(context.Background())
 	a.startTaskbar()
 	a.startLaunches(args)
 	return a.loop()
@@ -273,6 +280,8 @@ func (a *App) frame(gtx C) {
 		a.kit.TrackPointer(gtx)
 		return
 	}
+
+	a.watchConflicts()
 
 	select {
 	case paths := <-a.drops:

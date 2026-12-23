@@ -20,8 +20,11 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/urlhandler"
 )
 
+const ProfilePage = pageProfile
+
 const (
-	pageAppearance = iota
+	pageProfile = iota
+	pageAppearance
 	pageTerminal
 	pageTriggers
 	pageShortcuts
@@ -42,6 +45,7 @@ var settingsPages = []struct {
 	title string
 	icon  *icons.Icon
 }{
+	pageProfile:    {"Profile", icons.LucideUser},
 	pageAppearance: {"Appearance", icons.Palette},
 	pageTerminal:   {"Terminal", icons.Terminal},
 	pageTriggers:   {"Triggers", icons.LucideBell},
@@ -57,6 +61,7 @@ var settingsGroups = []struct {
 	title string
 	pages []int
 }{
+	{"Account", []int{pageProfile}},
 	{"General", []int{pageAppearance, pageTerminal, pageTriggers, pageShortcuts}},
 	{"SSH and security", []int{pageSSH, pageSecurity, pageMCP}},
 	{"Windgate", []int{pageData, pageAbout}},
@@ -144,6 +149,8 @@ func (d *Dialog) content(a base.Host, gtx C) D {
 	var children []layout.FlexChild
 
 	switch d.page {
+	case pageProfile:
+		children = d.profilePage(a, p)
 	case pageAppearance:
 		children = d.appearancePage(a, p)
 	case pageTerminal:

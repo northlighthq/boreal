@@ -10,6 +10,7 @@ import (
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/toast"
 	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/accountsync"
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/transfer"
@@ -56,6 +57,7 @@ type Host interface {
 	Explorer() *explorer.Explorer
 	Tunnels() *tunnel.Manager
 	Transfers() *transfer.Queue
+	CloudSync() *accountsync.Syncer
 	Invalidate()
 	TitleBar(gtx C) D
 

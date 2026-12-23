@@ -10,6 +10,7 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/accountsync"
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/sshx"
@@ -29,6 +30,7 @@ func (a *App) Kit() *kit.Kit                { return a.kit }
 func (a *App) Vault() *vault.Vault          { return a.vault }
 func (a *App) Toasts() *toast.Stack         { return &a.toasts }
 func (a *App) Explorer() *explorer.Explorer { return a.explorer }
+func (a *App) CloudSync() *accountsync.Syncer { return a.cloud }
 func (a *App) Tunnels() *tunnel.Manager     { return a.tunnels }
 func (a *App) Settings() config.Settings    { return a.settings }
 func (a *App) Profiles() []shell.Profile    { return a.profiles }

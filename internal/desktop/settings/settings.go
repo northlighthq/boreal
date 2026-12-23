@@ -52,6 +52,7 @@ var keymap = [][2]string{
 type Dialog struct {
 	h       base.Host
 	sec     security
+	account accountPanel
 	mcp     mcpSettings
 	agent   string
 	agentAt time.Time
@@ -85,6 +86,8 @@ type Dialog struct {
 	links                                               widget.Bool
 	linksJob                                            async
 	skipTags                                            widget.Editor
+	avatarSeed                                          string
+	newAvatar                                           widget.Clickable
 
 	schemes schemeImport
 	live    livePreview
@@ -146,6 +149,7 @@ func New(a base.Host) *Dialog {
 	d.scrollback.SetText(strconv.Itoa(s.Scrollback))
 	d.keepAlive.SetText(strconv.Itoa(s.KeepAlive))
 	d.skipTags.SetText(s.BroadcastSkip)
+	d.avatarSeed = s.AvatarSeed
 	d.blink.Value = s.CursorBlink
 	d.copySel.Value = s.CopyOnSelect
 	d.confirm.Value = s.ConfirmClose
@@ -181,12 +185,14 @@ func New(a base.Host) *Dialog {
 	}
 
 	d.sec.init(s.LockAfter)
+	d.account.init()
 	d.sec.readKnown.Value = s.SystemKnownHosts
 	d.sec.writeKnown.Value = s.WriteKnownHosts
 	d.sec.lockOnSystem.Value = s.LockOnSystemLock
 	d.sec.hello.Value = s.WindowsHello
 	d.sec.taskbarHosts.Value = s.TaskbarHosts
 	d.list.Smooth = true
+	d.page = pageAppearance
 	return d
 }
 
@@ -251,6 +257,7 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	}
 	s.AutoUpdate = d.autoUpdate.Value
 	s.BroadcastSkip = strings.TrimSpace(d.skipTags.Text())
+	s.AvatarSeed = d.avatarSeed
 	s.LockAfter = lockAfterMinutes[d.sec.lockAfter.Value]
 	s.SystemKnownHosts = d.sec.readKnown.Value
 	s.WriteKnownHosts = d.sec.writeKnown.Value
@@ -288,6 +295,7 @@ func (d *Dialog) commit(a base.Host) {
 func (d *Dialog) handle(gtx C) {
 	a := d.h
 	d.sec.update(a, gtx)
+	d.updateAccount(a, gtx)
 
 	if d.page == pageMCP {
 		d.mcp.update(a, gtx)
