@@ -260,6 +260,11 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	return s
 }
 
+func (d *Dialog) Flush() {
+	d.pending = false
+	d.commit(d.h)
+}
+
 func (d *Dialog) commit(a base.Host) {
 	s := d.collect(a)
 	triggersChanged := d.trig.changed()

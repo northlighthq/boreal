@@ -174,6 +174,7 @@ func (a *App) hideSettings() {
 	}
 
 	a.settingsTab.shown = false
+	a.settingsTab.page.Flush()
 }
 
 func (a *App) closeCurrent() {
@@ -186,6 +187,7 @@ func (a *App) closeCurrent() {
 }
 
 func (a *App) closeSettings() {
+	a.settingsTab.page.Flush()
 	a.settingsTab.lit = a.settingsTab.shown
 	a.settingsTab.shown, a.settingsTab.closing = false, true
 	a.ws.focusActive()
