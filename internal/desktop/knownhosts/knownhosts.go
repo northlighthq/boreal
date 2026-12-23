@@ -2,10 +2,12 @@ package knownhosts
 
 import (
 	"image"
+	"net"
 	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -101,9 +103,7 @@ func (p *Panel) Body(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
 							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx C) D {
-									return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, strings.TrimSuffix(kh.Host, defaultPortSuffix))
-								}),
+								layout.Flexed(1, func(gtx C) D { return hostLabel(k, gtx, kh.Host) }),
 								layout.Rigid(func(gtx C) D {
 									return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
 								}),
@@ -130,7 +130,38 @@ func (p *Panel) Body(gtx C) D {
 	return dims
 }
 
-const defaultPortSuffix = ":22"
+const defaultPort = "22"
+
+func splitPort(address string) (string, string) {
+	name, port, err := net.SplitHostPort(address)
+
+	if err != nil || port == defaultPort {
+		return strings.TrimSuffix(address, ":"+defaultPort), ""
+	}
+
+	return name, port
+}
+
+func hostLabel(k *kit.Kit, gtx C, address string) D {
+	th := k.Th
+	name, port := splitPort(address)
+	suffix := op.Record(gtx.Ops)
+	portDims := D{}
+
+	if port != "" {
+		portDims = k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, ":"+port)
+	}
+
+	suffixCall := suffix.Stop()
+	label := gtx
+	label.Constraints.Min.X = 0
+	label.Constraints.Max.X = max(gtx.Constraints.Max.X-portDims.Size.X, 0)
+	nameDims := k.Label(label, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, name)
+	shift := op.Offset(image.Pt(nameDims.Size.X, nameDims.Size.Y-portDims.Size.Y)).Push(gtx.Ops)
+	suffixCall.Add(gtx.Ops)
+	shift.Pop()
+	return D{Size: image.Pt(gtx.Constraints.Max.X, nameDims.Size.Y)}
+}
 
 func keyTypeLabel(keyType string) string {
 	switch {
