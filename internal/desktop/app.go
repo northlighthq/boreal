@@ -90,6 +90,7 @@ type App struct {
 	prompts     promptQueue
 	passes      passphrases
 	lock        lockScreen
+	dissolve    dissolve
 	autoLock    autoLock
 	taskbar     taskbar
 	started     time.Time
@@ -179,8 +180,6 @@ func Run(args []string) error {
 }
 
 func (a *App) loop() error {
-	var ops op.Ops
-
 	for {
 		ev := a.win.Event()
 		a.explorer.ListenEvents(ev)
@@ -201,8 +200,10 @@ func (a *App) loop() error {
 		case gioapp.ViewEvent:
 			a.attachView(e)
 		case gioapp.FrameEvent:
-			gtx := gioapp.NewContext(&ops, e)
-			a.frame(gtx)
+			gtx := gioapp.NewContext(a.dissolve.begin(), e)
+			scene := op.Record(gtx.Ops)
+			locked := a.frame(gtx)
+			a.dissolve.finish(gtx, scene.Stop(), locked)
 			e.Frame(gtx.Ops)
 		}
 	}
@@ -260,18 +261,17 @@ func (a *App) th() *theme.Theme {
 
 var Frames atomic.Int64
 
-func (a *App) frame(gtx C) {
+func (a *App) frame(gtx C) bool {
 	Frames.Add(1)
 	a.syncTaskbar()
 
 	if a.vault.Locked() {
-		a.ws.reap(a)
-		gtx.Constraints.Min = gtx.Constraints.Max
-		a.kit.ReadPointer(gtx)
-		a.lockLayout(gtx)
-		a.toasts.Layout(gtx, a.kit)
-		a.kit.TrackPointer(gtx)
-		return
+		a.lockedFrame(gtx)
+		return true
+	}
+
+	if a.dissolve.locked {
+		a.unlocked()
 	}
 
 	select {
@@ -299,11 +299,12 @@ func (a *App) frame(gtx C) {
 	a.handleLaunches()
 	a.revealPending()
 
-	if rev := a.vault.Revision(); rev != a.vaultRev {
-		a.vaultRev = rev
-		a.tools.refresh(a)
-		a.applyTriggers()
+	if a.vault.Locked() {
+		a.lockedFrame(gtx)
+		return true
 	}
+
+	a.syncVault()
 
 	gtx.Constraints.Min = gtx.Constraints.Max
 	a.kit.ReadPointer(gtx)
@@ -325,6 +326,30 @@ func (a *App) frame(gtx C) {
 	if a.vault.Revision() != a.vaultRev {
 		gtx.Execute(op.InvalidateCmd{})
 	}
+
+	return false
+}
+
+func (a *App) lockedFrame(gtx C) {
+	a.syncVault()
+	a.ws.reap(a)
+	gtx.Constraints.Min = gtx.Constraints.Max
+	a.kit.ReadPointer(gtx)
+	a.lockLayout(gtx)
+	a.toasts.Layout(gtx, a.kit)
+	a.kit.TrackPointer(gtx)
+}
+
+func (a *App) syncVault() {
+	rev := a.vault.Revision()
+
+	if rev == a.vaultRev {
+		return
+	}
+
+	a.vaultRev = rev
+	a.tools.refresh(a)
+	a.applyTriggers()
 }
 
 func (a *App) layoutModal(gtx C) {

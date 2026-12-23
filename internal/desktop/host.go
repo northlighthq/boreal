@@ -97,7 +97,7 @@ func (a *App) splitWith(p *Pane, vertical bool) {
 	t := a.ws.current()
 	cur := t.active
 	leaf, _ := t.root.find(cur, nil)
-	*leaf = node{vertical: vertical, ratio: 0.5, a: &node{pane: cur}, b: &node{pane: p}}
+	leaf.split(p, vertical)
 	t.active = p
 	p.view.Focus()
 }
