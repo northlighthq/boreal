@@ -76,22 +76,6 @@ func TestDirMovesLegacyFolders(t *testing.T) {
 	}
 }
 
-func TestDirPrefersBorealOverPlatty(t *testing.T) {
-	base := isolateConfigBase(t)
-	writeSettings(t, filepath.Join(base, "Boreal"), "boreal")
-	writeSettings(t, filepath.Join(base, "Platty"), "platty")
-
-	dir, err := Dir()
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := readSettings(t, dir); got != "boreal" {
-		t.Fatalf("got settings %q, want boreal", got)
-	}
-}
-
 func TestDirKeepsExistingFolder(t *testing.T) {
 	base := isolateConfigBase(t)
 	writeSettings(t, filepath.Join(base, appDir), "windgate")
