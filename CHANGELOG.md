@@ -1,6 +1,31 @@
 # Changelog
 
-All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
+All notable changes to Windgate (formerly Boreal and Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+Boreal is now Windgate, with the Midnight design as the default.
+
+### Windgate
+- Boreal is now Windgate: new name, the W mark and app icon. Settings and the vault move from `%AppData%\Boreal` on first launch, and `.boreal` and `.platty` exports still import.
+- The app icon can be dark or light, from the intro or Settings › Appearance.
+
+### Sync
+- Sign in with Google to keep hosts, keys and snippets on every computer. Everything is encrypted with a key only you know before it reaches a private Drive folder.
+- When the same item changed on two computers, Windgate asks which version to keep and uploads nothing until you choose.
+- Your profile picture, or a generated avatar, sits above Settings in the activity bar.
+
+### Themes
+- Every theme follows the Midnight layout with its own palette, and works with Mica and Acrylic.
+- The terminal can show a background image, with its own dim and opacity.
+
+### Interface
+- Settings open in a tab instead of a dialog, apply at once and show a live preview.
+- Tabs can be reordered by dragging, and right-clicking + opens a shell picker.
+- Clicking a key opens its details: fingerprint, public key, certificate and the hosts that use it.
+- A new intro, and the start screen eases in when it ends.
+- On small windows the side panels give way to the terminal, forms take the full width and Settings folds its index to icons.
+
 
 ## 0.1.1-beta.12 (2026-12-17)
 
