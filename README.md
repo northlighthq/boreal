@@ -35,7 +35,7 @@
 
 **Hosts and connections**
 - Folders, tags and drag and drop, with the server's OS shown per host
-- Import from `~/.ssh/config`, and Search Everywhere with Ctrl+Shift+P
+- Import from `~/.ssh/config` and Bitvise profiles, and Search Everywhere with Ctrl+Shift+P
 - Password, key, SSH agent and keyboard-interactive sign in, jump hosts, keep-alive and reconnect
 - Host key verification, certificates, agent forwarding and FIDO keys, and a command to run on connect
 
