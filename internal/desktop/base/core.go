@@ -10,6 +10,7 @@ import (
 	"github.com/windgatesh/windgate/internal/common/kit"
 	"github.com/windgatesh/windgate/internal/common/theme"
 	"github.com/windgatesh/windgate/internal/common/toast"
+	"github.com/windgatesh/windgate/internal/core/accountsync"
 	"github.com/windgatesh/windgate/internal/core/config"
 	"github.com/windgatesh/windgate/internal/core/session"
 	"github.com/windgatesh/windgate/internal/core/transfer"
@@ -68,6 +69,7 @@ type Host interface {
 	Explorer() *explorer.Explorer
 	Tunnels() *tunnel.Manager
 	Transfers() *transfer.Queue
+	CloudSync() *accountsync.Syncer
 	Invalidate()
 	TitleBar(gtx Context) Dimensions
 

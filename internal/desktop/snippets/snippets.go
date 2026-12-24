@@ -26,7 +26,8 @@ const (
 )
 
 type Panel struct {
-	app base.Host
+	enter kit.Entrance
+	app   base.Host
 
 	add      widget.Clickable
 	emptyAdd widget.Clickable
@@ -59,6 +60,8 @@ func (panel *Panel) Actions(gtx Context) Dimensions {
 }
 
 func (panel *Panel) Body(gtx Context) Dimensions {
+	defer panel.enter.Ready()
+
 	app := panel.app
 	ui := app.Kit()
 	th := app.Kit().Th
@@ -83,82 +86,85 @@ func (panel *Panel) Body(gtx Context) Dimensions {
 		)
 	}
 
-	dims := ui.List(gtx, &panel.list, len(panel.snippets), func(gtx Context, index int) Dimensions {
-		snippet := panel.snippets[index]
-		row := panel.rows[snippet.ID]
+	shown := kit.Track(&panel.enter, panel.snippets, func(snippet vault.Snippet) string { return snippet.ID })
+	dims := ui.List(gtx, &panel.list, len(shown), func(gtx Context, index int) Dimensions {
+		return panel.enter.Layout(gtx, shown[index].ID, func(gtx Context) Dimensions {
+			snippet := shown[index]
+			row := panel.rows[snippet.ID]
 
-		if row == nil {
-			row = &kit.Row{}
-			panel.rows[snippet.ID] = row
-			panel.run[snippet.ID] = &widget.Clickable{}
-		}
+			if row == nil {
+				row = &kit.Row{}
+				panel.rows[snippet.ID] = row
+				panel.run[snippet.ID] = &widget.Clickable{}
+			}
 
-		run := panel.run[snippet.ID]
+			run := panel.run[snippet.ID]
 
-		if run.Clicked(gtx) {
-			app.RunSnippet(snippet, true)
-		}
+			if run.Clicked(gtx) {
+				app.RunSnippet(snippet, true)
+			}
 
-		ev := row.Update(gtx)
+			ev := row.Update(gtx)
 
-		if ev.DoubleClick {
-			app.RunSnippet(snippet, true)
-		}
+			if ev.DoubleClick {
+				app.RunSnippet(snippet, true)
+			}
 
-		if ev.Context {
-			panel.menuSnip = snippet
-			panel.menu.Open([]kit.MenuItem{
-				snipMenuRun:    {Label: "Run", Icon: icons.Play},
-				snipMenuPaste:  {Label: "Paste without running", Icon: icons.Paste},
-				snipMenuRunOn:  {Label: "Run on hosts…", Icon: icons.Server},
-				snipMenuSep1:   kit.Separator(),
-				snipMenuEdit:   {Label: "Edit…", Icon: icons.Edit},
-				snipMenuSep2:   kit.Separator(),
-				snipMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
-			}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
-		}
+			if ev.Context {
+				panel.menuSnip = snippet
+				panel.menu.Open([]kit.MenuItem{
+					snipMenuRun:    {Label: "Run", Icon: icons.Play},
+					snipMenuPaste:  {Label: "Paste without running", Icon: icons.Paste},
+					snipMenuRunOn:  {Label: "Run on hosts…", Icon: icons.Server},
+					snipMenuSep1:   kit.Separator(),
+					snipMenuEdit:   {Label: "Edit…", Icon: icons.Edit},
+					snipMenuSep2:   kit.Separator(),
+					snipMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
+				}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+			}
 
-		return ui.Row(gtx, row, kit.RowOpts{Height: 62}, func(gtx Context) Dimensions {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx Context) Dimensions { return icons.Snippet.Layout(gtx, 18, th.TextMuted) }),
-				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx Context) Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx Context) Dimensions {
-							hint := snippet.Shortcut
+			return ui.Row(gtx, row, kit.RowOpts{Height: 62}, func(gtx Context) Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx Context) Dimensions { return icons.Snippet.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(kit.Gap(10)),
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx Context) Dimensions {
+								hint := snippet.Shortcut
 
-							if hint == "" {
-								hint = snippet.Trigger
-							}
+								if hint == "" {
+									hint = snippet.Trigger
+								}
 
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx Context) Dimensions {
-									return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, snippet.Label)
-								}),
-								layout.Rigid(func(gtx Context) Dimensions {
-									if hint == "" {
-										return Dimensions{}
-									}
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, snippet.Label)
+									}),
+									layout.Rigid(func(gtx Context) Dimensions {
+										if hint == "" {
+											return Dimensions{}
+										}
 
-									return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, hint, th.TextMuted) })
-								}),
-							)
-						}),
-						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx Context) Dimensions {
-							preview := strings.ReplaceAll(snippet.Command, "\n", " · ")
-							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, preview)
-						}),
-					)
-				}),
-				layout.Rigid(func(gtx Context) Dimensions {
-					if !row.Hovered() && !run.Hovered() {
-						return Dimensions{}
-					}
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, hint, th.TextMuted) })
+									}),
+								)
+							}),
+							layout.Rigid(kit.Gap(4)),
+							layout.Rigid(func(gtx Context) Dimensions {
+								preview := strings.ReplaceAll(snippet.Command, "\n", " · ")
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, preview)
+							}),
+						)
+					}),
+					layout.Rigid(func(gtx Context) Dimensions {
+						if !row.Hovered() && !run.Hovered() {
+							return Dimensions{}
+						}
 
-					return ui.IconButtonSized(gtx, run, icons.Play, false, 22, 16, th.TextMuted)
-				}),
-			)
+						return ui.IconButtonSized(gtx, run, icons.Play, false, 22, 16, th.TextMuted)
+					}),
+				)
+			})
 		})
 	})
 

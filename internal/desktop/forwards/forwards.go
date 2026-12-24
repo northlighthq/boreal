@@ -28,7 +28,8 @@ const (
 )
 
 type Panel struct {
-	app base.Host
+	enter kit.Entrance
+	app   base.Host
 
 	add      widget.Clickable
 	emptyAdd widget.Clickable
@@ -125,6 +126,8 @@ func (panel *Panel) Actions(gtx Context) Dimensions {
 }
 
 func (panel *Panel) Body(gtx Context) Dimensions {
+	defer panel.enter.Ready()
+
 	app := panel.app
 	ui := app.Kit()
 	th := app.Kit().Th
@@ -148,89 +151,92 @@ func (panel *Panel) Body(gtx Context) Dimensions {
 		)
 	}
 
-	dims := ui.List(gtx, &panel.list, len(panel.items), func(gtx Context, index int) Dimensions {
-		if panel.items[index].rule == nil {
-			return panel.profileHeader(gtx, panel.items[index].profile)
-		}
-
-		forward := *panel.items[index].rule
-		fr := panel.rows[forward.ID]
-
-		if fr == nil {
-			fr = &fwdRow{}
-			panel.rows[forward.ID] = fr
-		}
-
-		st, running := app.Tunnels().State(forward.ID)
-		fr.toggle.Value = running && (st.Tunnel != nil || st.Starting)
-
-		if fr.toggle.Update(gtx) {
-			if fr.toggle.Value {
-				app.Tunnels().Start(forward)
-			} else {
-				app.Tunnels().Stop(forward.ID)
-			}
-		}
-
-		if ev := fr.row.Update(gtx); ev.Context {
-			panel.pick = forward
-			toggle := "Start"
-
-			if running {
-				toggle = "Stop"
+	shown := kit.Track(&panel.enter, panel.items, item.key)
+	dims := ui.List(gtx, &panel.list, len(shown), func(gtx Context, index int) Dimensions {
+		return panel.enter.Layout(gtx, shown[index].key(), func(gtx Context) Dimensions {
+			if shown[index].rule == nil {
+				return panel.profileHeader(gtx, shown[index].profile)
 			}
 
-			panel.menu.Open([]kit.MenuItem{
-				fwdMenuToggle: {Label: toggle, Icon: icons.Play},
-				fwdMenuEdit:   {Label: "Edit…", Icon: icons.Edit},
-				fwdMenuSep:    kit.Separator(),
-				fwdMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
-			}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
-		}
+			forward := *shown[index].rule
+			fr := panel.rows[forward.ID]
 
-		host := panel.hosts[forward.HostID].Title()
-		status, color := "Stopped", th.TextFaint
+			if fr == nil {
+				fr = &fwdRow{}
+				panel.rows[forward.ID] = fr
+			}
 
-		switch {
-		case st.Starting:
-			status, color = "Connecting…", th.TextMuted
-		case st.Tunnel != nil:
-			status, color = "Active", th.Accent
-		}
+			st, running := app.Tunnels().State(forward.ID)
+			fr.toggle.Value = running && (st.Tunnel != nil || st.Starting)
 
-		return ui.Row(gtx, &fr.row, kit.RowOpts{Height: 74}, func(gtx Context) Dimensions {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx Context) Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx Context) Dimensions {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx Context) Dimensions {
-									return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, tunnel.Label(forward))
-								}),
-								layout.Rigid(func(gtx Context) Dimensions {
-									return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, kindLabels[forward.Kind], th.TextMuted) })
-								}),
-							)
-						}),
-						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx Context) Dimensions {
-							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, route(forward))
-						}),
-						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx Context) Dimensions {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx Context) Dimensions { return kit.Dot(gtx, color, 6) }),
-								layout.Rigid(kit.Gap(6)),
-								layout.Rigid(func(gtx Context) Dimensions {
-									return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, status+" · via "+host)
-								}),
-							)
-						}),
-					)
-				}),
-				layout.Rigid(kit.Gap(12)),
-				layout.Rigid(func(gtx Context) Dimensions { return ui.Toggle(gtx, &fr.toggle) }),
-			)
+			if fr.toggle.Update(gtx) {
+				if fr.toggle.Value {
+					app.Tunnels().Start(forward)
+				} else {
+					app.Tunnels().Stop(forward.ID)
+				}
+			}
+
+			if ev := fr.row.Update(gtx); ev.Context {
+				panel.pick = forward
+				toggle := "Start"
+
+				if running {
+					toggle = "Stop"
+				}
+
+				panel.menu.Open([]kit.MenuItem{
+					fwdMenuToggle: {Label: toggle, Icon: icons.Play},
+					fwdMenuEdit:   {Label: "Edit…", Icon: icons.Edit},
+					fwdMenuSep:    kit.Separator(),
+					fwdMenuDelete: {Label: "Delete", Icon: icons.Delete, Danger: true},
+				}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+			}
+
+			host := panel.hosts[forward.HostID].Title()
+			status, color := "Stopped", th.TextFaint
+
+			switch {
+			case st.Starting:
+				status, color = "Connecting…", th.TextMuted
+			case st.Tunnel != nil:
+				status, color = "Active", th.Accent
+			}
+
+			return ui.Row(gtx, &fr.row, kit.RowOpts{Height: 74}, func(gtx Context) Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx Context) Dimensions {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, tunnel.Label(forward))
+									}),
+									layout.Rigid(func(gtx Context) Dimensions {
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, kindLabels[forward.Kind], th.TextMuted) })
+									}),
+								)
+							}),
+							layout.Rigid(kit.Gap(4)),
+							layout.Rigid(func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, route(forward))
+							}),
+							layout.Rigid(kit.Gap(4)),
+							layout.Rigid(func(gtx Context) Dimensions {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Rigid(func(gtx Context) Dimensions { return kit.Dot(gtx, color, 6) }),
+									layout.Rigid(kit.Gap(6)),
+									layout.Rigid(func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, status+" · via "+host)
+									}),
+								)
+							}),
+						)
+					}),
+					layout.Rigid(kit.Gap(12)),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Toggle(gtx, &fr.toggle) }),
+				)
+			})
 		})
 	})
 
@@ -572,3 +578,11 @@ func route(forward vault.Forward) string {
 }
 
 const defaultBind = "127.0.0.1"
+
+func (it item) key() string {
+	if it.rule != nil {
+		return it.rule.ID
+	}
+
+	return "profile:" + it.profile
+}

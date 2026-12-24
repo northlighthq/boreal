@@ -99,16 +99,6 @@ func Asks(cmd string) []string {
 	return out
 }
 
-func UsesHost(cmd string) bool {
-	for _, token := range scan(cmd) {
-		if token.name != "" {
-			return true
-		}
-	}
-
-	return false
-}
-
 func Fill(cmd string, values Values, answers map[string]string) string {
 	tokens := scan(cmd)
 

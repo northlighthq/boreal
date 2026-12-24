@@ -10,6 +10,7 @@ import (
 
 	"github.com/windgatesh/windgate/internal/common/kit"
 	"github.com/windgatesh/windgate/internal/common/toast"
+	"github.com/windgatesh/windgate/internal/core/accountsync"
 	"github.com/windgatesh/windgate/internal/core/config"
 	"github.com/windgatesh/windgate/internal/core/session"
 	"github.com/windgatesh/windgate/internal/core/sshx"
@@ -25,16 +26,17 @@ const dragOutFailed = "Windgate couldn't download it from the server. Check the 
 
 var _ base.Host = (*App)(nil)
 
-func (app *App) Kit() *kit.Kit                { return app.kit }
-func (app *App) Vault() *vault.Vault          { return app.vault }
-func (app *App) Toasts() *toast.Stack         { return &app.toasts }
-func (app *App) Explorer() *explorer.Explorer { return app.explorer }
-func (app *App) Tunnels() *tunnel.Manager     { return app.tunnels }
-func (app *App) Settings() config.Settings    { return app.settings }
-func (app *App) Profiles() []shell.Profile    { return app.profiles }
-func (app *App) CloseDocked(side base.Side)   { app.undock(side) }
-func (app *App) ShowTool(tool base.Tool)      { app.tools.show(app, tool) }
-func (app *App) ShowPalette()                 { app.palette.Show() }
+func (app *App) Kit() *kit.Kit                  { return app.kit }
+func (app *App) Vault() *vault.Vault            { return app.vault }
+func (app *App) Toasts() *toast.Stack           { return &app.toasts }
+func (app *App) Explorer() *explorer.Explorer   { return app.explorer }
+func (app *App) CloudSync() *accountsync.Syncer { return app.cloud }
+func (app *App) Tunnels() *tunnel.Manager       { return app.tunnels }
+func (app *App) Settings() config.Settings      { return app.settings }
+func (app *App) Profiles() []shell.Profile      { return app.profiles }
+func (app *App) CloseDocked(side base.Side)     { app.undock(side) }
+func (app *App) ShowTool(tool base.Tool)        { app.tools.show(app, tool) }
+func (app *App) ShowPalette()                   { app.palette.Show() }
 
 func (app *App) ActiveSession() *session.Session {
 	pane := app.ws.activePane()

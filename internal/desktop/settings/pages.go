@@ -21,7 +21,8 @@ import (
 )
 
 const (
-	pageAppearance = iota
+	pageProfile = iota
+	pageAppearance
 	pageTerminal
 	pageTriggers
 	pageShortcuts
@@ -33,15 +34,19 @@ const (
 )
 
 const (
-	sidebarWidth = unit.Dp(196)
-	navRowHeight = unit.Dp(32)
-	agentRefresh = 3 * time.Second
+	sidebarWidth     = unit.Dp(196)
+	compactNavWidth  = unit.Dp(36)
+	compactNavGap    = unit.Dp(16)
+	compactPageWidth = unit.Dp(720)
+	navRowHeight     = unit.Dp(32)
+	agentRefresh     = 3 * time.Second
 )
 
 var settingsPages = []struct {
 	title string
 	icon  *icons.Icon
 }{
+	pageProfile:    {"Profile", icons.LucideUser},
 	pageAppearance: {"Appearance", icons.Palette},
 	pageTerminal:   {"Terminal", icons.Terminal},
 	pageTriggers:   {"Triggers", icons.LucideBell},
@@ -57,6 +62,7 @@ var settingsGroups = []struct {
 	title string
 	pages []int
 }{
+	{"Account", []int{pageProfile}},
 	{"General", []int{pageAppearance, pageTerminal, pageTriggers, pageShortcuts}},
 	{"SSH and security", []int{pageSSH, pageSecurity, pageMCP}},
 	{"Windgate", []int{pageData, pageAbout}},
@@ -66,6 +72,11 @@ func (dialog *Dialog) sidebar(app base.Host, gtx Context) Dimensions {
 	ui := app.Kit()
 	th := ui.Th
 	width := gtx.Dp(sidebarWidth)
+
+	if dialog.compact {
+		width = gtx.Dp(compactNavWidth)
+	}
+
 	gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
 
 	var children []layout.FlexChild
@@ -76,6 +87,10 @@ func (dialog *Dialog) sidebar(app base.Host, gtx Context) Dimensions {
 
 			if gi == 0 {
 				top = 0
+			}
+
+			if dialog.compact {
+				return Dimensions{Size: image.Pt(width, gtx.Dp(top/2))}
 			}
 
 			return layout.Inset{Top: top, Left: 10, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
@@ -108,6 +123,19 @@ func (dialog *Dialog) navItem(app base.Host, gtx Context, index, width int) Dime
 		}
 
 		gtx.Constraints = layout.Exact(size)
+
+		if dialog.compact {
+			tint := th.TextFaint
+
+			if on {
+				tint = th.Accent
+			}
+
+			layout.Center.Layout(gtx, func(gtx Context) Dimensions { return pg.icon.Layout(gtx, 16, tint) })
+			kit.Cursor(gtx, size, pointer.CursorPointer)
+			return Dimensions{Size: size}
+		}
+
 		layout.Inset{Left: 10}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx Context) Dimensions {
@@ -144,6 +172,8 @@ func (dialog *Dialog) content(app base.Host, gtx Context) Dimensions {
 	var children []layout.FlexChild
 
 	switch dialog.page {
+	case pageProfile:
+		children = dialog.profilePage(app, section)
 	case pageAppearance:
 		children = dialog.appearancePage(app, section)
 	case pageTerminal:

@@ -2,6 +2,16 @@
 
 All notable changes to Windgate (formerly Boreal) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Sync
+- Sign in with Google to keep hosts, keys and snippets on every computer. Everything is encrypted with a key only you know before it reaches a private Drive folder.
+- When the same item changed on two computers, Windgate asks which version to keep and uploads nothing until you choose.
+- Your profile picture, or a generated avatar, sits above Settings in the activity bar.
+
+### Interface
+- On small windows the side panels give way to the terminal, forms take the full width and Settings folds its index to icons.
+
 ## 1.1.0 (2026-12-24)
 
 SFTP gets a new panel with safer transfers, Windgate uses much less memory and processor time, and the interface moves more smoothly.

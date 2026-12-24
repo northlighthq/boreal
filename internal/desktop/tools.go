@@ -25,6 +25,7 @@ import (
 const (
 	panelHeaderHeight = unit.Dp(40)
 	minPanelWidth     = unit.Dp(200)
+	minMainWidth      = unit.Dp(420)
 	maxPanelWidth     = unit.Dp(560)
 	rightPanelWidth   = unit.Dp(340)
 	resizeGrab        = unit.Dp(6)
@@ -165,6 +166,11 @@ func (tools *tools) panel(app *App, gtx Context, side base.Side) Dimensions {
 	}
 
 	full := gtx.Dp(tools.width[side])
+
+	if gtx.Constraints.Max.X-full < gtx.Dp(minMainWidth) {
+		full = gtx.Constraints.Max.X
+	}
+
 	target := float32(0)
 
 	if tools.open[side] >= 0 {

@@ -20,7 +20,6 @@ const (
 type Slider struct {
 	Value   float32
 	changed bool
-	width   int
 }
 
 type SliderOpts struct {

@@ -18,6 +18,7 @@ type InlineEdit struct {
 	focused bool
 	had     bool
 	cancel  widget.Clickable
+	confirm widget.Clickable
 	inside  bool
 	seen    int
 	blurred bool
@@ -76,6 +77,11 @@ func (edit *InlineEdit) Layout(gtx Context, ui *Kit, hint string) (Dimensions, E
 		return Dimensions{}, EditCancel
 	}
 
+	if edit.confirm.Clicked(gtx) {
+		edit.blurred = false
+		return Dimensions{}, EditCommit
+	}
+
 	if !edit.focused {
 		gtx.Execute(key.FocusCmd{Tag: &edit.editor})
 		edit.focused = true
@@ -83,12 +89,12 @@ func (edit *InlineEdit) Layout(gtx Context, ui *Kit, hint string) (Dimensions, E
 
 	if gtx.Focused(&edit.editor) {
 		edit.had = true
-	} else if edit.had && !edit.cancel.Pressed() {
+	} else if edit.had && !edit.cancel.Pressed() && !edit.confirm.Pressed() {
 		edit.blurred = true
 		return Dimensions{}, EditCommit
 	}
 
-	height := gtx.Dp(24)
+	height := gtx.Dp(inlineEditHeight)
 	size := image.Pt(gtx.Constraints.Max.X, height)
 
 	for {
@@ -113,24 +119,39 @@ func (edit *InlineEdit) Layout(gtx Context, ui *Kit, hint string) (Dimensions, E
 
 	gtx.Constraints = layout.Exact(size)
 	area := image.Rectangle{Max: size}
-	RRect(gtx, area, gtx.Dp(th.RadiusSmall), th.Field)
-	Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, th.TextFaint)
-	return layout.Inset{Left: 6, Right: 2}.Layout(gtx, func(gtx Context) Dimensions {
+	radius := gtx.Dp(th.RadiusSmall)
+	halo := gtx.Dp(inlineEditHalo)
+	Border(gtx, area.Inset(-halo), radius+halo, float32(halo), Fade(th.Accent, inlineEditHaloAlpha))
+	RRect(gtx, area, radius, th.Field)
+	Border(gtx, area, radius, 1, Fade(th.Accent, inlineEditLineAlpha))
+	layout.Inset{Left: 8, Right: 2}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.Y = height
 				return layout.W.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return ui.Editor(gtx, &edit.editor, hint, false)
+					return layout.Inset{Top: inlineEditNudge}.Layout(gtx, func(gtx Context) Dimensions { return ui.Editor(gtx, &edit.editor, hint, false) })
 				})
 			}),
 			layout.Rigid(func(gtx Context) Dimensions {
-				return ui.IconButtonSized(gtx, &edit.cancel, icons.Close, false, 20, 12, th.TextMuted)
+				return ui.IconButtonSized(gtx, &edit.confirm, icons.Check, false, 22, 14, th.Accent)
+			}),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.IconButtonSized(gtx, &edit.cancel, icons.Close, false, 22, 12, th.TextMuted)
 			}),
 		)
-	}), Editing
+	})
+	return Dimensions{Size: size}, Editing
 }
 
 func (edit *InlineEdit) Editor() *widget.Editor {
 	return &edit.editor
 }
+
+const (
+	inlineEditHeight    = 28
+	inlineEditHalo      = 2
+	inlineEditHaloAlpha = 0.08
+	inlineEditLineAlpha = 0.4
+	inlineEditNudge     = 2
+)

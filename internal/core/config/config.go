@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -111,6 +112,8 @@ type Settings struct {
 	WindowsHello     bool `json:"windowsHello"`
 	TaskbarHosts     bool `json:"taskbarHosts"`
 
+	AvatarSeed string `json:"avatarSeed"`
+
 	SFTPOnConnect  bool   `json:"sftpOnConnect"`
 	SFTPSort       string `json:"sftpSort"`
 	SFTPReverse    bool   `json:"sftpReverse"`
@@ -136,6 +139,7 @@ var renamedThemes = map[string]string{"ember": "gruvbox", "tide": "tokyonight", 
 func Defaults() Settings {
 	return Settings{
 		Theme:        "midnight",
+		AvatarSeed:   NewAvatarSeed(),
 		FontSize:     13,
 		LineHeight:   1.2,
 		CursorStyle:  CursorBlock,
@@ -249,6 +253,10 @@ func Save(settings Settings) error {
 func (settings Settings) sanitized() Settings {
 	preferences := Defaults()
 
+	if settings.AvatarSeed == "" {
+		settings.AvatarSeed = NewAvatarSeed()
+	}
+
 	if settings.DesignVersion < designVersion {
 		if settings.Theme == "light" {
 			settings.Theme = "paper"
@@ -335,4 +343,8 @@ func writeAtomic(path string, data []byte) error {
 
 func WriteAtomic(path string, data []byte) error {
 	return writeAtomic(path, data)
+}
+
+func NewAvatarSeed() string {
+	return rand.Text()
 }

@@ -1,14 +1,12 @@
 package keychain
 
 import (
-	"image"
 	"io"
 	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -35,9 +33,11 @@ type KeyDetail struct {
 	key    vault.Key
 	dlg    kit.Dialog
 	copy   widget.Clickable
-	rename widget.Clickable
 	remove widget.Clickable
 	cert   widget.Clickable
+	rev    uint64
+	users  []string
+	gone   bool
 }
 
 func NewKeyDetail(app base.Host, key vault.Key) *KeyDetail {
@@ -52,9 +52,7 @@ func (detail *KeyDetail) Layout(gtx Context) bool {
 	app := detail.app
 	ui := app.Kit()
 
-	if fresh, ok := findKey(app, detail.key.ID); ok {
-		detail.key = fresh
-	}
+	detail.refresh()
 
 	if detail.copy.Clicked(gtx) {
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(detail.key.Public))})
@@ -91,12 +89,42 @@ func (detail *KeyDetail) Layout(gtx Context) bool {
 				return ui.Button(gtx, &detail.copy, kit.Primary, icons.Copy, "Copy public key")
 			},
 		),
-	}) || detail.gone()
+	}) || detail.gone
 }
 
-func (detail *KeyDetail) gone() bool {
-	_, ok := findKey(detail.app, detail.key.ID)
-	return !ok
+func (detail *KeyDetail) refresh() {
+	store := detail.app.Vault()
+	rev := store.Revision()
+
+	if rev == detail.rev && detail.rev != 0 {
+		return
+	}
+
+	detail.rev = rev
+	snapshot := store.Snapshot()
+	detail.gone = true
+
+	for _, key := range snapshot.Keys {
+		if key.ID == detail.key.ID {
+			detail.key, detail.gone = key, false
+		}
+	}
+
+	detail.users = detail.users[:0]
+
+	for _, host := range snapshot.Hosts {
+		if host.KeyID != detail.key.ID {
+			continue
+		}
+
+		name := host.Label
+
+		if name == "" {
+			name = host.Address
+		}
+
+		detail.users = append(detail.users, name)
+	}
 }
 
 func (detail *KeyDetail) toggleCertificate(app base.Host) {
@@ -153,17 +181,7 @@ func (detail *KeyDetail) usedBy(app base.Host, ui *kit.Kit, gtx Context) Dimensi
 	th := ui.Th
 	var rows []layout.Widget
 
-	for _, host := range app.Vault().Snapshot().Hosts {
-		if host.KeyID != detail.key.ID {
-			continue
-		}
-
-		name := host.Label
-
-		if name == "" {
-			name = host.Address
-		}
-
+	for _, name := range detail.users {
 		rows = append(rows, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx Context) Dimensions { return icons.LucideMonitor.Layout(gtx, 14, th.TextMuted) }),
@@ -196,34 +214,26 @@ func detailCard(ui *kit.Kit, gtx Context, title string, rows ...layout.Widget) D
 
 	children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		macro := op.Record(gtx.Ops)
-		dims := layout.UniformInset(detailCardPad).Layout(gtx, func(gtx Context) Dimensions {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			items := make([]layout.FlexChild, 0, 2*len(rows))
+		return ui.Raised(gtx, func(gtx Context) Dimensions {
+			return layout.UniformInset(detailCardPad).Layout(gtx, func(gtx Context) Dimensions {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				items := make([]layout.FlexChild, 0, 2*len(rows))
 
-			for index, row := range rows {
-				if index > 0 {
-					items = append(items, layout.Rigid(kit.Gap(detailRowGap)))
+				for index, row := range rows {
+					if index > 0 {
+						items = append(items, layout.Rigid(kit.Gap(detailRowGap)))
+					}
+
+					items = append(items, layout.Rigid(row))
 				}
 
-				items = append(items, layout.Rigid(row))
-			}
-
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+			})
 		})
-		call := macro.Stop()
-		box := image.Rectangle{Max: dims.Size}
-		radius := gtx.Dp(th.Radius)
-		kit.RRect(gtx, box, radius, kit.Lerp(th.Editor, th.Text, cardLift))
-		kit.Border(gtx, box, radius, 1, th.Border)
-		call.Add(gtx.Ops)
-		return dims
 	}))
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
-
-const cardLift = 0.04
 
 func detailRow(ui *kit.Kit, label string, value layout.Widget) layout.Widget {
 	th := ui.Th
@@ -245,14 +255,4 @@ func detailRow(ui *kit.Kit, label string, value layout.Widget) layout.Widget {
 
 func keyKind(key vault.Key) string {
 	return strings.ToUpper(strings.TrimPrefix(key.Type, "ssh-"))
-}
-
-func findKey(app base.Host, id string) (vault.Key, bool) {
-	for _, key := range app.Vault().Snapshot().Keys {
-		if key.ID == id {
-			return key, true
-		}
-	}
-
-	return vault.Key{}, false
 }

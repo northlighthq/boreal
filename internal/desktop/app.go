@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"net/url"
@@ -11,7 +12,6 @@ import (
 
 	gioapp "gioui.org/app"
 	"gioui.org/font"
-	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/system"
 	"gioui.org/layout"
@@ -22,10 +22,10 @@ import (
 	"github.com/windgatesh/glyphs"
 
 	"github.com/windgatesh/windgate/internal/common/fonts"
-	"github.com/windgatesh/windgate/internal/common/keys"
 	"github.com/windgatesh/windgate/internal/common/kit"
 	"github.com/windgatesh/windgate/internal/common/theme"
 	"github.com/windgatesh/windgate/internal/common/toast"
+	"github.com/windgatesh/windgate/internal/core/accountsync"
 	"github.com/windgatesh/windgate/internal/core/config"
 	"github.com/windgatesh/windgate/internal/core/launch"
 	"github.com/windgatesh/windgate/internal/core/session"
@@ -34,13 +34,10 @@ import (
 	"github.com/windgatesh/windgate/internal/core/vault"
 	"github.com/windgatesh/windgate/internal/desktop/base"
 	"github.com/windgatesh/windgate/internal/desktop/dialogs"
-	"github.com/windgatesh/windgate/internal/desktop/hosts"
 	"github.com/windgatesh/windgate/internal/desktop/onboarding"
 	"github.com/windgatesh/windgate/internal/desktop/palette"
 	"github.com/windgatesh/windgate/internal/desktop/settings"
-	"github.com/windgatesh/windgate/internal/desktop/snippets"
 	"github.com/windgatesh/windgate/internal/desktop/welcome"
-	"github.com/windgatesh/windgate/internal/platform/backdrop"
 	"github.com/windgatesh/windgate/internal/platform/open"
 	"github.com/windgatesh/windgate/internal/platform/shell"
 )
@@ -84,6 +81,9 @@ type App struct {
 	bannerLift int
 	tunnels    *tunnel.Manager
 	transfers  *transfer.Queue
+	cloud      *accountsync.Syncer
+
+	conflictsSeen string
 
 	modal       base.Modal
 	leaving     base.Modal
@@ -151,6 +151,7 @@ func Run(args []string) error {
 	app.explorer = explorer.NewExplorer(app.win)
 	app.tunnels = app.newTunnels()
 	app.transfers = transfer.New(app.Invalidate)
+	app.cloud = accountsync.New(store, app.Invalidate)
 
 	if dir, err := config.Dir(); err == nil {
 		app.transfers.Persist(filepath.Join(dir, transferFile))
@@ -183,6 +184,7 @@ func Run(args []string) error {
 
 	app.startUpdates()
 	app.startAutoLock()
+	app.cloud.Start(context.Background())
 	app.startTaskbar()
 	app.startLaunches(args)
 	return app.loop()
@@ -284,6 +286,8 @@ func (app *App) frame(gtx Context) bool {
 	if app.dissolve.locked {
 		app.unlocked()
 	}
+
+	app.watchConflicts()
 
 	select {
 	case paths := <-app.drops:
@@ -411,163 +415,6 @@ const dialogExit = 220 * time.Millisecond
 var appShortcutKeys = []key.Name{"P", "T", "W", "D", "E", "N", "L", "B"}
 
 var shortcuts = shortcutFilters()
-
-func shortcutFilters() []event.Filter {
-	var filters []event.Filter
-
-	for _, mods := range keys.App {
-		for _, name := range appShortcutKeys {
-			filters = append(filters, key.Filter{Name: name, Required: mods})
-		}
-	}
-
-	filters = append(filters,
-		key.Filter{Name: key.NameTab, Required: key.ModCtrl, Optional: key.ModShift},
-		key.Filter{Name: key.NamePageDown, Required: key.ModCtrl},
-		key.Filter{Name: key.NamePageUp, Required: key.ModCtrl},
-		key.Filter{Name: "1", Required: key.ModAlt},
-		key.Filter{Name: "2", Required: key.ModAlt},
-		key.Filter{Name: "3", Required: key.ModAlt},
-		key.Filter{Name: "4", Required: key.ModAlt},
-		key.Filter{Name: "5", Required: key.ModAlt},
-		key.Filter{Name: "6", Required: key.ModAlt},
-		key.Filter{Name: key.NameLeftArrow, Required: key.ModAlt},
-		key.Filter{Name: key.NameRightArrow, Required: key.ModAlt},
-		key.Filter{Name: key.NameUpArrow, Required: key.ModAlt},
-		key.Filter{Name: key.NameDownArrow, Required: key.ModAlt},
-		key.Filter{Name: ",", Required: key.ModCtrl},
-		key.Filter{Name: "S", Required: key.ModCtrl | key.ModAlt},
-	)
-
-	if keys.Command != 0 {
-		filters = append(filters, key.Filter{Name: ",", Required: keys.Command})
-	}
-
-	return filters
-}
-
-func (app *App) handleShortcuts(gtx Context) {
-	filters := app.snippetKeys().filters
-
-	for {
-		ev, ok := gtx.Event(filters...)
-
-		if !ok {
-			return
-		}
-
-		keyEvent, ok := ev.(key.Event)
-
-		if !ok {
-			continue
-		}
-
-		if keyEvent.State != key.Press || app.modal != nil {
-			continue
-		}
-
-		if app.runSnippetKey(snippets.Binding{Name: keyEvent.Name, Mods: keyEvent.Modifiers}.String()) {
-			continue
-		}
-
-		app.shortcut(keyEvent)
-	}
-}
-
-func (app *App) shortcut(keyEvent key.Event) {
-	shift := keyEvent.Modifiers.Contain(key.ModShift)
-
-	switch keyEvent.Name {
-	case "P":
-		app.palette.Show()
-	case "T":
-		app.NewLocalTab(app.DefaultProfile())
-	case "W":
-		app.closeCurrent()
-	case "D":
-		app.ws.split(app, true)
-	case "E":
-		app.ws.split(app, false)
-	case "N":
-		app.OpenDocked(base.Right, hosts.NewEditor(app, vault.Host{}))
-	case "L":
-		app.LockVault()
-	case "B":
-		app.toggleActiveBroadcast()
-	case key.NameTab:
-		if shift {
-			app.ws.cycle(-1)
-		} else {
-			app.ws.cycle(1)
-		}
-	case key.NamePageDown:
-		app.ws.cycle(1)
-	case key.NamePageUp:
-		app.ws.cycle(-1)
-	case "1", "2", "3", "4", "5", "6":
-		app.tools.toggleIndex(app, int(keyEvent.Name[0]-'1'))
-	case key.NameLeftArrow:
-		app.ws.moveFocus(-1, 0)
-	case key.NameRightArrow:
-		app.ws.moveFocus(1, 0)
-	case key.NameUpArrow:
-		app.ws.moveFocus(0, -1)
-	case key.NameDownArrow:
-		app.ws.moveFocus(0, 1)
-	case ",", "S":
-		app.OpenSettings()
-	}
-}
-
-func (app *App) SetTheme(name string) {
-	app.settings.Theme = name
-	app.kit.SetTheme(app.buildTheme())
-	app.ws.applyTheme(app)
-	config.Save(app.settings)
-}
-
-func (app *App) buildTheme() *theme.Theme {
-	return app.PreviewTheme(app.settings)
-}
-
-func (app *App) PreviewTheme(preferences config.Settings) *theme.Theme {
-	built := theme.Build(preferences.Theme, theme.Options{Accent: preferences.Accent, Density: preferences.Density, Corners: preferences.Corners, Terminal: preferences.TermScheme})
-
-	if preferences.Backdrop != config.BackdropNone && backdrop.Supported() {
-		built.Translucent(percent(preferences.FrameOpacity), percent(preferences.TermOpacity))
-	}
-
-	if preferences.TermImage != "" {
-		built.TerminalVeil(percent(preferences.TermImageDim))
-	}
-
-	return built
-}
-
-func (app *App) applyBackdrop() {
-	view, kind := app.view, app.settings.Backdrop
-
-	if view == 0 || !backdrop.Supported() {
-		return
-	}
-
-	go app.win.Run(func() { backdrop.Apply(view, kind) })
-}
-
-func percent(value int) float32 {
-	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
-}
-
-func (app *App) applySettings() {
-	app.loadTermImage()
-
-	if set, err := fonts.Glyphs(app.settings.TerminalFont); err == nil {
-		app.glyphs = set
-	}
-
-	app.ws.applySettings(app)
-	config.Save(app.settings)
-}
 
 func openURL(raw string) bool {
 	link, err := url.Parse(raw)
