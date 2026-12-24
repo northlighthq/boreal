@@ -4,7 +4,7 @@ param(
     [string[]]$Arch = @("arm64", "amd64"),
     [int]$MinSdk = 28,
     [int]$TargetSdk = 36,
-    [string]$AppId = "com.northlighthq.windgate",
+    [string]$AppId = "com.windgatesh.windgate",
     [string]$SignKey = "",
     [string]$SignPass = ""
 )
@@ -85,7 +85,7 @@ $gogioArgs = @(
     "-minsdk", $MinSdk,
     "-targetsdk", $TargetSdk,
     "-icon", (Join-Path (Join-Path $root "packaging") "windgate.png"),
-    "-ldflags", "-s -w -X github.com/northlighthq/windgate/internal/core/version.Version=$Version",
+    "-ldflags", "-s -w -X github.com/windgatesh/windgate/internal/core/version.Version=$Version",
     "-o", $out
 )
 

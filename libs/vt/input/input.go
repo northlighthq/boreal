@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 type Key uint8

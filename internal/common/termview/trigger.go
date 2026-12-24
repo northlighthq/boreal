@@ -4,7 +4,7 @@ import (
 	"bytes"
 
 	"gioui.org/io/key"
-	"github.com/northlighthq/vt/input"
+	"github.com/windgatesh/vt/input"
 )
 
 const maxWord = 64

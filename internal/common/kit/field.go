@@ -16,9 +16,9 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/windgate/internal/common/fonts"
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/common/fonts"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/theme"
 )
 
 type FieldOpts struct {

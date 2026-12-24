@@ -30,7 +30,7 @@ $notes
 - **windgate-$version-windows-amd64.zip** is the portable version: unzip it and run \`windgate.exe\`.
 - On Windows on ARM (Snapdragon, Surface Pro X), use **windgate-$version-arm64-setup.exe** or **windgate-$version-windows-arm64.zip**.
 
-Beta builds aren't code-signed yet. If SmartScreen stops the download or the first launch, choose *More info* and then *Run anyway*.
+Builds aren't code-signed yet. If SmartScreen stops the download or the first launch, choose *More info* and then *Run anyway*.
 
 **macOS** (12 or later)
 - Use **windgate-$version-macos-apple-silicon.dmg** on M1 and newer, **windgate-$version-macos-intel.dmg** on older Macs.

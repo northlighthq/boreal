@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/pty"
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/pty"
+	"github.com/windgatesh/vt"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 const (
@@ -222,8 +222,8 @@ func (session *Session) Send(data []byte) {
 		return
 	}
 
-	if m := session.mirrorFunc(); m != nil {
-		m(data)
+	if mirror := session.mirrorFunc(); mirror != nil {
+		mirror(data)
 	}
 
 	session.SendOnly(data)

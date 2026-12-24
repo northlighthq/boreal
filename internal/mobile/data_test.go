@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/platform/keyring"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/platform/keyring"
 )
 
 func TestMain(m *testing.M) {

@@ -9,10 +9,10 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/windgate/internal/common/fonts"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/mobile/ui"
+	"github.com/windgatesh/windgate/internal/common/fonts"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/mobile/ui"
 )
 
 const (

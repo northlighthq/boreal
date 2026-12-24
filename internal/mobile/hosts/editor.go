@@ -10,11 +10,11 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/mobile/keys"
-	"github.com/northlighthq/windgate/internal/mobile/ui"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/mobile/keys"
+	"github.com/windgatesh/windgate/internal/mobile/ui"
 )
 
 const (

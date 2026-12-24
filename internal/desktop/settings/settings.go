@@ -12,14 +12,14 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/effect"
-	"github.com/northlighthq/windgate/internal/common/fonts"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/desktop/dialogs"
-	"github.com/northlighthq/windgate/internal/platform/urlhandler"
+	"github.com/windgatesh/windgate/internal/common/effect"
+	"github.com/windgatesh/windgate/internal/common/fonts"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/desktop/dialogs"
+	"github.com/windgatesh/windgate/internal/platform/urlhandler"
 )
 
 var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}

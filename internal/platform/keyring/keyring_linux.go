@@ -20,7 +20,7 @@ const (
 	promptTimeout = 2 * time.Minute
 	noPath        = dbus.ObjectPath("/")
 	appService    = "windgate"
-	legacyService = "windgate"
+	legacyService = "boreal"
 )
 
 type secret struct {
@@ -197,17 +197,17 @@ func systemGet(service, id string) ([]byte, error) {
 		return nil, ErrNotFound
 	}
 
-	var wanted secret
+	var found secret
 
-	if err := client.conn.Object(busName, items[0]).Call(itemIface+".GetSecret", 0, client.session).Store(&wanted); err != nil {
+	if err := client.conn.Object(busName, items[0]).Call(itemIface+".GetSecret", 0, client.session).Store(&found); err != nil {
 		return nil, err
 	}
 
-	if len(wanted.Value) == 0 {
+	if len(found.Value) == 0 {
 		return nil, ErrNotFound
 	}
 
-	return wanted.Value, nil
+	return found.Value, nil
 }
 
 func systemDelete(service, id string) error {

@@ -3,7 +3,7 @@ package mcp
 import (
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 func TestHostKeysAreNeverAccepted(t *testing.T) {

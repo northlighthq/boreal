@@ -10,7 +10,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"github.com/northlighthq/vt/input"
+	"github.com/windgatesh/vt/input"
 )
 
 const (

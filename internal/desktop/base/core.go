@@ -6,17 +6,17 @@ import (
 	"gioui.org/layout"
 	"gioui.org/x/explorer"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/common/toast"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/session"
-	"github.com/northlighthq/windgate/internal/core/transfer"
-	"github.com/northlighthq/windgate/internal/core/tunnel"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/platform/dragdrop"
-	"github.com/northlighthq/windgate/internal/platform/shell"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/common/toast"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/session"
+	"github.com/windgatesh/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/core/tunnel"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/platform/dragdrop"
+	"github.com/windgatesh/windgate/internal/platform/shell"
 )
 
 type (

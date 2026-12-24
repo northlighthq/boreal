@@ -11,10 +11,10 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/mark"
-	"github.com/northlighthq/windgate/internal/mobile/ui"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/mark"
+	"github.com/windgatesh/windgate/internal/mobile/ui"
 )
 
 type (

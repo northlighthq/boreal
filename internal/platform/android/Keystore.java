@@ -1,4 +1,4 @@
-package com.northlighthq.windgate;
+package com.windgatesh.windgate;
 
 import java.nio.ByteBuffer;
 import java.security.KeyStore;

@@ -9,15 +9,15 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/keys"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/platform/backdrop"
-	"github.com/northlighthq/windgate/internal/platform/urlhandler"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/platform/backdrop"
+	"github.com/windgatesh/windgate/internal/platform/urlhandler"
 )
 
 const (

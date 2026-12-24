@@ -7,9 +7,9 @@ import (
 
 	"gioui.org/op"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/core/config"
 )
 
 const (

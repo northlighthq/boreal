@@ -22,10 +22,10 @@
 AppId={{8E6C3F2A-9C3B-4C55-9B7E-2D1F0B6A1C11}
 AppName=Windgate
 AppVersion={#Version}
-AppPublisher=Northlight
-AppPublisherURL=https://github.com/northlighthq
-AppSupportURL=https://github.com/northlighthq/windgate/issues
-AppUpdatesURL=https://github.com/northlighthq/windgate/releases
+AppPublisher=Windgate
+AppPublisherURL=https://github.com/windgatesh
+AppSupportURL=https://github.com/windgatesh/windgate/issues
+AppUpdatesURL=https://github.com/windgatesh/windgate/releases
 DefaultDirName={localappdata}\Programs\Windgate
 DisableProgramGroupPage=yes
 DisableDirPage=yes

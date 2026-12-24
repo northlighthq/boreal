@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/transfer"
 )
 
 func sent(t *testing.T, host *fakeHost, conn *sftpConn, name string) *transfer.Job {

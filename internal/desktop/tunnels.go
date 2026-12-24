@@ -8,10 +8,10 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/format"
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/format"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 const trafficEvery = time.Second

@@ -4,7 +4,7 @@ import (
 	gioapp "gioui.org/app"
 	"gioui.org/io/event"
 
-	"github.com/northlighthq/windgate/internal/platform/android"
+	"github.com/windgatesh/windgate/internal/platform/android"
 )
 
 func (app *App) platformEvent(received event.Event) {

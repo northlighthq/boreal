@@ -8,7 +8,7 @@ import (
 
 	"gioui.org/app"
 
-	"github.com/northlighthq/windgate/internal/platform/instance"
+	"github.com/windgatesh/windgate/internal/platform/instance"
 )
 
 func main() {

@@ -3,7 +3,7 @@ package termview
 import (
 	"sync"
 
-	"github.com/northlighthq/glyphs"
+	"github.com/windgatesh/glyphs"
 )
 
 type cacheKey struct {

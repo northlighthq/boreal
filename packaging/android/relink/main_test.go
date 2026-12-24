@@ -25,7 +25,7 @@ func TestPatch(t *testing.T) {
 		}
 	}
 
-	svc := strings.Index(message, "com.northlighthq.windgate.SessionService")
+	svc := strings.Index(message, "com.windgatesh.windgate.SessionService")
 
 	if svc < 0 || svc > strings.Index(message, appEnd) || svc < strings.Index(message, "<application") {
 		t.Fatal("the service must sit inside <application>")

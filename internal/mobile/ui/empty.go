@@ -7,9 +7,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/text"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/mark"
 )
 
 func Empty(gtx Context, ui *kit.Kit, ic *icons.Icon, title, hint string, actions ...Widget) Dimensions {

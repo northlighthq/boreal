@@ -1,6 +1,6 @@
 package main
 
-import "github.com/northlighthq/windgate/internal/mobile"
+import "github.com/windgatesh/windgate/internal/mobile"
 
 func subcommand(args []string) (int, bool) {
 	return 0, false

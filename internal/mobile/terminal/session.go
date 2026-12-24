@@ -3,12 +3,12 @@ package terminal
 import (
 	"time"
 
-	"github.com/northlighthq/vt/input"
+	"github.com/windgatesh/vt/input"
 
-	"github.com/northlighthq/windgate/internal/common/termview"
-	"github.com/northlighthq/windgate/internal/core/session"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/mobile/ui"
+	"github.com/windgatesh/windgate/internal/common/termview"
+	"github.com/windgatesh/windgate/internal/core/session"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/mobile/ui"
 )
 
 type Host interface {

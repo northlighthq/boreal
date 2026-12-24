@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 const (

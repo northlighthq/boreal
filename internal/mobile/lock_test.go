@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 func TestLockIfAway(t *testing.T) {

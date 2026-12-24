@@ -25,7 +25,7 @@ var permissions = []string{
 	"android.permission.POST_NOTIFICATIONS",
 }
 
-const service = `<service android:name="com.northlighthq.windgate.SessionService"
+const service = `<service android:name="com.windgatesh.windgate.SessionService"
 			android:foregroundServiceType="specialUse"
 			android:exported="false">
 			<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

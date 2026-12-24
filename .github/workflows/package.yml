@@ -39,7 +39,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
 
       - name: Build
-        run: go build -trimpath -ldflags "-s -w -X github.com/northlighthq/windgate/internal/core/version.Version=$VERSION" -o build/windgate ./cmd/windgate
+        run: go build -trimpath -ldflags "-s -w -X github.com/windgatesh/windgate/internal/core/version.Version=$VERSION" -o build/windgate ./cmd/windgate
 
       - name: Package AppImage
         env:
@@ -91,7 +91,7 @@ jobs:
             app="build/$arch/Windgate.app"
             mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
             CGO_ENABLED=1 GOARCH=$arch CC="clang -arch $([ "$arch" = amd64 ] && echo x86_64 || echo arm64)" \
-              go build -trimpath -ldflags "-s -w -X github.com/northlighthq/windgate/internal/core/version.Version=$VERSION" -o "$app/Contents/MacOS/windgate" ./cmd/windgate
+              go build -trimpath -ldflags "-s -w -X github.com/windgatesh/windgate/internal/core/version.Version=$VERSION" -o "$app/Contents/MacOS/windgate" ./cmd/windgate
             sed "s/VERSION/${VERSION%%-*}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
             cp build/windgate.icns "$app/Contents/Resources/windgate.icns"
             cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"

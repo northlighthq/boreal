@@ -17,7 +17,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/icons"
 )
 
 const (
