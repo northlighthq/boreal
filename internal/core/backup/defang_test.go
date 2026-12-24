@@ -3,7 +3,7 @@ package backup
 import (
 	"testing"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func TestDefang(t *testing.T) {
@@ -14,6 +14,7 @@ func TestDefang(t *testing.T) {
 			{Label: "startup", Address: "c", StartupCommand: "rm -rf ~"},
 			{Label: "share", Address: "d", Agent: `\\attacker\pipe\openssh-ssh-agent`},
 			{Label: "1password", Address: "e", Agent: "~/.1password/agent.sock"},
+			{Label: "forward", Address: "f", ForwardAgent: true},
 		},
 		Forwards: []vault.Forward{
 			{Label: "local", BindAddr: "127.0.0.1"},
@@ -24,13 +25,17 @@ func TestDefang(t *testing.T) {
 
 	touched := Defang(&d)
 
-	if len(touched) != 5 {
-		t.Fatalf("expected 5 changes, got %v", touched)
+	if len(touched) != 6 {
+		t.Fatalf("expected 6 changes, got %v", touched)
 	}
 
 	for _, h := range d.Hosts {
 		if h.ProxyCommand != "" || h.StartupCommand != "" {
 			t.Fatalf("%s still runs a command", h.Label)
+		}
+
+		if h.ForwardAgent {
+			t.Fatalf("%s still forwards the SSH agent to the server", h.Label)
 		}
 	}
 
@@ -40,5 +45,20 @@ func TestDefang(t *testing.T) {
 
 	if d.Forwards[1].BindAddr != "" || d.Forwards[2].OnStart {
 		t.Fatalf("tunnels must be local and off: %+v", d.Forwards)
+	}
+}
+
+func TestNewKnownHostsSetsAsideServersYouNeverTrusted(t *testing.T) {
+	have := []vault.KnownHost{{Host: "web:22", Key: "mine"}}
+	in := []vault.KnownHost{{Host: "web:22", Key: "theirs"}, {Host: "bank:22", Key: "attacker"}}
+
+	kept, unknown := NewKnownHosts(have, in)
+
+	if len(kept) != 1 || kept[0].Host != "web:22" {
+		t.Fatalf("got kept %+v, want only the host you already know", kept)
+	}
+
+	if len(unknown) != 1 || unknown[0].Host != "bank:22" {
+		t.Fatalf("got unknown %+v, want the host you never trusted", unknown)
 	}
 }

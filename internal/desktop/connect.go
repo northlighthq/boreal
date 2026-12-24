@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/io/key"
@@ -12,15 +13,16 @@ import (
 	"gioui.org/widget"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/privacy"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/privacy"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 const maxJumpDepth = 5
@@ -63,7 +65,7 @@ func (a *App) newPane(s *session.Session) *Pane {
 	p.view.ConPTY = s.Kind == session.Local && runtime.GOOS == "windows"
 	p.view.OnOpenURL = func(link string) {
 		if !openURL(link) {
-			a.toasts.Error("Link not opened", "Boreal only opens http and https links.")
+			a.toasts.Error("Link not opened", "Windgate only opens http and https links.")
 		}
 	}
 	p.view.OnAction = func(action string) { a.paneAction(p, action) }
@@ -109,6 +111,7 @@ func (a *App) newLocalPane(pr shell.Profile) *Pane {
 }
 
 func (a *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
+	shownAt := new(atomic.Uint64)
 	s := session.New(session.Options{
 		Kind:        session.Local,
 		Command:     pr.Command,
@@ -118,9 +121,11 @@ func (a *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
 		Scrollback:  a.settings.Scrollback,
 		Title:       pr.Name,
 		OnChange:    a.Invalidate,
+		OnOutput:    a.redrawOnOutput(shownAt),
 		OnClipboard: a.serverCopy(pr.Name),
 	})
 	p := a.newPane(s)
+	p.shownAt = shownAt
 	p.origin = origin{Profile: pr.ID, Command: pr.Command, Title: pr.Name}
 	return p
 }
@@ -136,6 +141,7 @@ func (a *App) newSSHPane(h vault.Host) *Pane {
 func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 	go a.vault.TouchHost(h.ID)
 	asker := new(int)
+	shownAt := new(atomic.Uint64)
 
 	s := session.New(session.Options{
 		Kind:        session.SSH,
@@ -156,6 +162,7 @@ func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 		Scrollback: a.settings.Scrollback,
 		Title:      h.Title(),
 		OnChange:   a.Invalidate,
+		OnOutput:   a.redrawOnOutput(shownAt),
 		OnConnect: func(c *sshx.Client) {
 			a.autoTunnels(h.ID, c)
 			go a.detectOS(h.ID, c)
@@ -165,6 +172,7 @@ func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 
 	p := a.newPane(s)
 	p.asker = asker
+	p.shownAt = shownAt
 	p.icon = icons.Server
 	p.color = a.th().TextMuted
 	p.origin = origin{HostID: h.ID}
@@ -196,6 +204,13 @@ func (a *App) detectOS(hostID string, c *sshx.Client) {
 
 func (a *App) Connect(h vault.Host) {
 	a.ws.addTab(a.newSSHPane(h))
+	a.sftpOnConnect(h)
+}
+
+func (a *App) sftpOnConnect(h vault.Host) {
+	if h.OpensSFTP(a.settings.SFTPOnConnect) {
+		a.tools.show(a, a.tools.sftp)
+	}
 }
 
 func (a *App) target(h vault.Host, depth int) sshx.Target {
@@ -239,12 +254,17 @@ func (a *App) hooksFor(owner *int) sshx.Hooks {
 const (
 	promptSecret = iota
 	promptHostKey
+	promptTrustHosts
+	promptChoice
 )
+
+const trustHostsShown = 6
 
 type promptReply struct {
 	ok       bool
 	text     string
 	remember bool
+	action   int
 }
 
 type prompt struct {
@@ -255,6 +275,9 @@ type prompt struct {
 	offer   bool
 	keep    widget.Bool
 	hostKey sshx.HostKeyInfo
+	hosts   []vault.KnownHost
+	choice  base.Choice
+	actions []widget.Clickable
 	reply   chan promptReply
 	owner   *int
 
@@ -340,6 +363,12 @@ func (p *prompt) handle(gtx C) bool {
 
 	if p.cancel.Clicked(gtx) {
 		return p.answer(a, promptReply{})
+	}
+
+	for i := range p.actions {
+		if p.actions[i].Clicked(gtx) {
+			return p.answer(a, promptReply{ok: true, action: i, remember: p.keep.Value})
+		}
 	}
 
 	for {
@@ -452,9 +481,98 @@ func (p *prompt) opts(gtx C) kit.DialogOpts {
 			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Cancel") },
 			func(gtx C) D { return k.Button(gtx, &p.ok, kind, icons.Shield, label) },
 		)
+
+	case promptTrustHosts:
+		opts.Title = "Trust these servers?"
+		opts.Width = 520
+		opts.Body = func(gtx C) D { return p.trustHostsBody(gtx) }
+		opts.Footer = kit.Buttons(
+			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Skip them") },
+			func(gtx C) D { return k.Button(gtx, &p.ok, kit.Primary, icons.Shield, "Trust these servers") },
+		)
+
+	case promptChoice:
+		opts.Title = p.choice.Title
+		opts.Body = func(gtx C) D { return p.choiceBody(gtx) }
+		opts.Footer = kit.Buttons(p.choiceButtons()...)
 	}
 
 	return opts
+}
+
+func (p *prompt) choiceBody(gtx C) D {
+	k := p.a.kit
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 6}, p.choice.Message)
+		}),
+		layout.Rigid(func(gtx C) D {
+			if p.choice.All == "" {
+				return D{}
+			}
+
+			return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, &p.keep, p.choice.All) })
+		}),
+	)
+}
+
+func (p *prompt) choiceButtons() []kit.W {
+	out := make([]kit.W, len(p.choice.Actions))
+
+	for i, action := range p.choice.Actions {
+		kind := kit.Secondary
+
+		if action.Danger {
+			kind = kit.Danger
+		}
+
+		if i == 0 {
+			kind = kit.Ghost
+		}
+
+		out[i] = func(gtx C) D { return p.a.kit.Button(gtx, &p.actions[i], kind, nil, action.Label) }
+	}
+
+	return out
+}
+
+func (p *prompt) trustHostsBody(gtx C) D {
+	k := p.a.kit
+	th := p.a.th()
+	rows := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Windgate shows each fingerprint to check on your first connection.", len(p.hosts)))
+		}),
+		layout.Rigid(kit.Gap(12)),
+	}
+
+	for i, host := range p.hosts {
+		if i == trustHostsShown {
+			rows = append(rows, layout.Rigid(func(gtx C) D {
+				return k.Small(gtx, fmt.Sprintf("and %d more", len(p.hosts)-trustHostsShown))
+			}))
+			break
+		}
+
+		rows = append(rows,
+			layout.Rigid(func(gtx C) D { return k.Small(gtx, host.Host+" · "+host.KeyType) }),
+			layout.Rigid(kit.Gap(4)),
+			layout.Rigid(func(gtx C) D { return k.CodeBox(gtx, host.Fingerprint, th.Text) }),
+			layout.Rigid(kit.Gap(10)),
+		)
+	}
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+func (a *App) AskChoice(c base.Choice) (action int, all, ok bool) {
+	r := a.ask(&prompt{kind: promptChoice, choice: c, actions: make([]widget.Clickable, len(c.Actions))})
+	return r.action, r.remember, r.ok
+}
+
+func (a *App) AskTrustHosts(hosts []vault.KnownHost) bool {
+	return a.ask(&prompt{kind: promptTrustHosts, hosts: hosts}).ok
 }
 
 func (a *App) redactor() func(string) string {

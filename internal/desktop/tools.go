@@ -6,21 +6,20 @@ import (
 	"gioui.org/gesture"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/forwards"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/keychain"
-	"github.com/northlighthq/boreal/internal/desktop/knownhosts"
-	"github.com/northlighthq/boreal/internal/desktop/sftp"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/forwards"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/keychain"
+	"github.com/northlighthq/windgate/internal/desktop/knownhosts"
+	"github.com/northlighthq/windgate/internal/desktop/sftp"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
 const (
@@ -43,6 +42,7 @@ type tools struct {
 	swap     [2]kit.Anim
 	swapFrom [2]int
 	dragX    [2]float32
+	leaving  [2]base.Modal
 
 	hosts    *hosts.Panel
 	keys     *keychain.Panel
@@ -146,7 +146,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	k := a.kit
 
 	if t.hide[s].Clicked(gtx) {
-		a.docked[s] = nil
+		a.undock(s)
 		t.open[s] = -1
 		t.saveOpen(a)
 		a.ws.focusActive()
@@ -154,7 +154,10 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 
 	if s == base.Right && a.docked[base.Right] == nil {
 		t.open[s] = -1
-		return D{}
+
+		if t.leaving[s] == nil {
+			return D{}
+		}
 	}
 
 	if i := t.open[s]; i >= 0 {
@@ -171,6 +174,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	width := int(k.Animated(gtx, kit.Key(&t.width[s], 0), target, kit.Slow))
 
 	if width <= 0 || t.shown[s] < 0 {
+		t.leaving[s] = nil
 		return D{}
 	}
 
@@ -182,7 +186,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 		t.swap[s].Set(0)
 	}
 
-	fade := t.swap[s].Animate(gtx, 1, kit.Normal)
+	fade := t.swap[s].Animate(gtx, 1, kit.Slow)
 	outer := image.Pt(width, height)
 
 	defer clip.Rect{Max: outer}.Push(gtx.Ops).Pop()
@@ -211,14 +215,26 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	g.Constraints = layout.Exact(panel.Size())
 	layout.Flex{Axis: layout.Vertical}.Layout(g,
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Left: 0, Right: 8, Bottom: 8}.Layout(gtx, func(gtx C) D {
+			return dockInset(a, layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
 				if s == base.Right && a.docked[base.Right] != nil {
-					a.layoutDocked(gtx, base.Right)
-					return D{Size: gtx.Constraints.Max}
+					return a.chrome.formIsland(a, gtx, func(gtx C) D {
+						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
+							a.layoutDocked(gtx, base.Right)
+							return D{Size: gtx.Constraints.Max}
+						})
+					})
+				}
+
+				if leaving := t.leaving[s]; s == base.Right && leaving != nil {
+					return a.chrome.formIsland(a, gtx, func(gtx C) D {
+						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
+							leaving.Layout(gtx.Disabled())
+							return D{Size: gtx.Constraints.Max}
+						})
+					})
 				}
 
 				defer paint.PushOpacity(gtx.Ops, fade).Pop()
-				defer op.Offset(image.Pt(0, int((1-fade)*float32(gtx.Dp(8))))).Push(gtx.Ops).Pop()
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(header),
 					layout.Flexed(1, func(gtx C) D { return tw.Body(gtx) }),
@@ -226,6 +242,18 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 			})
 		}),
 	)
+
+	if th.Chrome.Docked {
+		lineX := 0
+
+		if s == base.Left {
+			lineX = full - gtx.Dp(dockLine)
+		}
+
+		if s == base.Left || a.docked[base.Right] == nil {
+			kit.Rect(gtx, image.Rect(lineX, 0, lineX+gtx.Dp(dockLine), height), th.Divider)
+		}
+	}
 
 	edge := full - 1
 
@@ -242,6 +270,11 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 
 	return D{Size: outer}
 }
+
+const (
+	dockedFormSide = unit.Dp(20)
+	dockedFormTop  = unit.Dp(14)
+)
 
 func (t *tools) resize(a *App, gtx C, s base.Side) {
 	for {
@@ -313,6 +346,14 @@ func (a *App) OpenIn(w base.Tool, m base.Modal) {
 	a.OpenDocked(base.Right, m)
 }
 
+func (a *App) undock(s base.Side) {
+	if s == base.Right && a.docked[s] != nil {
+		a.tools.leaving[s] = a.docked[s]
+	}
+
+	a.docked[s] = nil
+}
+
 func (a *App) layoutDocked(gtx C, s base.Side) bool {
 	m := a.docked[s]
 
@@ -321,9 +362,17 @@ func (a *App) layoutDocked(gtx C, s base.Side) bool {
 	}
 
 	if m.Layout(gtx) {
-		a.docked[s] = nil
+		a.undock(s)
 		a.ws.focusActive()
 	}
 
 	return true
+}
+
+func dockedFormInset(a *App) layout.Inset {
+	if a.th().Chrome.Docked {
+		return layout.Inset{Left: dockedFormSide, Right: dockedFormSide, Top: dockedFormTop}
+	}
+
+	return layout.Inset{Left: 8, Right: 8, Top: 8}
 }

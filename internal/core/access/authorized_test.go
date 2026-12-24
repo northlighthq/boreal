@@ -68,7 +68,7 @@ func TestGrantAppendsOnceAndKeepsTheRest(t *testing.T) {
 
 	text := string(next)
 
-	if !strings.HasPrefix(text, "# keep me\n"+authorized(a, "")+" laptop\n") || !strings.HasSuffix(text, "ci runner (boreal)\n") {
+	if !strings.HasPrefix(text, "# keep me\n"+authorized(a, "")+" laptop\n") || !strings.HasSuffix(text, "ci runner (windgate)\n") {
 		t.Fatalf("content = %q", text)
 	}
 
@@ -188,14 +188,14 @@ func TestLineFormat(t *testing.T) {
 
 	want := `from="10.0.0.0/8",expiry-time="20270101",no-port-forwarding,no-agent-forwarding,no-X11-forwarding `
 
-	if !strings.HasPrefix(line, want) || !strings.HasSuffix(line, " deploykey (boreal)") {
+	if !strings.HasPrefix(line, want) || !strings.HasSuffix(line, " deploykey (windgate)") {
 		t.Fatalf("line = %q", line)
 	}
 
 	parsed := Parse([]byte(line))
 
 	if len(parsed) != 1 || parsed[0].Fingerprint != ssh.FingerprintSHA256(k) || len(parsed[0].Options) != 5 {
-		t.Fatalf("the line Boreal writes must parse back: %+v", parsed)
+		t.Fatalf("the line Windgate writes must parse back: %+v", parsed)
 	}
 }
 

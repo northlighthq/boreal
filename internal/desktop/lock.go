@@ -10,17 +10,22 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/platform/hello"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/platform/hello"
 )
 
-const lockWidth = 300
+const (
+	lockWidth     = 360
+	lockRise      = unit.Dp(14)
+	idleLockGrace = time.Second
+)
 
 type lockScreen struct {
 	password widget.Editor
@@ -35,10 +40,10 @@ type lockScreen struct {
 
 func (a *App) LockVault() {
 	if !a.CanLock() {
-		msg := "Set one in Settings → Security to lock Boreal."
+		msg := "Set one in Settings → Security to lock Windgate."
 
 		if a.HelloAvailable() {
-			msg = "Set one in Settings → Security, or set up " + hello.Name + ", to lock Boreal."
+			msg = "Set one in Settings → Security, or set up " + hello.Name + ", to lock Windgate."
 		}
 
 		a.toasts.Info("No master password", msg)
@@ -46,7 +51,7 @@ func (a *App) LockVault() {
 	}
 
 	if err := a.vault.Lock(); err != nil {
-		a.toasts.Error("Couldn't lock Boreal", err.Error())
+		a.toasts.Error("Couldn't lock Windgate", err.Error())
 		return
 	}
 
@@ -56,6 +61,19 @@ func (a *App) LockVault() {
 	a.docked = [2]base.Modal{}
 	a.lock = lockScreen{}
 	a.Invalidate()
+}
+
+func (a *App) lockInstantly() {
+	a.LockVault()
+	a.dissolve.instant = a.vault.Locked()
+}
+
+func (a *App) unlocked() {
+	a.lock = lockScreen{}
+
+	if a.modal == nil {
+		a.ws.focusActive()
+	}
 }
 
 func (a *App) idleLock(gtx C) {
@@ -78,6 +96,11 @@ func (a *App) idleLock(gtx C) {
 	}
 
 	deadline := last.Add(time.Duration(a.settings.LockAfter) * time.Minute)
+
+	if gtx.Now.After(deadline.Add(idleLockGrace)) {
+		a.lockInstantly()
+		return
+	}
 
 	if gtx.Now.After(deadline) {
 		a.LockVault()
@@ -150,16 +173,25 @@ func (a *App) lockLayout(gtx C) {
 	}
 
 	size := gtx.Constraints.Max
-	kit.Rect(gtx, image.Rectangle{Max: size}, th.Window)
+	opaque := th.Window
+	opaque.A = 0xff
+	kit.Rect(gtx, image.Rectangle{Max: size}, opaque)
 	a.TitleBar(gtx)
+
+	rise := int(float32(gtx.Dp(lockRise)) * (1 - a.dissolve.progress(gtx.Now)))
+	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
 
 	layout.Center.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(lockWidth))
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, lockContent(k, l, hasPassword, canHello)...)
+		return layout.UniformInset(lockPadding).Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, lockContent(k, l, hasPassword, canHello)...)
+		})
 	})
 }
+
+const lockPadding = unit.Dp(32)
 
 func lockContent(k *kit.Kit, l *lockScreen, hasPassword, canHello bool) []layout.FlexChild {
 	th := k.Th
@@ -177,10 +209,10 @@ func lockContent(k *kit.Kit, l *lockScreen, hasPassword, canHello bool) []layout
 	}
 
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 32) }),
+		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 32) }),
 		layout.Rigid(kit.Gap(20)),
 		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge + 1, Weight: font.SemiBold, Align: text.Middle}, "Boreal is locked")
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge + 1, Weight: font.SemiBold, Align: text.Middle}, "Windgate is locked")
 		}),
 		layout.Rigid(kit.Gap(6)),
 		layout.Rigid(func(gtx C) D {

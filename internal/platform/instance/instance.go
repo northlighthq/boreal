@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/config"
 )
 
 const (

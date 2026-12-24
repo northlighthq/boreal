@@ -2,7 +2,9 @@ package hosts
 
 import (
 	"image"
+	"image/color"
 	"io"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -16,19 +18,20 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 const (
-	hostMime   = "application/x-boreal-host"
-	folderMime = "application/x-boreal-folder"
+	hostMime   = "application/x-windgate-host"
+	folderMime = "application/x-windgate-folder"
 )
 
 const folderIndent = 16
@@ -66,18 +69,20 @@ const (
 	moreNewHost = iota
 	moreNewFolder
 	moreImport
+	moreImportBitvise
 	moreQuick
 )
 
 type Panel struct {
 	h base.Host
 
-	sideList  kit.ScrollList
-	add       widget.Clickable
-	addFolder widget.Clickable
-	more      widget.Clickable
-	moreMenu  kit.Menu
-	list      kit.ScrollList
+	sideList   kit.ScrollList
+	add        widget.Clickable
+	listHeight int
+	addFolder  widget.Clickable
+	more       widget.Clickable
+	moreMenu   kit.Menu
+	list       kit.ScrollList
 
 	hosts   []vault.Host
 	folders []string
@@ -87,6 +92,9 @@ type Panel struct {
 	groups    map[string]*groupRow
 	connect   map[string]*widget.Clickable
 	collapsed map[string]bool
+	folding   map[string]*kit.Anim
+	foldShown map[string]float32
+	folds     int
 	selected  string
 
 	menu       kit.Menu
@@ -121,6 +129,7 @@ type itemsKey struct {
 	edit   bool
 	parent string
 	path   string
+	folds  int
 }
 
 type hostItem struct {
@@ -128,6 +137,7 @@ type hostItem struct {
 	depth  int
 	newDir bool
 	full   bool
+	fold   string
 	host   *vault.Host
 }
 
@@ -157,6 +167,8 @@ func (p *Panel) ensure() {
 	p.groups = map[string]*groupRow{}
 	p.connect = map[string]*widget.Clickable{}
 	p.collapsed = map[string]bool{}
+	p.folding = map[string]*kit.Anim{}
+	p.foldShown = map[string]float32{}
 	p.over = map[*bool]bool{}
 	p.pressAt = map[*widget.Draggable]*f32.Point{}
 }
@@ -177,10 +189,11 @@ func (p *Panel) Actions(gtx C) D {
 	if p.more.Clicked(gtx) {
 		p.moreMenu.Width = moreMenuWidth
 		p.moreMenu.Open([]kit.MenuItem{
-			moreNewHost:   {Label: "New host", Icon: icons.PlusOutline, Shortcut: "Ctrl+Shift+N"},
-			moreNewFolder: {Label: "New folder…", Icon: icons.FolderOutline},
-			moreImport:    {Label: "Import ~/.ssh/config", Icon: icons.DownloadOutline},
-			moreQuick:     {Label: "Quick connect…", Icon: icons.ArrowRight},
+			moreNewHost:       {Label: "New host", Icon: icons.PlusOutline, Shortcut: "Ctrl+Shift+N"},
+			moreNewFolder:     {Label: "New folder…", Icon: icons.FolderOutline},
+			moreImport:        {Label: "Import ~/.ssh/config", Icon: icons.DownloadOutline},
+			moreImportBitvise: {Label: "Import Bitvise profiles…", Icon: icons.DownloadOutline},
+			moreQuick:         {Label: "Quick connect…", Icon: icons.ArrowRight},
 		}, image.Pt(gtx.Dp(actionButton*actionButtons-moreMenuWidth), gtx.Dp(actionButton+4)))
 	}
 
@@ -192,6 +205,8 @@ func (p *Panel) Actions(gtx C) D {
 			p.newFolder(a, "")
 		case moreImport:
 			a.ImportSSHConfig()
+		case moreImportBitvise:
+			a.ImportBitvise()
 		case moreQuick:
 			a.ShowPalette()
 		}
@@ -210,7 +225,7 @@ func (p *Panel) Actions(gtx C) D {
 }
 
 func (p *Panel) items() []hostItem {
-	key := itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path}
+	key := itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path, p.folds}
 
 	if p.itemsOK && key == p.itemsKey {
 		return p.cached
@@ -236,25 +251,31 @@ func (p *Panel) buildItems() []hostItem {
 	}
 
 	var out []hostItem
-	var walk func(folder string, depth int)
-	walk = func(folder string, depth int) {
+	var walk func(folder string, depth int, fold string)
+	walk = func(folder string, depth int, fold string) {
 		if p.edit.active && p.edit.path == "" && p.edit.parent == folder {
 			out = append(out, hostItem{depth: depth, newDir: true})
 		}
 
 		for _, f := range children[folder] {
-			out = append(out, hostItem{folder: f, depth: depth, full: len(children[f]) > 0 || len(hostsIn[f]) > 0})
+			out = append(out, hostItem{folder: f, depth: depth, full: len(children[f]) > 0 || len(hostsIn[f]) > 0, fold: fold})
+			inner := fold
+			_, folding := p.foldShown[f]
 
-			if !p.collapsed[f] {
-				walk(f, depth+1)
+			if inner == "" && folding {
+				inner = f
+			}
+
+			if !p.collapsed[f] || inner == f {
+				walk(f, depth+1, inner)
 			}
 		}
 
 		for _, h := range hostsIn[folder] {
-			out = append(out, hostItem{depth: depth, host: h})
+			out = append(out, hostItem{depth: depth, host: h, fold: fold})
 		}
 	}
-	walk("", 0)
+	walk("", 0, "")
 	return out
 }
 
@@ -262,6 +283,7 @@ func (p *Panel) Body(gtx C) D {
 	a := p.h
 	p.ensure()
 	p.handleMenus(a, gtx)
+	p.stepFolds(gtx)
 
 	items := p.items()
 	dims := a.Kit().List(gtx, &p.list, len(items), func(gtx C, i int) D {
@@ -272,12 +294,68 @@ func (p *Panel) Body(gtx C) D {
 }
 
 func (p *Panel) invalidateIfStale(gtx C) {
-	if (itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path}) != p.itemsKey {
+	if (itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path, p.folds}) != p.itemsKey {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 
+func (p *Panel) stepFolds(gtx C) {
+	clear(p.foldShown)
+
+	for folder, anim := range p.folding {
+		shown := anim.Animate(gtx, 1, kit.Slow)
+
+		if p.collapsed[folder] {
+			shown = anim.Leave(gtx, 0, kit.Normal)
+		}
+
+		if !anim.Running(gtx.Now) {
+			delete(p.folding, folder)
+			continue
+		}
+
+		p.foldShown[folder] = shown
+	}
+
+	p.folds = len(p.foldShown)
+}
+
+func (p *Panel) toggleFolder(folder string) {
+	if _, ok := p.folding[folder]; !ok {
+		anim := &kit.Anim{}
+		anim.Set(kit.B2F(!p.collapsed[folder]))
+		p.folding[folder] = anim
+	}
+
+	p.collapsed[folder] = !p.collapsed[folder]
+	p.gen++
+}
+
 func (p *Panel) item(a base.Host, gtx C, it hostItem) D {
+	shown, folding := p.foldShown[it.fold]
+
+	if !folding || shown >= 1 {
+		return p.itemRow(a, gtx, it)
+	}
+
+	macro := op.Record(gtx.Ops)
+	dims := p.itemRow(a, gtx, it)
+	call := macro.Stop()
+	height := int(float32(dims.Size.Y) * shown)
+	defer clip.Rect{Max: image.Pt(dims.Size.X, height)}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, shown).Pop()
+	call.Add(gtx.Ops)
+	return D{Size: image.Pt(dims.Size.X, height)}
+}
+
+func chevron(gtx C, openness float32, fg color.NRGBA) D {
+	size := float32(gtx.Dp(16))
+	center := f32.Pt(size/2, size/2)
+	defer op.Affine(f32.Affine2D{}.Rotate(center, openness*math.Pi/2)).Push(gtx.Ops).Pop()
+	return icons.ChevronRight.Layout(gtx, 16, fg)
+}
+
+func (p *Panel) itemRow(a base.Host, gtx C, it hostItem) D {
 	if it.newDir {
 		return p.newFolderRow(a, gtx, it.depth)
 	}
@@ -303,8 +381,7 @@ func (p *Panel) groupHeader(a base.Host, gtx C, it hostItem) D {
 	ev := g.row.Update(gtx)
 
 	if ev.Click {
-		p.collapsed[it.folder] = !p.collapsed[it.folder]
-		p.gen++
+		p.toggleFolder(it.folder)
 	}
 
 	if ev.Context {
@@ -329,10 +406,10 @@ func (p *Panel) groupHeader(a base.Host, gtx C, it hostItem) D {
 	fg := kit.Lerp(th.TextMuted, th.Text, hv)
 	row := func(gtx C) D {
 		return k.Row(gtx, &g.row, kit.RowOpts{Indent: unit.Dp(it.depth * folderIndent)}, func(gtx C) D {
-			chev := icons.ExpandMore
+			openness := kit.B2F(!p.collapsed[it.folder])
 
-			if p.collapsed[it.folder] {
-				chev = icons.ChevronRight
+			if shown, folding := p.foldShown[it.folder]; folding {
+				openness = shown
 			}
 
 			folder := icons.FolderOutline
@@ -345,7 +422,7 @@ func (p *Panel) groupHeader(a base.Host, gtx C, it hostItem) D {
 			}
 
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return chev.Layout(gtx, 16, th.TextFaint) }),
+				layout.Rigid(func(gtx C) D { return chevron(gtx, openness, th.TextFaint) }),
 				layout.Rigid(kit.Gap(6)),
 				layout.Rigid(func(gtx C) D { return folder.Layout(gtx, 18, fg) }),
 				layout.Rigid(kit.Gap(10)),
@@ -697,6 +774,7 @@ func (p *Panel) Sidebar(gtx C) D {
 	p.ensure()
 	p.beginFrame()
 	p.handleMenus(a, gtx)
+	p.stepFolds(gtx)
 
 	var items []sideItem
 	items = append(items, sideItem{header: "Hosts"})
@@ -709,6 +787,7 @@ func (p *Panel) Sidebar(gtx C) D {
 	if len(hosts) == 0 {
 		items = append(items, sideItem{empty: true})
 	}
+	p.listHeight = gtx.Constraints.Max.Y
 
 	dims := layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
 		return k.List(gtx, &p.sideList, len(items), func(gtx C, i int) D {
@@ -730,7 +809,6 @@ func (p *Panel) Sidebar(gtx C) D {
 
 func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 	k := a.Kit()
-	th := a.Kit().Th
 
 	if hosts {
 		p.acceptDrop(a, gtx, &p.rootDrop, "")
@@ -740,7 +818,7 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 		gtx.Constraints.Min.Y = gtx.Dp(26)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, title)
+				return k.PanelTitle(gtx, title)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if !hosts {
@@ -762,8 +840,9 @@ func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
 func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := a.Kit().Th
+
 	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No saved hosts yet")
+		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No hosts yet")
 	})
 }
 

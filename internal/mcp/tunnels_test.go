@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 var withTunnels = vault.MCPPolicy{Enabled: true, Read: true, Tunnels: true, Folders: []string{"Production"}}
@@ -202,5 +202,23 @@ func TestCloseStopsEveryTunnel(t *testing.T) {
 
 	if !f.view.started()[0].closed() {
 		t.Fatal("Close left a tunnel running")
+	}
+}
+
+func TestRemoteTunnelsCannotBeStarted(t *testing.T) {
+	f := setup(t, withTunnels)
+
+	text, isErr := f.call(t, toolListTunnels, map[string]any{})
+
+	if isErr || !strings.Contains(text, `"id":"rev"`) || !strings.Contains(text, `"route":"remote 127.0.0.1:3000 → localhost:3000","running":false,"startable":false`) {
+		t.Fatalf("a remote tunnel should be listed as not startable: %v %q", isErr, text)
+	}
+
+	if text, isErr := f.call(t, toolStartTunnel, map[string]any{"tunnel": "rev"}); !isErr || !strings.Contains(text, "listens on the server") {
+		t.Fatalf("starting a remote tunnel = %v %q", isErr, text)
+	}
+
+	if len(f.view.started()) != 0 {
+		t.Fatal("a remote tunnel was started over MCP")
 	}
 }

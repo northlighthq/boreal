@@ -11,10 +11,10 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type (
@@ -100,11 +100,11 @@ func (s *Screen) Layout(gtx C) D {
 
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					return mark.Paint(gtx, 56, mark.Aurora)
+					return mark.Layout(gtx, th.Name, 56)
 				}),
 				layout.Rigid(ui.Gap(24)),
 				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextBar + 3, Weight: font.SemiBold, Align: text.Middle}, "Boreal is locked")
+					return k.Label(gtx, kit.TextStyle{Size: ui.TextBar + 3, Weight: font.SemiBold, Align: text.Middle}, "Windgate is locked")
 				}),
 				layout.Rigid(ui.Gap(8)),
 				layout.Rigid(func(gtx C) D {

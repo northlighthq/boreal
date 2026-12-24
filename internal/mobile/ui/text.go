@@ -8,7 +8,7 @@ import (
 
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func Sentence(err error) string {

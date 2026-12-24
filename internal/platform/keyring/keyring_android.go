@@ -7,14 +7,19 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/platform/android"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/platform/android"
 )
 
-const folder = "keyring"
+const (
+	appService    = "Windgate"
+	legacyService = "Boreal"
 
-func systemSet(id, label string, secret []byte) error {
-	path, err := file(id)
+	folder = "keyring"
+)
+
+func systemSet(service, id, label string, secret []byte) error {
+	path, err := file(service, id)
 
 	if err != nil {
 		return err
@@ -33,8 +38,8 @@ func systemSet(id, label string, secret []byte) error {
 	return config.WriteAtomic(path, sealed)
 }
 
-func systemGet(id string) ([]byte, error) {
-	path, err := file(id)
+func systemGet(service, id string) ([]byte, error) {
+	path, err := file(service, id)
 
 	if err != nil {
 		return nil, err
@@ -53,8 +58,12 @@ func systemGet(id string) ([]byte, error) {
 	return android.Open(sealed)
 }
 
-func systemDelete(id string) error {
-	path, err := file(id)
+func systemDelete(service, id string) error {
+	if service != appService {
+		return nil
+	}
+
+	path, err := file(service, id)
 
 	if err != nil {
 		return err
@@ -67,8 +76,8 @@ func systemDelete(id string) error {
 	return nil
 }
 
-func file(id string) (string, error) {
-	if id == "" || strings.ContainsAny(id, `/\.`) {
+func file(service, id string) (string, error) {
+	if service != appService || id == "" || strings.ContainsAny(id, `/\.`) {
 		return "", ErrNotFound
 	}
 

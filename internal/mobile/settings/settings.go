@@ -14,15 +14,15 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/core/version"
-	"github.com/northlighthq/boreal/internal/mobile/snippets"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/version"
+	"github.com/northlighthq/windgate/internal/mobile/snippets"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type (
@@ -129,7 +129,7 @@ func (r *Root) Layout(gtx C) D {
 		func(gtx C) D {
 			return ui.Section(gtx, k, "",
 				func(gtx C) D {
-					return ui.Row(gtx, k, &r.about, ui.RowOpts{Lead: tile(k, icons.Info), Title: "About Boreal", Value: version.Version, Chevron: true})
+					return ui.Row(gtx, k, &r.about, ui.RowOpts{Lead: tile(k, icons.Info), Title: "About Windgate", Value: version.Version, Chevron: true})
 				},
 			)
 		},
@@ -169,7 +169,7 @@ func (r *Root) lockSheet() *ui.Sheet {
 		}}
 	}
 
-	return &ui.Sheet{Title: "Lock when away", Subtitle: "Time in the background before Boreal locks", Items: items}
+	return &ui.Sheet{Title: "Lock when away", Subtitle: "Time in the background before Windgate locks", Items: items}
 }
 
 func tile(k *kit.Kit, ic *icons.Icon) ui.W {
@@ -422,10 +422,10 @@ func (s *Security) Layout(gtx C) D {
 
 	children := []ui.W{
 		func(gtx C) D {
-			msg := "Set a master password to encrypt your hosts and keys with it. Boreal asks for it every time it opens."
+			msg := "Set a master password to encrypt your hosts and keys with it. Windgate asks for it every time it opens."
 
 			if has {
-				msg = "Your vault is locked with a master password. Boreal asks for it every time it opens."
+				msg = "Your vault is locked with a master password. Windgate asks for it every time it opens."
 			}
 
 			return ui.Caption(gtx, k, msg)
@@ -509,11 +509,11 @@ func (s *Security) apply(has, remove bool) {
 
 	switch {
 	case remove:
-		s.h.Notify("Password removed", "Boreal opens without asking for it.")
+		s.h.Notify("Password removed", "Windgate opens without asking for it.")
 	case has:
 		s.h.Notify("Password changed", "Use the new one next time.")
 	default:
-		s.h.Notify("Password set", "Boreal will ask for it when it opens.")
+		s.h.Notify("Password set", "Windgate will ask for it when it opens.")
 	}
 
 	s.h.Pop()
@@ -536,11 +536,11 @@ func (a *About) Layout(gtx C) D {
 			return ui.Section(gtx, k, "",
 				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Version", Value: version.Version}) },
 				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "License", Value: "MIT"}) },
-				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Made by", Value: "Northlight"}) },
+				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Made by", Value: "AlesixDev"}) },
 			)
 		},
 		func(gtx C) D {
-			return ui.Caption(gtx, k, "Boreal is open source. The embedded fonts are under the SIL Open Font License and the icons come from Lucide, Tabler and Phosphor.")
+			return ui.Caption(gtx, k, "Windgate is open source. The embedded fonts are under the SIL Open Font License and the icons come from MingCute.")
 		},
 	)
 }

@@ -2,7 +2,7 @@
 
 Start processes inside a pseudo terminal, with resize and clean shutdown. It uses ConPTY on Windows and `/dev/ptmx` on Linux and macOS, with no cgo. On other platforms `Start` returns `ErrUnsupported`.
 
-It runs the local shells in [Boreal](https://github.com/northlighthq/boreal).
+It runs the local shells in [Windgate](https://github.com/northlighthq/windgate).
 
 ```sh
 go get github.com/northlighthq/pty

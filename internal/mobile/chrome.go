@@ -7,9 +7,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type tab int

@@ -9,10 +9,10 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type Setup struct {
@@ -68,7 +68,7 @@ func (s *Setup) Layout(gtx C) D {
 					layout.Rigid(ui.Gap(8)),
 					layout.Rigid(func(gtx C) D {
 						return k.Label(gtx, kit.TextStyle{Size: ui.TextSub, Color: th.TextMuted, Align: text.Middle, MaxLines: 5},
-							"This device can't keep Boreal's key in its secure storage. Choose a master password so your hosts and keys stay encrypted.")
+							"This device can't keep Windgate's key in its secure storage. Choose a master password so your hosts and keys stay encrypted.")
 					}),
 				)
 			})

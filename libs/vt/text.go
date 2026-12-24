@@ -29,19 +29,21 @@ func (t *Terminal) visibleSB() int {
 	return t.sb.len()
 }
 
-func (t *Terminal) lineAt(id int) (*line, bool) {
+func (t *Terminal) lineAt(id int) (line, bool) {
 	rel := id - t.sb.dropped
 	sb := t.visibleSB()
 
 	if rel < 0 || rel >= sb+t.rows {
-		return nil, false
+		return line{}, false
 	}
 
 	if rel < sb {
-		return t.sb.at(rel), true
+		stored := t.sb.unpackInto(t.unpacked, rel)
+		t.unpacked = stored.cells
+		return stored, true
 	}
 
-	return &t.screen.lines[rel-sb], true
+	return t.screen.lines[rel-sb], true
 }
 
 func (t *Terminal) lineRange() (first, last int) {

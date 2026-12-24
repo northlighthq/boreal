@@ -21,27 +21,28 @@ import (
 	"gioui.org/x/explorer"
 	"github.com/northlighthq/glyphs"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/launch"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/transfer"
-	"github.com/northlighthq/boreal/internal/core/tunnel"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/onboarding"
-	"github.com/northlighthq/boreal/internal/desktop/palette"
-	"github.com/northlighthq/boreal/internal/desktop/settings"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
-	"github.com/northlighthq/boreal/internal/desktop/welcome"
-	"github.com/northlighthq/boreal/internal/platform/open"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/launch"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/northlighthq/windgate/internal/core/tunnel"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/onboarding"
+	"github.com/northlighthq/windgate/internal/desktop/palette"
+	"github.com/northlighthq/windgate/internal/desktop/settings"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/desktop/welcome"
+	"github.com/northlighthq/windgate/internal/platform/backdrop"
+	"github.com/northlighthq/windgate/internal/platform/open"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 type (
@@ -50,35 +51,39 @@ type (
 )
 
 const (
-	appName      = "Boreal"
+	appName      = "Windgate"
 	windowWidth  = 1280
 	windowHeight = 800
 	minWidth     = 640
 	minHeight    = 420
 	transferFile = "transfers.json"
+	editsDir     = "edits"
 )
 
 type App struct {
-	win      *gioapp.Window
-	view     uintptr
-	explorer *explorer.Explorer
-	kit      *kit.Kit
-	shaper   *text.Shaper
-	face     font.Font
-	glyphs   *glyphs.Set
+	win         *gioapp.Window
+	view        uintptr
+	termImage   termImage
+	settingsTab settingsTab
+	explorer    *explorer.Explorer
+	kit         *kit.Kit
+	shaper      *text.Shaper
+	face        font.Font
+	glyphs      *glyphs.Set
 
 	settings config.Settings
 	vault    *vault.Vault
 	profiles []shell.Profile
 
-	ws        workspace
-	tools     tools
-	chrome    chrome
-	welcome   *welcome.Screen
-	palette   *palette.Palette
-	toasts    toast.Stack
-	tunnels   *tunnel.Manager
-	transfers *transfer.Queue
+	ws         workspace
+	tools      tools
+	chrome     chrome
+	welcome    *welcome.Screen
+	palette    *palette.Palette
+	toasts     toast.Stack
+	bannerLift int
+	tunnels    *tunnel.Manager
+	transfers  *transfer.Queue
 
 	modal       base.Modal
 	leaving     base.Modal
@@ -87,7 +92,9 @@ type App struct {
 	prompts     promptQueue
 	passes      passphrases
 	lock        lockScreen
+	dissolve    dissolve
 	autoLock    autoLock
+	taskbar     taskbar
 	started     time.Time
 	restored    bool
 	drops       chan []string
@@ -96,6 +103,7 @@ type App struct {
 	dragOver    atomic.Bool
 	extKeys     chan string
 	snipKeys    snippetKeys
+	frames      frameClock
 	clips       chan serverClip
 	allowedClip *serverClip
 
@@ -138,6 +146,7 @@ func Run(args []string) error {
 	a.syncLive()
 	a.shaper, a.face = fonts.Load()
 	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
+	settings.ReloadSchemes()
 	a.kit = kit.New(a.buildTheme(), a.shaper)
 	a.explorer = explorer.NewExplorer(a.win)
 	a.tunnels = a.newTunnels()
@@ -146,7 +155,14 @@ func Run(args []string) error {
 	if dir, err := config.Dir(); err == nil {
 		a.transfers.Persist(filepath.Join(dir, transferFile))
 	}
+
 	a.tools.init(a)
+
+	if dir, err := config.Dir(); err == nil {
+		a.tools.sftp.RestoreEdits(filepath.Join(dir, editsDir))
+	}
+
+	a.ws.onShow = a.hideSettings
 	a.started = time.Now()
 	a.welcome = welcome.New(a)
 	a.palette = palette.New(a.kit, a.paletteEntries, a.paletteQuick, a.ws.focusActive)
@@ -156,6 +172,7 @@ func Run(args []string) error {
 	}
 
 	a.toasts.OnChange(a.Invalidate)
+	a.loadTermImage()
 
 	a.win.Option(
 		gioapp.Title(appName),
@@ -166,13 +183,12 @@ func Run(args []string) error {
 
 	a.startUpdates()
 	a.startAutoLock()
+	a.startTaskbar()
 	a.startLaunches(args)
 	return a.loop()
 }
 
 func (a *App) loop() error {
-	var ops op.Ops
-
 	for {
 		ev := a.win.Event()
 		a.explorer.ListenEvents(ev)
@@ -193,8 +209,10 @@ func (a *App) loop() error {
 		case gioapp.ViewEvent:
 			a.attachView(e)
 		case gioapp.FrameEvent:
-			gtx := gioapp.NewContext(&ops, e)
-			a.frame(gtx)
+			gtx := gioapp.NewContext(a.dissolve.begin(), e)
+			scene := op.Record(gtx.Ops)
+			locked := a.frame(gtx)
+			a.dissolve.finish(gtx, scene.Stop(), locked)
 			e.Frame(gtx.Ops)
 		}
 	}
@@ -222,7 +240,7 @@ func (a *App) confirmClose() bool {
 	}
 
 	msg := fmt.Sprintf("There are %d SSH sessions and %d active tunnels. All of them will be closed.", ssh, tunnels)
-	a.Open(dialogs.NewConfirm(a.kit, "Quit Boreal?", msg, "Quit", func() {
+	a.Open(dialogs.NewConfirm(a.kit, "Quit Windgate?", msg, "Quit", func() {
 		a.closing = true
 		a.win.Perform(system.ActionClose)
 	}))
@@ -235,7 +253,9 @@ func (a *App) shutdown() {
 		a.stopListen()
 	}
 
+	a.stopTaskbar()
 	a.saveTabs()
+	a.tools.sftp.Close()
 	a.ws.closeAll()
 	a.tunnels.StopAll()
 	config.Save(a.settings)
@@ -251,17 +271,18 @@ func (a *App) th() *theme.Theme {
 
 var Frames atomic.Int64
 
-func (a *App) frame(gtx C) {
+func (a *App) frame(gtx C) bool {
 	Frames.Add(1)
+	a.frames.begin(time.Now())
+	a.syncTaskbar()
 
 	if a.vault.Locked() {
-		a.ws.reap(a)
-		gtx.Constraints.Min = gtx.Constraints.Max
-		a.kit.ReadPointer(gtx)
-		a.lockLayout(gtx)
-		a.toasts.Layout(gtx, a.kit)
-		a.kit.TrackPointer(gtx)
-		return
+		a.lockedFrame(gtx)
+		return true
+	}
+
+	if a.dissolve.locked {
+		a.unlocked()
 	}
 
 	select {
@@ -289,25 +310,26 @@ func (a *App) frame(gtx C) {
 	a.handleLaunches()
 	a.revealPending()
 
-	if rev := a.vault.Revision(); rev != a.vaultRev {
-		a.vaultRev = rev
-		a.tools.refresh(a)
-		a.applyTriggers()
+	if a.vault.Locked() {
+		a.lockedFrame(gtx)
+		return true
 	}
+
+	a.syncVault()
 
 	gtx.Constraints.Min = gtx.Constraints.Max
 	a.kit.ReadPointer(gtx)
 	a.kit.Redact = a.redactor()
+	a.bannerLift = 0
+
 	if _, intro := a.modal.(*onboarding.Intro); !intro {
 		a.chrome.shell(a, gtx)
 		a.dropOverlay(gtx)
 	}
 
-	a.toasts.Layout(gtx, a.kit)
+	a.toasts.Layout(gtx, a.kit, a.bannerLift)
 
-	if a.palette.IsOpen() {
-		a.palette.Layout(gtx)
-	}
+	a.palette.Layout(gtx)
 
 	a.layoutModal(gtx)
 	a.systemLock()
@@ -317,6 +339,30 @@ func (a *App) frame(gtx C) {
 	if a.vault.Revision() != a.vaultRev {
 		gtx.Execute(op.InvalidateCmd{})
 	}
+
+	return false
+}
+
+func (a *App) lockedFrame(gtx C) {
+	a.syncVault()
+	a.ws.reap(a)
+	gtx.Constraints.Min = gtx.Constraints.Max
+	a.kit.ReadPointer(gtx)
+	a.lockLayout(gtx)
+	a.toasts.Layout(gtx, a.kit, 0)
+	a.kit.TrackPointer(gtx)
+}
+
+func (a *App) syncVault() {
+	rev := a.vault.Revision()
+
+	if rev == a.vaultRev {
+		return
+	}
+
+	a.vaultRev = rev
+	a.tools.refresh(a)
+	a.applyTriggers()
 }
 
 func (a *App) layoutModal(gtx C) {
@@ -327,7 +373,7 @@ func (a *App) layoutModal(gtx C) {
 	}
 
 	if m := a.leaving; m != nil {
-		if p := float32(gtx.Now.Sub(a.leaveAt)) / float32(160*time.Millisecond); p < 1 && m != a.modal {
+		if p := float32(gtx.Now.Sub(a.leaveAt)) / float32(dialogExit); p < 1 && m != a.modal {
 			a.kit.Exit = max(1-p, 0.001)
 			m.Layout(gtx.Disabled())
 			a.kit.Exit = 0
@@ -359,6 +405,8 @@ func (a *App) Open(m base.Modal) {
 	a.palette.Close()
 	a.modal = m
 }
+
+const dialogExit = 220 * time.Millisecond
 
 var appShortcutKeys = []key.Name{"P", "T", "W", "D", "E", "N", "L", "B"}
 
@@ -435,7 +483,7 @@ func (a *App) shortcut(e key.Event) {
 	case "T":
 		a.NewLocalTab(a.DefaultProfile())
 	case "W":
-		a.ws.closeActivePane(a)
+		a.closeCurrent()
 	case "D":
 		a.ws.split(a, true)
 	case "E":
@@ -467,7 +515,7 @@ func (a *App) shortcut(e key.Event) {
 	case key.NameDownArrow:
 		a.ws.moveFocus(0, 1)
 	case ",", "S":
-		a.Open(settings.New(a))
+		a.OpenSettings()
 	}
 }
 
@@ -479,11 +527,40 @@ func (a *App) SetTheme(name string) {
 }
 
 func (a *App) buildTheme() *theme.Theme {
-	s := a.settings
-	return theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+	return a.PreviewTheme(a.settings)
+}
+
+func (a *App) PreviewTheme(s config.Settings) *theme.Theme {
+	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+
+	if s.Backdrop != config.BackdropNone && backdrop.Supported() {
+		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
+	}
+
+	if s.TermImage != "" {
+		built.TerminalVeil(percent(s.TermImageDim))
+	}
+
+	return built
+}
+
+func (a *App) applyBackdrop() {
+	view, kind := a.view, a.settings.Backdrop
+
+	if view == 0 || !backdrop.Supported() {
+		return
+	}
+
+	go a.win.Run(func() { backdrop.Apply(view, kind) })
+}
+
+func percent(value int) float32 {
+	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
 }
 
 func (a *App) applySettings() {
+	a.loadTermImage()
+
 	if g, err := fonts.Glyphs(a.settings.TerminalFont); err == nil {
 		a.glyphs = g
 	}

@@ -1,4 +1,4 @@
-package com.northlighthq.boreal;
+package com.northlighthq.windgate;
 
 import android.app.Activity;
 import android.os.Build;

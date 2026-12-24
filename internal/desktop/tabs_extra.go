@@ -7,12 +7,13 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/platform/shell"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
 const (
@@ -68,14 +69,65 @@ func (a *App) duplicateTab(t *Tab) {
 	}
 }
 
+const (
+	newTabMenuWidth = 240
+	tabSlideKey     = 11
+)
+
 type tabTrack struct {
 	start    f32.Point
+	pressAt  float32
+	cursor   float32
+	placedX  int
 	down     bool
 	dragging bool
 }
 
-func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
+func (c *chrome) tabX(a *App, gtx C, t *Tab, target, width int) int {
+	return c.slideX(a, gtx, &t.track, target, width)
+}
+
+func (c *chrome) slideX(a *App, gtx C, tr *tabTrack, target, width int) int {
+	if tr.dragging {
+		held := min(max(tr.cursor-tr.start.X, 0), float32(max(c.stripSpan-width, 0)))
+		a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), held, 0)
+		return int(held)
+	}
+
+	return int(a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), float32(target), kit.Normal))
+}
+
+func (tr *tabTrack) follow(gtx C, e pointer.Event) bool {
+	tr.cursor = float32(tr.placedX) + e.Position.X
+	dx := tr.cursor - tr.pressAt
+
+	if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
+		tr.dragging = true
+	}
+
+	return tr.dragging
+}
+
+func (tr *tabTrack) press(e pointer.Event) {
+	tr.start, tr.down, tr.dragging = e.Position, true, false
+	tr.pressAt, tr.cursor = float32(tr.placedX)+e.Position.X, float32(tr.placedX)+e.Position.X
+}
+
+func (tr *tabTrack) center(width int) float32 {
+	return tr.cursor - tr.start.X + float32(width)/2
+}
+
+func (c *chrome) trackTab(gtx C, t *Tab, drawnX int, size image.Point) {
 	tr := &t.track
+	tr.placedX = drawnX
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, tr)
+}
+
+func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
+	tr := &t.track
+	x := tr.placedX
 
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: tr, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
@@ -102,29 +154,22 @@ func (c *chrome) trackTab(a *App, gtx C, t *Tab, x int, size image.Point) {
 				continue
 			}
 
-			tr.start, tr.down, tr.dragging = e.Position, true, false
+			a.hideSettings()
+			tr.press(e)
 		case pointer.Drag:
 			if !tr.down {
 				continue
 			}
 
-			dx := e.Position.X - tr.start.X
-
-			if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
-				tr.dragging = true
-			}
-
-			if tr.dragging {
-				c.reorder(a, t, float32(x)+e.Position.X)
+			if tr.follow(gtx, e) {
+				c.reorder(a, t, tr.center(width))
+				gtx.Execute(op.InvalidateCmd{})
 			}
 		case pointer.Release, pointer.Cancel:
 			tr.down, tr.dragging = false, false
 		}
 	}
 
-	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	event.Op(gtx.Ops, tr)
 }
 
 func (c *chrome) reorder(a *App, t *Tab, at float32) {
@@ -137,6 +182,10 @@ func (c *chrome) reorder(a *App, t *Tab, at float32) {
 	}
 
 	if from < 0 {
+		return
+	}
+
+	if c.crossSettings(a, from, at) {
 		return
 	}
 
@@ -234,4 +283,34 @@ func (c *chrome) renameField(a *App, gtx C, t *Tab) D {
 	}
 
 	return dims
+}
+
+func (c *chrome) handleNewTabMenu(a *App, gtx C) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &c.newTabTag, Kinds: pointer.Press})
+
+		if !ok {
+			break
+		}
+
+		press, isPointer := ev.(pointer.Event)
+
+		if !isPointer || !press.Buttons.Contain(pointer.ButtonSecondary) {
+			continue
+		}
+
+		profiles := a.Profiles()
+		items := make([]kit.MenuItem, len(profiles))
+
+		for i, profile := range profiles {
+			items[i] = kit.MenuItem{Label: profile.Name, Icon: icons.Terminal}
+		}
+
+		c.newTabMenu.Width = newTabMenuWidth
+		c.newTabMenu.Open(items, c.newTabAt)
+	}
+
+	if i, ok := c.newTabMenu.Chosen(); ok && i < len(a.Profiles()) {
+		a.NewLocalTab(a.Profiles()[i])
+	}
 }

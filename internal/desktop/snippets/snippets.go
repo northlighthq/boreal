@@ -8,11 +8,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/dialogs"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
 const (
@@ -77,7 +77,7 @@ func (p *Panel) Body(gtx C) D {
 
 		return a.Kit().EmptyState(gtx, icons.Snippet, "No snippets",
 			"Save commands you run often and launch them in any session with one click.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Primary, icons.Add, "New snippet") },
+			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New snippet") },
 		)
 	}
 
@@ -122,27 +122,36 @@ func (p *Panel) Body(gtx C) D {
 				layout.Rigid(kit.Gap(10)),
 				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, s.Label) }),
+						layout.Rigid(func(gtx C) D {
+							hint := s.Shortcut
+
+							if hint == "" {
+								hint = s.Trigger
+							}
+
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Flexed(1, func(gtx C) D {
+									return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, s.Label)
+								}),
+								layout.Rigid(func(gtx C) D {
+									if hint == "" {
+										return D{}
+									}
+
+									return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, hint, th.TextMuted) })
+								}),
+							)
+						}),
 						layout.Rigid(kit.Gap(4)),
 						layout.Rigid(func(gtx C) D {
 							preview := strings.ReplaceAll(s.Command, "\n", " · ")
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, preview)
+							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, preview)
 						}),
 					)
 				}),
 				layout.Rigid(func(gtx C) D {
 					if !r.Hovered() && !run.Hovered() {
-						hint := s.Shortcut
-
-						if hint == "" {
-							hint = s.Trigger
-						}
-
-						if hint == "" {
-							return D{}
-						}
-
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, hint)
+						return D{}
 					}
 
 					return k.IconButtonSized(gtx, run, icons.Play, false, 22, 16, th.TextMuted)

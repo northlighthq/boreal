@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	backClass     = "com/northlighthq/boreal/BackHandler"
-	keystoreClass = "com/northlighthq/boreal/Keystore"
-	serviceClass  = "com/northlighthq/boreal/SessionService"
+	backClass     = "com/northlighthq/windgate/BackHandler"
+	keystoreClass = "com/northlighthq/windgate/Keystore"
+	serviceClass  = "com/northlighthq/windgate/SessionService"
 	queueSize     = 8
 )
 

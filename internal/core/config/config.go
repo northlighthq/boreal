@@ -8,11 +8,14 @@ import (
 	"path/filepath"
 )
 
+var legacyDirs = []string{"Boreal"}
+
 const (
-	appDir       = "Boreal"
-	previewDir   = "Boreal Mobile Preview"
-	legacyDir    = "Platty"
-	settingsFile = "settings.json"
+	appDir        = "Windgate"
+	previewDir    = "Windgate Mobile Preview"
+	settingsFile  = "settings.json"
+	schemesFolder = "themes"
+	imagesFolder  = "backgrounds"
 )
 
 const (
@@ -33,51 +36,101 @@ const (
 )
 
 const (
+	BackdropNone    = "none"
+	BackdropMica    = "mica"
+	BackdropAcrylic = "acrylic"
+
+	AppIconDark  = "dark"
+	AppIconLight = "light"
+
+	defaultOpacity  = 70
+	defaultImageDim = 85
+	MinOpacity      = 30
+	MaxOpacity      = 100
+)
+
+const (
 	HostIconTintColor = "color"
 	HostIconTintMono  = "mono"
 )
 
+const (
+	UploadGlow   = "glow"
+	UploadDecode = "decode"
+	UploadType   = "type"
+	UploadWave   = "wave"
+	UploadScan   = "scan"
+	UploadBlocks = "blocks"
+	UploadCount  = "count"
+	UploadRing   = "ring"
+	UploadLine   = "line"
+	UploadNone   = "none"
+)
+
 type Settings struct {
-	Theme         string  `json:"theme"`
-	FontSize      float32 `json:"fontSize"`
-	LineHeight    float32 `json:"lineHeight"`
-	CursorStyle   string  `json:"cursorStyle"`
-	CursorBlink   bool    `json:"cursorBlink"`
-	Scrollback    int     `json:"scrollback"`
-	CopyOnSelect  bool    `json:"copyOnSelect"`
-	Shell         string  `json:"shell"`
-	ConfirmClose  bool    `json:"confirmClose"`
-	HideAddresses bool    `json:"hideAddresses"`
-	TerminalFont  string  `json:"terminalFont"`
-	KeepAlive     int     `json:"keepAliveSeconds"`
-	LockAfter     int     `json:"lockAfterMinutes"`
-	SidebarWidth  float32 `json:"sidebarWidth"`
-	SidebarOpen   string  `json:"sidebarOpen"`
-	DesignVersion int     `json:"designVersion"`
-	Onboarded     bool    `json:"onboarded"`
-	RestoreTabs   bool    `json:"restoreTabs"`
-	Ligatures     bool    `json:"ligatures"`
-	Highlight     bool    `json:"highlightOutput"`
-	Clipboard     string  `json:"serverClipboard"`
-	AutoUpdate    bool    `json:"autoUpdate"`
-	BroadcastSkip string  `json:"broadcastSkipTags"`
-	Accent        string  `json:"accent"`
-	Density       string  `json:"density"`
-	Corners       string  `json:"corners"`
-	TermScheme    string  `json:"terminalScheme"`
-	TabStyle      string  `json:"tabStyle"`
-	TabIcons      bool    `json:"tabIcons"`
-	TabActivity   bool    `json:"tabActivity"`
-	HostIcons     string  `json:"hostIcons"`
-	HostIconTint  string  `json:"hostIconTint"`
+	Theme            string  `json:"theme"`
+	FontSize         float32 `json:"fontSize"`
+	LineHeight       float32 `json:"lineHeight"`
+	CursorStyle      string  `json:"cursorStyle"`
+	CursorBlink      bool    `json:"cursorBlink"`
+	Scrollback       int     `json:"scrollback"`
+	CopyOnSelect     bool    `json:"copyOnSelect"`
+	Shell            string  `json:"shell"`
+	ConfirmClose     bool    `json:"confirmClose"`
+	HideAddresses    bool    `json:"hideAddresses"`
+	TerminalFont     string  `json:"terminalFont"`
+	KeepAlive        int     `json:"keepAliveSeconds"`
+	LockAfter        int     `json:"lockAfterMinutes"`
+	SidebarWidth     float32 `json:"sidebarWidth"`
+	SidebarOpen      string  `json:"sidebarOpen"`
+	DesignVersion    int     `json:"designVersion"`
+	Onboarded        bool    `json:"onboarded"`
+	RestoreTabs      bool    `json:"restoreTabs"`
+	Ligatures        bool    `json:"ligatures"`
+	Highlight        bool    `json:"highlightOutput"`
+	Clipboard        string  `json:"serverClipboard"`
+	AutoUpdate       bool    `json:"autoUpdate"`
+	BroadcastSkip    string  `json:"broadcastSkipTags"`
+	Accent           string  `json:"accent"`
+	Density          string  `json:"density"`
+	Corners          string  `json:"corners"`
+	TermScheme       string  `json:"terminalScheme"`
+	TabStyle         string  `json:"tabStyle"`
+	TabIcons         bool    `json:"tabIcons"`
+	TabActivity      bool    `json:"tabActivity"`
+	HostIcons        string  `json:"hostIcons"`
+	HostIconTint     string  `json:"hostIconTint"`
+	Backdrop         string  `json:"backdrop"`
+	FrameOpacity     int     `json:"frameOpacity"`
+	TermOpacity      int     `json:"terminalOpacity"`
+	TermImage        string  `json:"terminalImage"`
+	TermImageDim     int     `json:"terminalImageDim"`
+	TermImageOpacity int     `json:"terminalImageOpacity"`
+	AppIcon          string  `json:"appIcon"`
 
 	SystemKnownHosts bool `json:"systemKnownHosts"`
 	WriteKnownHosts  bool `json:"writeKnownHosts"`
 	LockOnSystemLock bool `json:"lockOnSystemLock"`
 	WindowsHello     bool `json:"windowsHello"`
+	TaskbarHosts     bool `json:"taskbarHosts"`
+
+	SFTPOnConnect  bool   `json:"sftpOnConnect"`
+	SFTPSort       string `json:"sftpSort"`
+	SFTPReverse    bool   `json:"sftpReverse"`
+	SFTPHideHidden bool   `json:"sftpHideHidden"`
+	SFTPFollow     bool   `json:"sftpFollowTerminal"`
+	UploadEffect   string `json:"uploadAnimation"`
 }
 
+const (
+	SFTPSortName     = ""
+	SFTPSortSize     = "size"
+	SFTPSortModified = "modified"
+)
+
 const designVersion = 3
+
+var uploadEffects = map[string]struct{}{UploadGlow: {}, UploadDecode: {}, UploadType: {}, UploadWave: {}, UploadScan: {}, UploadBlocks: {}, UploadCount: {}, UploadRing: {}, UploadLine: {}, UploadNone: {}}
 
 var themes = map[string]struct{}{"carbon": {}, "graphite": {}, "midnight": {}, "paper": {}, "catppuccin": {}, "rosepine": {}, "nord": {}, "everforest": {}, "gruvbox": {}, "tokyonight": {}, "latte": {}, "dawn": {}}
 
@@ -85,7 +138,7 @@ var renamedThemes = map[string]string{"ember": "gruvbox", "tide": "tokyonight", 
 
 func Defaults() Settings {
 	return Settings{
-		Theme:        "northlight",
+		Theme:        "midnight",
 		FontSize:     13,
 		LineHeight:   1.2,
 		CursorStyle:  CursorBlock,
@@ -100,6 +153,7 @@ func Defaults() Settings {
 		SystemKnownHosts: true,
 		LockOnSystemLock: true,
 		WindowsHello:     true,
+		TaskbarHosts:     true,
 		Clipboard:        ClipboardAsk,
 		AutoUpdate:       true,
 		Ligatures:        true,
@@ -114,7 +168,14 @@ func Defaults() Settings {
 		TabActivity:      true,
 		HostIcons:        HostIconsOS,
 		HostIconTint:     HostIconTintColor,
+		Backdrop:         BackdropNone,
+		AppIcon:          AppIconDark,
+		FrameOpacity:     defaultOpacity,
+		TermOpacity:      MaxOpacity,
+		TermImageDim:     defaultImageDim,
+		TermImageOpacity: MaxOpacity,
 		DesignVersion:    designVersion,
+		UploadEffect:     UploadGlow,
 	}
 }
 
@@ -137,13 +198,8 @@ func Dir() (string, error) {
 	}
 
 	dir := filepath.Join(base, appDir)
-	private, hasPrivate := privateDir()
 
-	if !exists(dir) && (!hasPrivate || !exists(private)) {
-		os.Rename(filepath.Join(base, legacyDir), dir)
-	}
-
-	if hasPrivate {
+	if private, ok := privateDir(); ok {
 		dir = movePrivate(dir, private)
 	}
 
@@ -152,11 +208,6 @@ func Dir() (string, error) {
 	}
 
 	return dir, nil
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 func movePrivate(dir, private string) string {
@@ -176,6 +227,26 @@ func movePrivate(dir, private string) string {
 	}
 
 	return private
+}
+
+func ImagesDir() (string, error) {
+	dir, err := Dir()
+
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(dir, imagesFolder), nil
+}
+
+func SchemesDir() (string, error) {
+	dir, err := Dir()
+
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(dir, schemesFolder), nil
 }
 
 func Load() Settings {
@@ -259,6 +330,10 @@ func (s Settings) sanitized() Settings {
 
 	if s.HostIconTint != HostIconTintMono {
 		s.HostIconTint = HostIconTintColor
+	}
+
+	if _, ok := uploadEffects[s.UploadEffect]; !ok {
+		s.UploadEffect = d.UploadEffect
 	}
 
 	return s

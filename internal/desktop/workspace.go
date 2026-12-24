@@ -3,6 +3,7 @@ package desktop
 import (
 	"image"
 	"image/color"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/gesture"
@@ -14,10 +15,10 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/session"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/session"
 )
 
 const (
@@ -41,6 +42,7 @@ type Pane struct {
 	color      color.NRGBA
 	icon       *icons.Icon
 	asker      *int
+	shownAt    *atomic.Uint64
 }
 
 type node struct {
@@ -52,6 +54,8 @@ type node struct {
 	drag     gesture.Drag
 	dragFrom float32
 	size     int
+	open     kit.Anim
+	leaving  *leavingPane
 }
 
 func (n *node) leaf() bool {
@@ -115,11 +119,11 @@ func (t *Tab) title() string {
 type workspace struct {
 	tabs   []*Tab
 	active int
+	onShow func()
 
 	menu   kit.Menu
 	recent []string
-	shown  *Tab
-	swap   kit.Anim
+	drawn  *Tab
 }
 
 func (w *workspace) current() *Tab {
@@ -138,12 +142,20 @@ func (w *workspace) activePane() *Pane {
 	return nil
 }
 
+func (w *workspace) show(i int) {
+	w.active = i
+	w.focusActive()
+
+	if w.onShow != nil {
+		w.onShow()
+	}
+}
+
 func (w *workspace) addTab(p *Pane) {
 	t := &Tab{root: &node{pane: p}, active: p}
 	t.appear.Set(0)
 	w.tabs = append(w.tabs, t)
-	w.active = len(w.tabs) - 1
-	p.view.Focus()
+	w.show(len(w.tabs) - 1)
 }
 
 func (w *workspace) addGrid(panes []*Pane) {
@@ -178,8 +190,7 @@ func (w *workspace) cycle(dir int) {
 		i := ((w.active+dir*step)%n + n) % n
 
 		if !w.tabs[i].closing {
-			w.active = i
-			w.focusActive()
+			w.show(i)
 			return
 		}
 	}
@@ -203,14 +214,9 @@ func (w *workspace) split(a *App, vertical bool) {
 	}
 
 	leaf, _ := t.root.find(cur, nil)
-	*leaf = node{
-		vertical: vertical,
-		ratio:    0.5,
-		a:        &node{pane: cur},
-		b:        &node{pane: p},
-	}
+	leaf.split(p, vertical)
 	t.active = p
-	p.view.Focus()
+	w.show(w.active)
 }
 
 func (w *workspace) closePane(p *Pane) {
@@ -221,6 +227,7 @@ func (w *workspace) closePane(p *Pane) {
 			continue
 		}
 
+		blank := p.failed() || p.isConnecting()
 		p.sess.Close()
 
 		if parent == nil {
@@ -234,7 +241,12 @@ func (w *workspace) closePane(p *Pane) {
 			sibling = parent.b
 		}
 
+		leaving := parent.leave(leaf, blank)
 		*parent = *sibling
+
+		if t == w.current() {
+			parent.leaving = leaving
+		}
 
 		if t.active == p {
 			t.active = parent.panes(nil)[0]
@@ -420,13 +432,36 @@ func (w *workspace) applySettings(a *App) {
 }
 
 func (w *workspace) layout(a *App, gtx C) D {
-	th := a.th()
-	kit.Fill(gtx, th.Editor)
+	if a.showingSettings() {
+		w.releaseHidden(nil)
+		return a.settingsPage(gtx)
+	}
 
+	leaving := a.settingsExit(gtx)
+
+	if leaving <= 0 {
+		return w.content(a, gtx)
+	}
+
+	entering := paint.PushOpacity(gtx.Ops, max(1-2*leaving, 0))
+	dims := w.content(a, gtx)
+	entering.Pop()
+	a.paintSettings(gtx.Disabled(), max(2*leaving-1, 0))
+	return dims
+}
+
+func (w *workspace) content(a *App, gtx C) D {
+	th := a.th()
 	t := w.current()
+	w.releaseHidden(t)
 
 	if t == nil {
+		kit.Fill(gtx, th.Editor)
 		return a.welcome.Layout(gtx)
+	}
+
+	if !th.Chrome.Docked {
+		kit.Fill(gtx, th.Background)
 	}
 
 	a.welcome.Hidden = true
@@ -437,26 +472,27 @@ func (w *workspace) layout(a *App, gtx C) D {
 
 	clear(t.rects)
 
-	if w.shown != t {
-		if w.shown != nil {
-			w.swap.Set(0)
-		}
-
-		w.shown = t
-	}
-
-	fade := 0.35 + 0.65*w.swap.Animate(gtx, 1, kit.Normal)
 	v := t.appear.Animate(gtx, 1, kit.Slow)
 
-	if o := fade * v; o < 1 {
-		defer paint.PushOpacity(gtx.Ops, max(o, 0.02)).Pop()
-	}
-
 	if v < 1 {
-		defer op.Offset(image.Pt(0, int((1-v)*float32(gtx.Dp(12))))).Push(gtx.Ops).Pop()
+		defer paint.PushOpacity(gtx.Ops, max(v, 0.02)).Pop()
 	}
 
 	return w.layoutNode(a, gtx, t, t.root, image.Point{})
+}
+
+func (w *workspace) releaseHidden(shown *Tab) {
+	if w.drawn == shown {
+		return
+	}
+
+	if w.drawn != nil {
+		for _, pane := range w.drawn.root.panes(nil) {
+			pane.view.Release()
+		}
+	}
+
+	w.drawn = shown
 }
 
 func (w *workspace) update(a *App, gtx C) {
@@ -516,18 +552,25 @@ func (w *workspace) update(a *App, gtx C) {
 }
 
 func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Point) D {
+	if n.leaving != nil {
+		return w.layoutLeaving(a, gtx, t, n, origin)
+	}
+
 	size := gtx.Constraints.Max
 
 	if n.leaf() {
 		gtx.Constraints = layout.Exact(size)
 		t.rects[n.pane] = image.Rectangle{Min: origin, Max: origin.Add(size)}
 		dims := n.pane.view.Layout(gtx)
+		a.markShown(n.pane)
 
 		a.paneOverlay(gtx, n.pane)
 		a.protectedBorder(gtx, n.pane, size)
 
-		if t.root != n && t.active != n.pane {
-			kit.Rect(gtx, image.Rectangle{Max: size}, a.th().Dim)
+		dim := a.kit.Animated(gtx, kit.Key(n.pane, 0), kit.B2F(t.root != n && t.active != n.pane), kit.Normal)
+
+		if dim > 0 {
+			kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(a.th().Dim, dim))
 		}
 
 		if t.broadcast {
@@ -550,6 +593,12 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	first := int(float32(total-div) * n.ratio)
 	second := total - div - first
+	opened := n.open.Animate(gtx, 1, kit.Slow)
+
+	if opened < 1 {
+		defer clipRect(gtx, size).Pop()
+		first = total - int(float32(total-first)*opened)
+	}
 
 	var firstSize, secondSize, divOff image.Point
 

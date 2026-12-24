@@ -3,8 +3,8 @@ package desktop
 import (
 	gioapp "gioui.org/app"
 
-	"github.com/northlighthq/boreal/internal/platform/dragdrop"
-	"github.com/northlighthq/boreal/internal/platform/extkeys"
+	"github.com/northlighthq/windgate/internal/platform/dragdrop"
+	"github.com/northlighthq/windgate/internal/platform/extkeys"
 )
 
 func (a *App) attachView(ev gioapp.ViewEvent) {
@@ -20,6 +20,8 @@ func (a *App) attachView(ev gioapp.ViewEvent) {
 		dragdrop.Enable(hwnd, a.dropFiles, a.dragHover)
 		extkeys.Enable(hwnd, a.extKey)
 	})
+	a.applyBackdrop()
+	a.applyAppIcon()
 }
 
 func (a *App) extKey(name string) {

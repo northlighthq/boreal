@@ -22,23 +22,23 @@ import (
 	"github.com/northlighthq/glyphs"
 	"github.com/northlighthq/vt"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/common/toast"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/privacy"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/mobile/hosts"
-	"github.com/northlighthq/boreal/internal/mobile/keys"
-	"github.com/northlighthq/boreal/internal/mobile/lock"
-	"github.com/northlighthq/boreal/internal/mobile/nav"
-	"github.com/northlighthq/boreal/internal/mobile/settings"
-	"github.com/northlighthq/boreal/internal/mobile/terminal"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/privacy"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/mobile/hosts"
+	"github.com/northlighthq/windgate/internal/mobile/keys"
+	"github.com/northlighthq/windgate/internal/mobile/lock"
+	"github.com/northlighthq/windgate/internal/mobile/nav"
+	"github.com/northlighthq/windgate/internal/mobile/settings"
+	"github.com/northlighthq/windgate/internal/mobile/terminal"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type (
@@ -47,7 +47,7 @@ type (
 )
 
 const (
-	appName      = "Boreal"
+	appName      = "Windgate"
 	phoneWidth   = 412
 	phoneHeight  = 915
 	transition   = 220 * time.Millisecond
@@ -111,7 +111,7 @@ func Run() error {
 	a := &App{win: new(gioapp.Window), settings: config.Load(), vault: v}
 
 	if recovered {
-		a.toasts.Info("Your old vault was set aside", "It was protected by this phone's secure storage and can't be opened here. Boreal started a new one.")
+		a.toasts.Info("Your old vault was set aside", "It was protected by this phone's secure storage and can't be opened here. Windgate started a new one.")
 	}
 	shaper, _ := fonts.LoadEmbedded()
 	a.kit = kit.New(a.buildTheme(), shaper)
@@ -186,14 +186,14 @@ func (a *App) frame(gtx C) {
 		a.forgetData()
 		a.locked = true
 		a.lock.Layout(gtx)
-		a.toasts.Layout(gtx, a.kit)
+		a.toasts.Layout(gtx, a.kit, 0)
 		return
 	}
 
 	if a.vault.NeedsPassword() {
 		a.locked = true
 		a.setup.Layout(gtx)
-		a.toasts.Layout(gtx, a.kit)
+		a.toasts.Layout(gtx, a.kit, 0)
 		return
 	}
 
@@ -260,7 +260,7 @@ func (a *App) screen(gtx C) {
 }
 
 func (a *App) overlays(gtx C) {
-	a.toasts.Layout(gtx, a.kit)
+	a.toasts.Layout(gtx, a.kit, 0)
 
 	if s := a.sheet; s != nil && s.Layout(gtx, a.kit) && a.sheet == s {
 		a.sheet = nil
@@ -407,7 +407,7 @@ func (a *App) lockIfAway(now time.Time) {
 	}
 
 	if err := a.vault.Lock(); err != nil {
-		a.toasts.Info("Couldn't lock Boreal", ui.Sentence(err))
+		a.toasts.Info("Couldn't lock Windgate", ui.Sentence(err))
 		return
 	}
 

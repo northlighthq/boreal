@@ -4,7 +4,7 @@ param(
     [string[]]$Arch = @("arm64", "amd64"),
     [int]$MinSdk = 28,
     [int]$TargetSdk = 36,
-    [string]$AppId = "com.northlighthq.boreal",
+    [string]$AppId = "com.northlighthq.windgate",
     [string]$SignKey = "",
     [string]$SignPass = ""
 )
@@ -73,19 +73,19 @@ if (-not (Get-Command gogio -ErrorAction SilentlyContinue)) {
 }
 
 $numeric = ($Version -split "-")[0]
-$out = Join-Path $dist "boreal-$Version-android.apk"
+$out = Join-Path $dist "windgate-$Version-android.apk"
 New-Item -ItemType Directory -Force $dist | Out-Null
 
 $gogioArgs = @(
     "-target", "android",
     "-arch", ($Arch -join ","),
     "-appid", $AppId,
-    "-name", "Boreal",
+    "-name", "Windgate",
     "-version", "$numeric.$VersionCode",
     "-minsdk", $MinSdk,
     "-targetsdk", $TargetSdk,
-    "-icon", (Join-Path (Join-Path $root "packaging") "boreal.png"),
-    "-ldflags", "-s -w -X github.com/northlighthq/boreal/internal/core/version.Version=$Version",
+    "-icon", (Join-Path (Join-Path $root "packaging") "windgate.png"),
+    "-ldflags", "-s -w -X github.com/northlighthq/windgate/internal/core/version.Version=$Version",
     "-o", $out
 )
 
@@ -112,7 +112,7 @@ $work = $null
 
 try {
     $ErrorActionPreference = "Continue"
-    $log = gogio @gogioArgs ./cmd/boreal 2>&1 | ForEach-Object { "$_" }
+    $log = gogio @gogioArgs ./cmd/windgate 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
     $line = $log | Where-Object { $_ -match "^WORKDIR=" } | Select-Object -First 1
 
@@ -129,8 +129,8 @@ try {
         throw "gogio did not report its work directory"
     }
 
-    $unsigned = Join-Path $work "boreal-unsigned.apk"
-    $aligned = Join-Path $work "boreal-aligned.apk"
+    $unsigned = Join-Path $work "windgate-unsigned.apk"
+    $aligned = Join-Path $work "windgate-aligned.apk"
     go run ./packaging/android/relink -work $work -aapt2 (Find-Tool "aapt2") -androidjar $androidJar -o $unsigned
 
     if ($LASTEXITCODE -ne 0) {

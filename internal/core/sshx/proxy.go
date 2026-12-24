@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 type pipeAddr string

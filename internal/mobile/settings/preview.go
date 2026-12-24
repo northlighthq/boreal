@@ -9,10 +9,10 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 	cursorThin    = unit.Dp(2)
 	ansiGreen     = 10
 	ansiBlue      = 12
-	previewUser   = "you@boreal"
+	previewUser   = "you@windgate"
 	previewListed = "app  logs  www"
 )
 

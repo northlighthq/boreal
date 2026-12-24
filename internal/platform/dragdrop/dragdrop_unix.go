@@ -29,8 +29,8 @@ func setHover(handler func(bool)) {
 	hovering.Unlock()
 }
 
-//export borealDragHover
-func borealDragHover(over C.int) {
+//export windgateDragHover
+func windgateDragHover(over C.int) {
 	hovering.Lock()
 	handler := hovering.handler
 	hovering.Unlock()

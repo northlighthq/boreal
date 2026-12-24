@@ -11,7 +11,7 @@ import (
 
 const (
 	Command   = "mcp"
-	logPrefix = "boreal mcp: "
+	logPrefix = "windgate mcp: "
 )
 
 func Main() int {

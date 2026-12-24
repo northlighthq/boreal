@@ -1,18 +1,17 @@
 package desktop
 
 import (
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
-	"github.com/northlighthq/boreal/internal/desktop/keychain"
-	"github.com/northlighthq/boreal/internal/desktop/onboarding"
-	"github.com/northlighthq/boreal/internal/desktop/palette"
-	"github.com/northlighthq/boreal/internal/desktop/settings"
-	"github.com/northlighthq/boreal/internal/desktop/snippets"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/desktop/keychain"
+	"github.com/northlighthq/windgate/internal/desktop/onboarding"
+	"github.com/northlighthq/windgate/internal/desktop/palette"
+	"github.com/northlighthq/windgate/internal/desktop/snippets"
 )
 
 func (a *App) paletteEntries() []palette.Entry {
@@ -43,6 +42,7 @@ func (a *App) paletteEntries() []palette.Entry {
 		{"New host", "Ctrl+Shift+N", icons.Add, func() { a.OpenDocked(base.Right, hosts.NewEditor(a, hosts.Defaults())) }},
 		{"Generate SSH key", "", icons.Key, func() { a.OpenIn(a.tools.keys, keychain.NewGenerateKey(a)) }},
 		{"Import ~/.ssh/config", "", icons.Download, func() { a.ImportSSHConfig() }},
+		{"Import Bitvise profiles", "", icons.Download, a.ImportBitvise},
 		{"New port forwarding rule", "", icons.Forward, func() { a.tools.show(a, a.tools.forwards) }},
 		{"New snippet", "", icons.Snippet, func() { a.OpenIn(a.tools.snippets, snippets.NewEditor(a, vault.Snippet{})) }},
 		{"Split right", "Ctrl+Shift+D", icons.SplitRight, func() { a.ws.split(a, true) }},
@@ -50,12 +50,13 @@ func (a *App) paletteEntries() []palette.Entry {
 		{"Broadcast input to this tab", "Ctrl+Shift+B", icons.ArrowsOutline, a.toggleActiveBroadcast},
 		{"Find in terminal", "Ctrl+Shift+F", icons.Search, func() {
 			if pn := a.ws.activePane(); pn != nil {
+				a.hideSettings()
 				pn.view.OpenSearch()
 			}
 		}},
 		{"Open SFTP", "Alt+6", icons.Folder, func() { a.tools.show(a, a.tools.sftp) }},
-		{"Settings", "Ctrl+Alt+S", icons.Settings, func() { a.Open(settings.New(a)) }},
-		{"Lock Boreal", "Ctrl+Shift+L", icons.Lock, a.LockVault},
+		{"Settings", "Ctrl+Alt+S", icons.Settings, func() { a.OpenSettings() }},
+		{"Lock Windgate", "Ctrl+Shift+L", icons.Lock, a.LockVault},
 		{"Show the introduction", "", icons.Info, func() { a.Open(onboarding.New(a)) }},
 		{"Export data…", "", icons.Upload, a.ExportData},
 		{"Import data…", "", icons.Download, a.ImportData},

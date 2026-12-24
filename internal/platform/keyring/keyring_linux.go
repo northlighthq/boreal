@@ -19,6 +19,8 @@ const (
 	promptIface   = "org.freedesktop.Secret.Prompt"
 	promptTimeout = 2 * time.Minute
 	noPath        = dbus.ObjectPath("/")
+	appService    = "windgate"
+	legacyService = "windgate"
 )
 
 type secret struct {
@@ -59,8 +61,8 @@ func (c *client) close() {
 	c.conn.Close()
 }
 
-func attributes(id string) map[string]string {
-	return map[string]string{"application": "boreal", "id": id}
+func attributes(service, id string) map[string]string {
+	return map[string]string{"application": service, "id": id}
 }
 
 func (c *client) prompt(path dbus.ObjectPath) error {
@@ -129,10 +131,10 @@ func (c *client) collection() (dbus.ObjectPath, error) {
 	return path, c.unlock([]dbus.ObjectPath{path})
 }
 
-func (c *client) find(id string) ([]dbus.ObjectPath, error) {
+func (c *client) find(service, id string) ([]dbus.ObjectPath, error) {
 	var unlocked, locked []dbus.ObjectPath
 
-	if err := c.svc.Call(serviceIface+".SearchItems", 0, attributes(id)).Store(&unlocked, &locked); err != nil {
+	if err := c.svc.Call(serviceIface+".SearchItems", 0, attributes(service, id)).Store(&unlocked, &locked); err != nil {
 		return nil, err
 	}
 
@@ -145,7 +147,7 @@ func (c *client) find(id string) ([]dbus.ObjectPath, error) {
 	return append(unlocked, locked...), nil
 }
 
-func systemSet(id, label string, value []byte) error {
+func systemSet(service, id, label string, value []byte) error {
 	c, err := connect()
 
 	if err != nil {
@@ -162,7 +164,7 @@ func systemSet(id, label string, value []byte) error {
 
 	props := map[string]dbus.Variant{
 		itemIface + ".Label":      dbus.MakeVariant(label),
-		itemIface + ".Attributes": dbus.MakeVariant(attributes(id)),
+		itemIface + ".Attributes": dbus.MakeVariant(attributes(service, id)),
 	}
 
 	s := secret{Session: c.session, Value: value, ContentType: "application/octet-stream"}
@@ -176,7 +178,7 @@ func systemSet(id, label string, value []byte) error {
 	return c.prompt(prompt)
 }
 
-func systemGet(id string) ([]byte, error) {
+func systemGet(service, id string) ([]byte, error) {
 	c, err := connect()
 
 	if err != nil {
@@ -185,7 +187,7 @@ func systemGet(id string) ([]byte, error) {
 
 	defer c.close()
 
-	items, err := c.find(id)
+	items, err := c.find(service, id)
 
 	if err != nil {
 		return nil, err
@@ -208,7 +210,7 @@ func systemGet(id string) ([]byte, error) {
 	return s.Value, nil
 }
 
-func systemDelete(id string) error {
+func systemDelete(service, id string) error {
 	c, err := connect()
 
 	if err != nil {
@@ -217,7 +219,7 @@ func systemDelete(id string) error {
 
 	defer c.close()
 
-	items, err := c.find(id)
+	items, err := c.find(service, id)
 
 	if err != nil {
 		return err

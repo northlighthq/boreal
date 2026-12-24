@@ -7,31 +7,34 @@ import (
 	"strings"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/secure"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
-	Extension       = ".boreal"
-	LegacyExtension = ".platty"
-	MinPassword     = 12
+	Extension   = ".windgate"
+	MinPassword = 12
 
-	fileFormat   = "boreal-export"
+	fileFormat   = "windgate-export"
 	fileVersion  = 3
-	legacyFormat = "platty-export"
+	borealFormat = "boreal-export"
 
 	kdfTime   = 4
 	kdfMemory = 128 * 1024
 )
 
 var (
-	ErrNotExport     = errors.New("this isn't a Boreal export file")
-	ErrNewerVersion  = errors.New("this export was made by a newer version of Boreal")
+	ErrNotExport     = errors.New("this isn't a Windgate export file")
+	ErrNewerVersion  = errors.New("this export was made by a newer version of Windgate")
 	ErrWrongPassword = errors.New("wrong password, or the file is damaged")
 	ErrShortPassword = errors.New("the password must be at least 12 characters long")
 
-	aad       = []byte("boreal-export-v3")
-	legacyAAD = []byte("platty-export-v1")
+	LegacyExtensions = []string{".boreal"}
+
+	formatAAD = map[string][]byte{
+		fileFormat:   []byte("windgate-export-v3"),
+		borealFormat: []byte("boreal-export-v3"),
+	}
 )
 
 type Selection struct {
@@ -52,11 +55,7 @@ type file struct {
 }
 
 func (f file) aad() []byte {
-	if f.Format == legacyFormat {
-		return legacyAAD
-	}
-
-	return aad
+	return formatAAD[f.Format]
 }
 
 func Filter(d vault.Data, s Selection) vault.Data {
@@ -127,7 +126,7 @@ func Export(d vault.Data, s Selection, password string) ([]byte, error) {
 
 	defer secure.Wipe(key)
 
-	sealed, err := secure.Seal(key, plain, aad)
+	sealed, err := secure.Seal(key, plain, formatAAD[fileFormat])
 
 	if err != nil {
 		return nil, err
@@ -165,11 +164,15 @@ func Import(raw []byte, password string) (vault.Data, error) {
 func parse(raw []byte) (file, error) {
 	var f file
 
-	if json.Unmarshal(raw, &f) != nil || (f.Format != fileFormat && f.Format != legacyFormat) {
+	if json.Unmarshal(raw, &f) != nil {
 		return file{}, ErrNotExport
 	}
 
-	if f.Format == fileFormat && f.Version > fileVersion {
+	if _, known := formatAAD[f.Format]; !known {
+		return file{}, ErrNotExport
+	}
+
+	if f.Version > fileVersion {
 		return file{}, ErrNewerVersion
 	}
 

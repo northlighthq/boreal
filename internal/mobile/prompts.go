@@ -7,10 +7,10 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/termview"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/termview"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 const pastePreview = 4
@@ -43,7 +43,7 @@ func (a *App) confirmHostKey(info sshx.HostKeyInfo) bool {
 
 	if info.Changed {
 		d.Title = "The server key changed"
-		d.Message = "The key of " + info.Host + " isn't the one Boreal saved. Someone could be intercepting the connection. Only continue if you know the server was reinstalled."
+		d.Message = "The key of " + info.Host + " isn't the one Windgate saved. Someone could be intercepting the connection. Only continue if you know the server was reinstalled."
 		d.Detail = "Before: " + info.OldFingerprint + "\nNow: " + info.Fingerprint
 		d.Confirm = "Trust the new key"
 		d.Danger = true

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/config"
 )
 
 const (
@@ -54,8 +54,27 @@ type Host struct {
 	AgentKey       string    `json:"agentKey,omitempty"`
 	Tmux           string    `json:"tmux,omitempty"`
 	OS             string    `json:"os,omitempty"`
+	SFTP           string    `json:"sftp,omitempty"`
+	SFTPDir        string    `json:"sftpDir,omitempty"`
 	Created        time.Time `json:"created"`
 	LastUsed       time.Time `json:"lastUsed,omitzero"`
+}
+
+const (
+	SFTPDefault = ""
+	SFTPAlways  = "always"
+	SFTPNever   = "never"
+)
+
+func (h Host) OpensSFTP(byDefault bool) bool {
+	switch h.SFTP {
+	case SFTPAlways:
+		return true
+	case SFTPNever:
+		return false
+	}
+
+	return byDefault
 }
 
 func (h Host) Title() string {

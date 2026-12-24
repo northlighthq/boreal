@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func ParseQuickConnect(s string) (vault.Host, bool) {

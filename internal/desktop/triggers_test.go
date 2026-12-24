@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func TestTriggerScope(t *testing.T) {

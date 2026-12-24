@@ -7,9 +7,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/text"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
 )
 
 func Empty(gtx C, k *kit.Kit, ic *icons.Icon, title, hint string, actions ...W) D {
@@ -23,7 +23,7 @@ func Empty(gtx C, k *kit.Kit, ic *icons.Icon, title, hint string, actions ...W) 
 			children := []layout.FlexChild{
 				layout.Rigid(func(gtx C) D {
 					if ic == nil {
-						return mark.Paint(gtx, 34, kit.Fade(th.TextFaint, 0.55))
+						return mark.Paint(gtx, th.Name, 34, kit.Fade(th.TextFaint, 0.55))
 					}
 
 					return ic.Layout(gtx, 30, th.TextFaint)

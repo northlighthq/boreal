@@ -310,14 +310,12 @@ func (t *Terminal) scrollRegionUp(top, n int, toScrollback bool) {
 		gone := lines[top]
 		copy(lines[top:t.bot], lines[top+1:t.bot+1])
 
-		fresh := gone
-
 		if toScrollback {
-			fresh = t.sb.push(gone)
+			t.sb.push(gone)
 		}
 
-		fresh.reset(t.cols, t.cur.pen.Bg)
-		lines[t.bot] = fresh
+		gone.reset(t.cols, t.cur.pen.Bg)
+		lines[t.bot] = gone
 	}
 }
 

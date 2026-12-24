@@ -17,7 +17,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/icons"
 )
 
 const (
@@ -40,6 +40,13 @@ type MenuItem struct {
 func Separator() MenuItem {
 	return MenuItem{}
 }
+
+const (
+	menuGrow  = 220 * time.Millisecond
+	menuFade  = 160 * time.Millisecond
+	dialogIn  = 260 * time.Millisecond
+	menuScale = 0.94
+)
 
 type Menu struct {
 	Items     []MenuItem
@@ -95,6 +102,10 @@ func (m *Menu) Chosen() (int, bool) {
 
 func (k *Kit) Menu(gtx C, m *Menu) {
 	if !m.open {
+		if t := m.appear.Leave(gtx, 0, menuFade); t > 0 {
+			k.drawMenu(gtx.Disabled(), m, t, false)
+		}
+
 		return
 	}
 
@@ -163,19 +174,38 @@ func (k *Kit) Menu(gtx C, m *Menu) {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
+	k.drawMenu(gtx, m, m.appear.Animate(gtx, 1, menuGrow), true)
+}
+
+func (k *Kit) drawMenu(gtx C, m *Menu, t float32, live bool) {
 	rec := op.Record(gtx.Ops)
 
-	area := clip.Rect{Min: image.Pt(-catcherReach, -catcherReach), Max: image.Pt(catcherReach, catcherReach)}.Push(gtx.Ops)
-	event.Op(gtx.Ops, m)
-	area.Pop()
+	if live {
+		area := clip.Rect{Min: image.Pt(-catcherReach, -catcherReach), Max: image.Pt(catcherReach, catcherReach)}.Push(gtx.Ops)
+		event.Op(gtx.Ops, m)
+		area.Pop()
+	}
 
-	t := m.appear.Animate(gtx, 1, Fast+40*time.Millisecond)
-	off := op.Offset(k.clampMenu(gtx, m).Add(image.Pt(0, int(-4*(1-t))))).Push(gtx.Ops)
-	sc := op.Affine(f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(0.98+0.02*t, 0.98+0.02*t))).Push(gtx.Ops)
-	opacity := paint.PushOpacity(gtx.Ops, t)
+	pos := k.clampMenu(gtx, m)
+	pivot := f32.Point{}
+	lift := float32(-gtx.Dp(6)) * (1 - t)
+
+	if pos.X < m.pos.X {
+		pivot.X = float32(m.size.X)
+	}
+
+	if pos.Y < m.pos.Y {
+		pivot.Y = float32(m.size.Y)
+		lift = -lift
+	}
+
+	scale := menuScale + (1-menuScale)*t
+	off := op.Offset(pos).Push(gtx.Ops)
+	grow := op.Affine(f32.Affine2D{}.Scale(pivot, f32.Pt(scale, scale)).Offset(f32.Pt(0, lift))).Push(gtx.Ops)
+	opacity := paint.PushOpacity(gtx.Ops, min(t*1.4, 1))
 	m.size = k.menuCard(gtx, m).Size
 	opacity.Pop()
-	sc.Pop()
+	grow.Pop()
 	off.Pop()
 
 	op.Defer(gtx.Ops, rec.Stop())
@@ -195,11 +225,17 @@ func (k *Kit) menuCard(gtx C, m *Menu) D {
 		gtx.Constraints.Max.Y = gtx.Dp(m.MaxHeight)
 	}
 
+	iconColumn := false
+
+	for _, it := range m.Items {
+		iconColumn = iconColumn || it.Icon != nil
+	}
+
 	rec := op.Record(gtx.Ops)
 	dims := layout.UniformInset(6).Layout(gtx, func(gtx C) D {
 		if m.MaxHeight > 0 {
 			return m.list.Layout(gtx, len(m.Items), func(gtx C, i int) D {
-				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i)
+				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i, iconColumn)
 			})
 		}
 
@@ -207,7 +243,7 @@ func (k *Kit) menuCard(gtx C, m *Menu) D {
 
 		for i := range m.Items {
 			children[i] = layout.Rigid(func(gtx C) D {
-				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i)
+				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i, iconColumn)
 			})
 		}
 
@@ -227,7 +263,7 @@ func (k *Kit) menuCard(gtx C, m *Menu) D {
 	return dims
 }
 
-func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active bool) D {
+func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active, iconColumn bool) D {
 	th := k.Th
 
 	if it.Label == "" {
@@ -270,6 +306,10 @@ func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active bool) D
 						})
 					}),
 					layout.Rigid(func(gtx C) D {
+						if !iconColumn {
+							return D{}
+						}
+
 						col := image.Pt(gtx.Dp(24), 0)
 
 						if it.Icon != nil {
@@ -281,12 +321,20 @@ func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active bool) D
 					layout.Flexed(1, func(gtx C) D {
 						gtx.Constraints.Min.Y = h
 						return layout.W.Layout(gtx, func(gtx C) D {
-							return k.Label(gtx, TextStyle{Color: fg}, it.Label)
+							style := TextStyle{Color: fg}
+
+							if it.Checked {
+								style.Weight = font.Medium
+							}
+
+							return k.Label(gtx, style, it.Label)
 						})
 					}),
 					layout.Rigid(func(gtx C) D {
 						if it.Checked {
-							return icons.Check.Layout(gtx, 16, th.TextMuted)
+							return layout.Inset{Left: 12}.Layout(gtx, func(gtx C) D {
+								return icons.Check.Layout(gtx, 16, th.Accent)
+							})
 						}
 
 						if it.Shortcut == "" {
@@ -359,11 +407,7 @@ func (k *Kit) SelectOptions(gtx C, s *Select, options []Option) D {
 		items := make([]MenuItem, len(options))
 
 		for i, o := range options {
-			items[i] = MenuItem{Label: o.Label, Icon: o.Icon, Checked: i == s.Value && o.Icon != nil}
-
-			if i == s.Value && o.Icon == nil {
-				items[i].Icon = icons.Check
-			}
+			items[i] = MenuItem{Label: o.Label, Icon: o.Icon, Checked: i == s.Value}
 		}
 
 		s.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
@@ -502,10 +546,10 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 		d.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Normal)
+	t := d.appear.Animate(gtx, 1, dialogIn)
 
 	if k.Exit > 0 {
-		t = k.Exit * k.Exit
+		t = 1 - EaseIn(1-k.Exit)
 	}
 	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, t))
 
@@ -538,7 +582,8 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 					)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.Y = 0
 				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, o.Body)
 			}),
 			layout.Rigid(func(gtx C) D {
@@ -684,7 +729,6 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 	t := d.appear.Animate(gtx, 1, Normal)
 	size := gtx.Constraints.Max
 	defer paint.PushOpacity(gtx.Ops, t).Pop()
-	defer op.Offset(image.Pt(0, int(8*(1-t)))).Push(gtx.Ops).Pop()
 
 	k.narrow = true
 	defer func() { k.narrow = false }()
@@ -714,12 +758,22 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 				return D{}
 			}
 
-			return layout.Inset{Left: 12, Right: 12, Top: 8, Bottom: 12}.Layout(gtx, func(gtx C) D {
+			fade := gtx.Dp(dockedFooterFade)
+			shade := clip.Rect{Min: image.Pt(0, -fade), Max: image.Pt(gtx.Constraints.Max.X, 0)}.Push(gtx.Ops)
+			paint.LinearGradientOp{Stop1: f32.Pt(0, float32(-fade)), Color1: Fade(th.Editor, 0), Stop2: f32.Pt(0, 0), Color2: th.Editor}.Add(gtx.Ops)
+			paint.PaintOp{}.Add(gtx.Ops)
+			shade.Pop()
+
+			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.E.Layout(gtx, o.Footer)
 			})
+			Rect(gtx, image.Rect(0, 0, dims.Size.X, gtx.Dp(1)), th.Divider)
+			return dims
 		}),
 	)
 }
+
+const dockedFooterFade = unit.Dp(18)
 
 func (k *Kit) Narrow() bool { return k.narrow }

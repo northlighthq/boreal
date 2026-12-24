@@ -11,8 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
@@ -26,7 +26,8 @@ const (
 
 var (
 	errNoTunnels   = errors.New("starting tunnels isn't allowed. It can be allowed in " + settingsPath)
-	errOpenBind    = errors.New("this tunnel listens on an address other machines can reach, so it can only be started from Boreal")
+	errOpenBind    = errors.New("this tunnel listens on an address other machines can reach, so it can only be started from Windgate")
+	errRemoteBind  = errors.New("this tunnel listens on the server, not on this computer, so it can only be started from Windgate")
 	errNotRunning  = errors.New("this tunnel isn't running in this MCP session")
 	errTunnelEmpty = errors.New("give the id or label of a tunnel from list_tunnels")
 )
@@ -71,7 +72,7 @@ type ListTunnelsOut struct {
 
 type StartTunnelIn struct {
 	Tunnel  string `json:"tunnel" jsonschema:"id or label of a tunnel from list_tunnels"`
-	Minutes int    `json:"minutes,omitempty" jsonschema:"minutes before Boreal stops the tunnel, from 1 to 480. 60 by default"`
+	Minutes int    `json:"minutes,omitempty" jsonschema:"minutes before Windgate stops the tunnel, from 1 to 480. 60 by default"`
 }
 
 type TunnelIn struct {
@@ -83,13 +84,13 @@ func (s *Server) addTunnels(srv *mcp.Server) {
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}
 	changes := &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListTunnels, Description: "List the tunnels (port forwards) saved in Boreal for hosts shared over MCP, and which ones this MCP session is running.", Annotations: reads}, s.listTunnels)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolStartTunnel, Description: fmt.Sprintf("Start a tunnel saved in Boreal. It runs while this MCP session is open and stops after the given minutes (%d by default, %d at most). Only tunnels that listen on this computer's loopback address can be started.", defaultTunnelTime, maxTunnelTime), Annotations: changes}, s.startTunnel)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListTunnels, Description: "List the tunnels (port forwards) saved in Windgate for hosts shared over MCP, and which ones this MCP session is running.", Annotations: reads}, s.listTunnels)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolStartTunnel, Description: fmt.Sprintf("Start a tunnel saved in Windgate. It runs while this MCP session is open and stops after the given minutes (%d by default, %d at most). Only tunnels that listen on this computer's loopback address can be started.", defaultTunnelTime, maxTunnelTime), Annotations: changes}, s.startTunnel)
 	mcp.AddTool(srv, &mcp.Tool{Name: toolStopTunnel, Description: "Stop a tunnel this MCP session started.", Annotations: changes}, s.stopTunnel)
 }
 
 func startable(f vault.Forward) bool {
-	return sshx.Loopback(f.BindAddr)
+	return f.Kind != vault.ForwardRemote && sshx.Loopback(f.BindAddr)
 }
 
 func (s *Server) sharedForwards(v View) []vault.Forward {
@@ -224,6 +225,10 @@ func (s *Server) start(ctx context.Context, in StartTunnelIn, f *vault.Forward) 
 
 	if *f, err = findForward(s.sharedForwards(v), in.Tunnel); err != nil {
 		return TunnelOut{}, err
+	}
+
+	if f.Kind == vault.ForwardRemote {
+		return TunnelOut{}, errRemoteBind
 	}
 
 	if !startable(*f) {

@@ -1,8 +1,10 @@
 package backup
 
 import (
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"slices"
+
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func Defang(d *vault.Data) []string {
@@ -13,11 +15,11 @@ func Defang(d *vault.Data) []string {
 
 		remote := !sshx.LocalAgentPath(h.Agent)
 
-		if h.ProxyCommand == "" && h.StartupCommand == "" && !remote {
+		if h.ProxyCommand == "" && h.StartupCommand == "" && !h.ForwardAgent && !remote {
 			continue
 		}
 
-		h.ProxyCommand, h.StartupCommand = "", ""
+		h.ProxyCommand, h.StartupCommand, h.ForwardAgent = "", "", false
 
 		if remote {
 			h.Agent = ""
@@ -42,4 +44,19 @@ func Defang(d *vault.Data) []string {
 	}
 
 	return touched
+}
+
+func NewKnownHosts(have, in []vault.KnownHost) (kept, unknown []vault.KnownHost) {
+	for _, candidate := range in {
+		seen := slices.ContainsFunc(have, func(existing vault.KnownHost) bool { return existing.Host == candidate.Host })
+
+		if seen {
+			kept = append(kept, candidate)
+			continue
+		}
+
+		unknown = append(unknown, candidate)
+	}
+
+	return kept, unknown
 }

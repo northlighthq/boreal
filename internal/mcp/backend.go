@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/core/access"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/remotefs"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/access"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/remotefs"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 const (
@@ -23,11 +23,11 @@ const (
 )
 
 var (
-	ErrNoVault      = errors.New("Boreal isn't set up on this computer yet. Open Boreal once first")
+	ErrNoVault      = errors.New("Windgate isn't set up on this computer yet. Open Windgate once first")
 	errUnsharedJump = errors.New("this host connects through a jump host that isn't shared over MCP. Share its folder too, or remove the jump host")
-	ErrPassword     = errors.New("Boreal's vault is protected by a master password, which an MCP client can't type. Unlock it with Windows in Boreal › Settings › Security to use MCP")
-	errNewHostKey   = errors.New("this server's key isn't trusted yet. Connect to it once from Boreal and accept its key")
-	errHostKeyMoved = errors.New("this server's key changed since Boreal last connected, which can mean someone is pretending to be it. Boreal didn't connect. Connect from Boreal, check the new key and accept it only if you expected the change")
+	ErrPassword     = errors.New("Windgate's vault is protected by a master password, which an MCP client can't type. Unlock it with Windows in Windgate › Settings › Security to use MCP")
+	errNewHostKey   = errors.New("this server's key isn't trusted yet. Connect to it once from Windgate and accept its key")
+	errHostKeyMoved = errors.New("this server's key changed since Windgate last connected, which can mean someone is pretending to be it. Windgate didn't connect. Connect from Windgate, check the new key and accept it only if you expected the change")
 )
 
 type keyCheck struct {
@@ -197,7 +197,7 @@ func (l *live) Files(ctx context.Context, h vault.Host) (access.Files, io.Closer
 
 	if err != nil {
 		c.Close()
-		return nil, nil, errors.New("the server doesn't offer SFTP, which Boreal needs to edit authorized_keys")
+		return nil, nil, errors.New("the server doesn't offer SFTP, which Windgate needs to edit authorized_keys")
 	}
 
 	return access.Remote(s.Client), closers{c, s}, nil
@@ -214,7 +214,7 @@ func (l *live) Browse(ctx context.Context, h vault.Host) (remotefs.FS, io.Closer
 
 	if err != nil {
 		c.Close()
-		return nil, nil, errors.New("the server doesn't offer SFTP, which Boreal needs to work with files")
+		return nil, nil, errors.New("the server doesn't offer SFTP, which Windgate needs to work with files")
 	}
 
 	return remotefs.New(s.Client), closers{c, s}, nil

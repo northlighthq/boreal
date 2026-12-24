@@ -37,28 +37,28 @@ jobs:
 
       - name: Checksums
         run: |
-          rm -f dist/platty-*
-          cd dist && sha256sum boreal-* > checksums.txt
+          rm -f dist/boreal-*
+          cd dist && sha256sum windgate-* > checksums.txt
 
       - name: Release notes
         run: |
           BUILD=${GITHUB_REF_NAME#preview-}
           cat > notes.md <<NOTES
-          A test build of Boreal for Windows, Linux and macOS, made from \`${GITHUB_SHA::7}\`. It is not a release: expect rough edges, and please report what you find in the issues. Preview builds don't update themselves; the stable versions are in the regular releases.
+          A test build of Windgate for Windows, Linux and macOS, made from \`${GITHUB_SHA::7}\`. It is not a release: expect rough edges, and please report what you find in the issues. Preview builds don't update themselves; the stable versions are in the regular releases.
 
           ### 🪟 Windows
-          Use the **x64** files on most PCs and **arm64** on Snapdragon and Surface Pro X. The setup replaces an installed Boreal, the zip is portable. If SmartScreen stops it, choose *More info* and then *Run anyway*.
+          Use the **x64** files on most PCs and **arm64** on Snapdragon and Surface Pro X. The setup replaces an installed Windgate, the zip is portable. If SmartScreen stops it, choose *More info* and then *Run anyway*.
 
           ### 🐧 Linux
           Pick **x86_64** for most PCs and **aarch64** for ARM boards and laptops.
           \`\`\`sh
-          chmod +x boreal-$VERSION-linux-x86_64.AppImage
-          ./boreal-$VERSION-linux-x86_64.AppImage
+          chmod +x windgate-$VERSION-linux-x86_64.AppImage
+          ./windgate-$VERSION-linux-x86_64.AppImage
           \`\`\`
           It needs Wayland or X11 with OpenGL ES or Vulkan. If your system has no FUSE, add \`--appimage-extract-and-run\`.
 
           ### 🍎 macOS
-          Pick **apple-silicon** for M1 and newer, **intel** for older Macs. Requires macOS 12 or later. Open the \`.dmg\` and drag Boreal to Applications. The first time, open it from System Settings › Privacy & Security › Open Anyway.
+          Pick **apple-silicon** for M1 and newer, **intel** for older Macs. Requires macOS 12 or later. Open the \`.dmg\` and drag Windgate to Applications. The first time, open it from System Settings › Privacy & Security › Open Anyway.
 
           ### What should work
           - SSH sessions, SFTP, port forwarding, the vault and the rest of the app
@@ -78,4 +78,4 @@ jobs:
         run: |
           BUILD=${GITHUB_REF_NAME#preview-}
           gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" \
-            --title "Boreal preview $BUILD" --notes-file notes.md --prerelease --latest=false
+            --title "Windgate preview $BUILD" --notes-file notes.md --prerelease --latest=false

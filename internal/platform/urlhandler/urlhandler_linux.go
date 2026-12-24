@@ -13,8 +13,8 @@ import (
 
 const (
 	Supported    = true
-	Hint         = "If another app keeps opening them, choose Boreal for ssh links in your desktop's default apps."
-	desktopFile  = "boreal-links.desktop"
+	Hint         = "If another app keeps opening them, choose Windgate for ssh links in your desktop's default apps."
+	desktopFile  = "windgate-links.desktop"
 	schemePrefix = "x-scheme-handler/"
 	xdgMime      = "xdg-mime"
 	updateDB     = "update-desktop-database"
@@ -22,7 +22,7 @@ const (
 	dataHomeEnv  = "XDG_DATA_HOME"
 )
 
-var errNoXdgMime = errors.New("Boreal needs xdg-mime (from xdg-utils) to open links")
+var errNoXdgMime = errors.New("Windgate needs xdg-mime (from xdg-utils) to open links")
 
 var schemes = []string{"ssh", "sftp"}
 
@@ -122,10 +122,10 @@ func Set(enabled bool) error {
 
 	entry := "[Desktop Entry]\n" +
 		"Type=Application\n" +
-		"Name=Boreal\n" +
-		"Comment=Open SSH and SFTP links in Boreal\n" +
+		"Name=Windgate\n" +
+		"Comment=Open SSH and SFTP links in Windgate\n" +
 		"Exec=" + quoteExec(exe) + " %u\n" +
-		"Icon=boreal\n" +
+		"Icon=windgate\n" +
 		"Terminal=false\n" +
 		"NoDisplay=true\n" +
 		"MimeType=" + strings.Join(mimes, ";") + ";\n"

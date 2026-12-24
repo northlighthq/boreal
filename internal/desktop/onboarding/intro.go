@@ -17,16 +17,16 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/keys"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/mark"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/config"
-	"github.com/northlighthq/boreal/internal/core/sshconfig"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/mark"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/core/sshconfig"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
 )
 
 type (
@@ -45,23 +45,26 @@ const (
 )
 
 const (
-	minPassword = vault.MinPassword
-	columnWidth = 560
+	minPassword  = vault.MinPassword
+	columnWidth  = 560
+	topMargin    = 48
+	bottomMargin = 16
+	bodyGutter   = 12
 )
 
 var cursorStyles = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}
 
 var says = [steps]string{
-	stepWelcome:  "Let's get Boreal ready. It only takes a minute.",
-	stepLook:     "Pick a theme. Everything changes right away.",
-	stepTerminal: keys.Label("Choose the shell that opens with Ctrl+Shift+T."),
+	stepWelcome:  "Let's get Windgate ready. It only takes a minute.",
+	stepLook:     "Pick a theme. The whole app changes right away, and you can switch later in Settings.",
+	stepTerminal: keys.Label("The shell that opens with Ctrl+Shift+T, and how it looks."),
 	stepSecurity: "Hosts and keys live in an encrypted vault. You can lock it with a password.",
 	stepHosts:    "Bring in your servers.",
-	stepDone:     "You're all set. These shortcuts are worth knowing.",
+	stepDone:     "A few shortcuts worth knowing before you start.",
 }
 
 var titles = [steps]string{
-	stepWelcome:  "Welcome to Boreal",
+	stepWelcome:  "Welcome to Windgate",
 	stepLook:     "Pick your look",
 	stepTerminal: "Your terminal",
 	stepSecurity: "Lock your vault",
@@ -75,7 +78,7 @@ var shortcuts = [][2]string{
 	{"New host", "Ctrl+Shift+N"},
 	{"Split right / down", "Ctrl+Shift+D / E"},
 	{"Tool panels", "Alt+1 … Alt+6"},
-	{"Lock Boreal", "Ctrl+Shift+L"},
+	{"Lock Windgate", "Ctrl+Shift+L"},
 }
 
 type Intro struct {
@@ -83,12 +86,16 @@ type Intro struct {
 	step int
 
 	stepAt  time.Time
+	leaveAt time.Time
 	blocker bool
+	body    kit.ScrollList
 
-	themes   []widget.Clickable
-	termFont kit.Select
-	shell    kit.Select
-	cursor   kit.Segmented
+	themes    []widget.Clickable
+	iconDark  widget.Clickable
+	iconLight widget.Clickable
+	termFont  kit.Select
+	shell     kit.Select
+	cursor    kit.Segmented
 
 	password, confirm widget.Editor
 	osUnlock          widget.Bool
@@ -144,9 +151,16 @@ func (d *Intro) apply(fn func(s *config.Settings)) {
 	d.h.UpdateSettings(s)
 }
 
-func (d *Intro) finish() bool {
-	d.apply(func(s *config.Settings) { s.Onboarded = true })
+func (d *Intro) leave(now time.Time) {
+	if !d.leaveAt.IsZero() {
+		return
+	}
 
+	d.leaveAt = now
+	d.apply(func(s *config.Settings) { s.Onboarded = true })
+}
+
+func (d *Intro) finish() bool {
 	if d.openEditor {
 		d.h.OpenDocked(base.Right, hosts.NewEditor(d.h, hosts.Defaults()))
 	}
@@ -164,7 +178,7 @@ func (d *Intro) savePassword() bool {
 
 	switch {
 	case keyless && len([]rune(pass)) < minPassword:
-		d.passErr = fmt.Sprintf("Boreal can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
+		d.passErr = fmt.Sprintf("Windgate can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
 		return false
 	case len([]rune(pass)) < minPassword:
 		d.passErr = fmt.Sprintf("Use at least %d characters, or leave it empty to skip.", minPassword)
@@ -196,6 +210,7 @@ func (d *Intro) goTo(step int, now time.Time) {
 	}
 
 	d.step, d.stepAt, d.passErr = step, now, ""
+	d.body.Position = layout.Position{}
 }
 
 func (d *Intro) update(gtx C) bool {
@@ -207,6 +222,14 @@ func (d *Intro) update(gtx C) bool {
 			name := theme.Names[i]
 			d.apply(func(s *config.Settings) { s.Theme = name })
 		}
+	}
+
+	if d.iconDark.Clicked(gtx) {
+		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconDark })
+	}
+
+	if d.iconLight.Clicked(gtx) {
+		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconLight })
 	}
 
 	if f := fonts.TerminalFonts[d.termFont.Value]; f != s.TerminalFont {
@@ -240,12 +263,14 @@ func (d *Intro) update(gtx C) bool {
 		}
 
 		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			return d.finish()
+			d.leave(now)
+			return false
 		}
 	}
 
 	if d.skip.Clicked(gtx) {
-		return d.finish()
+		d.leave(now)
+		return false
 	}
 
 	if d.back.Clicked(gtx) && d.step > 0 {
@@ -255,7 +280,7 @@ func (d *Intro) update(gtx C) bool {
 	if d.next.Clicked(gtx) {
 		switch {
 		case d.step == stepDone:
-			return d.finish()
+			d.leave(now)
 		case d.step == stepSecurity && !d.savePassword():
 		default:
 			d.goTo(d.step+1, now)
@@ -271,6 +296,10 @@ func (d *Intro) Layout(gtx C) bool {
 
 	if d.stepAt.IsZero() {
 		d.stepAt = gtx.Now
+	}
+
+	if !d.leaveAt.IsZero() {
+		return d.farewell(gtx)
 	}
 
 	if d.update(gtx) {
@@ -301,10 +330,14 @@ func (d *Intro) content(gtx C) {
 
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(g,
-		layout.Rigid(func(gtx C) D { return mark.Paint(gtx, 30, kit.Fade(th.TextFaint, 0.55)) }),
+		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 28) }),
 		layout.Rigid(kit.Gap(28)),
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, fmt.Sprintf("Step %d of %d", d.step+1, steps))
+		}),
+		layout.Rigid(kit.Gap(6)),
 		layout.Rigid(func(gtx C) D {
 			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, titles[d.step])
 		}),
@@ -313,14 +346,14 @@ func (d *Intro) content(gtx C) {
 			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 3}, says[d.step])
 		}),
 		layout.Rigid(kit.Gap(24)),
-		layout.Rigid(d.stepBody),
+		layout.Flexed(1, d.scrollBody),
 		layout.Rigid(kit.Gap(28)),
 		layout.Rigid(d.footer),
 	)
 	call := rec.Stop()
 
 	x := (size.X - width) / 2
-	y := max((size.Y-dims.Size.Y)/2, gtx.Dp(48))
+	y := max((size.Y-dims.Size.Y)/2, gtx.Dp(topMargin))
 
 	e := float32(ease(clamp01(gtx.Now.Sub(d.stepAt).Seconds() / contentFade.Seconds())))
 	y += int((1 - e) * float32(gtx.Dp(12)))
@@ -331,6 +364,20 @@ func (d *Intro) content(gtx C) {
 	}
 	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
+}
+
+func (d *Intro) scrollBody(gtx C) D {
+	gutter := gtx.Dp(bodyGutter)
+	width := gtx.Constraints.Max.X
+	gtx.Constraints.Min = image.Point{}
+	gtx.Constraints.Max.X += 2 * gutter
+
+	defer op.Offset(image.Pt(-gutter, 0)).Push(gtx.Ops).Pop()
+	dims := d.h.Kit().List(gtx, &d.body, 1, func(gtx C, _ int) D {
+		return layout.Inset{Left: bodyGutter, Right: bodyGutter}.Layout(gtx, d.stepBody)
+	})
+
+	return D{Size: image.Pt(width, dims.Size.Y)}
 }
 
 func (d *Intro) stepBody(gtx C) D {
@@ -358,7 +405,7 @@ func (d *Intro) footer(gtx C) D {
 	case stepWelcome:
 		next = "Let's go"
 	case stepDone:
-		next = "Start using Boreal"
+		next = "Start using Windgate"
 	}
 
 	children := []layout.FlexChild{
@@ -385,10 +432,13 @@ func (d *Intro) dots(gtx C) D {
 
 	for i := range steps {
 		children = append(children, layout.Rigid(func(gtx C) D {
-			c, w := th.TextFaint, gtx.Dp(6)
+			c, w := kit.Fade(th.TextFaint, 0.5), gtx.Dp(6)
 
-			if i == d.step {
-				c, w = th.Text, gtx.Dp(18)
+			switch {
+			case i == d.step:
+				c, w = th.Accent, gtx.Dp(18)
+			case i < d.step:
+				c = th.TextMuted
 			}
 
 			r := image.Rect(0, 0, w, gtx.Dp(6))

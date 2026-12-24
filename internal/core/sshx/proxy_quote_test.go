@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func TestProxyCommandLineQuotes(t *testing.T) {

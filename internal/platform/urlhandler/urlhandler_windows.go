@@ -10,13 +10,13 @@ import (
 
 const (
 	Supported    = true
-	Hint         = "If another app keeps opening them, choose Boreal in Windows Settings › Default apps."
-	appName      = "Boreal"
+	Hint         = "If another app keeps opening them, choose Windgate in Windows Settings › Default apps."
+	appName      = "Windgate"
 	classesKey   = `Software\Classes\`
-	capabilities = `Software\Northlight\Boreal\Capabilities`
+	capabilities = `Software\Northlight\Windgate\Capabilities`
 	registered   = `Software\RegisteredApplications`
 	commandPath  = `\shell\open\command`
-	progPrefix   = "Boreal."
+	progPrefix   = "Windgate."
 )
 
 var schemes = []string{"ssh", "sftp"}

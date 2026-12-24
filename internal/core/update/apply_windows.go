@@ -11,24 +11,24 @@ import (
 )
 
 const (
-	exeName       = "boreal.exe"
+	exeName       = "windgate.exe"
 	uninstallName = "unins000.exe"
 )
 
-var ErrNoBinary = errors.New("update: the archive has no boreal.exe")
+var ErrNoBinary = errors.New("update: the archive has no windgate.exe")
 
 func SelfUpdate() bool { return true }
 
 func assetFor(version string, k Kind) string {
 	if k != Installer {
-		return "boreal-" + version + "-windows-" + runtime.GOARCH + ".zip"
+		return "windgate-" + version + "-windows-" + runtime.GOARCH + ".zip"
 	}
 
 	if runtime.GOARCH == "amd64" {
-		return "boreal-" + version + "-setup.exe"
+		return "windgate-" + version + "-setup.exe"
 	}
 
-	return "boreal-" + version + "-" + runtime.GOARCH + "-setup.exe"
+	return "windgate-" + version + "-" + runtime.GOARCH + "-setup.exe"
 }
 
 func Detect() Kind {

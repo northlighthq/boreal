@@ -1,4 +1,4 @@
-package com.northlighthq.boreal;
+package com.northlighthq.windgate;
 
 import android.Manifest;
 import android.app.Activity;
@@ -59,7 +59,7 @@ public final class SessionService extends Service {
 	}
 
 	@Override public int onStartCommand(Intent intent, int flags, int startId) {
-		String title = "Boreal";
+		String title = "Windgate";
 		String text = "";
 
 		if (intent != null) {

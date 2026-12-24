@@ -7,12 +7,15 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 var tabStyles = []string{"classic", "pill", "underline"}
+
+var backdropKinds = []string{config.BackdropNone, config.BackdropMica, config.BackdropAcrylic}
 
 func index(list []string, v string) int {
 	for i, s := range list {
@@ -42,6 +45,11 @@ func (d *Dialog) swatches(a base.Host, gtx C) D {
 		}
 
 		on := d.accent == sw.Value
+
+		if i > 0 {
+			children = append(children, layout.Rigid(kit.Gap(6)))
+		}
+
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return d.accents[i].Layout(gtx, func(gtx C) D {
 				s := gtx.Dp(24)
@@ -60,7 +68,7 @@ func (d *Dialog) swatches(a base.Host, gtx C) D {
 				kit.Cursor(gtx, size, pointer.CursorPointer)
 				return D{Size: size}
 			})
-		}), layout.Rigid(kit.Gap(6)))
+		}))
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)

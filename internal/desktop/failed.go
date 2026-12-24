@@ -10,12 +10,12 @@ import (
 	"gioui.org/text"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/session"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	"github.com/northlighthq/boreal/internal/desktop/hosts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/desktop/hosts"
 )
 
 type failure struct {
@@ -147,6 +147,7 @@ func (a *App) lostBanner(gtx C, p *Pane) {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
+	a.bannerLift = max(a.bannerLift, int(float32(dims.Size.Y+gtx.Dp(16))*x))
 	at := image.Pt((size.X-dims.Size.X)/2, size.Y-dims.Size.Y-gtx.Dp(16)+int(float32(gtx.Dp(28))*(1-x)))
 	off := op.Offset(at).Push(gtx.Ops)
 	opa := paint.PushOpacity(gtx.Ops, x)

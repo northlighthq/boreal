@@ -1,8 +1,115 @@
 # Changelog
 
-All notable changes to Boreal (formerly Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
+All notable changes to Windgate (formerly Boreal) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
+
+### Interface
+- Locking and unlocking Windgate fade between screens. The vault still locks at once, and there is no fade when Windows locks.
+- Closing settings fades the page out and shrinks its tab.
+- Panes slide in when you split and slide out when you close them, and inactive panes dim gradually.
+
+### SFTP
+- SFTP can open when you connect to a host, from Settings › SSH. Each host can choose otherwise and set the folder to start in.
+- Select several files with Ctrl, Shift or Ctrl+A to download, delete or copy their paths together, and upload several at once.
+- Filter a folder with Ctrl+F, sort by name, size or date, and hide hidden files.
+- The panel can follow the terminal's folder, for shells that report it.
+- Transfers show their speed and the time left.
+- Links to folders open like folders, and the path field accepts ~ and relative paths.
+- Reconnecting returns to the folder you were in.
+- Files take one line each, so more fit. The date shows when the panel is wide or sorted by date, and permissions are in Properties.
+- Each part of the path opens its folder. Click the empty space or press Ctrl+L to type a path.
+- Selecting files shows download and delete buttons above the list, and the menu only lists what applies to the selection.
+- Links show where they point.
+- The line above the files shows the transfers while there are any: it lights up as they progress, with the percentage and the time left. Click it to see each file, cancel them or retry the ones that failed, one by one or all together.
+- Files you upload appear in the list at once, and their name lights up as they go up. Settings › SSH has eight other animations, or none. Several uploads show one notification at the end.
+- Failed transfers can be retried from the list, and finished downloads open their folder.
+- Buttons in the panel show their name and shortcut on hover, and folders have a filled icon to tell them from files.
+- A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
+
+### Performance
+- The scrollback takes about a tenth of the memory it used to.
+- Heavy output uses about half the processor time, and nothing is redrawn more often than the screen can show.
+- Tabs you aren't looking at release their drawn text, and their output no longer redraws the window each time.
+- Fonts for unusual characters load only the one that is needed and are released after a while. They used to stay in memory.
+- Windgate no longer reads every installed font on startup. The list loads in the background when you open settings.
+
+### Fixes
+- Replacing a file on the server keeps the original until the new one is complete, so cancelling or losing the connection no longer leaves it half written.
+- Cancelling an upload removes the unfinished file it left on the server.
+- Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
+- Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
+- Changes made right before closing settings are no longer lost.
+- After unlocking, the keyboard goes back to the terminal.
+- Deleting a link to a folder over SFTP removes only the link. It used to delete the contents of the folder it points to.
+- Uploading a file that already exists asks whether to replace it, keep both or skip it. It used to replace it without asking.
+- Saving a file opened from the server asks first if it changed there in the meantime.
+- Edits saved while the connection is down are kept, also after closing Windgate, and upload when you reconnect.
+- Open folder on a finished download opens its folder. For a single file, it used to open the file.
+- Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
+
+### Security
+- Windgate is built with golang.org/x/crypto v0.62.0 and golang.org/x/net v0.65.0.
+
+## 1.0.0 (2026-12-23)
+
+The first stable release, out of beta. Boreal is now Windgate, with new branding and the Midnight design as the default.
+
+### Branding
+- Boreal is now Windgate: new name, the W mark and app icon. Settings and the vault move from `%AppData%\Boreal` on first launch, and `.boreal` exports still import.
+- Boreal updates itself to Windgate: releases also ship the Boreal file names, and the installer removes the old Boreal program and shortcuts.
+- The app icon can be dark or light, from the intro or Settings › Appearance.
+
+### Themes
+- Every theme follows the Midnight layout with its own palette, and works with Mica and Acrylic.
+- The terminal can show a background image, with its own dim and opacity.
+
+### Hosts
+- Hosts can be imported from Bitvise profiles (`.tlp`) into a Bitvise folder, from the hosts menu or the command list.
+
+### Interface
+- Settings open in a tab instead of a dialog, apply at once and show a live preview.
+- Tabs can be reordered by dragging, and right-clicking + opens a shell picker.
+- Clicking a key opens its details: fingerprint, public key, certificate and the hosts that use it.
+- A new intro, and the start screen eases in when it ends.
+
+## 0.1.1-beta.12 (2026-12-17)
+
+### Taskbar
+- On Windows, right-clicking Boreal in the taskbar or the Start menu lists your recent hosts, to connect or open their files via SFTP in one click, with shortcuts to open a terminal, add a host, search and lock Boreal. Settings › Security can leave the hosts out.
+- On Linux, the app icon's menu opens a terminal, adds a host or searches.
+
+### Interface
+- On Windows, Boreal's small icon is no longer cropped: it keeps its dark tile and margin, like the large one.
+
+## 0.1.1-beta.11 (2026-12-17)
+
+### Fixes
+- The first-run intro scrolls on small screens such as 1366×768, and its buttons always stay visible.
+- Dialogs keep their buttons visible in small windows.
+
+### Security
+- Boreal is built with Go 1.26.12 and golang.org/x/net v0.64.0, which fix two flaws in the HTTP client (GO-2026-7051 and GO-2026-7052).
+
+## 0.1.1-beta.10 (2026-12-08)
+
+### Keys
+- New keys can be Ed25519, ECDSA (P-256, P-384 or P-521) or RSA (2048, 3072 or 4096 bits). Ed25519 stays the default.
+- The passphrase of a new key can be generated at random with one click, and it's shown so you can copy it.
+
+### Interface
+- The interface uses MingCute icons, including the buttons that show and hide the sidebar and the side panel.
+- Menus, dialogs, the command palette, notifications and side panels open and close softly instead of appearing and disappearing at once.
+- Switching tabs no longer dims the terminal, and switching sidebar tools or Settings pages fades the new one in. A Settings page opens at the top.
+- Host folders open and close smoothly.
+- The side panel on the right is drawn as a card like the sidebar, and controls, the sidebar search and the title bar buttons line up.
+
+### Security
+- MCP clients can no longer start reverse tunnels, which listen on the server rather than on this computer.
+- Importing a file leaves agent forwarding off for its hosts, so a shared file can't lend the keys in your SSH agent to a server.
+- Importing a file asks before trusting the keys of servers you have never connected to, listing each fingerprint. Skipped servers show their fingerprint on the first connection, as usual.
+
+## 0.1.1-beta.9 (2026-12-08)
 
 ### macOS and Linux
 - macOS unlocks Boreal with Touch ID and Linux with a fingerprint reader (fprintd), the way Windows does with Windows Hello.
@@ -21,6 +128,12 @@ All notable changes to Boreal (formerly Platty) are listed here. Versions follow
 - In landscape with the keyboard open, the terminal hides its title bar to keep more lines visible.
 - The vault locks again after Boreal has been in the background for the time you choose in Settings.
 - Fields for keys, commands and addresses turn off autocorrect and suggestions.
+
+### Fixes
+- Boreal no longer asks for Windows Hello as soon as it starts.
+- Switches in Settings flip at once and turn back if saving the change fails.
+- The MCP configuration shown for the Linux AppImage points at the AppImage, not at its temporary mount.
+- Security keys (FIDO2) on macOS and Linux point to the SSH agent instead of Windows Hello.
 
 ## 0.1.1-beta.8 (2026-11-21)
 

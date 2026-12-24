@@ -14,8 +14,8 @@ const (
 )
 
 var (
-	entropy       = []byte("boreal-vault-v3")
-	legacyEntropy = []byte("platty-vault-v1")
+	entropy       = []byte("windgate-vault-v3")
+	legacyEntropy = []byte("boreal-vault-v3")
 )
 
 func protect(plain []byte) ([]byte, error) {

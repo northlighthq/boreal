@@ -1,6 +1,6 @@
 # Mobile app guidelines
 
-Boreal on Android has its own interface in `internal/mobile`. It shares the SSH layer, the vault and
+Windgate on Android has its own interface in `internal/mobile`. It shares the SSH layer, the vault and
 the terminal engine with the desktop app, but never its layout. This page is the checklist every
 mobile screen follows.
 
@@ -59,7 +59,7 @@ there carry `//go:build linux && !android`.
 
 1. `go vet ./...` and `go test ./...` pass.
 2. The APK builds: `packaging/android/build.ps1`. CI builds it on every pull request.
-3. Changes to the Java classes are rebuilt into `boreal_android.jar` with
+3. Changes to the Java classes are rebuilt into `windgate_android.jar` with
    `internal/platform/android/build.ps1`.
 4. The screen is checked in the emulator, in a dark and a light theme, with and without the
    keyboard open.
@@ -68,10 +68,10 @@ there carry `//go:build linux && !android`.
 
 ```sh
 # Desktop window with the mobile UI, for quick iteration. It keeps its data in its own
-# "Boreal Mobile Preview" folder, so it never opens or changes the desktop vault.
-BOREAL_MOBILE=1 go run ./cmd/boreal
+# "Windgate Mobile Preview" folder, so it never opens or changes the desktop vault.
+WINDGATE_MOBILE=1 go run ./cmd/windgate
 
 # APK for a device or the emulator
 ./packaging/android/build.ps1 -Version 0.1.1-dev
-adb install -r dist/boreal-0.1.1-dev-android.apk
+adb install -r dist/windgate-0.1.1-dev-android.apk
 ```

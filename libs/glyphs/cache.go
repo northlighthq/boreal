@@ -48,13 +48,15 @@ type Cache struct {
 	glyphs map[glyphKey]*Glyph
 	byGID  map[gidKey]*Glyph
 
-	ligMu  sync.Mutex
-	ligs   map[ligKey][]font.GID
-	shaper shaping.HarfbuzzShaper
+	ligMu   sync.Mutex
+	ligs    [4]map[string][]font.GID
+	pattern []rune
+	ligText []byte
+	shaper  shaping.HarfbuzzShaper
 }
 
 func NewCache(set *Set, px, lineHeight float32) *Cache {
-	c := &Cache{set: set, px: px, line: lineHeight, glyphs: map[glyphKey]*Glyph{}, byGID: map[gidKey]*Glyph{}, ligs: map[ligKey][]font.GID{}}
+	c := &Cache{set: set, px: px, line: lineHeight, glyphs: map[glyphKey]*Glyph{}, byGID: map[gidKey]*Glyph{}}
 
 	primary := set.styles[Regular]
 	scale := px / primary.upem
@@ -104,7 +106,7 @@ func (c *Cache) Get(r rune, style Style, cells int) *Glyph {
 }
 
 func (c *Cache) render(r rune, style Style, cells int) *Glyph {
-	f, gid, _ := c.set.find(r, style, cells == 2 && r >= 0x2190)
+	f, gid := c.set.find(r, style, cells == 2 && r >= 0x2190)
 	return c.renderFace(f, gid, style, cells)
 }
 

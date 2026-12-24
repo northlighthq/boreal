@@ -2,6 +2,7 @@ package fonts
 
 import (
 	"embed"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -34,11 +35,8 @@ var uiFiles = []string{
 func Load() (*text.Shaper, font.Font) {
 	faces := embedded(monoFiles)
 
-	if ui := systemUI(); len(ui) > 0 {
-		faces = append(faces, ui...)
-	} else {
-		faces = append(faces, embedded(uiFiles)...)
-	}
+	faces = append(faces, systemUI()...)
+	faces = append(faces, embedded(uiFiles)...)
 
 	return text.NewShaper(text.NoSystemFonts(), text.WithCollection(faces)), font.Font{Typeface: Mono}
 }
@@ -77,8 +75,30 @@ func TerminalFamily(name string) string {
 }
 
 func Glyphs(family string) (*glyphs.Set, error) {
-	family = TerminalFamily(family)
-	files := terminalFiles[family]
+	var source fs.FS = data
+	var paths [4]string
+
+	if family == "" {
+		family = TerminalFonts[0]
+	}
+
+	files, ok := terminalFiles[family]
+
+	for slot, file := range files {
+		paths[slot] = "data/" + file
+	}
+
+	if !ok {
+		if installedPaths, found := installedFiles(family); found {
+			source, paths = absoluteFS{}, installedPaths
+		} else {
+			family = TerminalFonts[0]
+
+			for slot, file := range terminalFiles[family] {
+				paths[slot] = "data/" + file
+			}
+		}
+	}
 
 	glyphMu.Lock()
 	defer glyphMu.Unlock()
@@ -87,13 +107,7 @@ func Glyphs(family string) (*glyphs.Set, error) {
 		return s, nil
 	}
 
-	var paths [4]string
-
-	for i, f := range files {
-		paths[i] = "data/" + f
-	}
-
-	s, err := glyphs.NewSet(data, paths)
+	s, err := glyphs.NewSet(source, paths)
 
 	if err != nil {
 		return nil, err

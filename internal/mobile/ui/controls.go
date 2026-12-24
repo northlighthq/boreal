@@ -13,10 +13,10 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/boreal/internal/common/fonts"
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/fonts"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/common/theme"
 )
 
 type Kind uint8
@@ -127,7 +127,7 @@ func fieldBox(gtx C, k *kit.Kit, ed *widget.Editor, o FieldOpts) D {
 
 func Editor(gtx C, k *kit.Kit, ed *widget.Editor, hint string, mono bool) D {
 	st := material.Editor(k.Mat, ed, hint)
-	st.Font = kit.Font(font.Normal)
+	st.Font = k.Font(font.Normal)
 
 	if mono {
 		st.Font = font.Font{Typeface: fonts.Mono}

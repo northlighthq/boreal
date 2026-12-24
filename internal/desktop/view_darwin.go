@@ -3,8 +3,8 @@ package desktop
 import (
 	gioapp "gioui.org/app"
 
-	"github.com/northlighthq/boreal/internal/platform/dragdrop"
-	"github.com/northlighthq/boreal/internal/platform/titlebar"
+	"github.com/northlighthq/windgate/internal/platform/dragdrop"
+	"github.com/northlighthq/windgate/internal/platform/titlebar"
 )
 
 const trafficLightsX = 20

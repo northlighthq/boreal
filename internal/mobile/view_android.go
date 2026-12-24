@@ -4,7 +4,7 @@ import (
 	gioapp "gioui.org/app"
 	"gioui.org/io/event"
 
-	"github.com/northlighthq/boreal/internal/platform/android"
+	"github.com/northlighthq/windgate/internal/platform/android"
 )
 
 func (a *App) platformEvent(e event.Event) {
@@ -25,5 +25,5 @@ func (a *App) keepSessions(n int) {
 		android.AskNotifications(a.view)
 	}
 
-	android.KeepSessions("Boreal", sessionsText(n))
+	android.KeepSessions("Windgate", sessionsText(n))
 }

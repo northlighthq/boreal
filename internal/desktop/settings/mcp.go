@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"image"
 	"io"
 	"os"
 	"slices"
@@ -11,23 +12,30 @@ import (
 
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
-	borealmcp "github.com/northlighthq/boreal/internal/mcp"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
+	windgatemcp "github.com/northlighthq/windgate/internal/mcp"
 )
 
 const (
+	mcpRevealKey    = 7
+	mcpRevealHidden = 0.001
+	mcpRevealRise   = unit.Dp(12)
 	recentActivity  = 6
 	activityRefresh = 2 * time.Second
 	hostsAll        = 0
 	hostsFolders    = 1
-	clientConfigKey = "boreal"
+	clientConfigKey = "windgate"
 	appImageEnv     = "APPIMAGE"
-	fallbackCommand = "boreal"
+	fallbackCommand = "windgate"
 	mimeText        = "application/text"
 	timeLayout      = "Jan 2 15:04"
 	confirmWidth    = 460
@@ -39,11 +47,11 @@ const (
 	askWriteFiles
 )
 
-const mcpWarning = "Any AI client or program that can run Boreal as your user will be able to start its MCP server and use what you allow next: read your hosts, keys and snippets, change which keys can sign in to your servers, run commands, work with files and start tunnels on them.\n\nOnly turn it on if you trust the clients you connect. Passwords and private keys are never shared, and you can turn it off at any time."
+const mcpWarning = "Any AI client or program that can run Windgate as your user will be able to start its MCP server and use what you allow next: read your hosts, keys and snippets, change which keys can sign in to your servers, run commands, work with files and start tunnels on them.\n\nOnly turn it on if you trust the clients you connect. Passwords and private keys are never shared, and you can turn it off at any time."
 
-const execWarning = "MCP clients will be able to run any command on the hosts below as the user Boreal signs in with, including commands that change or delete things.\n\nEach command is logged, stopped after its time limit and never gets a terminal. Only allow it for clients you trust, and share as few hosts as you can."
+const execWarning = "MCP clients will be able to run any command on the hosts below as the user Windgate signs in with, including commands that change or delete things.\n\nEach command is logged, stopped after its time limit and never gets a terminal. Only allow it for clients you trust, and share as few hosts as you can."
 
-const writeWarning = "MCP clients will be able to create and replace files on the hosts below as the user Boreal signs in with. Changing files like ~/.bashrc, crontabs or service settings can make a server run commands, so this is as powerful as allowing commands.\n\nBoreal never writes in ~/.ssh or authorized_keys, only replaces a file when asked to and logs every path. Only allow it for clients you trust."
+const writeWarning = "MCP clients will be able to create and replace files on the hosts below as the user Windgate signs in with. Changing files like ~/.bashrc, crontabs or service settings can make a server run commands, so this is as powerful as allowing commands.\n\nWindgate never writes in ~/.ssh or authorized_keys, only replaces a file when asked to and logs every path. Only allow it for clients you trust."
 
 type mcpSettings struct {
 	enabled, read, write widget.Bool
@@ -55,7 +63,7 @@ type mcpSettings struct {
 	scope                kit.Segmented
 	folders              map[string]*widget.Bool
 	copy                 widget.Clickable
-	activity             []borealmcp.Record
+	activity             []windgatemcp.Record
 	loaded               time.Time
 	message              string
 	confirming           bool
@@ -188,7 +196,7 @@ func (s *mcpSettings) update(a base.Host, gtx C) {
 	}
 
 	if gtx.Now.Sub(s.loaded) > activityRefresh {
-		s.activity, s.loaded = borealmcp.Recent(recentActivity), gtx.Now
+		s.activity, s.loaded = windgatemcp.Recent(recentActivity), gtx.Now
 	}
 }
 
@@ -261,7 +269,7 @@ var clientConfig = sync.OnceValue(func() string {
 		exe = appImage
 	}
 
-	cfg := map[string]any{"mcpServers": map[string]any{clientConfigKey: map[string]any{"command": exe, "args": []string{borealmcp.Command}}}}
+	cfg := map[string]any{"mcpServers": map[string]any{clientConfigKey: map[string]any{"command": exe, "args": []string{windgatemcp.Command}}}}
 	b, _ := json.MarshalIndent(cfg, "", "  ")
 	return string(b)
 })
@@ -273,7 +281,7 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 	v := a.Vault()
 
 	main := []layout.Widget{
-		p.item("Allow MCP", "Lets an MCP client start Boreal's server with “boreal mcp”. Off by default, and an imported file can never turn it on.", p.toggle(&s.enabled)),
+		p.item("Allow MCP", "Lets an MCP client start Windgate's server with “windgate mcp”. Off by default, and an imported file can never turn it on.", p.toggle(&s.enabled)),
 	}
 
 	if s.message != "" {
@@ -287,10 +295,6 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 	children := []layout.FlexChild{
 		p.header(settingsPages[pageMCP].title),
 		p.group("Model Context Protocol", main...),
-	}
-
-	if !s.enabled.Value {
-		return children
 	}
 
 	hosts := []layout.Widget{
@@ -361,7 +365,7 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 			desc += " · " + r.Tunnel
 		}
 
-		if r.Outcome != borealmcp.OutcomeOK {
+		if r.Outcome != windgatemcp.OutcomeOK {
 			desc, c = desc+" · "+r.Error, th.Danger
 		}
 
@@ -370,7 +374,7 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 
 	perms := []layout.Widget{
 		p.item("Read", "List hosts, keys and snippets, and see which keys each host accepts.", p.toggle(&s.read)),
-		p.item("Change access", "Add and remove keys in a host's authorized_keys. Boreal backs the file up first and never removes the key it signs in with.", p.toggle(&s.write)),
+		p.item("Change access", "Add and remove keys in a host's authorized_keys. Windgate backs the file up first and never removes the key it signs in with.", p.toggle(&s.write)),
 		p.itemColor("Run commands", "Run any command or snippet on the hosts below, without a terminal and with a time limit. Every command is logged.", th.Warning, p.toggle(&s.exec)),
 		p.item("Read files", "Browse folders and read files on the hosts below over SFTP.", p.toggle(&s.files)),
 	}
@@ -381,16 +385,43 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 
 	perms = append(perms, p.item("Start tunnels", "Start and stop the tunnels saved for the hosts below, only those that listen on this computer. They stop after their time limit, when the client disconnects or when you turn this off.", p.toggle(&s.tunnels)))
 
-	return append(children,
-		p.group("Permissions", perms...),
-		p.group("Hosts", hosts...),
-		p.group("Connect a client",
-			p.note("Add this to your MCP client's configuration:", th.TextMuted),
-			p.block(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
-			}),
-			p.block(func(gtx C) D { return k.Button(gtx, &s.copy, kit.Secondary, icons.Copy, "Copy configuration") }),
-		),
-		p.group("Recent activity", activity...),
-	)
+	return append(children, layout.Rigid(func(gtx C) D {
+		return mcpReveal(k, gtx, &s.enabled,
+			p.group("Permissions", perms...),
+			p.group("Hosts", hosts...),
+			p.group("Connect a client",
+				p.note("Add this to your MCP client's configuration:", th.TextMuted),
+				p.block(func(gtx C) D {
+					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
+				}),
+				p.block(func(gtx C) D { return k.Button(gtx, &s.copy, kit.Secondary, icons.Copy, "Copy configuration") }),
+			),
+			p.group("Recent activity", activity...),
+		)
+	}))
+}
+
+func mcpReveal(k *kit.Kit, gtx C, enabled *widget.Bool, groups ...layout.FlexChild) D {
+	shown := k.Animated(gtx, kit.Key(enabled, mcpRevealKey), kit.B2F(enabled.Value), kit.Slow)
+
+	if shown <= mcpRevealHidden {
+		return D{}
+	}
+
+	macro := op.Record(gtx.Ops)
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, groups...)
+	call := macro.Stop()
+
+	if shown >= 1 {
+		call.Add(gtx.Ops)
+		return dims
+	}
+
+	height := int(float32(dims.Size.Y) * shown)
+	rise := int(float32(gtx.Dp(mcpRevealRise)) * (1 - shown))
+	defer clip.Rect{Max: image.Pt(dims.Size.X, height)}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, shown).Pop()
+	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
+	call.Add(gtx.Ops)
+	return D{Size: image.Pt(dims.Size.X, height)}
 }

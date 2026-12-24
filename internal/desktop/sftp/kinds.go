@@ -6,9 +6,9 @@ import (
 	"path"
 	"strings"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/theme"
-	"github.com/northlighthq/boreal/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/sshx"
 )
 
 const (
@@ -43,10 +43,10 @@ func init() {
 
 func entryStyle(th *theme.Theme, e sshx.Entry) (*icons.Icon, color.NRGBA) {
 	switch {
-	case e.IsDir && !th.Colorful():
-		return icons.Folder, th.TextMuted
-	case e.IsDir:
-		return icons.Folder, th.Accent
+	case e.Folder() && !th.Colorful():
+		return icons.FolderFilled, th.TextMuted
+	case e.Folder():
+		return icons.FolderFilled, th.Accent
 	}
 
 	ext := strings.ToLower(strings.TrimPrefix(path.Ext(e.Name), "."))

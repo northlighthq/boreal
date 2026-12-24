@@ -1,4 +1,4 @@
-package com.northlighthq.boreal;
+package com.northlighthq.windgate;
 
 import java.nio.ByteBuffer;
 import java.security.KeyStore;
@@ -13,7 +13,7 @@ import android.security.keystore.KeyProperties;
 
 public final class Keystore {
 	private static final String PROVIDER = "AndroidKeyStore";
-	private static final String ALIAS = "boreal-vault";
+	private static final String ALIAS = "windgate-vault";
 	private static final String CIPHER = "AES/GCM/NoPadding";
 	private static final int IV = 12;
 	private static final int TAG = 128;

@@ -10,11 +10,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/backup"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/desktop/base"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/backup"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
 type (
@@ -91,7 +91,7 @@ func write(h base.Host, data vault.Data, s backup.Selection, pass string) {
 		return
 	}
 
-	w, err := h.Explorer().CreateFile("boreal-export" + backup.Extension)
+	w, err := h.Explorer().CreateFile("windgate-export" + backup.Extension)
 
 	if err != nil {
 		return
@@ -220,11 +220,11 @@ func (d *Dialog) Layout(gtx C) bool {
 		}))
 	}
 
-	children = append(children, muted("Anyone with the file and its password can read what's inside, so keep them apart. Boreal can't recover a lost password."))
+	children = append(children, muted("Anyone with the file and its password can read what's inside, so keep them apart. Windgate can't recover a lost password."))
 
 	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
 		Title:    "Export data",
-		Subtitle: "Creates an encrypted .boreal file you can import on another computer.",
+		Subtitle: "Creates an encrypted .windgate file you can import on another computer.",
 		Width:    520,
 		Body: func(gtx C) D {
 			return d.list.Layout(gtx, 1, func(gtx C, _ int) D {
@@ -239,7 +239,7 @@ func (d *Dialog) Layout(gtx C) bool {
 }
 
 func Import(h base.Host) {
-	f, err := h.Explorer().ChooseFile(backup.Extension, backup.LegacyExtension)
+	f, err := h.Explorer().ChooseFile(append([]string{backup.Extension}, backup.LegacyExtensions...)...)
 
 	if err != nil {
 		return
@@ -275,6 +275,8 @@ func Import(h base.Host) {
 		}
 
 		defanged := backup.Defang(&data)
+		kept, unknown := backup.NewKnownHosts(h.Vault().Snapshot().KnownHosts, data.KnownHosts)
+		data.KnownHosts = kept
 		st, err := h.Vault().Merge(data)
 
 		if err != nil {
@@ -282,10 +284,21 @@ func Import(h base.Host) {
 			return
 		}
 
+		if len(unknown) > 0 && h.AskTrustHosts(unknown) {
+			trusted, err := h.Vault().Merge(vault.Data{KnownHosts: unknown})
+
+			if err != nil {
+				h.Toasts().Error("Couldn't trust the servers", err.Error())
+				return
+			}
+
+			st.KnownHosts += trusted.KnownHosts
+		}
+
 		h.Toasts().Success("Data imported", summary(st))
 
 		if len(defanged) > 0 {
-			h.Toasts().Info("Commands and tunnels left off", fmt.Sprintf("Proxy commands, commands run on connect, SSH agents on other computers and tunnels that start on their own aren't imported, so a shared file can't run anything or reach out from this computer. Review: %s.", strings.Join(defanged, ", ")))
+			h.Toasts().Info("Commands and tunnels left off", fmt.Sprintf("Proxy commands, commands run on connect, agent forwarding, SSH agents on other computers and tunnels that start on their own aren't imported, so a shared file can't run anything, reach out from this computer or lend your keys to a server. Review: %s.", strings.Join(defanged, ", ")))
 		}
 
 		if st.Conflicts > 0 {

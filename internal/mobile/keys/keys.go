@@ -13,11 +13,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/boreal/internal/common/icons"
-	"github.com/northlighthq/boreal/internal/common/kit"
-	"github.com/northlighthq/boreal/internal/core/sshx"
-	"github.com/northlighthq/boreal/internal/core/vault"
-	"github.com/northlighthq/boreal/internal/mobile/ui"
+	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/mobile/ui"
 )
 
 type (
@@ -166,7 +166,7 @@ func (g *Generate) generate() {
 		name = "Phone key"
 	}
 
-	kk, err := sshx.GenerateEd25519(name, g.pass.Text())
+	kk, err := sshx.GenerateKey(sshx.KeyEd25519, 0, name, g.pass.Text())
 
 	if err == nil {
 		kk, err = g.h.Vault().SaveKey(kk)
@@ -192,7 +192,7 @@ func (g *Generate) Layout(gtx C) D {
 			)
 		},
 		func(gtx C) D {
-			return ui.Caption(gtx, k, "Boreal creates an Ed25519 key, the modern default for SSH. A passphrase encrypts the key itself, so it stays protected if you export it. Boreal keeps it in your vault and uses it for you. Add the public key to ~/.ssh/authorized_keys on your servers.")
+			return ui.Caption(gtx, k, "Windgate creates an Ed25519 key, the modern default for SSH. A passphrase encrypts the key itself, so it stays protected if you export it. Windgate keeps it in your vault and uses it for you. Add the public key to ~/.ssh/authorized_keys on your servers.")
 		},
 	)
 }

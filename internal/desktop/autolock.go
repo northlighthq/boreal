@@ -4,13 +4,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/northlighthq/boreal/internal/platform/hello"
-	"github.com/northlighthq/boreal/internal/platform/sessionlock"
+	"github.com/northlighthq/windgate/internal/platform/hello"
+	"github.com/northlighthq/windgate/internal/platform/sessionlock"
 )
 
 const (
 	sessionPollEvery = 2 * time.Second
-	helloMessage     = "Unlock Boreal"
+	helloMessage     = "Unlock Windgate"
 )
 
 type autoLock struct {
@@ -49,7 +49,7 @@ func (a *App) systemLock() {
 		return
 	}
 
-	a.LockVault()
+	a.lockInstantly()
 }
 
 func (a *App) HelloAvailable() bool {

@@ -7,7 +7,7 @@ import (
 
 const gogioManifest = `<manifest>
 	<uses-permission android:name="android.permission.INTERNET"/>
-	<application android:label="Boreal">
+	<application android:label="Windgate">
 		<activity android:name="org.gioui.GioActivity"/>
 	</application>
 </manifest>`
@@ -25,7 +25,7 @@ func TestPatch(t *testing.T) {
 		}
 	}
 
-	svc := strings.Index(m, "com.northlighthq.boreal.SessionService")
+	svc := strings.Index(m, "com.northlighthq.windgate.SessionService")
 
 	if svc < 0 || svc > strings.Index(m, appEnd) || svc < strings.Index(m, "<application") {
 		t.Fatal("the service must sit inside <application>")

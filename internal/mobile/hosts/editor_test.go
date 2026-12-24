@@ -3,7 +3,7 @@ package hosts
 import (
 	"testing"
 
-	"github.com/northlighthq/boreal/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
 func TestAuthFor(t *testing.T) {

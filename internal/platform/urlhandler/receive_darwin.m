@@ -7,7 +7,7 @@
 
 static void pl_open_urls(id self, SEL selector, NSApplication *application, NSArray<NSURL *> *urls) {
 	for (NSURL *link in urls) {
-		borealOpenURL((char *)link.absoluteString.UTF8String);
+		windgateOpenURL((char *)link.absoluteString.UTF8String);
 	}
 }
 
