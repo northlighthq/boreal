@@ -149,6 +149,11 @@ func (v *View) SetTheme(th *theme.Theme) {
 	v.cursorImg.img = nil
 }
 
+func (v *View) Release() {
+	v.cache = rowCache{}
+	v.cursorImg = cursorImage{}
+}
+
 func (v *View) Focus() {
 	v.wantFocus = true
 }

@@ -103,6 +103,7 @@ type App struct {
 	dragOver    atomic.Bool
 	extKeys     chan string
 	snipKeys    snippetKeys
+	frames      frameClock
 	clips       chan serverClip
 	allowedClip *serverClip
 
@@ -272,6 +273,7 @@ var Frames atomic.Int64
 
 func (a *App) frame(gtx C) bool {
 	Frames.Add(1)
+	a.frames.begin(time.Now())
 	a.syncTaskbar()
 
 	if a.vault.Locked() {

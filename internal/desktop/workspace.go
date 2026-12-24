@@ -3,6 +3,7 @@ package desktop
 import (
 	"image"
 	"image/color"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/gesture"
@@ -41,6 +42,7 @@ type Pane struct {
 	color      color.NRGBA
 	icon       *icons.Icon
 	asker      *int
+	shownAt    *atomic.Uint64
 }
 
 type node struct {
@@ -121,6 +123,7 @@ type workspace struct {
 
 	menu   kit.Menu
 	recent []string
+	drawn  *Tab
 }
 
 func (w *workspace) current() *Tab {
@@ -430,6 +433,7 @@ func (w *workspace) applySettings(a *App) {
 
 func (w *workspace) layout(a *App, gtx C) D {
 	if a.showingSettings() {
+		w.releaseHidden(nil)
 		return a.settingsPage(gtx)
 	}
 
@@ -449,6 +453,7 @@ func (w *workspace) layout(a *App, gtx C) D {
 func (w *workspace) content(a *App, gtx C) D {
 	th := a.th()
 	t := w.current()
+	w.releaseHidden(t)
 
 	if t == nil {
 		kit.Fill(gtx, th.Editor)
@@ -474,6 +479,20 @@ func (w *workspace) content(a *App, gtx C) D {
 	}
 
 	return w.layoutNode(a, gtx, t, t.root, image.Point{})
+}
+
+func (w *workspace) releaseHidden(shown *Tab) {
+	if w.drawn == shown {
+		return
+	}
+
+	if w.drawn != nil {
+		for _, pane := range w.drawn.root.panes(nil) {
+			pane.view.Release()
+		}
+	}
+
+	w.drawn = shown
 }
 
 func (w *workspace) update(a *App, gtx C) {
@@ -543,6 +562,7 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 		gtx.Constraints = layout.Exact(size)
 		t.rects[n.pane] = image.Rectangle{Min: origin, Max: origin.Add(size)}
 		dims := n.pane.view.Layout(gtx)
+		a.markShown(n.pane)
 
 		a.paneOverlay(gtx, n.pane)
 		a.protectedBorder(gtx, n.pane, size)
