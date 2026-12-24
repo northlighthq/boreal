@@ -113,7 +113,7 @@ go build -o bin/windgate ./cmd/windgate
 ```
 
 ```sh
-./packaging/build.ps1 -Version 1.0.0   # Windows portable zip in dist/, add -Installer for the setup
+./packaging/build.ps1 -Version 1.1.0   # Windows portable zip in dist/, add -Installer for the setup
 ```
 
 Settings, the vault and the crash log live in `%AppData%\Windgate`, `~/Library/Application Support/Windgate` or `~/.config/Windgate`.
