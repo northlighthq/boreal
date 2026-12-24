@@ -161,6 +161,7 @@ func (bridge *Bridge) start(store *vault.Vault, host vault.Host, cols, rows int)
 		Rows:       rows,
 		Scrollback: scrollback,
 		Title:      host.Title(),
+		Quiet:      true,
 		OnChange:   func() { go bridge.sessionChanged(ready, current) },
 		OnOutput:   func() { bridge.output(current) },
 		OnConnect:  func(client *sshx.Client) { go bridge.detectOS(store, host.ID, client) },

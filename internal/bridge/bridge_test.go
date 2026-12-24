@@ -410,3 +410,23 @@ func TestClosingASessionEndsItsPrompt(t *testing.T) {
 		return len(test.prompts) == 0
 	})
 }
+
+func TestAFailedConnectionLeavesTheScreenToTheApp(t *testing.T) {
+	test := newHarness(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
+	host := test.run("host.save", map[string]any{"address": "127.0.0.1", "port": port, "username": "demo", "auth": "password", "password": "demo"})
+	id := test.run("session.open", map[string]any{"hostId": host["id"], "cols": 40, "rows": 6})["id"].(string)
+	eventually(t, "the connection to fail", func() bool { return test.sessionState() == "failed" })
+
+	if text := strings.TrimSpace(screen(test.Frame(id, 0))); text != "" {
+		t.Fatalf("got %q, want an empty screen", text)
+	}
+}

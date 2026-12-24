@@ -64,6 +64,7 @@ type Options struct {
 	Cols, Rows int
 	Scrollback int
 	Title      string
+	Quiet      bool
 	OnChange   func()
 	OnOutput   func()
 
@@ -516,7 +517,7 @@ func (session *Session) closed(gen int, err error) {
 	session.mu.Unlock()
 	release(transport, client)
 
-	if session.Kind == SSH {
+	if session.Kind == SSH && !session.opts.Quiet {
 		session.print("\r\n" + styleInfo + "Connection closed. Press Enter to reconnect." + styleReset + "\r\n")
 	}
 
@@ -543,6 +544,11 @@ func (session *Session) fail(gen int, err error) {
 
 	if session.Kind == SSH {
 		session.step(msg, true)
+	}
+
+	if session.opts.Quiet {
+		session.opts.OnChange()
+		return
 	}
 
 	hint := ""
