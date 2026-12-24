@@ -796,6 +796,8 @@ func (w *window) virtualIDFor(id input.SemanticID) C.jint {
 
 func (w *window) semIDFor(virtID C.jint) input.SemanticID {
 	if virtID == HOST_VIEW_ID {
+		// Assistive services may ask before a frame is drawn with them enabled.
+		w.semantic.rootID = w.callbacks.SemanticRoot()
 		return w.semantic.rootID
 	}
 	return input.SemanticID(virtID)
