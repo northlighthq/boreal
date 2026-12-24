@@ -15,7 +15,7 @@
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="https://github.com/windgatesh/windgate/issues">Issues</a>
   </p>
-  <img src=".github/screens/terminal.jpg" alt="Windgate with the host list beside a terminal" />
+  <img src=".github/screens/terminal.jpg" alt="Windgate with the host list beside a split terminal" />
 </div>
 
 ## <img src=".github/icons/terminal.svg" width="20" height="20" alt="" /> Why Windgate
