@@ -1,0 +1,4 @@
+module WindgateCore {
+    header "windgate.h"
+    export *
+}

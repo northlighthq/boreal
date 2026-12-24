@@ -1,0 +1,72 @@
+name: Windgate
+options:
+  bundleIdPrefix: com.windgatesh
+  deploymentTarget:
+    iOS: "27.0"
+  projectFormat: xcode16_0
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: false
+targets:
+  Windgate:
+    type: application
+    platform: iOS
+    sources:
+      - path: Windgate
+        type: syncedFolder
+      - path: ../internal/common/fonts/data
+        name: Fonts
+        includes:
+          - "JetBrainsMono-*.ttf"
+          - OFL-JetBrainsMono.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.windgatesh.windgate
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: arm64
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/Core
+        LIBRARY_SEARCH_PATHS: $(inherited) $(BUILT_PRODUCTS_DIR)
+        OTHER_LDFLAGS: $(inherited) -lwindgate -lresolv -framework CoreFoundation -framework Security
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Windgate
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIAppFonts:
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Bold.ttf
+          - JetBrainsMono-Italic.ttf
+          - JetBrainsMono-BoldItalic.ttf
+        NSFaceIDUsageDescription: Windgate uses Face ID to open your hosts and keys.
+        NSLocalNetworkUsageDescription: Windgate connects to the servers on your network that you add.
+    preBuildScripts:
+      - name: Build the Go core
+        script: |
+          sh "$SRCROOT/build-core.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/libwindgate.a
+schemes:
+  Windgate:
+    build:
+      targets:
+        Windgate: all
+    run:
+      config: Debug
+    archive:
+      config: Release

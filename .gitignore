@@ -4,3 +4,5 @@ bin/
 *.out
 .idea/
 dist/
+ios/build/
+xcuserdata/
