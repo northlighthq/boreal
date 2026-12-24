@@ -9,13 +9,15 @@ import (
 	"github.com/northlighthq/vt/parser"
 )
 
-type plainHandler struct{ t *Terminal }
+type plainHandler struct{ terminal *Terminal }
 
-func (h plainHandler) Print(r rune)                                   { h.t.Print(r) }
-func (h plainHandler) Execute(b byte)                                 { h.t.Execute(b) }
-func (h plainHandler) CSI(p *parser.Params, inter []byte, final byte) { h.t.CSI(p, inter, final) }
-func (h plainHandler) ESC(inter []byte, final byte)                   { h.t.ESC(inter, final) }
-func (h plainHandler) OSC(data []byte)                                { h.t.OSC(data) }
+func (handler plainHandler) Print(letter rune)  { handler.terminal.Print(letter) }
+func (handler plainHandler) Execute(value byte) { handler.terminal.Execute(value) }
+func (handler plainHandler) CSI(params *parser.Params, inter []byte, final byte) {
+	handler.terminal.CSI(params, inter, final)
+}
+func (handler plainHandler) ESC(inter []byte, final byte) { handler.terminal.ESC(inter, final) }
+func (handler plainHandler) OSC(data []byte)              { handler.terminal.OSC(data) }
 
 var streamPieces = []string{
 	"hello world ", "x", "\r\n", "\n", "\r", "\t", "\b", "漢字", "😀", "é",
@@ -25,45 +27,45 @@ var streamPieces = []string{
 	"\x1b]8;;\x1b\\", "\x1b[3X", "\x1b[2b",
 }
 
-func randomStream(r *rand.Rand, n int) []byte {
-	var b strings.Builder
+func randomStream(random *rand.Rand, count int) []byte {
+	var text strings.Builder
 
-	for range n {
-		if r.IntN(3) == 0 {
-			b.WriteString(strings.Repeat(string(rune('a'+r.IntN(26))), 1+r.IntN(120)))
+	for range count {
+		if random.IntN(3) == 0 {
+			text.WriteString(strings.Repeat(string(rune('a'+random.IntN(26))), 1+random.IntN(120)))
 			continue
 		}
 
-		b.WriteString(streamPieces[r.IntN(len(streamPieces))])
+		text.WriteString(streamPieces[random.IntN(len(streamPieces))])
 	}
 
-	return []byte(b.String())
+	return []byte(text.String())
 }
 
-func dumpState(t *Terminal) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "size %dx%d cur %+v dropped %d sb %d\n", t.cols, t.rows, t.cur, t.sb.dropped, t.sb.len())
+func dumpState(terminal *Terminal) string {
+	var text strings.Builder
+	fmt.Fprintf(&text, "size %dx%d cur %+v dropped %d sb %d\n", terminal.cols, terminal.rows, terminal.cur, terminal.sb.dropped, terminal.sb.len())
 
-	for i := range t.sb.len() {
-		l := t.sb.at(i)
-		fmt.Fprintf(&b, "sb %v %v\n", l.wrapped, l.cells)
+	for index := range terminal.sb.len() {
+		row := terminal.sb.at(index)
+		fmt.Fprintf(&text, "sb %v %v\n", row.wrapped, row.cells)
 	}
 
-	for _, buf := range []*buffer{t.primary, t.alt} {
-		for _, l := range buf.lines {
-			fmt.Fprintf(&b, "ln %v %v\n", l.wrapped, l.cells)
+	for _, buf := range []*buffer{terminal.primary, terminal.alt} {
+		for _, row := range buf.lines {
+			fmt.Fprintf(&text, "ln %v %v\n", row.wrapped, row.cells)
 		}
 	}
 
-	return b.String()
+	return text.String()
 }
 
-func diffLines(a, b string) string {
-	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
+func diffLines(first, second string) string {
+	al, bl := strings.Split(first, "\n"), strings.Split(second, "\n")
 
-	for i := range min(len(al), len(bl)) {
-		if al[i] != bl[i] {
-			return fmt.Sprintf("line %d:\n%s\n%s", i, al[i], bl[i])
+	for index := range min(len(al), len(bl)) {
+		if al[index] != bl[index] {
+			return fmt.Sprintf("line %d:\n%s\n%s", index, al[index], bl[index])
 		}
 	}
 
@@ -71,50 +73,50 @@ func diffLines(a, b string) string {
 }
 
 func TestPrintASCIIMatchesPrint(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 2))
+	random := rand.New(rand.NewPCG(1, 2))
 
-	for i := range 500 {
-		cols, rows := 1+r.IntN(90), 1+r.IntN(30)
+	for index := range 500 {
+		cols, rows := 1+random.IntN(90), 1+random.IntN(30)
 		fast := New(cols, rows, WithScrollback(50))
 		slow := New(cols, rows, WithScrollback(50))
 		slow.parser = parser.New(plainHandler{slow})
-		data := randomStream(r, 60)
+		data := randomStream(random, 60)
 
 		for len(data) > 0 {
-			n := min(len(data), 1+r.IntN(64))
-			fast.Write(data[:n])
-			slow.Write(data[:n])
-			data = data[n:]
+			count := min(len(data), 1+random.IntN(64))
+			fast.Write(data[:count])
+			slow.Write(data[:count])
+			data = data[count:]
 		}
 
-		if a, b := dumpState(fast), dumpState(slow); a != b {
-			t.Fatalf("case %d (%dx%d): %s", i, cols, rows, diffLines(a, b))
+		if first, second := dumpState(fast), dumpState(slow); first != second {
+			t.Fatalf("case %d (%dx%d): %s", index, cols, rows, diffLines(first, second))
 		}
 	}
 }
 
 func TestReflowMatchesReference(t *testing.T) {
-	r := rand.New(rand.NewPCG(3, 4))
+	random := rand.New(rand.NewPCG(3, 4))
 
-	for i := range 500 {
-		cols, rows := 1+r.IntN(90), 1+r.IntN(30)
-		sb := r.IntN(80)
-		data := randomStream(r, 80)
+	for index := range 500 {
+		cols, rows := 1+random.IntN(90), 1+random.IntN(30)
+		sb := random.IntN(80)
+		data := randomStream(random, 80)
 		fresh := New(cols, rows, WithScrollback(sb))
 		ref := New(cols, rows, WithScrollback(sb))
 		fresh.Write(data)
 		ref.Write(data)
 
 		for range 4 {
-			c, rw := 1+r.IntN(90), 1+r.IntN(30)
-			fresh.Resize(c, rw)
-			ref.resizeOld(c, rw)
+			column, rw := 1+random.IntN(90), 1+random.IntN(30)
+			fresh.Resize(column, rw)
+			ref.resizeOld(column, rw)
 
-			if a, b := dumpState(fresh), dumpState(ref); a != b {
-				t.Fatalf("case %d resize to %dx%d: %s", i, c, rw, diffLines(a, b))
+			if first, second := dumpState(fresh), dumpState(ref); first != second {
+				t.Fatalf("case %d resize to %dx%d: %s", index, column, rw, diffLines(first, second))
 			}
 
-			more := randomStream(r, 10)
+			more := randomStream(random, 10)
 			fresh.Write(more)
 			ref.Write(more)
 		}

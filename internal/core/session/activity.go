@@ -16,32 +16,32 @@ type activity struct {
 	last  time.Time
 }
 
-func (a *activity) hush(now time.Time, d time.Duration) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+func (activity *activity) hush(now time.Time, wait time.Duration) {
+	activity.mu.Lock()
+	defer activity.mu.Unlock()
 
-	if until := now.Add(d); until.After(a.quiet) {
-		a.quiet = until
+	if until := now.Add(wait); until.After(activity.quiet) {
+		activity.quiet = until
 	}
 }
 
-func (a *activity) note(now time.Time) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+func (activity *activity) note(now time.Time) {
+	activity.mu.Lock()
+	defer activity.mu.Unlock()
 
-	if now.Before(a.quiet) {
+	if now.Before(activity.quiet) {
 		return
 	}
 
-	a.last = now
+	activity.last = now
 }
 
-func (a *activity) latest() time.Time {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.last
+func (activity *activity) latest() time.Time {
+	activity.mu.Lock()
+	defer activity.mu.Unlock()
+	return activity.last
 }
 
-func (s *Session) LastOutput() time.Time {
-	return s.activity.latest()
+func (session *Session) LastOutput() time.Time {
+	return session.activity.latest()
 }

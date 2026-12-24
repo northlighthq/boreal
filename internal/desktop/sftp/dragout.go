@@ -32,20 +32,20 @@ type dragTrack struct {
 	fired bool
 }
 
-func (p *Panel) trackDrag(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Entry, size image.Point) {
-	if p.drags == nil {
-		p.drags = map[string]*dragTrack{}
+func (panel *Panel) trackDrag(app base.Host, gtx Context, conn *sftpConn, cwd string, entry sshx.Entry, size image.Point) {
+	if panel.drags == nil {
+		panel.drags = map[string]*dragTrack{}
 	}
 
-	t := p.drags[e.Name]
+	drag := panel.drags[entry.Name]
 
-	if t == nil {
-		t = &dragTrack{}
-		p.drags[e.Name] = t
+	if drag == nil {
+		drag = &dragTrack{}
+		panel.drags[entry.Name] = drag
 	}
 
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: t, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
+		ev, ok := gtx.Event(pointer.Filter{Target: drag, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
 
 		if !ok {
 			break
@@ -60,37 +60,37 @@ func (p *Panel) trackDrag(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.En
 		switch pe.Kind {
 		case pointer.Press:
 			if pe.Buttons.Contain(pointer.ButtonPrimary) {
-				t.start, t.down, t.fired = pe.Position, true, false
+				drag.start, drag.down, drag.fired = pe.Position, true, false
 			}
 		case pointer.Drag:
-			d := pe.Position.Sub(t.start)
+			point := pe.Position.Sub(drag.start)
 
-			if t.down && !t.fired && d.X*d.X+d.Y*d.Y > float32(gtx.Dp(dragOutThreshold)*gtx.Dp(dragOutThreshold)) {
-				t.fired = true
-				p.dragOut(a, c, cwd, e)
+			if drag.down && !drag.fired && point.X*point.X+point.Y*point.Y > float32(gtx.Dp(dragOutThreshold)*gtx.Dp(dragOutThreshold)) {
+				drag.fired = true
+				panel.dragOut(app, conn, cwd, entry)
 			}
 		case pointer.Release, pointer.Cancel:
-			t.down = false
+			drag.down = false
 		}
 	}
 
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	event.Op(gtx.Ops, t)
+	event.Op(gtx.Ops, drag)
 }
 
-func (p *Panel) dragOut(a base.Host, c *sftpConn, cwd string, e sshx.Entry) {
-	client := c.sftp()
+func (panel *Panel) dragOut(app base.Host, conn *sftpConn, cwd string, entry sshx.Entry) {
+	client := conn.sftp()
 
 	if client == nil {
 		return
 	}
 
-	full := path.Join(cwd, e.Name)
-	root := transfer.SafeName(e.Name)
+	full := path.Join(cwd, entry.Name)
+	root := transfer.SafeName(entry.Name)
 
-	if !e.IsDir {
-		a.DragOut([]dragdrop.VirtualFile{remoteFile(client, full, root, e.Size, e.ModTime)})
+	if !entry.IsDir {
+		app.DragOut([]dragdrop.VirtualFile{remoteFile(client, full, root, entry.Size, entry.ModTime)})
 		return
 	}
 
@@ -98,11 +98,11 @@ func (p *Panel) dragOut(a base.Host, c *sftpConn, cwd string, e sshx.Entry) {
 		files, err := remoteTree(client, full, root)
 
 		if err != nil {
-			a.Toasts().Error("Couldn't drag the folder out", err.Error())
+			app.Toasts().Error("Couldn't drag the folder out", err.Error())
 			return
 		}
 
-		a.DragOut(files)
+		app.DragOut(files)
 	}()
 }
 
@@ -117,14 +117,14 @@ func remoteFile(client *sshx.SFTP, remote, name string, size int64, mod time.Tim
 
 func remoteTree(client *sshx.SFTP, remote, root string) ([]dragdrop.VirtualFile, error) {
 	files := []dragdrop.VirtualFile{{Name: root, Dir: true}}
-	w := client.Walk(remote)
+	walker := client.Walk(remote)
 
-	for w.Step() {
-		if err := w.Err(); err != nil {
+	for walker.Step() {
+		if err := walker.Err(); err != nil {
 			return nil, err
 		}
 
-		if w.Path() == remote {
+		if walker.Path() == remote {
 			continue
 		}
 
@@ -132,7 +132,7 @@ func remoteTree(client *sshx.SFTP, remote, root string) ([]dragdrop.VirtualFile,
 			return nil, errTooManyFiles
 		}
 
-		rel, ok := strings.CutPrefix(w.Path(), remote+"/")
+		rel, ok := strings.CutPrefix(walker.Path(), remote+"/")
 
 		if !ok {
 			continue
@@ -140,18 +140,18 @@ func remoteTree(client *sshx.SFTP, remote, root string) ([]dragdrop.VirtualFile,
 
 		parts := strings.Split(rel, "/")
 
-		for i := range parts {
-			parts[i] = transfer.SafeName(parts[i])
+		for index := range parts {
+			parts[index] = transfer.SafeName(parts[index])
 		}
 
 		name := root + `\` + strings.Join(parts, `\`)
-		fi := w.Stat()
+		fi := walker.Stat()
 
 		switch {
 		case fi.IsDir():
 			files = append(files, dragdrop.VirtualFile{Name: name, Dir: true, ModTime: fi.ModTime()})
 		case fi.Mode().IsRegular():
-			files = append(files, remoteFile(client, w.Path(), name, fi.Size(), fi.ModTime()))
+			files = append(files, remoteFile(client, walker.Path(), name, fi.Size(), fi.ModTime()))
 		}
 	}
 

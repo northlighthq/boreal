@@ -73,42 +73,42 @@ type Written struct {
 
 type FS interface {
 	List(dir string, limit int) (string, []Entry, bool, error)
-	Read(p string, offset int64, limit int) (File, error)
-	Write(p string, data []byte, overwrite bool) (Written, error)
+	Read(location string, offset int64, limit int) (File, error)
+	Write(location string, data []byte, overwrite bool) (Written, error)
 }
 
 type remote struct {
-	c *sftp.Client
+	client *sftp.Client
 }
 
-func New(c *sftp.Client) FS {
-	return remote{c: c}
+func New(client *sftp.Client) FS {
+	return remote{client: client}
 }
 
-func kind(m fs.FileMode) string {
+func kind(mode fs.FileMode) string {
 	switch {
-	case m.IsDir():
+	case mode.IsDir():
 		return TypeDir
-	case m&fs.ModeSymlink != 0:
+	case mode&fs.ModeSymlink != 0:
 		return TypeLink
-	case m.IsRegular():
+	case mode.IsRegular():
 		return TypeFile
 	}
 
 	return TypeOther
 }
 
-func clean(p string) (string, error) {
-	p = strings.TrimSpace(p)
+func clean(location string) (string, error) {
+	location = strings.TrimSpace(location)
 
-	if p == "" {
+	if location == "" {
 		return "", ErrEmptyPath
 	}
 
-	return path.Clean(p), nil
+	return path.Clean(location), nil
 }
 
-func (r remote) List(dir string, limit int) (string, []Entry, bool, error) {
+func (remote remote) List(dir string, limit int) (string, []Entry, bool, error) {
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}
@@ -119,16 +119,16 @@ func (r remote) List(dir string, limit int) (string, []Entry, bool, error) {
 		return "", nil, false, err
 	}
 
-	real, err := r.c.RealPath(dir)
+	real, err := remote.client.RealPath(dir)
 
 	if err != nil {
 		return "", nil, false, err
 	}
 
-	infos, err := r.c.ReadDir(real)
+	infos, err := remote.client.ReadDir(real)
 
 	if err != nil {
-		if info, serr := r.c.Stat(real); serr == nil && !info.IsDir() {
+		if info, serr := remote.client.Stat(real); serr == nil && !info.IsDir() {
 			return "", nil, false, ErrNotDir
 		}
 
@@ -145,16 +145,16 @@ func (r remote) List(dir string, limit int) (string, []Entry, bool, error) {
 		out = append(out, Entry{Name: fi.Name(), Type: kind(fi.Mode()), Size: fi.Size(), Mode: fi.Mode().Perm(), Modified: fi.ModTime()})
 	}
 
-	slices.SortFunc(out, func(a, b Entry) int {
-		if (a.Type == TypeDir) != (b.Type == TypeDir) {
-			if a.Type == TypeDir {
+	slices.SortFunc(out, func(first, second Entry) int {
+		if (first.Type == TypeDir) != (second.Type == TypeDir) {
+			if first.Type == TypeDir {
 				return -1
 			}
 
 			return 1
 		}
 
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		return strings.Compare(strings.ToLower(first.Name), strings.ToLower(second.Name))
 	})
 
 	if len(out) > limit {
@@ -164,8 +164,8 @@ func (r remote) List(dir string, limit int) (string, []Entry, bool, error) {
 	return real, out, false, nil
 }
 
-func (r remote) Read(p string, offset int64, limit int) (File, error) {
-	p, err := clean(p)
+func (remote remote) Read(location string, offset int64, limit int) (File, error) {
+	location, err := clean(location)
 
 	if err != nil {
 		return File{}, err
@@ -176,13 +176,13 @@ func (r remote) Read(p string, offset int64, limit int) (File, error) {
 	}
 
 	offset = max(offset, 0)
-	real, err := r.c.RealPath(p)
+	real, err := remote.client.RealPath(location)
 
 	if err != nil {
 		return File{}, err
 	}
 
-	info, err := r.c.Stat(real)
+	info, err := remote.client.Stat(real)
 
 	if err != nil {
 		return File{}, err
@@ -192,19 +192,19 @@ func (r remote) Read(p string, offset int64, limit int) (File, error) {
 		return File{}, ErrIsDir
 	}
 
-	f, err := r.c.Open(real)
+	file, err := remote.client.Open(real)
 
 	if err != nil {
 		return File{}, err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+	if _, err := file.Seek(offset, io.SeekStart); err != nil {
 		return File{}, err
 	}
 
-	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	data, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
 
 	if err != nil {
 		return File{}, err
@@ -219,15 +219,15 @@ func (r remote) Read(p string, offset int64, limit int) (File, error) {
 	return out, nil
 }
 
-func separator(r rune) bool {
-	return r == '/' || r == '\\'
+func separator(letter rune) bool {
+	return letter == '/' || letter == '\\'
 }
 
-func protected(p string, win bool) error {
-	for _, part := range strings.FieldsFunc(strings.ToLower(p), separator) {
+func protected(location string, win bool) error {
+	for _, part := range strings.FieldsFunc(strings.ToLower(location), separator) {
 		if win {
-			if i := strings.IndexByte(part, ':'); i > 0 {
-				part = part[:i]
+			if index := strings.IndexByte(part, ':'); index > 0 {
+				part = part[:index]
 			}
 
 			part = strings.TrimRight(part, ". ")
@@ -241,23 +241,23 @@ func protected(p string, win bool) error {
 	return nil
 }
 
-func shortNamed(p string) bool {
-	return slices.ContainsFunc(strings.FieldsFunc(p, separator), shortName.MatchString)
+func shortNamed(location string) bool {
+	return slices.ContainsFunc(strings.FieldsFunc(location, separator), shortName.MatchString)
 }
 
-func (r remote) windows() bool {
-	home, err := r.c.RealPath(".")
+func (remote remote) windows() bool {
+	home, err := remote.client.RealPath(".")
 	return err == nil && strings.HasPrefix(home, "/") && driveRoot(home[1:])
 }
 
-func (r remote) Write(p string, data []byte, overwrite bool) (Written, error) {
-	win := r.windows()
+func (remote remote) Write(location string, data []byte, overwrite bool) (Written, error) {
+	win := remote.windows()
 
 	if win {
-		p = strings.ReplaceAll(p, `\`, "/")
+		location = strings.ReplaceAll(location, `\`, "/")
 	}
 
-	p, err := clean(p)
+	location, err := clean(location)
 
 	if err != nil {
 		return Written{}, err
@@ -267,21 +267,21 @@ func (r remote) Write(p string, data []byte, overwrite bool) (Written, error) {
 		return Written{}, ErrTooBig
 	}
 
-	if err := protected(p, win); err != nil {
+	if err := protected(location, win); err != nil {
 		return Written{}, err
 	}
 
-	if win && shortNamed(p) {
+	if win && shortNamed(location) {
 		return Written{}, ErrShortName
 	}
 
-	base := path.Base(p)
+	base := path.Base(location)
 
 	if base == "." || base == "/" || base == ".." {
 		return Written{}, ErrIsDir
 	}
 
-	dir, err := r.resolve(path.Dir(p), win)
+	dir, err := remote.resolve(path.Dir(location), win)
 
 	if errors.Is(err, errLoop) {
 		return Written{}, err
@@ -291,7 +291,7 @@ func (r remote) Write(p string, data []byte, overwrite bool) (Written, error) {
 		return Written{}, ErrNoParent
 	}
 
-	if info, err := r.c.Stat(dir); err != nil || !info.IsDir() {
+	if info, err := remote.client.Stat(dir); err != nil || !info.IsDir() {
 		return Written{}, ErrNoParent
 	}
 
@@ -302,7 +302,7 @@ func (r remote) Write(p string, data []byte, overwrite bool) (Written, error) {
 	}
 
 	mode, created := fs.FileMode(newMode), false
-	info, err := r.c.Lstat(target)
+	info, err := remote.client.Lstat(target)
 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -321,30 +321,30 @@ func (r remote) Write(p string, data []byte, overwrite bool) (Written, error) {
 		mode = info.Mode().Perm()
 	}
 
-	tmp, err := r.temp(dir, data, mode)
+	tmp, err := remote.temp(dir, data, mode)
 
 	if err != nil {
 		return Written{}, err
 	}
 
-	if err := r.c.PosixRename(tmp, target); err != nil {
-		r.c.Remove(tmp)
+	if err := remote.client.PosixRename(tmp, target); err != nil {
+		remote.client.Remove(tmp)
 		return Written{}, err
 	}
 
 	return Written{Path: target, Bytes: len(data), Created: created}, nil
 }
 
-func split(p string) (string, []string) {
+func split(location string) (string, []string) {
 	root := "/"
 
-	if !strings.HasPrefix(p, "/") {
-		root, p, _ = strings.Cut(p, "/")
+	if !strings.HasPrefix(location, "/") {
+		root, location, _ = strings.Cut(location, "/")
 	}
 
 	var parts []string
 
-	for part := range strings.SplitSeq(p, "/") {
+	for part := range strings.SplitSeq(location, "/") {
 		if part != "" && part != "." {
 			parts = append(parts, part)
 		}
@@ -353,35 +353,35 @@ func split(p string) (string, []string) {
 	return root, parts
 }
 
-func letter(b byte) bool {
-	c := b | 0x20
-	return c >= 'a' && c <= 'z'
+func letter(value byte) bool {
+	char := value | 0x20
+	return char >= 'a' && char <= 'z'
 }
 
-func drivePath(t string) bool {
-	return len(t) >= 3 && letter(t[0]) && t[1] == ':' && (t[2] == '\\' || t[2] == '/')
+func drivePath(text string) bool {
+	return len(text) >= 3 && letter(text[0]) && text[1] == ':' && (text[2] == '\\' || text[2] == '/')
 }
 
-func driveRoot(t string) bool {
-	return len(t) == 2 && letter(t[0]) && t[1] == ':' || drivePath(t)
+func driveRoot(text string) bool {
+	return len(text) == 2 && letter(text[0]) && text[1] == ':' || drivePath(text)
 }
 
-func windowsTarget(t string) string {
-	d := t
+func windowsTarget(text string) string {
+	folder := text
 
 	for _, prefix := range []string{`\\?\`, `\??\`} {
-		d = strings.TrimPrefix(d, prefix)
+		folder = strings.TrimPrefix(folder, prefix)
 	}
 
-	if !drivePath(d) {
-		return t
+	if !drivePath(folder) {
+		return text
 	}
 
-	return "/" + strings.ReplaceAll(d, `\`, "/")
+	return "/" + strings.ReplaceAll(folder, `\`, "/")
 }
 
-func (r remote) resolve(p string, win bool) (string, error) {
-	abs, err := r.c.RealPath(p)
+func (remote remote) resolve(location string, win bool) (string, error) {
+	abs, err := remote.client.RealPath(location)
 
 	if err != nil {
 		return "", err
@@ -400,7 +400,7 @@ func (r remote) resolve(p string, win bool) (string, error) {
 		}
 
 		next := path.Join(cur, part)
-		info, err := r.c.Lstat(next)
+		info, err := remote.client.Lstat(next)
 
 		if err != nil {
 			return "", err
@@ -415,7 +415,7 @@ func (r remote) resolve(p string, win bool) (string, error) {
 			return "", errLoop
 		}
 
-		target, err := r.c.ReadLink(next)
+		target, err := remote.client.ReadLink(next)
 
 		if err != nil {
 			return "", err
@@ -439,25 +439,25 @@ func (r remote) resolve(p string, win bool) (string, error) {
 	return cur, nil
 }
 
-func (r remote) temp(dir string, data []byte, mode fs.FileMode) (string, error) {
-	var b [8]byte
-	rand.Read(b[:])
-	tmp := path.Join(dir, tmpPrefix+hex.EncodeToString(b[:]))
-	f, err := r.c.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+func (remote remote) temp(dir string, data []byte, mode fs.FileMode) (string, error) {
+	var raw [8]byte
+	rand.Read(raw[:])
+	tmp := path.Join(dir, tmpPrefix+hex.EncodeToString(raw[:]))
+	file, err := remote.client.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
 
 	if err != nil {
 		return "", err
 	}
 
-	cherr := r.c.Chmod(tmp, mode)
+	cherr := remote.client.Chmod(tmp, mode)
 	var werr error
 
 	if cherr == nil {
-		_, werr = f.Write(data)
+		_, werr = file.Write(data)
 	}
 
-	if err := errors.Join(cherr, werr, f.Close()); err != nil {
-		r.c.Remove(tmp)
+	if err := errors.Join(cherr, werr, file.Close()); err != nil {
+		remote.client.Remove(tmp)
 		return "", err
 	}
 

@@ -61,8 +61,8 @@ func UseMemory() {
 			lock.Lock()
 			defer lock.Unlock()
 
-			if v, ok := store[id]; ok {
-				return append([]byte(nil), v...), nil
+			if value, ok := store[id]; ok {
+				return append([]byte(nil), value...), nil
 			}
 
 			return nil, ErrNotFound

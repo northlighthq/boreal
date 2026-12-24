@@ -16,13 +16,13 @@ type State struct {
 	Err      error
 }
 
-type DialFunc func(ctx context.Context, r vault.Forward) (*sshx.Client, error)
+type DialFunc func(ctx context.Context, forward vault.Forward) (*sshx.Client, error)
 
 type Notify func(title, message string)
 
 type Manager struct {
 	mu      sync.Mutex
-	m       map[string]*State
+	states  map[string]*State
 	dropped map[string]vault.Forward
 
 	dial    DialFunc
@@ -36,7 +36,7 @@ func New(dial DialFunc) *Manager {
 	noop := func(string, string) {}
 
 	return &Manager{
-		m:       map[string]*State{},
+		states:  map[string]*State{},
 		dropped: map[string]vault.Forward{},
 		dial:    dial,
 		changed: func() {},
@@ -46,102 +46,102 @@ func New(dial DialFunc) *Manager {
 	}
 }
 
-func (t *Manager) OnChange(fn func()) {
+func (manager *Manager) OnChange(fn func()) {
 	if fn != nil {
-		t.changed = fn
+		manager.changed = fn
 	}
 }
 
-func (t *Manager) OnNotify(info, success, fail Notify) {
+func (manager *Manager) OnNotify(info, success, fail Notify) {
 	if info != nil {
-		t.info = info
+		manager.info = info
 	}
 
 	if success != nil {
-		t.success = success
+		manager.success = success
 	}
 
 	if fail != nil {
-		t.fail = fail
+		manager.fail = fail
 	}
 }
 
-func (t *Manager) State(id string) (State, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (manager *Manager) State(id string) (State, bool) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
 
-	s, ok := t.m[id]
+	state, ok := manager.states[id]
 
 	if !ok {
 		return State{}, false
 	}
 
-	return *s, true
+	return *state, true
 }
 
-func (t *Manager) Active() int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (manager *Manager) Active() int {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
 
-	n := 0
+	count := 0
 
-	for _, s := range t.m {
-		if s.Tunnel != nil {
-			n++
+	for _, state := range manager.states {
+		if state.Tunnel != nil {
+			count++
 		}
 	}
 
-	return n
+	return count
 }
 
-func (t *Manager) Start(r vault.Forward) {
-	if st, ok := t.claim(r.ID); ok {
-		go t.open(r, nil, st)
+func (manager *Manager) Start(forward vault.Forward) {
+	if st, ok := manager.claim(forward.ID); ok {
+		go manager.open(forward, nil, st)
 	}
 }
 
-func (t *Manager) StartOn(r vault.Forward, c *sshx.Client) {
-	if st, ok := t.claim(r.ID); ok {
-		go t.open(r, c, st)
+func (manager *Manager) StartOn(forward vault.Forward, client *sshx.Client) {
+	if st, ok := manager.claim(forward.ID); ok {
+		go manager.open(forward, client, st)
 	}
 }
 
-func (t *Manager) claim(id string) (*State, bool) {
-	t.mu.Lock()
+func (manager *Manager) claim(id string) (*State, bool) {
+	manager.mu.Lock()
 
-	if s, ok := t.m[id]; ok && (s.Starting || s.Tunnel != nil) {
-		t.mu.Unlock()
+	if state, ok := manager.states[id]; ok && (state.Starting || state.Tunnel != nil) {
+		manager.mu.Unlock()
 		return nil, false
 	}
 
 	st := &State{Starting: true}
-	t.m[id] = st
-	t.mu.Unlock()
-	t.changed()
+	manager.states[id] = st
+	manager.mu.Unlock()
+	manager.changed()
 	return st, true
 }
 
-func (t *Manager) open(r vault.Forward, shared *sshx.Client, claimed *State) {
+func (manager *Manager) open(forward vault.Forward, shared *sshx.Client, claimed *State) {
 	client, err := shared, error(nil)
 
 	if client == nil {
-		client, err = t.dial(context.Background(), r)
+		client, err = manager.dial(context.Background(), forward)
 	}
 
 	var tun *sshx.Tunnel
 
 	if err == nil {
-		tun, err = sshx.StartForward(client, r)
+		tun, err = sshx.StartForward(client, forward)
 
 		if err != nil && shared == nil {
 			client.Close()
 		}
 	}
 
-	t.mu.Lock()
+	manager.mu.Lock()
 
-	if t.m[r.ID] != claimed {
-		t.mu.Unlock()
+	if manager.states[forward.ID] != claimed {
+		manager.mu.Unlock()
 
 		if tun != nil {
 			tun.Close()
@@ -154,24 +154,24 @@ func (t *Manager) open(r vault.Forward, shared *sshx.Client, claimed *State) {
 		return
 	}
 
-	t.m[r.ID] = &State{Tunnel: tun, Client: client, Shared: shared != nil, Err: err}
-	t.mu.Unlock()
+	manager.states[forward.ID] = &State{Tunnel: tun, Client: client, Shared: shared != nil, Err: err}
+	manager.mu.Unlock()
 
 	if err != nil {
-		t.fail("Couldn't open tunnel "+Label(r), err.Error())
-		t.changed()
+		manager.fail("Couldn't open tunnel "+Label(forward), err.Error())
+		manager.changed()
 		return
 	}
 
 	if shared == nil {
-		t.success("Tunnel active", sshx.Describe(r))
+		manager.success("Tunnel active", sshx.Describe(forward))
 	}
 
-	go t.watch(r.ID, tun, client, shared != nil)
-	t.changed()
+	go manager.watch(forward.ID, tun, client, shared != nil)
+	manager.changed()
 }
 
-func (t *Manager) watch(id string, tun *sshx.Tunnel, client *sshx.Client, shared bool) {
+func (manager *Manager) watch(id string, tun *sshx.Tunnel, client *sshx.Client, shared bool) {
 	done := make(chan struct{})
 
 	go func() {
@@ -184,75 +184,75 @@ func (t *Manager) watch(id string, tun *sshx.Tunnel, client *sshx.Client, shared
 	case <-done:
 	}
 
-	t.mu.Lock()
-	s, ok := t.m[id]
+	manager.mu.Lock()
+	state, ok := manager.states[id]
 
-	if !ok || s.Tunnel != tun {
-		t.mu.Unlock()
+	if !ok || state.Tunnel != tun {
+		manager.mu.Unlock()
 		return
 	}
 
-	delete(t.m, id)
-	t.mu.Unlock()
+	delete(manager.states, id)
+	manager.mu.Unlock()
 	tun.Close()
 
 	if !shared {
 		client.Close()
-		t.mu.Lock()
-		t.dropped[id] = tun.Rule
-		t.mu.Unlock()
-		t.info("Tunnel stopped", sshx.Describe(tun.Rule))
+		manager.mu.Lock()
+		manager.dropped[id] = tun.Rule
+		manager.mu.Unlock()
+		manager.info("Tunnel stopped", sshx.Describe(tun.Rule))
 	}
 
-	t.changed()
+	manager.changed()
 }
 
-func (t *Manager) Stop(id string) {
-	t.mu.Lock()
-	s, ok := t.m[id]
-	delete(t.m, id)
-	delete(t.dropped, id)
-	t.mu.Unlock()
+func (manager *Manager) Stop(id string) {
+	manager.mu.Lock()
+	state, ok := manager.states[id]
+	delete(manager.states, id)
+	delete(manager.dropped, id)
+	manager.mu.Unlock()
 
 	if !ok {
 		return
 	}
 
-	if s.Tunnel != nil {
-		s.Tunnel.Close()
+	if state.Tunnel != nil {
+		state.Tunnel.Close()
 	}
 
-	if s.Client != nil && !s.Shared {
-		s.Client.Close()
+	if state.Client != nil && !state.Shared {
+		state.Client.Close()
 	}
 
-	t.changed()
+	manager.changed()
 }
 
-func (t *Manager) TakeDropped(hostID string) []string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (manager *Manager) TakeDropped(hostID string) []string {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
 
 	var ids []string
 
-	for id, r := range t.dropped {
-		if r.HostID == hostID {
+	for id, forward := range manager.dropped {
+		if forward.HostID == hostID {
 			ids = append(ids, id)
-			delete(t.dropped, id)
+			delete(manager.dropped, id)
 		}
 	}
 
 	return ids
 }
 
-func (t *Manager) Running() []string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (manager *Manager) Running() []string {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
 
-	ids := make([]string, 0, len(t.m))
+	ids := make([]string, 0, len(manager.states))
 
-	for id, s := range t.m {
-		if (s.Tunnel != nil || s.Starting) && !s.Shared {
+	for id, state := range manager.states {
+		if (state.Tunnel != nil || state.Starting) && !state.Shared {
 			ids = append(ids, id)
 		}
 	}
@@ -260,44 +260,44 @@ func (t *Manager) Running() []string {
 	return ids
 }
 
-func (t *Manager) Traffic(hostID string) (int, sshx.Traffic) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (manager *Manager) Traffic(hostID string) (int, sshx.Traffic) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
 
 	var sum sshx.Traffic
-	n := 0
+	count := 0
 
-	for _, s := range t.m {
-		if s.Tunnel == nil || (hostID != "" && s.Tunnel.Rule.HostID != hostID) {
+	for _, state := range manager.states {
+		if state.Tunnel == nil || (hostID != "" && state.Tunnel.Rule.HostID != hostID) {
 			continue
 		}
 
-		n++
-		sum.Add(s.Tunnel.Traffic())
+		count++
+		sum.Add(state.Tunnel.Traffic())
 	}
 
-	return n, sum
+	return count, sum
 }
 
-func (t *Manager) StopAll() {
-	t.mu.Lock()
-	ids := make([]string, 0, len(t.m))
+func (manager *Manager) StopAll() {
+	manager.mu.Lock()
+	ids := make([]string, 0, len(manager.states))
 
-	for id := range t.m {
+	for id := range manager.states {
 		ids = append(ids, id)
 	}
 
-	t.mu.Unlock()
+	manager.mu.Unlock()
 
 	for _, id := range ids {
-		t.Stop(id)
+		manager.Stop(id)
 	}
 }
 
-func Label(r vault.Forward) string {
-	if r.Label != "" {
-		return r.Label
+func Label(forward vault.Forward) string {
+	if forward.Label != "" {
+		return forward.Label
 	}
 
-	return sshx.Describe(r)
+	return sshx.Describe(forward)
 }

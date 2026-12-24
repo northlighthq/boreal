@@ -7,29 +7,29 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/extkeys"
 )
 
-func (a *App) attachView(ev gioapp.ViewEvent) {
-	e, ok := ev.(gioapp.Win32ViewEvent)
+func (app *App) attachView(ev gioapp.ViewEvent) {
+	event, ok := ev.(gioapp.Win32ViewEvent)
 
-	if !ok || e.HWND == 0 {
+	if !ok || event.HWND == 0 {
 		return
 	}
 
-	hwnd := e.HWND
-	a.view = hwnd
-	go a.win.Run(func() {
-		dragdrop.Enable(hwnd, a.dropFiles, a.dragHover)
-		extkeys.Enable(hwnd, a.extKey)
+	hwnd := event.HWND
+	app.view = hwnd
+	go app.win.Run(func() {
+		dragdrop.Enable(hwnd, app.dropFiles, app.dragHover)
+		extkeys.Enable(hwnd, app.extKey)
 	})
-	a.applyBackdrop()
-	a.applyAppIcon()
+	app.applyBackdrop()
+	app.applyAppIcon()
 }
 
-func (a *App) extKey(name string) {
+func (app *App) extKey(name string) {
 	select {
-	case a.extKeys <- name:
-		a.Invalidate()
+	case app.extKeys <- name:
+		app.Invalidate()
 	default:
 	}
 }
 
-func (a *App) configured() {}
+func (app *App) configured() {}

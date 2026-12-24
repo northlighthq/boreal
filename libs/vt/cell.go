@@ -17,24 +17,24 @@ const (
 
 const DefaultColor Color = 0
 
-func Indexed(i uint8) Color {
-	return Color(uint32(ColorIndexed)<<colorKindShift | uint32(i))
+func Indexed(index uint8) Color {
+	return Color(uint32(ColorIndexed)<<colorKindShift | uint32(index))
 }
 
-func RGB(r, g, b uint8) Color {
-	return Color(uint32(ColorRGB)<<colorKindShift | uint32(r)<<16 | uint32(g)<<8 | uint32(b))
+func RGB(red, green, value uint8) Color {
+	return Color(uint32(ColorRGB)<<colorKindShift | uint32(red)<<16 | uint32(green)<<8 | uint32(value))
 }
 
-func (c Color) Kind() ColorKind {
-	return ColorKind(c >> colorKindShift)
+func (color Color) Kind() ColorKind {
+	return ColorKind(color >> colorKindShift)
 }
 
-func (c Color) Index() uint8 {
-	return uint8(c & colorValueMask)
+func (color Color) Index() uint8 {
+	return uint8(color & colorValueMask)
 }
 
-func (c Color) RGB() (r, g, b uint8) {
-	return uint8(c >> 16), uint8(c >> 8), uint8(c)
+func (color Color) RGB() (red, green, value uint8) {
+	return uint8(color >> 16), uint8(color >> 8), uint8(color)
 }
 
 type Attr uint16
@@ -65,16 +65,16 @@ const (
 	attrWidthMask  Attr = 3 << attrWidthShift
 )
 
-func (c Cell) Width() uint8 {
-	return uint8(c.Attr >> attrWidthShift)
+func (cell Cell) Width() uint8 {
+	return uint8(cell.Attr >> attrWidthShift)
 }
 
-func (c *Cell) SetWidth(w uint8) {
-	c.Attr = c.Attr&^attrWidthMask | Attr(w)<<attrWidthShift
+func (cell *Cell) SetWidth(weight uint8) {
+	cell.Attr = cell.Attr&^attrWidthMask | Attr(weight)<<attrWidthShift
 }
 
-func (c Cell) Style() Attr {
-	return c.Attr &^ attrWidthMask
+func (cell Cell) Style() Attr {
+	return cell.Attr &^ attrWidthMask
 }
 
 func blank(bg Color) Cell {

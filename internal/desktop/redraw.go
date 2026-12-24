@@ -21,48 +21,48 @@ type redrawLimit struct {
 	waiting atomic.Bool
 }
 
-func (c *frameClock) begin(now time.Time) {
-	c.number.Add(1)
-	c.started.Store(now.UnixNano())
+func (clock *frameClock) begin(now time.Time) {
+	clock.number.Add(1)
+	clock.started.Store(now.UnixNano())
 }
 
-func (c *frameClock) recentlyShown(shownAt uint64) bool {
-	return shownAt+1 >= c.number.Load()
+func (clock *frameClock) recentlyShown(shownAt uint64) bool {
+	return shownAt+1 >= clock.number.Load()
 }
 
-func (c *frameClock) untilDue(now time.Time, every time.Duration) time.Duration {
-	return every - now.Sub(time.Unix(0, c.started.Load()))
+func (clock *frameClock) untilDue(now time.Time, every time.Duration) time.Duration {
+	return every - now.Sub(time.Unix(0, clock.started.Load()))
 }
 
-func (l *redrawLimit) request(wait time.Duration, redraw func()) {
+func (limit *redrawLimit) request(wait time.Duration, redraw func()) {
 	if wait <= 0 {
 		redraw()
 		return
 	}
 
-	if l.waiting.Swap(true) {
+	if limit.waiting.Swap(true) {
 		return
 	}
 
 	time.AfterFunc(wait, func() {
-		l.waiting.Store(false)
+		limit.waiting.Store(false)
 		redraw()
 	})
 }
 
-func (a *App) redrawOnOutput(shownAt *atomic.Uint64) func() {
+func (app *App) redrawOnOutput(shownAt *atomic.Uint64) func() {
 	return func() {
-		if a.frames.recentlyShown(shownAt.Load()) {
-			a.frames.visible.request(a.frames.untilDue(time.Now(), visibleOutputEvery), a.Invalidate)
+		if app.frames.recentlyShown(shownAt.Load()) {
+			app.frames.visible.request(app.frames.untilDue(time.Now(), visibleOutputEvery), app.Invalidate)
 			return
 		}
 
-		a.frames.hidden.request(a.frames.untilDue(time.Now(), hiddenOutputEvery), a.Invalidate)
+		app.frames.hidden.request(app.frames.untilDue(time.Now(), hiddenOutputEvery), app.Invalidate)
 	}
 }
 
-func (a *App) markShown(pane *Pane) {
+func (app *App) markShown(pane *Pane) {
 	if pane.shownAt != nil {
-		pane.shownAt.Store(a.frames.number.Load())
+		pane.shownAt.Store(app.frames.number.Load())
 	}
 }

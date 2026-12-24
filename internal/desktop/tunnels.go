@@ -24,63 +24,63 @@ type trafficRate struct {
 	down   int64
 }
 
-func (a *App) autoTunnels(hostID string, c *sshx.Client) {
+func (app *App) autoTunnels(hostID string, client *sshx.Client) {
 	if hostID == "" {
 		return
 	}
 
-	dropped := a.tunnels.TakeDropped(hostID)
+	dropped := app.tunnels.TakeDropped(hostID)
 
-	for _, r := range a.vault.Snapshot().Forwards {
+	for _, forward := range app.vault.Snapshot().Forwards {
 		switch {
-		case r.HostID != hostID:
-		case r.OnStart:
-			a.tunnels.StartOn(r, c)
-		case slices.Contains(dropped, r.ID):
-			a.tunnels.Start(r)
+		case forward.HostID != hostID:
+		case forward.OnStart:
+			app.tunnels.StartOn(forward, client)
+		case slices.Contains(dropped, forward.ID):
+			app.tunnels.Start(forward)
 		}
 	}
 }
 
-func (a *App) tunnelTail(gtx C, hostID string) layout.Widget {
-	n, t := a.tunnels.Traffic(hostID)
+func (app *App) tunnelTail(gtx Context, hostID string) layout.Widget {
+	count, traffic := app.tunnels.Traffic(hostID)
 
-	if n == 0 {
+	if count == 0 {
 		return nil
 	}
 
-	r := &a.rate
+	rate := &app.rate
 
-	if r.hostID != hostID || gtx.Now.Sub(r.at) > 3*trafficEvery {
-		*r = trafficRate{hostID: hostID, at: gtx.Now, last: t}
+	if rate.hostID != hostID || gtx.Now.Sub(rate.at) > 3*trafficEvery {
+		*rate = trafficRate{hostID: hostID, at: gtx.Now, last: traffic}
 	}
 
-	if dt := gtx.Now.Sub(r.at); dt >= trafficEvery {
-		r.up = int64(float64(max(t.Up-r.last.Up, 0)) / dt.Seconds())
-		r.down = int64(float64(max(t.Down-r.last.Down, 0)) / dt.Seconds())
-		r.at, r.last = gtx.Now, t
+	if dt := gtx.Now.Sub(rate.at); dt >= trafficEvery {
+		rate.up = int64(float64(max(traffic.Up-rate.last.Up, 0)) / dt.Seconds())
+		rate.down = int64(float64(max(traffic.Down-rate.last.Down, 0)) / dt.Seconds())
+		rate.at, rate.last = gtx.Now, traffic
 	}
 
-	gtx.Execute(op.InvalidateCmd{At: r.at.Add(trafficEvery)})
-	k := a.kit
-	th := a.th()
-	label := plural(n, "tunnel") + " · " + plural(t.Conns, "connection") + " · ↑ " + format.Size(r.up) + "/s ↓ " + format.Size(r.down) + "/s"
+	gtx.Execute(op.InvalidateCmd{At: rate.at.Add(trafficEvery)})
+	ui := app.kit
+	th := app.th()
+	label := plural(count, "tunnel") + " · " + plural(traffic.Conns, "connection") + " · ↑ " + format.Size(rate.up) + "/s ↓ " + format.Size(rate.down) + "/s"
 
-	return func(gtx C) D {
+	return func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icons.ArrowsOutline.Layout(gtx, 14, th.TextMuted) }),
+			layout.Rigid(func(gtx Context) Dimensions { return icons.ArrowsOutline.Layout(gtx, 14, th.TextMuted) }),
 			layout.Rigid(kit.Gap(6)),
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, label)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, label)
 			}),
 		)
 	}
 }
 
-func plural(n int, word string) string {
-	if n == 1 {
+func plural(count int, word string) string {
+	if count == 1 {
 		return "1 " + word
 	}
 
-	return strconv.Itoa(n) + " " + word + "s"
+	return strconv.Itoa(count) + " " + word + "s"
 }

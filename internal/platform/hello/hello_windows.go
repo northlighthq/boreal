@@ -152,14 +152,14 @@ func factory(iid *windows.GUID) (*object, error) {
 
 	defer procWindowsDeleteString.Call(class)
 
-	var f *object
-	hr, _, _ := procRoGetActivation.Call(class, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&f)))
+	var operation *object
+	hr, _, _ := procRoGetActivation.Call(class, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&operation)))
 
 	if failed(hr) {
 		return nil, syscall.Errno(hr)
 	}
 
-	return f, nil
+	return operation, nil
 }
 
 func wait(op *object, iid *windows.GUID, timeout time.Duration) (int32, error) {
@@ -231,38 +231,38 @@ func failed(hr uintptr) bool {
 	return int32(hr) < 0
 }
 
-func hstring(s string) (uintptr, error) {
-	u, err := windows.UTF16FromString(s)
+func hstring(text string) (uintptr, error) {
+	update, err := windows.UTF16FromString(text)
 
 	if err != nil {
 		return 0, err
 	}
 
-	var h uintptr
-	hr, _, _ := procWindowsCreateString.Call(uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&h)))
+	var handle uintptr
+	hr, _, _ := procWindowsCreateString.Call(uintptr(unsafe.Pointer(&update[0])), uintptr(len(update)-1), uintptr(unsafe.Pointer(&handle)))
 
 	if failed(hr) {
 		return 0, syscall.Errno(hr)
 	}
 
-	return h, nil
+	return handle, nil
 }
 
 func parameterizedIID(signature string) windows.GUID {
-	h := sha1.New()
-	h.Write(winrtNamespace[:])
-	h.Write([]byte(signature))
-	sum := h.Sum(nil)
+	hash := sha1.New()
+	hash.Write(winrtNamespace[:])
+	hash.Write([]byte(signature))
+	sum := hash.Sum(nil)
 
 	sum[6] = sum[6]&0x0f | 0x50
 	sum[8] = sum[8]&0x3f | 0x80
 
-	g := windows.GUID{
+	guid := windows.GUID{
 		Data1: binary.BigEndian.Uint32(sum[0:4]),
 		Data2: binary.BigEndian.Uint16(sum[4:6]),
 		Data3: binary.BigEndian.Uint16(sum[6:8]),
 	}
 
-	copy(g.Data4[:], sum[8:16])
-	return g
+	copy(guid.Data4[:], sum[8:16])
+	return guid
 }

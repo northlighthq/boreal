@@ -44,8 +44,8 @@ func Registered() bool {
 		return false
 	}
 
-	for _, s := range schemes {
-		if !ours(classesKey+s+commandPath, exe) {
+	for _, scheme := range schemes {
+		if !ours(classesKey+scheme+commandPath, exe) {
 			return false
 		}
 	}
@@ -64,12 +64,12 @@ func Set(enabled bool) error {
 		return err
 	}
 
-	for _, s := range schemes {
-		if err := writeClass(classesKey+s, "URL:"+strings.ToUpper(s)+" Protocol", exe, cmd, true); err != nil {
+	for _, scheme := range schemes {
+		if err := writeClass(classesKey+scheme, "URL:"+strings.ToUpper(scheme)+" Protocol", exe, cmd, true); err != nil {
 			return err
 		}
 
-		if err := writeClass(classesKey+progPrefix+s, appName+" "+strings.ToUpper(s)+" link", exe, cmd, false); err != nil {
+		if err := writeClass(classesKey+progPrefix+scheme, appName+" "+strings.ToUpper(scheme)+" link", exe, cmd, false); err != nil {
 			return err
 		}
 	}
@@ -78,19 +78,19 @@ func Set(enabled bool) error {
 }
 
 func writeClass(path, name, exe, cmd string, protocol bool) error {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
 
 	if err != nil {
 		return err
 	}
 
-	k.SetStringValue("", name)
+	key.SetStringValue("", name)
 
 	if protocol {
-		k.SetStringValue("URL Protocol", "")
+		key.SetStringValue("URL Protocol", "")
 	}
 
-	k.Close()
+	key.Close()
 
 	if err := setDefault(path+`\DefaultIcon`, exe+",0"); err != nil {
 		return err
@@ -100,15 +100,15 @@ func writeClass(path, name, exe, cmd string, protocol bool) error {
 }
 
 func writeCapabilities() error {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, capabilities, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, capabilities, registry.SET_VALUE)
 
 	if err != nil {
 		return err
 	}
 
-	k.SetStringValue("ApplicationName", appName)
-	k.SetStringValue("ApplicationDescription", "SSH and SFTP client")
-	k.Close()
+	key.SetStringValue("ApplicationName", appName)
+	key.SetStringValue("ApplicationDescription", "SSH and SFTP client")
+	key.Close()
 
 	urls, _, err := registry.CreateKey(registry.CURRENT_USER, capabilities+`\URLAssociations`, registry.SET_VALUE)
 
@@ -116,8 +116,8 @@ func writeCapabilities() error {
 		return err
 	}
 
-	for _, s := range schemes {
-		urls.SetStringValue(s, progPrefix+s)
+	for _, scheme := range schemes {
+		urls.SetStringValue(scheme, progPrefix+scheme)
 	}
 
 	urls.Close()
@@ -134,15 +134,15 @@ func writeCapabilities() error {
 }
 
 func setDefault(path, value string) error {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
 
 	if err != nil {
 		return err
 	}
 
-	defer k.Close()
+	defer key.Close()
 
-	return k.SetStringValue("", value)
+	return key.SetStringValue("", value)
 }
 
 func unregister() error {
@@ -152,12 +152,12 @@ func unregister() error {
 		return err
 	}
 
-	for _, s := range schemes {
-		if ours(classesKey+s+commandPath, exe) {
-			deleteTree(classesKey + s)
+	for _, scheme := range schemes {
+		if ours(classesKey+scheme+commandPath, exe) {
+			deleteTree(classesKey + scheme)
 		}
 
-		deleteTree(classesKey + progPrefix + s)
+		deleteTree(classesKey + progPrefix + scheme)
 	}
 
 	deleteTree(capabilities)
@@ -171,30 +171,30 @@ func unregister() error {
 }
 
 func ours(path, exe string) bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, path, registry.QUERY_VALUE)
+	key, err := registry.OpenKey(registry.CURRENT_USER, path, registry.QUERY_VALUE)
 
 	if err != nil {
 		return false
 	}
 
-	defer k.Close()
+	defer key.Close()
 
-	v, _, err := k.GetStringValue("")
-	return err == nil && strings.Contains(strings.ToLower(v), strings.ToLower(exe))
+	value, _, err := key.GetStringValue("")
+	return err == nil && strings.Contains(strings.ToLower(value), strings.ToLower(exe))
 }
 
 func deleteTree(path string) {
-	k, err := registry.OpenKey(registry.CURRENT_USER, path, registry.ENUMERATE_SUB_KEYS)
+	key, err := registry.OpenKey(registry.CURRENT_USER, path, registry.ENUMERATE_SUB_KEYS)
 
 	if err != nil {
 		return
 	}
 
-	subs, _ := k.ReadSubKeyNames(-1)
-	k.Close()
+	subs, _ := key.ReadSubKeyNames(-1)
+	key.Close()
 
-	for _, s := range subs {
-		deleteTree(path + `\` + s)
+	for _, sub := range subs {
+		deleteTree(path + `\` + sub)
 	}
 
 	registry.DeleteKey(registry.CURRENT_USER, path)

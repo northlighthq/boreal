@@ -69,141 +69,141 @@ type Menu struct {
 	card       bool
 }
 
-func (m *Menu) Open(items []MenuItem, pos image.Point) {
-	m.Items = items
-	m.pos = pos
-	m.open = true
-	m.picked = false
-	m.appear.Set(0)
-	m.active = -1
-	m.known = false
-	m.focused = false
-	m.focusTries = 0
-	m.list = layout.List{Axis: layout.Vertical}
-	m.clks = make([]widget.Clickable, len(items))
+func (menu *Menu) Open(items []MenuItem, pos image.Point) {
+	menu.Items = items
+	menu.pos = pos
+	menu.open = true
+	menu.picked = false
+	menu.appear.Set(0)
+	menu.active = -1
+	menu.known = false
+	menu.focused = false
+	menu.focusTries = 0
+	menu.list = layout.List{Axis: layout.Vertical}
+	menu.clks = make([]widget.Clickable, len(items))
 }
 
-func (m *Menu) IsOpen() bool {
-	return m.open
+func (menu *Menu) IsOpen() bool {
+	return menu.open
 }
 
-func (m *Menu) Close() {
-	m.open = false
+func (menu *Menu) Close() {
+	menu.open = false
 }
 
-func (m *Menu) Chosen() (int, bool) {
-	if !m.picked {
+func (menu *Menu) Chosen() (int, bool) {
+	if !menu.picked {
 		return 0, false
 	}
 
-	m.picked = false
-	return m.chosen, true
+	menu.picked = false
+	return menu.chosen, true
 }
 
-func (k *Kit) Menu(gtx C, m *Menu) {
-	if !m.open {
-		if t := m.appear.Leave(gtx, 0, menuFade); t > 0 {
-			k.drawMenu(gtx.Disabled(), m, t, false)
+func (ui *Kit) Menu(gtx Context, menu *Menu) {
+	if !menu.open {
+		if leave := menu.appear.Leave(gtx, 0, menuFade); leave > 0 {
+			ui.drawMenu(gtx.Disabled(), menu, leave, false)
 		}
 
 		return
 	}
 
-	for i := range m.clks {
-		if m.clks[i].Clicked(gtx) && !m.Items[i].Disabled && m.Items[i].Label != "" {
-			m.chosen = i
-			m.picked = true
-			m.open = false
+	for index := range menu.clks {
+		if menu.clks[index].Clicked(gtx) && !menu.Items[index].Disabled && menu.Items[index].Label != "" {
+			menu.chosen = index
+			menu.picked = true
+			menu.open = false
 			return
 		}
 	}
 
 	for {
 		ev, ok := gtx.Event(
-			pointer.Filter{Target: m, Kinds: pointer.Press | pointer.Move | pointer.Enter},
-			key.FocusFilter{Target: m},
-			key.Filter{Focus: m, Name: key.NameEscape},
-			key.Filter{Focus: m, Name: key.NameUpArrow},
-			key.Filter{Focus: m, Name: key.NameDownArrow},
-			key.Filter{Focus: m, Name: key.NameReturn},
-			key.Filter{Focus: m, Name: key.NameEnter},
+			pointer.Filter{Target: menu, Kinds: pointer.Press | pointer.Move | pointer.Enter},
+			key.FocusFilter{Target: menu},
+			key.Filter{Focus: menu, Name: key.NameEscape},
+			key.Filter{Focus: menu, Name: key.NameUpArrow},
+			key.Filter{Focus: menu, Name: key.NameDownArrow},
+			key.Filter{Focus: menu, Name: key.NameReturn},
+			key.Filter{Focus: menu, Name: key.NameEnter},
 		)
 
 		if !ok {
 			break
 		}
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case pointer.Event:
-			if e.Kind == pointer.Press {
-				m.open = false
+			if value.Kind == pointer.Press {
+				menu.open = false
 				return
 			}
 
-			if !m.known {
-				m.origin = k.pointer.Sub(e.Position).Round()
-				m.known = true
+			if !menu.known {
+				menu.origin = ui.pointer.Sub(value.Position).Round()
+				menu.known = true
 			}
 		case key.Event:
-			if e.State != key.Press {
+			if value.State != key.Press {
 				continue
 			}
 
-			switch e.Name {
+			switch value.Name {
 			case key.NameUpArrow:
-				m.step(-1)
+				menu.step(-1)
 			case key.NameDownArrow:
-				m.step(1)
+				menu.step(1)
 			case key.NameReturn, key.NameEnter:
-				if m.active >= 0 {
-					m.chosen, m.picked, m.open = m.active, true, false
+				if menu.active >= 0 {
+					menu.chosen, menu.picked, menu.open = menu.active, true, false
 					return
 				}
 			default:
-				m.open = false
+				menu.open = false
 				return
 			}
 		}
 	}
 
-	if gtx.Focused(m) {
-		m.focused = true
-	} else if !m.focused && m.focusTries < 4 {
-		gtx.Execute(key.FocusCmd{Tag: m})
-		m.focusTries++
+	if gtx.Focused(menu) {
+		menu.focused = true
+	} else if !menu.focused && menu.focusTries < 4 {
+		gtx.Execute(key.FocusCmd{Tag: menu})
+		menu.focusTries++
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
-	k.drawMenu(gtx, m, m.appear.Animate(gtx, 1, menuGrow), true)
+	ui.drawMenu(gtx, menu, menu.appear.Animate(gtx, 1, menuGrow), true)
 }
 
-func (k *Kit) drawMenu(gtx C, m *Menu, t float32, live bool) {
+func (ui *Kit) drawMenu(gtx Context, menu *Menu, progress float32, live bool) {
 	rec := op.Record(gtx.Ops)
 
 	if live {
 		area := clip.Rect{Min: image.Pt(-catcherReach, -catcherReach), Max: image.Pt(catcherReach, catcherReach)}.Push(gtx.Ops)
-		event.Op(gtx.Ops, m)
+		event.Op(gtx.Ops, menu)
 		area.Pop()
 	}
 
-	pos := k.clampMenu(gtx, m)
+	pos := ui.clampMenu(gtx, menu)
 	pivot := f32.Point{}
-	lift := float32(-gtx.Dp(6)) * (1 - t)
+	lift := float32(-gtx.Dp(6)) * (1 - progress)
 
-	if pos.X < m.pos.X {
-		pivot.X = float32(m.size.X)
+	if pos.X < menu.pos.X {
+		pivot.X = float32(menu.size.X)
 	}
 
-	if pos.Y < m.pos.Y {
-		pivot.Y = float32(m.size.Y)
+	if pos.Y < menu.pos.Y {
+		pivot.Y = float32(menu.size.Y)
 		lift = -lift
 	}
 
-	scale := menuScale + (1-menuScale)*t
+	scale := menuScale + (1-menuScale)*progress
 	off := op.Offset(pos).Push(gtx.Ops)
 	grow := op.Affine(f32.Affine2D{}.Scale(pivot, f32.Pt(scale, scale)).Offset(f32.Pt(0, lift))).Push(gtx.Ops)
-	opacity := paint.PushOpacity(gtx.Ops, min(t*1.4, 1))
-	m.size = k.menuCard(gtx, m).Size
+	opacity := paint.PushOpacity(gtx.Ops, min(progress*1.4, 1))
+	menu.size = ui.menuCard(gtx, menu).Size
 	opacity.Pop()
 	grow.Pop()
 	off.Pop()
@@ -211,9 +211,9 @@ func (k *Kit) drawMenu(gtx C, m *Menu, t float32, live bool) {
 	op.Defer(gtx.Ops, rec.Stop())
 }
 
-func (k *Kit) menuCard(gtx C, m *Menu) D {
-	th := k.Th
-	width := m.Width
+func (ui *Kit) menuCard(gtx Context, menu *Menu) Dimensions {
+	th := ui.Th
+	width := menu.Width
 
 	if width == 0 {
 		width = menuWidth
@@ -221,29 +221,29 @@ func (k *Kit) menuCard(gtx C, m *Menu) D {
 
 	gtx.Constraints = layout.Constraints{Min: image.Pt(gtx.Dp(width), 0), Max: image.Pt(gtx.Dp(width), 1<<20)}
 
-	if m.MaxHeight > 0 {
-		gtx.Constraints.Max.Y = gtx.Dp(m.MaxHeight)
+	if menu.MaxHeight > 0 {
+		gtx.Constraints.Max.Y = gtx.Dp(menu.MaxHeight)
 	}
 
 	iconColumn := false
 
-	for _, it := range m.Items {
+	for _, it := range menu.Items {
 		iconColumn = iconColumn || it.Icon != nil
 	}
 
 	rec := op.Record(gtx.Ops)
-	dims := layout.UniformInset(6).Layout(gtx, func(gtx C) D {
-		if m.MaxHeight > 0 {
-			return m.list.Layout(gtx, len(m.Items), func(gtx C, i int) D {
-				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i, iconColumn)
+	dims := layout.UniformInset(6).Layout(gtx, func(gtx Context) Dimensions {
+		if menu.MaxHeight > 0 {
+			return menu.list.Layout(gtx, len(menu.Items), func(gtx Context, index int) Dimensions {
+				return ui.menuItem(gtx, &menu.clks[index], menu.Items[index], menu.active == index, iconColumn)
 			})
 		}
 
-		children := make([]layout.FlexChild, len(m.Items))
+		children := make([]layout.FlexChild, len(menu.Items))
 
-		for i := range m.Items {
-			children[i] = layout.Rigid(func(gtx C) D {
-				return k.menuItem(gtx, &m.clks[i], m.Items[i], m.active == i, iconColumn)
+		for index := range menu.Items {
+			children[index] = layout.Rigid(func(gtx Context) Dimensions {
+				return ui.menuItem(gtx, &menu.clks[index], menu.Items[index], menu.active == index, iconColumn)
 			})
 		}
 
@@ -252,29 +252,29 @@ func (k *Kit) menuCard(gtx C, m *Menu) D {
 	call := rec.Stop()
 
 	radius := gtx.Dp(th.RadiusLarge)
-	r := image.Rectangle{Max: dims.Size}
-	k.SurfaceRect(gtx, r, radius, th.Popup, true)
+	bounds := image.Rectangle{Max: dims.Size}
+	ui.SurfaceRect(gtx, bounds, radius, th.Popup, true)
 
-	area := clip.Rect(r).Push(gtx.Ops)
-	event.Op(gtx.Ops, &m.card)
+	area := clip.Rect(bounds).Push(gtx.Ops)
+	event.Op(gtx.Ops, &menu.card)
 	area.Pop()
 
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active, iconColumn bool) D {
-	th := k.Th
+func (ui *Kit) menuItem(gtx Context, clk *widget.Clickable, it MenuItem, active, iconColumn bool) Dimensions {
+	th := ui.Th
 
 	if it.Label == "" {
-		return layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
-			return k.Divider(gtx, false)
+		return layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
+			return ui.Divider(gtx, false)
 		})
 	}
 
-	return clk.Layout(gtx, func(gtx C) D {
-		h := gtx.Dp(menuItemH)
-		gtx.Constraints.Min.Y = h
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		height := gtx.Dp(menuItemH)
+		gtx.Constraints.Min.Y = height
 		fg := th.Text
 
 		if it.Danger {
@@ -285,29 +285,29 @@ func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active, iconCo
 			fg = th.TextFaint
 		}
 
-		hv := k.Hover(gtx, Key(clk, keyHover), (clk.Hovered() || active) && !it.Disabled)
+		hv := ui.Hover(gtx, Key(clk, keyHover), (clk.Hovered() || active) && !it.Disabled)
 		bg := Fade(th.Selection, hv)
 
 		if hv > 0 && !it.Disabled && !it.Danger {
 			fg = Lerp(fg, th.Text, hv)
 		}
 
-		dims := Background(gtx, bg, th.RadiusSmall, func(gtx C) D {
-			gtx.Constraints.Min.Y = h
-			return layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
+		dims := Background(gtx, bg, th.RadiusSmall, func(gtx Context) Dimensions {
+			gtx.Constraints.Min.Y = height
+			return layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						if it.Depth == 0 {
-							return D{}
+							return Dimensions{}
 						}
 
-						return layout.Inset{Left: menuIndent * unit.Dp(it.Depth-1), Right: 6}.Layout(gtx, func(gtx C) D {
+						return layout.Inset{Left: menuIndent * unit.Dp(it.Depth-1), Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
 							return icons.Nested.Layout(gtx, 14, th.TextFaint)
 						})
 					}),
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						if !iconColumn {
-							return D{}
+							return Dimensions{}
 						}
 
 						col := image.Pt(gtx.Dp(24), 0)
@@ -316,32 +316,32 @@ func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active, iconCo
 							col.Y = it.Icon.Layout(gtx, 16, fg).Size.Y
 						}
 
-						return D{Size: col}
+						return Dimensions{Size: col}
 					}),
-					layout.Flexed(1, func(gtx C) D {
-						gtx.Constraints.Min.Y = h
-						return layout.W.Layout(gtx, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						gtx.Constraints.Min.Y = height
+						return layout.W.Layout(gtx, func(gtx Context) Dimensions {
 							style := TextStyle{Color: fg}
 
 							if it.Checked {
 								style.Weight = font.Medium
 							}
 
-							return k.Label(gtx, style, it.Label)
+							return ui.Label(gtx, style, it.Label)
 						})
 					}),
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						if it.Checked {
-							return layout.Inset{Left: 12}.Layout(gtx, func(gtx C) D {
+							return layout.Inset{Left: 12}.Layout(gtx, func(gtx Context) Dimensions {
 								return icons.Check.Layout(gtx, 16, th.Accent)
 							})
 						}
 
 						if it.Shortcut == "" {
-							return D{}
+							return Dimensions{}
 						}
 
-						return k.Kbd(gtx, it.Shortcut)
+						return ui.Kbd(gtx, it.Shortcut)
 					}),
 				)
 			})
@@ -355,17 +355,17 @@ func (k *Kit) menuItem(gtx C, clk *widget.Clickable, it MenuItem, active, iconCo
 	})
 }
 
-func (k *Kit) shadow(gtx C, size image.Point, radius int) {
+func (ui *Kit) shadow(gtx Context, size image.Point, radius int) {
 	base := color.NRGBA{A: 0x1c}
 
-	if !k.Th.Dark {
+	if !ui.Th.Dark {
 		base = color.NRGBA{A: 0x0a}
 	}
 
-	for i := 1; i <= 3; i++ {
-		d := gtx.Dp(unit.Dp(i * 3))
-		r := image.Rect(d/3, d/2, size.X-d/3, size.Y+d)
-		RRect(gtx, r, radius+d/2, base)
+	for index := 1; index <= 3; index++ {
+		distance := gtx.Dp(unit.Dp(index * 3))
+		area := image.Rect(distance/3, distance/2, size.X-distance/3, size.Y+distance)
+		RRect(gtx, area, radius+distance/2, base)
 	}
 }
 
@@ -375,9 +375,9 @@ type Select struct {
 	menu  Menu
 }
 
-func (s *Select) Update(gtx C) bool {
-	if i, ok := s.menu.Chosen(); ok && i != s.Value {
-		s.Value = i
+func (choices *Select) Update(gtx Context) bool {
+	if index, ok := choices.menu.Chosen(); ok && index != choices.Value {
+		choices.Value = index
 		return true
 	}
 
@@ -389,85 +389,85 @@ type Option struct {
 	Icon  *icons.Icon
 }
 
-func (k *Kit) Select(gtx C, s *Select, options []string) D {
+func (ui *Kit) Select(gtx Context, choices *Select, options []string) Dimensions {
 	opts := make([]Option, len(options))
 
-	for i, o := range options {
-		opts[i].Label = o
+	for index, option := range options {
+		opts[index].Label = option
 	}
 
-	return k.SelectOptions(gtx, s, opts)
+	return ui.SelectOptions(gtx, choices, opts)
 }
 
-func (k *Kit) SelectOptions(gtx C, s *Select, options []Option) D {
-	th := k.Th
-	s.Update(gtx)
+func (ui *Kit) SelectOptions(gtx Context, open *Select, options []Option) Dimensions {
+	th := ui.Th
+	open.Update(gtx)
 
-	if s.btn.Clicked(gtx) {
+	if open.btn.Clicked(gtx) {
 		items := make([]MenuItem, len(options))
 
-		for i, o := range options {
-			items[i] = MenuItem{Label: o.Label, Icon: o.Icon, Checked: i == s.Value}
+		for index, option := range options {
+			items[index] = MenuItem{Label: option.Label, Icon: option.Icon, Checked: index == open.Value}
 		}
 
-		s.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
+		open.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
 	}
 
 	var current Option
 
-	if s.Value >= 0 && s.Value < len(options) {
-		current = options[s.Value]
+	if open.Value >= 0 && open.Value < len(options) {
+		current = options[open.Value]
 	}
 
-	dims := s.btn.Layout(gtx, func(gtx C) D {
-		h := gtx.Dp(th.FieldHeight)
-		w := gtx.Constraints.Max.X
+	dims := open.btn.Layout(gtx, func(gtx Context) Dimensions {
+		height := gtx.Dp(th.FieldHeight)
+		width := gtx.Constraints.Max.X
 
 		if gtx.Constraints.Min.X > 0 {
-			w = gtx.Constraints.Min.X
+			width = gtx.Constraints.Min.X
 		}
 
-		size := image.Pt(w, h)
-		r := image.Rectangle{Max: size}
-		RRect(gtx, r, gtx.Dp(th.RadiusSmall), th.Field)
+		size := image.Pt(width, height)
+		area := image.Rectangle{Max: size}
+		RRect(gtx, area, gtx.Dp(th.RadiusSmall), th.Field)
 
 		line := th.FieldLine
 
-		if s.menu.IsOpen() {
+		if open.menu.IsOpen() {
 			line = th.TextFaint
 		}
 
-		Border(gtx, r, gtx.Dp(th.RadiusSmall), 1, line)
+		Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, line)
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 8, Right: 4}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 8, Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if current.Icon == nil {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
 						return current.Icon.Layout(gtx, 16, th.TextMuted)
 					})
 				}),
-				layout.Flexed(1, func(gtx C) D {
-					gtx.Constraints.Min.Y = h
-					return layout.W.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, TextStyle{}, current.Label)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					gtx.Constraints.Min.Y = height
+					return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, TextStyle{}, current.Label)
 					})
 				}),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					return icons.ExpandMore.Layout(gtx, 18, th.TextMuted)
 				}),
 			)
 		})
 		Cursor(gtx, size, pointer.CursorPointer)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 
-	s.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
-	k.Menu(gtx, &s.menu)
+	open.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
+	ui.Menu(gtx, &open.menu)
 	return dims
 }
 
@@ -484,32 +484,32 @@ type DialogOpts struct {
 	Title    string
 	Subtitle string
 	Width    unit.Dp
-	Body     W
-	Footer   W
+	Body     Widget
+	Footer   Widget
 }
 
-func (k *Kit) dialogTitle(gtx C, o DialogOpts, size unit.Sp) D {
-	th := k.Th
+func (ui *Kit) dialogTitle(gtx Context, dialogOpts DialogOpts, size unit.Sp) Dimensions {
+	th := ui.Th
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, TextStyle{Size: size, Weight: font.SemiBold}, o.Title)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, TextStyle{Size: size, Weight: font.SemiBold}, dialogOpts.Title)
 		}),
-		layout.Rigid(func(gtx C) D {
-			if o.Subtitle == "" {
-				return D{}
+		layout.Rigid(func(gtx Context) Dimensions {
+			if dialogOpts.Subtitle == "" {
+				return Dimensions{}
 			}
 
-			return layout.Inset{Top: 4}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, o.Subtitle)
+			return layout.Inset{Top: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, dialogOpts.Subtitle)
 			})
 		}),
 	)
 }
 
-func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
-	th := k.Th
-	closed := d.close.Clicked(gtx)
+func (ui *Kit) Dialog(gtx Context, dialog *Dialog, dialogOpts DialogOpts) bool {
+	th := ui.Th
+	closed := dialog.close.Clicked(gtx)
 
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
@@ -518,97 +518,97 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 			break
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
 			closed = true
 		}
 	}
 
-	if d.Docked {
-		k.dockedDialog(gtx, d, o)
+	if dialog.Docked {
+		ui.dockedDialog(gtx, dialog, dialogOpts)
 		return closed
 	}
 
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: d, Kinds: pointer.Press})
+		ev, ok := gtx.Event(pointer.Filter{Target: dialog, Kinds: pointer.Press})
 
 		if !ok {
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok && e.Buttons.Contain(pointer.ButtonPrimary) {
+		if pointerEvent, ok := ev.(pointer.Event); ok && pointerEvent.Buttons.Contain(pointer.ButtonPrimary) {
 			closed = true
 		}
 	}
 
 	size := gtx.Constraints.Max
 
-	if !d.appear.init {
-		d.appear.Set(0)
+	if !dialog.appear.init {
+		dialog.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, dialogIn)
+	progress := dialog.appear.Animate(gtx, 1, dialogIn)
 
-	if k.Exit > 0 {
-		t = 1 - EaseIn(1-k.Exit)
+	if ui.Exit > 0 {
+		progress = 1 - EaseIn(1-ui.Exit)
 	}
-	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, t))
+	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, progress))
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, d)
+	event.Op(gtx.Ops, dialog)
 	area.Pop()
 
-	width := o.Width
+	width := dialogOpts.Width
 
 	if width == 0 {
 		width = 480
 	}
 
 	gtx.Constraints = layout.Exact(size)
-	layout.Center.Layout(gtx, func(gtx C) D {
-		w := min(gtx.Dp(width), size.X-gtx.Dp(32))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y-gtx.Dp(48))}
+	layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+		span := min(gtx.Dp(width), size.X-gtx.Dp(32))
+		gtx.Constraints = layout.Constraints{Min: image.Pt(span, 0), Max: image.Pt(span, size.Y-gtx.Dp(48))}
 
 		rec := op.Record(gtx.Ops)
 		dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 24, Right: 14, Top: 18, Bottom: 4}.Layout(gtx, func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Left: 24, Right: 14, Top: 18, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx C) D {
-							return k.dialogTitle(gtx, o, th.TextSizeLarge+1)
+						layout.Flexed(1, func(gtx Context) Dimensions {
+							return ui.dialogTitle(gtx, dialogOpts, th.TextSizeLarge+1)
 						}),
-						layout.Rigid(func(gtx C) D {
-							return k.IconButton(gtx, &d.close, icons.Close, false)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.IconButton(gtx, &dialog.close, icons.Close, false)
 						}),
 					)
 				})
 			}),
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.Y = 0
-				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, o.Body)
+				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, dialogOpts.Body)
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Footer == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if dialogOpts.Footer == nil {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Left: 24, Right: 24, Top: 4, Bottom: 20}.Layout(gtx, func(gtx C) D {
-					return layout.E.Layout(gtx, o.Footer)
+				return layout.Inset{Left: 24, Right: 24, Top: 4, Bottom: 20}.Layout(gtx, func(gtx Context) Dimensions {
+					return layout.E.Layout(gtx, dialogOpts.Footer)
 				})
 			}),
 		)
 		call := rec.Stop()
 
 		center := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y)/2)
-		s := 0.95 + 0.05*t
-		tr := f32.Affine2D{}.Scale(center, f32.Pt(s, s)).Offset(f32.Pt(0, float32(gtx.Dp(10))*(1-t)))
+		scale := 0.95 + 0.05*progress
+		tr := f32.Affine2D{}.Scale(center, f32.Pt(scale, scale)).Offset(f32.Pt(0, float32(gtx.Dp(10))*(1-progress)))
 		aff := op.Affine(tr).Push(gtx.Ops)
-		opacity := paint.PushOpacity(gtx.Ops, t)
+		opacity := paint.PushOpacity(gtx.Ops, progress)
 
 		radius := gtx.Dp(th.RadiusLarge + 4)
-		r := image.Rectangle{Max: dims.Size}
-		k.SurfaceRect(gtx, r, radius, th.Popup, true)
-		area := clip.Rect(r).Push(gtx.Ops)
-		event.Op(gtx.Ops, &d.card)
+		bounds := image.Rectangle{Max: dims.Size}
+		ui.SurfaceRect(gtx, bounds, radius, th.Popup, true)
+		area := clip.Rect(bounds).Push(gtx.Ops)
+		event.Op(gtx.Ops, &dialog.card)
 		area.Pop()
 		call.Add(gtx.Ops)
 
@@ -620,28 +620,28 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 	return closed
 }
 
-func Buttons(ws ...W) W {
-	return func(gtx C) D {
+func Buttons(ws ...Widget) Widget {
+	return func(gtx Context) Dimensions {
 		gap := gtx.Dp(8)
 		total := gap * (len(ws) - 1)
 		measure := gtx
 		measure.Constraints.Min = image.Point{}
 
-		for _, w := range ws {
-			m := op.Record(gtx.Ops)
-			total += w(measure).Size.X
-			m.Stop()
+		for _, content := range ws {
+			macro := op.Record(gtx.Ops)
+			total += content(measure).Size.X
+			macro.Stop()
 		}
 
 		if total <= gtx.Constraints.Max.X {
 			children := make([]layout.FlexChild, 0, len(ws)*2)
 
-			for i, w := range ws {
-				if i > 0 {
+			for index, content := range ws {
+				if index > 0 {
 					children = append(children, layout.Rigid(Gap(8)))
 				}
 
-				children = append(children, layout.Rigid(w))
+				children = append(children, layout.Rigid(content))
 			}
 
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -649,16 +649,16 @@ func Buttons(ws ...W) W {
 
 		children := make([]layout.FlexChild, 0, len(ws)*2)
 
-		for i := len(ws) - 1; i >= 0; i-- {
-			w := ws[i]
+		for index := len(ws) - 1; index >= 0; index-- {
+			content := ws[index]
 
-			if i < len(ws)-1 {
+			if index < len(ws)-1 {
 				children = append(children, layout.Rigid(Gap(8)))
 			}
 
-			children = append(children, layout.Rigid(func(gtx C) D {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return w(gtx)
+				return content(gtx)
 			}))
 		}
 
@@ -666,27 +666,27 @@ func Buttons(ws ...W) W {
 	}
 }
 
-func (m *Menu) step(dir int) {
-	n := len(m.Items)
+func (menu *Menu) step(dir int) {
+	count := len(menu.Items)
 
-	if n == 0 {
+	if count == 0 {
 		return
 	}
 
-	i := m.active
+	active := menu.active
 
-	if i < 0 && dir < 0 {
-		i = n
+	if active < 0 && dir < 0 {
+		active = count
 	}
 
-	for range n {
-		i = (i + dir + n) % n
+	for range count {
+		active = (active + dir + count) % count
 
-		if it := m.Items[i]; it.Label != "" && !it.Disabled {
-			m.active = i
+		if it := menu.Items[active]; it.Label != "" && !it.Disabled {
+			menu.active = active
 
-			if p := m.list.Position; i < p.First || i >= p.First+p.Count-1 {
-				m.list.ScrollTo(i)
+			if position := menu.list.Position; active < position.First || active >= position.First+position.Count-1 {
+				menu.list.ScrollTo(active)
 			}
 
 			return
@@ -694,68 +694,68 @@ func (m *Menu) step(dir int) {
 	}
 }
 
-func (k *Kit) clampMenu(gtx C, m *Menu) image.Point {
-	pos := m.pos
+func (ui *Kit) clampMenu(gtx Context, menu *Menu) image.Point {
+	pos := menu.pos
 
-	if !m.known || m.size == (image.Point{}) {
+	if !menu.known || menu.size == (image.Point{}) {
 		return pos
 	}
 
 	margin := gtx.Dp(8)
-	g := m.origin.Add(pos)
+	point := menu.origin.Add(pos)
 
-	if over := g.X + m.size.X - (k.window.X - margin); over > 0 {
+	if over := point.X + menu.size.X - (ui.window.X - margin); over > 0 {
 		pos.X -= over
 	}
 
-	if g := m.origin.X + pos.X; g < margin {
-		pos.X += margin - g
+	if gap := menu.origin.X + pos.X; gap < margin {
+		pos.X += margin - gap
 	}
 
-	if g.Y+m.size.Y > k.window.Y-margin {
-		pos.Y = max(pos.Y-m.size.Y-gtx.Dp(36), margin-m.origin.Y)
+	if point.Y+menu.size.Y > ui.window.Y-margin {
+		pos.Y = max(pos.Y-menu.size.Y-gtx.Dp(36), margin-menu.origin.Y)
 	}
 
 	return pos
 }
 
-func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
-	th := k.Th
+func (ui *Kit) dockedDialog(gtx Context, dialog *Dialog, dialogOpts DialogOpts) Dimensions {
+	th := ui.Th
 
-	if !d.appear.init {
-		d.appear.Set(0)
+	if !dialog.appear.init {
+		dialog.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Normal)
+	progress := dialog.appear.Animate(gtx, 1, Normal)
 	size := gtx.Constraints.Max
-	defer paint.PushOpacity(gtx.Ops, t).Pop()
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
 
-	k.narrow = true
-	defer func() { k.narrow = false }()
+	ui.narrow = true
+	defer func() { ui.narrow = false }()
 
-	d.list.Axis = layout.Vertical
+	dialog.list.Axis = layout.Vertical
 	gtx.Constraints = layout.Exact(size)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 12, Right: 4, Top: 4, Bottom: 16}.Layout(gtx, func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 12, Right: 4, Top: 4, Bottom: 16}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D {
-						return k.dialogTitle(gtx, o, th.TextSizeLarge)
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						return ui.dialogTitle(gtx, dialogOpts, th.TextSizeLarge)
 					}),
-					layout.Rigid(func(gtx C) D {
-						return k.IconButtonSized(gtx, &d.close, icons.Close, false, 28, 16, th.TextMuted)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.IconButtonSized(gtx, &dialog.close, icons.Close, false, 28, 16, th.TextMuted)
 					}),
 				)
 			})
 		}),
-		layout.Flexed(1, func(gtx C) D {
-			return d.list.Layout(gtx, 1, func(gtx C, _ int) D {
-				return layout.Inset{Left: 12, Right: 12, Bottom: 12}.Layout(gtx, o.Body)
+		layout.Flexed(1, func(gtx Context) Dimensions {
+			return dialog.list.Layout(gtx, 1, func(gtx Context, _ int) Dimensions {
+				return layout.Inset{Left: 12, Right: 12, Bottom: 12}.Layout(gtx, dialogOpts.Body)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			if o.Footer == nil {
-				return D{}
+		layout.Rigid(func(gtx Context) Dimensions {
+			if dialogOpts.Footer == nil {
+				return Dimensions{}
 			}
 
 			fade := gtx.Dp(dockedFooterFade)
@@ -764,9 +764,9 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 			paint.PaintOp{}.Add(gtx.Ops)
 			shade.Pop()
 
-			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
+			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return layout.E.Layout(gtx, o.Footer)
+				return layout.E.Layout(gtx, dialogOpts.Footer)
 			})
 			Rect(gtx, image.Rect(0, 0, dims.Size.X, gtx.Dp(1)), th.Divider)
 			return dims
@@ -776,4 +776,4 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 
 const dockedFooterFade = unit.Dp(18)
 
-func (k *Kit) Narrow() bool { return k.narrow }
+func (ui *Kit) Narrow() bool { return ui.narrow }

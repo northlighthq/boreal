@@ -62,256 +62,256 @@ var settingsGroups = []struct {
 	{"Windgate", []int{pageData, pageAbout}},
 }
 
-func (d *Dialog) sidebar(a base.Host, gtx C) D {
-	k := a.Kit()
-	th := k.Th
-	w := gtx.Dp(sidebarWidth)
-	gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
+func (dialog *Dialog) sidebar(app base.Host, gtx Context) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	width := gtx.Dp(sidebarWidth)
+	gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
 
 	var children []layout.FlexChild
 
-	for gi, g := range settingsGroups {
-		children = append(children, layout.Rigid(func(gtx C) D {
+	for gi, settingsGroup := range settingsGroups {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 			top := unit.Dp(18)
 
 			if gi == 0 {
 				top = 0
 			}
 
-			return layout.Inset{Top: top, Left: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, g.title)
+			return layout.Inset{Top: top, Left: 10, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, settingsGroup.title)
 			})
 		}))
 
-		for _, i := range g.pages {
-			children = append(children, layout.Rigid(func(gtx C) D { return d.navItem(a, gtx, i, w) }))
+		for _, page := range settingsGroup.pages {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions { return dialog.navItem(app, gtx, page, width) }))
 		}
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (d *Dialog) navItem(a base.Host, gtx C, i, w int) D {
-	k := a.Kit()
-	th := k.Th
-	pg := settingsPages[i]
-	on := d.page == i
+func (dialog *Dialog) navItem(app base.Host, gtx Context, index, width int) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	pg := settingsPages[index]
+	on := dialog.page == index
 
-	return d.pages[i].Layout(gtx, func(gtx C) D {
-		size := image.Pt(w, gtx.Dp(navRowHeight))
+	return dialog.pages[index].Layout(gtx, func(gtx Context) Dimensions {
+		size := image.Pt(width, gtx.Dp(navRowHeight))
 
 		switch {
 		case on:
 			kit.RRect(gtx, image.Rectangle{Max: size}, gtx.Dp(th.RadiusSmall), th.Selection)
-		case d.pages[i].Hovered():
+		case dialog.pages[index].Hovered():
 			kit.RRect(gtx, image.Rectangle{Max: size}, gtx.Dp(th.RadiusSmall), th.Hover)
 		}
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 10}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					c := th.TextFaint
+				layout.Rigid(func(gtx Context) Dimensions {
+					tint := th.TextFaint
 
 					if on {
-						c = th.Accent
+						tint = th.Accent
 					}
 
-					return pg.icon.Layout(gtx, 16, c)
+					return pg.icon.Layout(gtx, 16, tint)
 				}),
 				layout.Rigid(kit.Gap(10)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					gtx.Constraints.Min.Y = size.Y
-					return layout.W.Layout(gtx, func(gtx C) D {
-						c := th.TextMuted
+					return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+						tint := th.TextMuted
 
 						if on {
-							c = th.Text
+							tint = th.Text
 						}
 
-						return k.Label(gtx, kit.TextStyle{Color: c}, pg.title)
+						return ui.Label(gtx, kit.TextStyle{Color: tint}, pg.title)
 					})
 				}),
 			)
 		})
 		kit.Cursor(gtx, size, pointer.CursorPointer)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }
 
-func (d *Dialog) content(a base.Host, gtx C) D {
-	p := page{k: a.Kit()}
+func (dialog *Dialog) content(app base.Host, gtx Context) Dimensions {
+	section := page{ui: app.Kit()}
 	var children []layout.FlexChild
 
-	switch d.page {
+	switch dialog.page {
 	case pageAppearance:
-		children = d.appearancePage(a, p)
+		children = dialog.appearancePage(app, section)
 	case pageTerminal:
-		children = d.terminalPage(a, p)
+		children = dialog.terminalPage(app, section)
 	case pageTriggers:
-		children = append([]layout.FlexChild{p.header(settingsPages[pageTriggers].title)}, d.triggersPage(a, gtx)...)
+		children = append([]layout.FlexChild{section.header(settingsPages[pageTriggers].title)}, dialog.triggersPage(app, gtx)...)
 	case pageShortcuts:
-		children = d.shortcutsPage(p)
+		children = dialog.shortcutsPage(section)
 	case pageSSH:
-		children = d.sshPage(p, gtx.Now)
+		children = dialog.sshPage(section, gtx.Now)
 	case pageSecurity:
-		children = d.securityPage(a, p)
+		children = dialog.securityPage(app, section)
 	case pageMCP:
-		children = d.mcpPage(a, p)
+		children = dialog.mcpPage(app, section)
 	case pageData:
-		children = d.dataPage(a, p)
+		children = dialog.dataPage(app, section)
 	case pageAbout:
-		children = append([]layout.FlexChild{p.header(settingsPages[pageAbout].title)}, d.aboutPage(a, p)...)
+		children = append([]layout.FlexChild{section.header(settingsPages[pageAbout].title)}, dialog.aboutPage(app, section)...)
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (d *Dialog) appearancePage(a base.Host, p page) []layout.FlexChild {
-	glass := backdrop.Supported() && backdropKinds[d.backdrop.Value] != config.BackdropNone
+func (dialog *Dialog) appearancePage(app base.Host, page page) []layout.FlexChild {
+	glass := backdrop.Supported() && backdropKinds[dialog.backdrop.Value] != config.BackdropNone
 
 	window := []layout.Widget{
-		p.item("Density", "How much room rows and panels take.", p.segmented(&d.density, []string{"Compact", "Normal", "Comfortable"})),
-		p.item("Corners", "", p.segmented(&d.corners, []string{"Sharp", "Normal", "Round"})),
-		p.item("App icon", "In the taskbar and Alt+Tab.", p.segmented(&d.appIcon, []string{"Dark", "Light"})),
+		page.item("Density", "How much room rows and panels take.", page.segmented(&dialog.density, []string{"Compact", "Normal", "Comfortable"})),
+		page.item("Corners", "", page.segmented(&dialog.corners, []string{"Sharp", "Normal", "Round"})),
+		page.item("App icon", "In the taskbar and Alt+Tab.", page.segmented(&dialog.appIcon, []string{"Dark", "Light"})),
 	}
 
 	if backdrop.Supported() {
-		window = append(window, p.item("Background", "Let the desktop show through, blurred, behind the app.", p.segmented(&d.backdrop, []string{"Solid", "Mica", "Acrylic"})))
+		window = append(window, page.item("Background", "Let the desktop show through, blurred, behind the app.", page.segmented(&dialog.backdrop, []string{"Solid", "Mica", "Acrylic"})))
 	}
 
 	if glass {
-		window = append(window, p.item("Frame opacity", "Sidebar, icon bar and tab bar.", d.slider(p, &d.frameOpacity, percentSlider)))
+		window = append(window, page.item("Frame opacity", "Sidebar, icon bar and tab bar.", dialog.slider(page, &dialog.frameOpacity, percentSlider)))
 	}
 
 	terminal := []layout.Widget{
-		p.item("Font", "", p.choose(&d.termFont, d.fontNames)),
-		p.item("Size", "", d.slider(p, &d.fontSize, fontSizeSlider)),
-		p.item("Line height", "", d.slider(p, &d.lineHeight, lineHeightSlider)),
-		p.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", p.toggle(&d.ligs)),
-		p.item("Color scheme", "The theme's palette, a classic scheme or one you imported.", nil),
-		d.schemeGrid(p),
-		d.schemeTools(p),
+		page.item("Font", "", page.choose(&dialog.termFont, dialog.fontNames)),
+		page.item("Size", "", dialog.slider(page, &dialog.fontSize, fontSizeSlider)),
+		page.item("Line height", "", dialog.slider(page, &dialog.lineHeight, lineHeightSlider)),
+		page.item("Ligatures", "Join character pairs like -> and != in fonts that support it.", page.toggle(&dialog.ligs)),
+		page.item("Color scheme", "The theme's palette, a classic scheme or one you imported.", nil),
+		dialog.schemeGrid(page),
+		dialog.schemeTools(page),
 	}
 
-	terminal = append(terminal, d.termImageRows(p)...)
+	terminal = append(terminal, dialog.termImageRows(page)...)
 
 	if glass {
-		terminal = append(terminal, p.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", d.slider(p, &d.termOpacity, percentSlider)))
+		terminal = append(terminal, page.item("Terminal opacity", "100 % keeps the terminal solid. Lower it to see the blur behind the text.", dialog.slider(page, &dialog.termOpacity, percentSlider)))
 	}
 
 	terminal = append(terminal,
-		p.item("Cursor", "", p.segmented(&d.cur, []string{"Block", "Bar", "Underline"})),
-		p.item("Blinking cursor", "", p.toggle(&d.blink)),
+		page.item("Cursor", "", page.segmented(&dialog.cur, []string{"Block", "Bar", "Underline"})),
+		page.item("Blinking cursor", "", page.toggle(&dialog.blink)),
 	)
 
 	hosts := []layout.Widget{
-		p.item("Icons", "Show each host's operating system, or a terminal icon for all of them.", p.segmented(&d.hostIcon, []string{"Operating system", "Terminal"})),
+		page.item("Icons", "Show each host's operating system, or a terminal icon for all of them.", page.segmented(&dialog.hostIcon, []string{"Operating system", "Terminal"})),
 	}
 
-	if hostIconModes[d.hostIcon.Value] == config.HostIconsOS {
-		hosts = append(hosts, p.item("Icon colors", "", p.segmented(&d.hostTint, []string{"Color", "Monochrome"})))
+	if hostIconModes[dialog.hostIcon.Value] == config.HostIconsOS {
+		hosts = append(hosts, page.item("Icon colors", "", page.segmented(&dialog.hostTint, []string{"Color", "Monochrome"})))
 	}
 
-	hosts = append(hosts, p.item("Hide IP addresses", "Blur addresses on screen, for screenshots and streaming.", p.toggle(&d.hideIPs)))
+	hosts = append(hosts, page.item("Hide IP addresses", "Blur addresses on screen, for screenshots and streaming.", page.toggle(&dialog.hideIPs)))
 
 	return []layout.FlexChild{
-		p.group("Theme",
-			p.item("Theme", "Colors for the whole app.", p.choose(&d.theme, theme.Labels)),
-			p.item("Accent color", "Buttons, switches and the active item.", func(gtx C) D { return d.swatches(a, gtx) }),
+		page.group("Theme",
+			page.item("Theme", "Colors for the whole app.", page.choose(&dialog.theme, theme.Labels)),
+			page.item("Accent color", "Buttons, switches and the active item.", func(gtx Context) Dimensions { return dialog.swatches(app, gtx) }),
 		),
-		p.group("Window", window...),
-		p.group("Terminal", terminal...),
-		p.group("Tabs",
-			p.item("Style", "", p.segmented(&d.tabStyle, []string{"Classic", "Pill", "Underline"})),
-			p.item("Icons", "Show the host or shell icon in each tab.", p.toggle(&d.tabIcons)),
-			p.item("Activity", "Brighten a background tab when its terminal prints something new.", p.toggle(&d.tabActivity)),
+		page.group("Window", window...),
+		page.group("Terminal", terminal...),
+		page.group("Tabs",
+			page.item("Style", "", page.segmented(&dialog.tabStyle, []string{"Classic", "Pill", "Underline"})),
+			page.item("Icons", "Show the host or shell icon in each tab.", page.toggle(&dialog.tabIcons)),
+			page.item("Activity", "Brighten a background tab when its terminal prints something new.", page.toggle(&dialog.tabActivity)),
 		),
-		p.group("Hosts", hosts...),
+		page.group("Hosts", hosts...),
 	}
 }
 
-func (d *Dialog) terminalPage(a base.Host, p page) []layout.FlexChild {
-	names := make([]string, len(a.Profiles()))
+func (dialog *Dialog) terminalPage(app base.Host, page page) []layout.FlexChild {
+	names := make([]string, len(app.Profiles()))
 
-	for i, pr := range a.Profiles() {
-		names[i] = pr.Name
+	for index, pr := range app.Profiles() {
+		names[index] = pr.Name
 	}
 
 	return []layout.FlexChild{
-		p.header(settingsPages[pageTerminal].title),
-		p.group("Shell",
-			p.item("Default shell", keys.Label("Opens with Ctrl+Shift+T and the + button."), p.choose(&d.shell, names)),
-			p.item("Reopen tabs on start", "Bring back the tabs and panes from last time.", p.toggle(&d.restore)),
+		page.header(settingsPages[pageTerminal].title),
+		page.group("Shell",
+			page.item("Default shell", keys.Label("Opens with Ctrl+Shift+T and the + button."), page.choose(&dialog.shell, names)),
+			page.item("Reopen tabs on start", "Bring back the tabs and panes from last time.", page.toggle(&dialog.restore)),
 		),
-		p.group("Output",
-			p.item("Highlight", "Color IPs, URLs, paths, dates and errors.", p.toggle(&d.hl)),
-			p.item("Scrollback", "Lines kept above the screen.", d.slider(p, &d.scrollback, scrollbackSlider)),
+		page.group("Output",
+			page.item("Highlight", "Color IPs, URLs, paths, dates and errors.", page.toggle(&dialog.hl)),
+			page.item("Scrollback", "Lines kept above the screen.", dialog.slider(page, &dialog.scrollback, scrollbackSlider)),
 		),
-		p.group("Clipboard",
-			p.item("Copy on select", "Copy text as soon as you select it.", p.toggle(&d.copySel)),
-			p.item("Programs can copy", "When a program in the terminal asks to set the clipboard.", p.segmented(&d.clip, []string{"Ask", "Allow", "Block"})),
+		page.group("Clipboard",
+			page.item("Copy on select", "Copy text as soon as you select it.", page.toggle(&dialog.copySel)),
+			page.item("Programs can copy", "When a program in the terminal asks to set the clipboard.", page.segmented(&dialog.clip, []string{"Ask", "Allow", "Block"})),
 		),
-		p.group("Broadcast",
-			p.item("Leave out", "Hosts with these tags start excluded when you type into every pane. Click a pane's label to include it anyway.", p.field(&d.skipTags, "prod, production", wideField)),
+		page.group("Broadcast",
+			page.item("Leave out", "Hosts with these tags start excluded when you type into every pane. Click a pane's label to include it anyway.", page.field(&dialog.skipTags, "prod, production", wideField)),
 		),
 	}
 }
 
-func (d *Dialog) agentStatus(now time.Time) string {
-	if now.Sub(d.agentAt) < agentRefresh && d.agent != "" {
-		return d.agent
+func (dialog *Dialog) agentStatus(now time.Time) string {
+	if now.Sub(dialog.agentAt) < agentRefresh && dialog.agent != "" {
+		return dialog.agent
 	}
 
-	d.agent, d.agentAt = "Not detected. Start the “OpenSSH Authentication Agent” service, Pageant, 1Password or Bitwarden.", now
+	dialog.agent, dialog.agentAt = "Not detected. Start the “OpenSSH Authentication Agent” service, Pageant, 1Password or Bitwarden.", now
 
 	if path, ok := sshx.AgentPath(""); ok {
-		d.agent = "Found " + sshx.AgentName(path) + "."
+		dialog.agent = "Found " + sshx.AgentName(path) + "."
 	}
 
-	return d.agent
+	return dialog.agent
 }
 
-func (d *Dialog) sshPage(p page, now time.Time) []layout.FlexChild {
-	agent := d.agentStatus(now)
+func (dialog *Dialog) sshPage(page page, now time.Time) []layout.FlexChild {
+	agent := dialog.agentStatus(now)
 
 	children := []layout.FlexChild{
-		p.header(settingsPages[pageSSH].title),
-		p.group("Connections",
-			p.item("Keep-alive", "Seconds between keep-alive messages, so idle sessions stay open. 0 turns them off.", p.field(&d.keepAlive, "30", fieldWidth)),
-			p.item("Confirm on quit", "Ask before closing Windgate while SSH sessions or tunnels are open.", p.toggle(&d.confirm)),
-			p.item("SSH agent", agent, nil),
+		page.header(settingsPages[pageSSH].title),
+		page.group("Connections",
+			page.item("Keep-alive", "Seconds between keep-alive messages, so idle sessions stay open. 0 turns them off.", page.field(&dialog.keepAlive, "30", fieldWidth)),
+			page.item("Confirm on quit", "Ask before closing Windgate while SSH sessions or tunnels are open.", page.toggle(&dialog.confirm)),
+			page.item("SSH agent", agent, nil),
 		),
-		p.group("Files",
-			p.item("Open SFTP on connect", "Show the server's files when you connect to a host. Each host can choose otherwise in its options.", p.toggle(&d.sftpOpen)),
-			p.item("Upload animation", "How a file looks in the list while it goes up.", p.choose(&d.uploadEffect, effectLabels())),
-			p.block(func(gtx C) D { return d.effectPreview(p.k, gtx) }),
+		page.group("Files",
+			page.item("Open SFTP on connect", "Show the server's files when you connect to a host. Each host can choose otherwise in its options.", page.toggle(&dialog.sftpOpen)),
+			page.item("Upload animation", "How a file looks in the list while it goes up.", page.choose(&dialog.uploadEffect, effectLabels())),
+			page.block(func(gtx Context) Dimensions { return dialog.effectPreview(page.ui, gtx) }),
 		),
-		p.group("Known hosts",
-			p.item("Read known_hosts", "Trust servers already in ~/.ssh/known_hosts and respect its @revoked lines.", p.toggle(&d.sec.readKnown)),
-			p.item("Write known_hosts", "Add the server keys you accept to ~/.ssh/known_hosts too.", p.toggle(&d.sec.writeKnown)),
+		page.group("Known hosts",
+			page.item("Read known_hosts", "Trust servers already in ~/.ssh/known_hosts and respect its @revoked lines.", page.toggle(&dialog.sec.readKnown)),
+			page.item("Write known_hosts", "Add the server keys you accept to ~/.ssh/known_hosts too.", page.toggle(&dialog.sec.writeKnown)),
 		),
 	}
 
 	if urlhandler.Supported {
-		children = append(children, p.group("Links",
-			p.item("Open ssh:// links", "ssh:// and sftp:// links open in Windgate. "+urlhandler.Hint, p.toggle(&d.links)),
+		children = append(children, page.group("Links",
+			page.item("Open ssh:// links", "ssh:// and sftp:// links open in Windgate. "+urlhandler.Hint, page.toggle(&dialog.links)),
 		))
 	}
 
 	return children
 }
 
-func (d *Dialog) shortcutsPage(p page) []layout.FlexChild {
-	k := p.k
-	th := k.Th
+func (dialog *Dialog) shortcutsPage(page page) []layout.FlexChild {
+	ui := page.ui
+	th := ui.Th
 	rows := make([]layout.Widget, len(keymap))
 
-	for i, km := range keymap {
-		rows[i] = p.item(km[0], "", func(gtx C) D {
-			return k.Badge(gtx, keys.Label(km[1]), th.TextMuted)
+	for index, km := range keymap {
+		rows[index] = page.item(km[0], "", func(gtx Context) Dimensions {
+			return ui.Badge(gtx, keys.Label(km[1]), th.TextMuted)
 		})
 	}
 
-	return []layout.FlexChild{p.header(settingsPages[pageShortcuts].title), p.group("", rows...)}
+	return []layout.FlexChild{page.header(settingsPages[pageShortcuts].title), page.group("", rows...)}
 }

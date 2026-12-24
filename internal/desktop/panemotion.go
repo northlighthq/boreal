@@ -18,41 +18,41 @@ type leavingPane struct {
 	gone     kit.Anim
 }
 
-func (n *node) split(added *Pane, vertical bool) {
-	*n = node{vertical: vertical, ratio: 0.5, a: &node{pane: n.pane}, b: &node{pane: added}}
-	n.open.Set(0)
+func (parent *node) split(added *Pane, vertical bool) {
+	*parent = node{vertical: vertical, ratio: 0.5, first: &node{pane: parent.pane}, second: &node{pane: added}}
+	parent.open.Set(0)
 }
 
-func (n *node) leave(closed *node, blank bool) *leavingPane {
-	leaving := &leavingPane{pane: closed.pane, vertical: n.vertical, first: n.a == closed, blank: blank, share: 1 - n.ratio}
+func (node *node) leave(closed *node, blank bool) *leavingPane {
+	leaving := &leavingPane{pane: closed.pane, vertical: node.vertical, first: node.first == closed, blank: blank, share: 1 - node.ratio}
 
 	if leaving.first {
-		leaving.share = n.ratio
+		leaving.share = node.ratio
 	}
 
 	leaving.gone.Set(1)
 	return leaving
 }
 
-func (l *leavingPane) place(total int, left float32) (full, remaining, paneAt, siblingAt int) {
-	full = int(float32(total) * l.share)
+func (leavingPane *leavingPane) place(total int, left float32) (full, remaining, paneAt, siblingAt int) {
+	full = int(float32(total) * leavingPane.share)
 	gap := int(float32(full) * left)
 	remaining = total - gap
 
-	if l.first {
+	if leavingPane.first {
 		return full, remaining, gap - full, gap
 	}
 
 	return full, remaining, remaining, 0
 }
 
-func (w *workspace) layoutLeaving(a *App, gtx C, t *Tab, n *node, origin image.Point) D {
-	leaving := n.leaving
+func (workspace *workspace) layoutLeaving(app *App, gtx Context, tab *Tab, node *node, origin image.Point) Dimensions {
+	leaving := node.leaving
 	left := leaving.gone.Animate(gtx, 0, kit.Slow)
 
 	if left <= 0 {
-		n.leaving = nil
-		return w.layoutNode(a, gtx, t, n, origin)
+		node.leaving = nil
+		return workspace.layoutNode(app, gtx, tab, node, origin)
 	}
 
 	size := gtx.Constraints.Max
@@ -73,14 +73,14 @@ func (w *workspace) layoutLeaving(a *App, gtx C, t *Tab, n *node, origin image.P
 	}
 
 	full, remaining, paneAt, siblingAt := leaving.place(total, left)
-	n.leaving = nil
+	node.leaving = nil
 	sibling := gtx
 	sibling.Constraints.Max = size.Sub(along(total - remaining))
 	sibling.Constraints.Min = sibling.Constraints.Max
 	moved := op.Offset(along(siblingAt)).Push(gtx.Ops)
-	w.layoutNode(a, sibling, t, n, origin.Add(along(siblingAt)))
+	workspace.layoutNode(app, sibling, tab, node, origin.Add(along(siblingAt)))
 	moved.Pop()
-	n.leaving = leaving
+	node.leaving = leaving
 
 	closing := gtx.Disabled()
 	closing.Constraints.Max = size.Sub(along(total - full))
@@ -89,7 +89,7 @@ func (w *workspace) layoutLeaving(a *App, gtx C, t *Tab, n *node, origin image.P
 	defer paint.PushOpacity(gtx.Ops, left).Pop()
 
 	if leaving.blank {
-		kit.Fill(closing, a.th().Editor)
+		kit.Fill(closing, app.th().Editor)
 	}
 
 	if !leaving.blank {
@@ -103,6 +103,6 @@ func (w *workspace) layoutLeaving(a *App, gtx C, t *Tab, n *node, origin image.P
 		edge = edge.Add(along(full - width))
 	}
 
-	kit.Rect(gtx, edge, a.th().Divider)
-	return D{Size: size}
+	kit.Rect(gtx, edge, app.th().Divider)
+	return Dimensions{Size: size}
 }

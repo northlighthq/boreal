@@ -33,38 +33,38 @@ type token struct {
 func scan(cmd string) []token {
 	var out []token
 
-	for i := 0; i < len(cmd); {
-		s := strings.Index(cmd[i:], openTag)
+	for index := 0; index < len(cmd); {
+		size := strings.Index(cmd[index:], openTag)
 
-		if s < 0 {
+		if size < 0 {
 			break
 		}
 
-		s += i
-		e := strings.Index(cmd[s+len(openTag):], closeTag)
+		size += index
+		end := strings.Index(cmd[size+len(openTag):], closeTag)
 
-		if e < 0 {
+		if end < 0 {
 			break
 		}
 
-		e += s + len(openTag)
-		inner := strings.TrimSpace(cmd[s+len(openTag) : e])
-		t := token{start: s, end: e + len(closeTag)}
+		end += size + len(openTag)
+		inner := strings.TrimSpace(cmd[size+len(openTag) : end])
+		found := token{start: size, end: end + len(closeTag)}
 
 		switch {
 		case len(inner) > len(askPrefix) && strings.EqualFold(inner[:len(askPrefix)], askPrefix):
-			t.ask = strings.TrimSpace(inner[len(askPrefix):])
+			found.ask = strings.TrimSpace(inner[len(askPrefix):])
 		default:
-			t.name = strings.ToLower(inner)
+			found.name = strings.ToLower(inner)
 		}
 
-		if t.ask != "" || known(t.name) {
-			out = append(out, t)
-			i = t.end
+		if found.ask != "" || known(found.name) {
+			out = append(out, found)
+			index = found.end
 			continue
 		}
 
-		i = s + 1
+		index = size + 1
 	}
 
 	return out
@@ -83,25 +83,25 @@ func Asks(cmd string) []string {
 	var out []string
 	seen := map[string]struct{}{}
 
-	for _, t := range scan(cmd) {
-		if t.ask == "" {
+	for _, token := range scan(cmd) {
+		if token.ask == "" {
 			continue
 		}
 
-		if _, ok := seen[t.ask]; ok {
+		if _, ok := seen[token.ask]; ok {
 			continue
 		}
 
-		seen[t.ask] = struct{}{}
-		out = append(out, t.ask)
+		seen[token.ask] = struct{}{}
+		out = append(out, token.ask)
 	}
 
 	return out
 }
 
 func UsesHost(cmd string) bool {
-	for _, t := range scan(cmd) {
-		if t.name != "" {
+	for _, token := range scan(cmd) {
+		if token.name != "" {
 			return true
 		}
 	}
@@ -109,37 +109,37 @@ func UsesHost(cmd string) bool {
 	return false
 }
 
-func Fill(cmd string, v Values, answers map[string]string) string {
+func Fill(cmd string, values Values, answers map[string]string) string {
 	tokens := scan(cmd)
 
 	if len(tokens) == 0 {
 		return cmd
 	}
 
-	var b strings.Builder
+	var text strings.Builder
 	last := 0
 
-	for _, t := range tokens {
-		b.WriteString(cmd[last:t.start])
-		last = t.end
+	for _, token := range tokens {
+		text.WriteString(cmd[last:token.start])
+		last = token.end
 
-		if t.ask != "" {
-			b.WriteString(answers[t.ask])
+		if token.ask != "" {
+			text.WriteString(answers[token.ask])
 			continue
 		}
 
-		switch t.name {
+		switch token.name {
 		case nameHost:
-			b.WriteString(v.Host)
+			text.WriteString(values.Host)
 		case nameUser:
-			b.WriteString(v.User)
+			text.WriteString(values.User)
 		case namePort:
-			b.WriteString(v.Port)
+			text.WriteString(values.Port)
 		case nameLabel:
-			b.WriteString(v.Label)
+			text.WriteString(values.Label)
 		}
 	}
 
-	b.WriteString(cmd[last:])
-	return b.String()
+	text.WriteString(cmd[last:])
+	return text.String()
 }

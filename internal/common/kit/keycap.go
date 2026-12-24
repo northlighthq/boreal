@@ -19,11 +19,11 @@ const (
 	shortcutSeparator = "+"
 )
 
-func (k *Kit) Shortcut(gtx C, shortcut string) D {
-	return k.Keycaps(gtx, strings.Split(keys.Label(shortcut), shortcutSeparator)...)
+func (ui *Kit) Shortcut(gtx Context, shortcut string) Dimensions {
+	return ui.Keycaps(gtx, strings.Split(keys.Label(shortcut), shortcutSeparator)...)
 }
 
-func (k *Kit) Keycaps(gtx C, labels ...string) D {
+func (ui *Kit) Keycaps(gtx Context, labels ...string) Dimensions {
 	children := make([]layout.FlexChild, 0, 2*len(labels))
 
 	for index, label := range labels {
@@ -31,20 +31,20 @@ func (k *Kit) Keycaps(gtx C, labels ...string) D {
 			children = append(children, layout.Rigid(Gap(keycapGap)))
 		}
 
-		children = append(children, layout.Rigid(func(gtx C) D { return k.keycap(gtx, label) }))
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions { return ui.keycap(gtx, label) }))
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-func (k *Kit) keycap(gtx C, label string) D {
-	th := k.Th
+func (ui *Kit) keycap(gtx Context, label string) Dimensions {
+	th := ui.Th
 	height := gtx.Dp(keycapHeight)
 	macro := op.Record(gtx.Ops)
-	text := layout.Inset{Left: keycapPadX, Right: keycapPadX}.Layout(gtx, func(gtx C) D {
+	text := layout.Inset{Left: keycapPadX, Right: keycapPadX}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.Y = height
-		return layout.Center.Layout(gtx, func(gtx C) D {
-			return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, label)
+		return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+			return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, label)
 		})
 	})
 	call := macro.Stop()
@@ -63,5 +63,5 @@ func (k *Kit) keycap(gtx C, label string) D {
 	call.Add(gtx.Ops)
 	offset.Pop()
 
-	return D{Size: box.Max}
+	return Dimensions{Size: box.Max}
 }

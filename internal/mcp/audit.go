@@ -35,7 +35,7 @@ type Record struct {
 }
 
 type Recorder interface {
-	Record(r Record)
+	Record(record Record)
 }
 
 type FileLog struct {
@@ -53,64 +53,64 @@ func NewFileLog() (*FileLog, error) {
 	return &FileLog{path: filepath.Join(dir, LogName)}, nil
 }
 
-func (l *FileLog) Record(r Record) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+func (fileLog *FileLog) Record(record Record) {
+	fileLog.mu.Lock()
+	defer fileLog.mu.Unlock()
 
-	if info, err := os.Stat(l.path); err == nil && info.Size() > maxLogSize {
-		os.Rename(l.path, filepath.Join(filepath.Dir(l.path), oldLogName))
+	if info, err := os.Stat(fileLog.path); err == nil && info.Size() > maxLogSize {
+		os.Rename(fileLog.path, filepath.Join(filepath.Dir(fileLog.path), oldLogName))
 	}
 
-	f, err := os.OpenFile(l.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
+	file, err := os.OpenFile(fileLog.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
 
 	if err != nil {
 		return
 	}
 
-	defer f.Close()
-	b, err := json.Marshal(r)
+	defer file.Close()
+	data, err := json.Marshal(record)
 
 	if err != nil {
 		return
 	}
 
-	f.Write(append(b, '\n'))
+	file.Write(append(data, '\n'))
 }
 
-func Recent(n int) []Record {
+func Recent(count int) []Record {
 	dir, err := config.Dir()
 
 	if err != nil {
 		return nil
 	}
 
-	f, err := os.Open(filepath.Join(dir, LogName))
+	file, err := os.Open(filepath.Join(dir, LogName))
 
 	if err != nil {
 		return nil
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	if info, err := f.Stat(); err == nil && info.Size() > tailBytes {
-		if _, err := f.Seek(info.Size()-tailBytes, io.SeekStart); err != nil {
+	if info, err := file.Stat(); err == nil && info.Size() > tailBytes {
+		if _, err := file.Seek(info.Size()-tailBytes, io.SeekStart); err != nil {
 			return nil
 		}
 	}
 
 	var all []Record
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(file)
 
 	for sc.Scan() {
-		var r Record
+		var record Record
 
-		if json.Unmarshal(sc.Bytes(), &r) == nil {
-			all = append(all, r)
+		if json.Unmarshal(sc.Bytes(), &record) == nil {
+			all = append(all, record)
 		}
 	}
 
-	if len(all) > n {
-		all = all[len(all)-n:]
+	if len(all) > count {
+		all = all[len(all)-count:]
 	}
 
 	return all

@@ -49,22 +49,8 @@ var kernelNames = map[string]string{
 	"Linux":   osGeneric,
 }
 
-// OSNames lists every value DetectOS can return.
-func OSNames() []string {
-	var out []string
-
-	for _, m := range []map[string]string{osNames, kernelNames} {
-		for _, name := range m {
-			out = append(out, name)
-		}
-	}
-
-	return out
-}
-
-// DetectOS asks the server what it runs. It returns "" for a system it doesn't know.
-func DetectOS(c *Client) (string, error) {
-	sess, err := c.NewSession()
+func DetectOS(client *Client) (string, error) {
+	sess, err := client.NewSession()
 
 	if err != nil {
 		return "", err
@@ -114,8 +100,8 @@ func parseOS(out string) string {
 		return name
 	}
 
-	for _, l := range strings.Fields(like) {
-		if name, ok := osNames[l]; ok {
+	for _, field := range strings.Fields(like) {
+		if name, ok := osNames[field]; ok {
 			return name
 		}
 	}

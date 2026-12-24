@@ -32,14 +32,14 @@ func run(files []string) error {
 
 	var sums strings.Builder
 
-	for _, f := range files {
-		sum, err := hash(f)
+	for _, file := range files {
+		sum, err := hash(file)
 
 		if err != nil {
 			return err
 		}
 
-		fmt.Fprintf(&sums, "%s  %s\n", sum, filepath.Base(f))
+		fmt.Fprintf(&sums, "%s  %s\n", sum, filepath.Base(file))
 	}
 
 	dir := filepath.Dir(files[0])
@@ -54,19 +54,19 @@ func run(files []string) error {
 }
 
 func hash(path string) (string, error) {
-	f, err := os.Open(path)
+	file, err := os.Open(path)
 
 	if err != nil {
 		return "", err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	h := sha256.New()
+	digest := sha256.New()
 
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(digest, file); err != nil {
 		return "", err
 	}
 
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }

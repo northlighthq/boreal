@@ -29,127 +29,127 @@ var decGraphics = [...]rune{
 	'⎻', '─', '⎼', '⎽', '├', '┤', '┴', '┬', '│', '≤', '≥', 'π', '≠', '£', '·',
 }
 
-func (t *Terminal) runeWidth(r rune) int {
-	if r < 0x300 {
+func (terminal *Terminal) runeWidth(letter rune) int {
+	if letter < 0x300 {
 		return 1
 	}
 
-	if w, ok := t.widths[r]; ok {
-		return int(w)
+	if width, ok := terminal.widths[letter]; ok {
+		return int(width)
 	}
 
-	if t.widths == nil {
-		t.widths = map[rune]uint8{}
+	if terminal.widths == nil {
+		terminal.widths = map[rune]uint8{}
 	}
 
-	w := uniseg.StringWidth(string(r))
-	t.widths[r] = uint8(w)
-	return w
+	width := uniseg.StringWidth(string(letter))
+	terminal.widths[letter] = uint8(width)
+	return width
 }
 
-func (t *Terminal) Print(r rune) {
-	if t.cur.charsets[t.cur.gl] == charsetDECGraphics && r >= 0x60 && r <= 0x7e {
-		r = decGraphics[r-0x60]
+func (terminal *Terminal) Print(letter rune) {
+	if terminal.cur.charsets[terminal.cur.gl] == charsetDECGraphics && letter >= 0x60 && letter <= 0x7e {
+		letter = decGraphics[letter-0x60]
 	}
 
-	w := min(t.runeWidth(r), t.cols)
+	width := min(terminal.runeWidth(letter), terminal.cols)
 
-	if w == 0 {
+	if width == 0 {
 		return
 	}
 
-	if t.cur.pendingWrap && t.modes.autowrap {
-		t.screen.lines[t.cur.y].wrapped = true
-		t.cur.x = 0
-		t.lineFeed()
+	if terminal.cur.pendingWrap && terminal.modes.autowrap {
+		terminal.screen.lines[terminal.cur.y].wrapped = true
+		terminal.cur.x = 0
+		terminal.lineFeed()
 	}
 
-	t.cur.pendingWrap = false
+	terminal.cur.pendingWrap = false
 
-	if w == 2 && t.cur.x == t.cols-1 {
-		if !t.modes.autowrap {
+	if width == 2 && terminal.cur.x == terminal.cols-1 {
+		if !terminal.modes.autowrap {
 			return
 		}
 
-		t.screen.lines[t.cur.y].cells[t.cur.x] = blank(t.cur.pen.Bg)
-		t.screen.lines[t.cur.y].wrapped = true
-		t.cur.x = 0
-		t.lineFeed()
+		terminal.screen.lines[terminal.cur.y].cells[terminal.cur.x] = blank(terminal.cur.pen.Bg)
+		terminal.screen.lines[terminal.cur.y].wrapped = true
+		terminal.cur.x = 0
+		terminal.lineFeed()
 	}
 
-	cells := t.screen.lines[t.cur.y].cells
+	cells := terminal.screen.lines[terminal.cur.y].cells
 
-	if t.modes.insert {
-		copy(cells[t.cur.x+w:], cells[t.cur.x:])
+	if terminal.modes.insert {
+		copy(cells[terminal.cur.x+width:], cells[terminal.cur.x:])
 	}
 
-	t.clearWide(cells, t.cur.x)
+	terminal.clearWide(cells, terminal.cur.x)
 
-	if w == 2 {
-		t.clearWide(cells, t.cur.x+1)
+	if width == 2 {
+		terminal.clearWide(cells, terminal.cur.x+1)
 	}
 
-	c := t.cur.pen
-	c.Rune = r
-	c.SetWidth(uint8(w))
-	cells[t.cur.x] = c
+	cell := terminal.cur.pen
+	cell.Rune = letter
+	cell.SetWidth(uint8(width))
+	cells[terminal.cur.x] = cell
 
-	if w == 2 {
-		c.Rune = 0
-		c.SetWidth(0)
-		cells[t.cur.x+1] = c
+	if width == 2 {
+		cell.Rune = 0
+		cell.SetWidth(0)
+		cells[terminal.cur.x+1] = cell
 	}
 
-	t.lastRune = r
-	t.cur.x += w
+	terminal.lastRune = letter
+	terminal.cur.x += width
 
-	if t.cur.x >= t.cols {
-		t.cur.x = t.cols - 1
-		t.cur.pendingWrap = true
+	if terminal.cur.x >= terminal.cols {
+		terminal.cur.x = terminal.cols - 1
+		terminal.cur.pendingWrap = true
 	}
 }
 
-func (t *Terminal) PrintASCII(s []byte) {
-	if t.cur.charsets[t.cur.gl] == charsetDECGraphics || t.modes.insert {
-		for _, b := range s {
-			t.Print(rune(b))
+func (terminal *Terminal) PrintASCII(secret []byte) {
+	if terminal.cur.charsets[terminal.cur.gl] == charsetDECGraphics || terminal.modes.insert {
+		for _, value := range secret {
+			terminal.Print(rune(value))
 		}
 
 		return
 	}
 
-	for len(s) > 0 {
-		x := t.cur.x
+	for len(secret) > 0 {
+		x := terminal.cur.x
 
-		if t.cur.pendingWrap || x >= t.cols-1 {
-			t.Print(rune(s[0]))
-			s = s[1:]
+		if terminal.cur.pendingWrap || x >= terminal.cols-1 {
+			terminal.Print(rune(secret[0]))
+			secret = secret[1:]
 			continue
 		}
 
-		n := min(len(s), t.cols-1-x)
-		cells := t.screen.lines[t.cur.y].cells
-		t.clearWide(cells, x)
+		count := min(len(secret), terminal.cols-1-x)
+		cells := terminal.screen.lines[terminal.cur.y].cells
+		terminal.clearWide(cells, x)
 
-		if cells[x+n-1].Width() == 2 && x+n < len(cells) {
-			cells[x+n] = blank(cells[x+n].Bg)
+		if cells[x+count-1].Width() == 2 && x+count < len(cells) {
+			cells[x+count] = blank(cells[x+count].Bg)
 		}
 
-		c := t.cur.pen
-		c.SetWidth(1)
+		cell := terminal.cur.pen
+		cell.SetWidth(1)
 
-		for i, b := range s[:n] {
-			c.Rune = rune(b)
-			cells[x+i] = c
+		for index, value := range secret[:count] {
+			cell.Rune = rune(value)
+			cells[x+index] = cell
 		}
 
-		t.lastRune = rune(s[n-1])
-		t.cur.x += n
-		s = s[n:]
+		terminal.lastRune = rune(secret[count-1])
+		terminal.cur.x += count
+		secret = secret[count:]
 	}
 }
 
-func (t *Terminal) clearWide(cells []Cell, x int) {
+func (terminal *Terminal) clearWide(cells []Cell, x int) {
 	if x >= len(cells) {
 		return
 	}
@@ -162,84 +162,84 @@ func (t *Terminal) clearWide(cells []Cell, x int) {
 	}
 }
 
-func (t *Terminal) Execute(b byte) {
-	switch b {
+func (terminal *Terminal) Execute(value byte) {
+	switch value {
 	case 0x07:
-		if t.onBell != nil {
-			t.onBell()
+		if terminal.onBell != nil {
+			terminal.onBell()
 		}
 	case 0x08:
-		t.cur.pendingWrap = false
-		t.cur.x = max(t.cur.x-1, 0)
+		terminal.cur.pendingWrap = false
+		terminal.cur.x = max(terminal.cur.x-1, 0)
 	case 0x09:
-		t.tabForward(1)
+		terminal.tabForward(1)
 	case 0x0a, 0x0b, 0x0c:
-		t.lineFeed()
+		terminal.lineFeed()
 
-		if t.modes.newline {
-			t.cur.x = 0
+		if terminal.modes.newline {
+			terminal.cur.x = 0
 		}
 	case 0x0d:
-		t.cur.pendingWrap = false
-		t.cur.x = 0
+		terminal.cur.pendingWrap = false
+		terminal.cur.x = 0
 	case 0x0e:
-		t.cur.gl = 1
+		terminal.cur.gl = 1
 	case 0x0f:
-		t.cur.gl = 0
+		terminal.cur.gl = 0
 	}
 }
 
-func (t *Terminal) ESC(inter []byte, final byte) {
+func (terminal *Terminal) ESC(inter []byte, final byte) {
 	if len(inter) == 1 {
-		t.escIntermediate(inter[0], final)
+		terminal.escIntermediate(inter[0], final)
 		return
 	}
 
 	switch final {
 	case '7':
-		t.saveCursor()
+		terminal.saveCursor()
 	case '8':
-		t.restoreCursor()
+		terminal.restoreCursor()
 	case 'D':
-		t.lineFeed()
+		terminal.lineFeed()
 	case 'E':
-		t.lineFeed()
-		t.cur.x = 0
+		terminal.lineFeed()
+		terminal.cur.x = 0
 	case 'M':
-		t.reverseIndex()
+		terminal.reverseIndex()
 	case 'H':
-		t.tabs[t.cur.x] = true
+		terminal.tabs[terminal.cur.x] = true
 	case 'c':
-		t.reset()
+		terminal.reset()
 	case '=':
-		t.modes.keypadApp = true
+		terminal.modes.keypadApp = true
 	case '>':
-		t.modes.keypadApp = false
+		terminal.modes.keypadApp = false
 	}
 }
 
-func (t *Terminal) escIntermediate(inter, final byte) {
+func (terminal *Terminal) escIntermediate(inter, final byte) {
 	switch inter {
 	case '(', ')':
-		g := 0
+		gap := 0
 
 		if inter == ')' {
-			g = 1
+			gap = 1
 		}
 
-		t.cur.charsets[g] = charsetASCII
+		terminal.cur.charsets[gap] = charsetASCII
 
 		if final == '0' {
-			t.cur.charsets[g] = charsetDECGraphics
+			terminal.cur.charsets[gap] = charsetDECGraphics
 		}
 	case '#':
 		if final == '8' {
-			t.screenAlignment()
+			terminal.screenAlignment()
 		}
 	}
 }
 
-func (t *Terminal) OSC(data []byte) {
+func (terminal *Terminal) OSC(data []byte) {
 	num, rest, ok := bytes.Cut(data, []byte{';'})
 
 	if !ok {
@@ -254,162 +254,162 @@ func (t *Terminal) OSC(data []byte) {
 
 	switch code {
 	case oscTitleIcon, oscTitle:
-		t.title = strings.ToValidUTF8(string(rest[:min(len(rest), maxTitleLen)]), "")
+		terminal.title = strings.ToValidUTF8(string(rest[:min(len(rest), maxTitleLen)]), "")
 
-		if t.onTitle != nil {
-			t.onTitle(t.title)
+		if terminal.onTitle != nil {
+			terminal.onTitle(terminal.title)
 		}
 	case oscCwd:
-		t.setCwd(string(rest))
+		terminal.setCwd(string(rest))
 	case oscLink:
-		t.setLink(rest)
+		terminal.setLink(rest)
 	case oscClipboard:
-		t.setClipboard(rest)
+		terminal.setClipboard(rest)
 	}
 }
 
-func (t *Terminal) lineFeed() {
-	t.cur.pendingWrap = false
+func (terminal *Terminal) lineFeed() {
+	terminal.cur.pendingWrap = false
 
-	if t.cur.y == t.bot {
-		t.scrollUp(1)
+	if terminal.cur.y == terminal.bot {
+		terminal.scrollUp(1)
 		return
 	}
 
-	if t.cur.y < t.rows-1 {
-		t.cur.y++
+	if terminal.cur.y < terminal.rows-1 {
+		terminal.cur.y++
 	}
 }
 
-func (t *Terminal) reverseIndex() {
-	t.cur.pendingWrap = false
+func (terminal *Terminal) reverseIndex() {
+	terminal.cur.pendingWrap = false
 
-	if t.cur.y == t.top {
-		t.scrollDown(1)
+	if terminal.cur.y == terminal.top {
+		terminal.scrollDown(1)
 		return
 	}
 
-	if t.cur.y > 0 {
-		t.cur.y--
+	if terminal.cur.y > 0 {
+		terminal.cur.y--
 	}
 }
 
-func (t *Terminal) scrollUp(n int) {
-	t.scrollRegionUp(t.top, n, t.screen == t.primary && t.top == 0)
+func (terminal *Terminal) scrollUp(count int) {
+	terminal.scrollRegionUp(terminal.top, count, terminal.screen == terminal.primary && terminal.top == 0)
 }
 
-func (t *Terminal) scrollDown(n int) {
-	t.scrollRegionDown(t.top, n)
+func (terminal *Terminal) scrollDown(count int) {
+	terminal.scrollRegionDown(terminal.top, count)
 }
 
-func (t *Terminal) scrollRegionUp(top, n int, toScrollback bool) {
-	n = min(n, t.bot-top+1)
-	lines := t.screen.lines
+func (terminal *Terminal) scrollRegionUp(top, count int, toScrollback bool) {
+	count = min(count, terminal.bot-top+1)
+	lines := terminal.screen.lines
 
-	for range n {
+	for range count {
 		gone := lines[top]
-		copy(lines[top:t.bot], lines[top+1:t.bot+1])
+		copy(lines[top:terminal.bot], lines[top+1:terminal.bot+1])
 
 		if toScrollback {
-			t.sb.push(gone)
+			terminal.sb.push(gone)
 		}
 
-		gone.reset(t.cols, t.cur.pen.Bg)
-		lines[t.bot] = gone
+		gone.reset(terminal.cols, terminal.cur.pen.Bg)
+		lines[terminal.bot] = gone
 	}
 }
 
-func (t *Terminal) scrollRegionDown(top, n int) {
-	n = min(n, t.bot-top+1)
-	lines := t.screen.lines
+func (terminal *Terminal) scrollRegionDown(top, count int) {
+	count = min(count, terminal.bot-top+1)
+	lines := terminal.screen.lines
 
-	for range n {
-		gone := lines[t.bot]
-		copy(lines[top+1:t.bot+1], lines[top:t.bot])
-		gone.reset(t.cols, t.cur.pen.Bg)
+	for range count {
+		gone := lines[terminal.bot]
+		copy(lines[top+1:terminal.bot+1], lines[top:terminal.bot])
+		gone.reset(terminal.cols, terminal.cur.pen.Bg)
 		lines[top] = gone
 	}
 }
 
-func (t *Terminal) tabForward(n int) {
-	t.cur.pendingWrap = false
+func (terminal *Terminal) tabForward(count int) {
+	terminal.cur.pendingWrap = false
 
-	for ; n > 0 && t.cur.x < t.cols-1; n-- {
-		t.cur.x++
+	for ; count > 0 && terminal.cur.x < terminal.cols-1; count-- {
+		terminal.cur.x++
 
-		for t.cur.x < t.cols-1 && !t.tabs[t.cur.x] {
-			t.cur.x++
+		for terminal.cur.x < terminal.cols-1 && !terminal.tabs[terminal.cur.x] {
+			terminal.cur.x++
 		}
 	}
 }
 
-func (t *Terminal) tabBackward(n int) {
-	t.cur.pendingWrap = false
+func (terminal *Terminal) tabBackward(count int) {
+	terminal.cur.pendingWrap = false
 
-	for ; n > 0 && t.cur.x > 0; n-- {
-		t.cur.x--
+	for ; count > 0 && terminal.cur.x > 0; count-- {
+		terminal.cur.x--
 
-		for t.cur.x > 0 && !t.tabs[t.cur.x] {
-			t.cur.x--
+		for terminal.cur.x > 0 && !terminal.tabs[terminal.cur.x] {
+			terminal.cur.x--
 		}
 	}
 }
 
-func (t *Terminal) savedIndex() int {
-	if t.screen == t.alt {
+func (terminal *Terminal) savedIndex() int {
+	if terminal.screen == terminal.alt {
 		return 1
 	}
 
 	return 0
 }
 
-func (t *Terminal) saveCursor() {
-	t.saved[t.savedIndex()] = t.cur
+func (terminal *Terminal) saveCursor() {
+	terminal.saved[terminal.savedIndex()] = terminal.cur
 }
 
-func (t *Terminal) restoreCursor() {
-	t.cur = t.saved[t.savedIndex()]
-	t.cur.x = min(t.cur.x, t.cols-1)
-	t.cur.y = min(t.cur.y, t.rows-1)
+func (terminal *Terminal) restoreCursor() {
+	terminal.cur = terminal.saved[terminal.savedIndex()]
+	terminal.cur.x = min(terminal.cur.x, terminal.cols-1)
+	terminal.cur.y = min(terminal.cur.y, terminal.rows-1)
 }
 
-func (t *Terminal) screenAlignment() {
-	for i := range t.screen.lines {
-		for x := range t.screen.lines[i].cells {
-			t.screen.lines[i].cells[x] = Cell{Rune: 'E', Attr: 1 << attrWidthShift}
+func (terminal *Terminal) screenAlignment() {
+	for index := range terminal.screen.lines {
+		for x := range terminal.screen.lines[index].cells {
+			terminal.screen.lines[index].cells[x] = Cell{Rune: 'E', Attr: 1 << attrWidthShift}
 		}
 	}
 
-	t.top, t.bot = 0, t.rows-1
-	t.cur.x, t.cur.y = 0, 0
+	terminal.top, terminal.bot = 0, terminal.rows-1
+	terminal.cur.x, terminal.cur.y = 0, 0
 }
 
-func (t *Terminal) setAltScreen(on, saveCursor, clear bool) {
-	if on == (t.screen == t.alt) {
+func (terminal *Terminal) setAltScreen(on, saveCursor, clear bool) {
+	if on == (terminal.screen == terminal.alt) {
 		return
 	}
 
 	if on {
 		if saveCursor {
-			t.saved[0] = t.cur
+			terminal.saved[0] = terminal.cur
 		}
 
-		t.screen = t.alt
+		terminal.screen = terminal.alt
 
 		if clear {
-			for i := range t.alt.lines {
-				t.alt.lines[i].reset(t.cols, DefaultColor)
+			for index := range terminal.alt.lines {
+				terminal.alt.lines[index].reset(terminal.cols, DefaultColor)
 			}
 		}
 
 		return
 	}
 
-	t.screen = t.primary
+	terminal.screen = terminal.primary
 
 	if saveCursor {
-		t.cur = t.saved[0]
-		t.cur.x = min(t.cur.x, t.cols-1)
-		t.cur.y = min(t.cur.y, t.rows-1)
+		terminal.cur = terminal.saved[0]
+		terminal.cur.x = min(terminal.cur.x, terminal.cols-1)
+		terminal.cur.y = min(terminal.cur.y, terminal.rows-1)
 	}
 }

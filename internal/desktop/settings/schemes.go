@@ -1,14 +1,11 @@
 package settings
 
 import (
-	"image"
 	"image/color"
 	"io"
 	"os"
 
 	"gioui.org/layout"
-	"gioui.org/op"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -21,11 +18,6 @@ import (
 )
 
 const (
-	previewPadding    = unit.Dp(14)
-	previewLineGap    = unit.Dp(4)
-	swatchSize        = unit.Dp(18)
-	swatchGap         = unit.Dp(4)
-	swatchTopGap      = unit.Dp(12)
 	importedName      = "scheme"
 	schemesFolderPerm = 0o700
 	ansiRed           = 1
@@ -33,7 +25,6 @@ const (
 	ansiYellow        = 3
 	ansiBlue          = 4
 	ansiMagenta       = 5
-	ansiBrightBlack   = 8
 )
 
 type schemeImport struct {
@@ -48,28 +39,28 @@ type previewSpan struct {
 	color color.NRGBA
 }
 
-func (d *Dialog) updateSchemes(a base.Host, gtx C) {
-	if d.schemes.imported == nil {
-		d.schemes.imported = make(chan string, 1)
+func (dialog *Dialog) updateSchemes(app base.Host, gtx Context) {
+	if dialog.schemes.imported == nil {
+		dialog.schemes.imported = make(chan string, 1)
 	}
 
-	if d.schemes.importScheme.Clicked(gtx) {
-		go d.importScheme(a)
+	if dialog.schemes.importScheme.Clicked(gtx) {
+		go dialog.importScheme(app)
 	}
 
-	if d.schemes.openFolder.Clicked(gtx) {
-		openSchemesFolder(a)
+	if dialog.schemes.openFolder.Clicked(gtx) {
+		openSchemesFolder(app)
 	}
 
 	select {
-	case name := <-d.schemes.imported:
-		d.scheme.Value = max(0, index(theme.Schemes(), name))
+	case name := <-dialog.schemes.imported:
+		dialog.scheme.Value = max(0, index(theme.Schemes(), name))
 	default:
 	}
 }
 
-func (d *Dialog) importScheme(a base.Host) {
-	file, err := a.Explorer().ChooseFile(termscheme.Extensions...)
+func (dialog *Dialog) importScheme(app base.Host) {
+	file, err := app.Explorer().ChooseFile(termscheme.Extensions...)
 
 	if err != nil {
 		return
@@ -79,7 +70,7 @@ func (d *Dialog) importScheme(a base.Host) {
 	file.Close()
 
 	if err != nil {
-		a.Toasts().Error("Couldn't read the file", err.Error())
+		app.Toasts().Error("Couldn't read the file", err.Error())
 		return
 	}
 
@@ -92,21 +83,21 @@ func (d *Dialog) importScheme(a base.Host) {
 	dir, err := config.SchemesDir()
 
 	if err != nil {
-		a.Toasts().Error("Couldn't find the themes folder", err.Error())
+		app.Toasts().Error("Couldn't find the themes folder", err.Error())
 		return
 	}
 
 	imported, err := termscheme.Import(dir, name, data)
 
 	if err != nil {
-		a.Toasts().Error("Couldn't import the scheme", err.Error())
+		app.Toasts().Error("Couldn't import the scheme", err.Error())
 		return
 	}
 
 	ReloadSchemes()
-	d.schemes.imported <- imported[0].Name
-	a.Toasts().Success("Scheme imported", imported[0].Name+" is ready. Apply to use it.")
-	a.Invalidate()
+	dialog.schemes.imported <- imported[0].Name
+	app.Toasts().Success("Scheme imported", imported[0].Name+" is ready. Apply to use it.")
+	app.Invalidate()
 }
 
 func ReloadSchemes() {
@@ -120,7 +111,7 @@ func ReloadSchemes() {
 	theme.SetCustomSchemes(schemes)
 }
 
-func openSchemesFolder(a base.Host) {
+func openSchemesFolder(app base.Host) {
 	dir, err := config.SchemesDir()
 
 	if err == nil {
@@ -132,75 +123,39 @@ func openSchemesFolder(a base.Host) {
 	}
 
 	if err != nil {
-		a.Toasts().Error("Couldn't open the themes folder", err.Error())
+		app.Toasts().Error("Couldn't open the themes folder", err.Error())
 	}
 }
 
-func (d *Dialog) schemePreview(p page) layout.Widget {
-	return p.block(func(gtx C) D {
-		k := p.k
-		background, foreground, ansi := d.previewColors()
-		radius := gtx.Dp(k.Th.Radius)
+func (dialog *Dialog) schemeActions(page page) layout.Widget {
+	ui := page.ui
 
-		macro := op.Record(gtx.Ops)
-		dims := layout.UniformInset(previewPadding).Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			lines := [][]previewSpan{
-				{{"deploy@web-01", ansi[ansiGreen]}, {":", foreground}, {"~/app", ansi[ansiBlue]}, {"$ git status", foreground}},
-				{{"On branch ", foreground}, {"main", ansi[ansiMagenta]}},
-				{{"modified:   ", ansi[ansiRed]}, {"config.yaml", foreground}},
-				{{"warning: ", ansi[ansiYellow]}, {"2 files changed", foreground}},
-				{{"# last deploy 3 minutes ago", ansi[ansiBrightBlack]}},
-			}
-			children := make([]layout.FlexChild, 0, len(lines)+1)
-
-			for _, line := range lines {
-				children = append(children, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Bottom: previewLineGap}.Layout(gtx, func(gtx C) D { return previewLine(k, gtx, line) })
-				}))
-			}
-
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: swatchTopGap}.Layout(gtx, func(gtx C) D { return swatches(gtx, ansi) })
-			}))
-
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-		})
-		call := macro.Stop()
-		box := image.Rectangle{Max: dims.Size}
-		kit.RRect(gtx, box, radius, background)
-		kit.Border(gtx, box, radius, 1, k.Th.Border)
-		call.Add(gtx.Ops)
-
-		return dims
-	})
-}
-
-func (d *Dialog) schemeActions(p page) layout.Widget {
-	k := p.k
-
-	return func(gtx C) D {
+	return func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.schemes.openFolder, kit.Ghost, nil, "Open folder") }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.schemes.openFolder, kit.Ghost, nil, "Open folder")
+			}),
 			layout.Rigid(kit.Gap(8)),
-			layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.editor.edit, kit.Secondary, nil, "Edit colors") }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.editor.edit, kit.Secondary, nil, "Edit colors")
+			}),
 			layout.Rigid(kit.Gap(8)),
-			layout.Rigid(func(gtx C) D {
-				return k.Button(gtx, &d.schemes.importScheme, kit.Secondary, icons.Download, "Import…")
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.schemes.importScheme, kit.Secondary, icons.Download, "Import…")
 			}),
 		)
 	}
 }
 
-func (d *Dialog) previewColors() (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
-	if editedBackground, editedForeground, edited, ok := d.editorColors(); ok {
+func (dialog *Dialog) previewColors() (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
+	if editedBackground, editedForeground, edited, ok := dialog.editorColors(); ok {
 		return editedBackground, editedForeground, edited
 	}
 
 	names := theme.Schemes()
 
-	if d.scheme.Value > 0 && d.scheme.Value < len(names) {
-		if bg, fg, palette, ok := theme.SchemePreview(names[d.scheme.Value]); ok {
+	if dialog.scheme.Value > 0 && dialog.scheme.Value < len(names) {
+		if bg, fg, palette, ok := theme.SchemePreview(names[dialog.scheme.Value]); ok {
 			for slot, value := range palette {
 				ansi[slot] = rgb(value)
 			}
@@ -209,36 +164,24 @@ func (d *Dialog) previewColors() (background, foreground color.NRGBA, ansi [16]c
 		}
 	}
 
-	if d.schemes.themeColors == nil {
-		d.schemes.themeColors = theme.Build(d.s.Theme, theme.Options{})
+	if dialog.schemes.themeColors == nil {
+		dialog.schemes.themeColors = theme.Build(dialog.saved.Theme, theme.Options{})
 	}
 
-	colors := d.schemes.themeColors
+	colors := dialog.schemes.themeColors
 	return colors.Background, colors.Foreground, colors.ANSI
 }
 
-func previewLine(k *kit.Kit, gtx C, spans []previewSpan) D {
+func previewLine(ui *kit.Kit, gtx Context, spans []previewSpan) Dimensions {
 	children := make([]layout.FlexChild, 0, len(spans))
 
 	for _, span := range spans {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Mono: true, Color: span.color, MaxLines: 1}, span.text)
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Mono: true, Color: span.color, MaxLines: 1}, span.text)
 		}))
 	}
 
 	return layout.Flex{}.Layout(gtx, children...)
-}
-
-func swatches(gtx C, ansi [16]color.NRGBA) D {
-	size, gap := gtx.Dp(swatchSize), gtx.Dp(swatchGap)
-	radius := gtx.Dp(swatchSize) / 4
-
-	for slot, value := range ansi {
-		x := slot * (size + gap)
-		kit.RRect(gtx, image.Rect(x, 0, x+size, size), radius, value)
-	}
-
-	return D{Size: image.Pt(len(ansi)*(size+gap)-gap, size)}
 }
 
 func rgb(value uint32) color.NRGBA {

@@ -1,48 +1,48 @@
 package vt
 
-func (t *Terminal) reflow(cols, rows int, cur *cursor) {
-	b := t.primary
-	oldCols := t.cols
+func (terminal *Terminal) reflow(cols, rows int, cur *cursor) {
+	buffer := terminal.primary
+	oldCols := terminal.cols
 
 	last := cur.y
 
-	for y := len(b.lines) - 1; y > last; y-- {
-		if !lineEmpty(b.lines[y]) {
+	for y := len(buffer.lines) - 1; y > last; y-- {
+		if !lineEmpty(buffer.lines[y]) {
 			last = y
 			break
 		}
 	}
 
-	sbLen := t.sb.len()
+	sbLen := terminal.sb.len()
 	phys := make([]line, 0, sbLen+last+1)
 
-	phys = t.sb.unpackAll(phys)
+	phys = terminal.sb.unpackAll(phys)
 
 	curPhys := len(phys) + cur.y
-	phys = append(phys, b.lines[:last+1]...)
+	phys = append(phys, buffer.lines[:last+1]...)
 
 	logicals := make([][]Cell, 0, len(phys))
 	curLogical, curOffset := -1, 0
 	var acc []Cell
 	start := 0
 
-	for i, l := range phys {
-		cells := l.cells
+	for index, row := range phys {
+		cells := row.cells
 
 		if len(cells) > oldCols {
 			cells = cells[:oldCols]
 		}
 
-		if i == curPhys {
+		if index == curPhys {
 			curLogical = len(logicals)
 			curOffset = cur.x
 
-			for _, p := range phys[start:i] {
-				curOffset += min(len(p.cells), oldCols)
+			for _, row := range phys[start:index] {
+				curOffset += min(len(row.cells), oldCols)
 			}
 		}
 
-		if l.wrapped && i != len(phys)-1 {
+		if row.wrapped && index != len(phys)-1 {
 			continue
 		}
 
@@ -52,20 +52,20 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 			keep = curOffset
 		}
 
-		if start == i {
+		if start == index {
 			logicals = append(logicals, trimBlankView(cells, keep))
 		} else {
 			acc = acc[:0]
 
-			for _, p := range phys[start:i] {
-				acc = append(acc, p.cells[:min(len(p.cells), oldCols)]...)
+			for _, row := range phys[start:index] {
+				acc = append(acc, row.cells[:min(len(row.cells), oldCols)]...)
 			}
 
 			acc = append(acc, cells...)
 			logicals = append(logicals, trimBlank(acc, keep))
 		}
 
-		start = i + 1
+		start = index + 1
 	}
 
 	out := make([]line, 0, len(logicals))
@@ -81,24 +81,24 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 		}
 
 		for len(cells) > 0 {
-			n := min(cols, len(cells))
+			count := min(cols, len(cells))
 
-			if n < len(cells) && n > 1 && cells[n-1].Width() == 2 {
-				n--
+			if count < len(cells) && count > 1 && cells[count-1].Width() == 2 {
+				count--
 			}
 
-			l := line{cells: cells[:n:n]}
-			cells = cells[n:]
-			l.wrapped = len(cells) > 0
+			row := line{cells: cells[:count:count]}
+			cells = cells[count:]
+			row.wrapped = len(cells) > 0
 
-			if l.wrapped && n < cols {
-				l = padLine(l, cols)
+			if row.wrapped && count < cols {
+				row = padLine(row, cols)
 			}
 
-			out = append(out, l)
+			out = append(out, row)
 
 			if li == curLogical {
-				widths = append(widths, n)
+				widths = append(widths, count)
 			}
 		}
 
@@ -108,12 +108,12 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 
 		curLine, curX = first, curOffset
 
-		for i, w := range widths {
-			if curX < w || i == len(widths)-1 {
+		for index, width := range widths {
+			if curX < width || index == len(widths)-1 {
 				break
 			}
 
-			curX -= w
+			curX -= width
 			curLine++
 		}
 
@@ -133,41 +133,41 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 	startRow := max(len(out)-rows, 0)
 	startRow = min(startRow, curLine)
 
-	t.sb.clear()
-	t.sb.lines = make([]packedLine, 0, min(startRow, t.sb.max))
+	terminal.sb.clear()
+	terminal.sb.lines = make([]packedLine, 0, min(startRow, terminal.sb.max))
 
-	for _, l := range out[:startRow] {
-		t.sb.push(l)
+	for _, row := range out[:startRow] {
+		terminal.sb.push(row)
 	}
 
 	screen := make([]line, rows)
 
-	for i := range screen {
-		screen[i] = newLine(cols, DefaultColor)
+	for index := range screen {
+		screen[index] = newLine(cols, DefaultColor)
 
-		if startRow+i < len(out) {
-			copy(screen[i].cells, out[startRow+i].cells)
-			screen[i].wrapped = out[startRow+i].wrapped
+		if startRow+index < len(out) {
+			copy(screen[index].cells, out[startRow+index].cells)
+			screen[index].wrapped = out[startRow+index].wrapped
 		}
 	}
 
-	b.lines = screen
+	buffer.lines = screen
 
 	cur.y = min(curLine-startRow, rows-1)
 	cur.x = min(curX, cols-1)
 	cur.pendingWrap = false
 }
 
-func padLine(l line, cols int) line {
+func padLine(row line, cols int) line {
 	padded := newLine(cols, DefaultColor)
-	copy(padded.cells, l.cells)
-	padded.wrapped = l.wrapped
+	copy(padded.cells, row.cells)
+	padded.wrapped = row.wrapped
 	return padded
 }
 
-func lineEmpty(l line) bool {
-	for _, c := range l.cells {
-		if c.Rune != 0 || c.Bg != DefaultColor {
+func lineEmpty(row line) bool {
+	for _, cell := range row.cells {
+		if cell.Rune != 0 || cell.Bg != DefaultColor {
 			return false
 		}
 	}
@@ -183,15 +183,15 @@ func trimBlank(cells []Cell, keep int) []Cell {
 }
 
 func trimBlankView(cells []Cell, keep int) []Cell {
-	n := len(cells)
+	count := len(cells)
 
-	for n > 0 && cells[n-1].Rune == 0 && cells[n-1].Bg == DefaultColor && cells[n-1].Style() == 0 {
-		n--
+	for count > 0 && cells[count-1].Rune == 0 && cells[count-1].Bg == DefaultColor && cells[count-1].Style() == 0 {
+		count--
 	}
 
 	if keep >= 0 {
-		n = max(n, min(keep, len(cells)))
+		count = max(count, min(keep, len(cells)))
 	}
 
-	return cells[:n:n]
+	return cells[:count:count]
 }

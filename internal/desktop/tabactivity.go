@@ -6,11 +6,11 @@ import (
 	"github.com/northlighthq/windgate/internal/common/kit"
 )
 
-func (t *Tab) lastOutput() time.Time {
+func (tab *Tab) lastOutput() time.Time {
 	var last time.Time
 
-	for _, p := range t.root.panes(nil) {
-		if at := p.sess.LastOutput(); at.After(last) {
+	for _, pane := range tab.root.panes(nil) {
+		if at := pane.sess.LastOutput(); at.After(last) {
 			last = at
 		}
 	}
@@ -18,18 +18,18 @@ func (t *Tab) lastOutput() time.Time {
 	return last
 }
 
-func (t *Tab) unread() bool {
-	return t.lastOutput().After(t.seen)
+func (tab *Tab) unread() bool {
+	return tab.lastOutput().After(tab.seen)
 }
 
-func (a *App) markSeenTabs(now time.Time) {
-	for i, t := range a.ws.tabs {
-		if i == a.ws.active || !a.settings.TabActivity {
-			t.seen = now
+func (app *App) markSeenTabs(now time.Time) {
+	for index, tab := range app.ws.tabs {
+		if index == app.ws.active || !app.settings.TabActivity {
+			tab.seen = now
 		}
 	}
 }
 
-func (c *chrome) tabUnread(a *App, gtx C, t *Tab) float32 {
-	return a.kit.Animated(gtx, kit.Key(&t.seen, 0), kit.B2F(t.unread()), kit.Normal)
+func (chrome *chrome) tabUnread(app *App, gtx Context, tab *Tab) float32 {
+	return app.kit.Animated(gtx, kit.Key(&tab.seen, 0), kit.B2F(tab.unread()), kit.Normal)
 }

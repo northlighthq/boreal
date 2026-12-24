@@ -19,70 +19,70 @@ type autoLock struct {
 	pending       atomic.Bool
 }
 
-func (a *App) startAutoLock() {
+func (app *App) startAutoLock() {
 	go func() {
-		a.autoLock.helloReady.Store(hello.Available())
-		a.Invalidate()
+		app.autoLock.helloReady.Store(hello.Available())
+		app.Invalidate()
 	}()
 
-	go a.watchSession()
+	go app.watchSession()
 }
 
-func (a *App) watchSession() {
-	t := time.NewTicker(sessionPollEvery)
-	defer t.Stop()
+func (app *App) watchSession() {
+	ticker := time.NewTicker(sessionPollEvery)
+	defer ticker.Stop()
 
-	for range t.C {
+	for range ticker.C {
 		locked := sessionlock.Locked()
 
-		if locked == a.autoLock.sessionLocked.Swap(locked) || !locked {
+		if locked == app.autoLock.sessionLocked.Swap(locked) || !locked {
 			continue
 		}
 
-		a.autoLock.pending.Store(true)
-		a.Invalidate()
+		app.autoLock.pending.Store(true)
+		app.Invalidate()
 	}
 }
 
-func (a *App) systemLock() {
-	if !a.autoLock.pending.Swap(false) || !a.settings.LockOnSystemLock || !a.CanLock() {
+func (app *App) systemLock() {
+	if !app.autoLock.pending.Swap(false) || !app.settings.LockOnSystemLock || !app.CanLock() {
 		return
 	}
 
-	a.lockInstantly()
+	app.lockInstantly()
 }
 
-func (a *App) HelloAvailable() bool {
-	return a.autoLock.helloReady.Load()
+func (app *App) HelloAvailable() bool {
+	return app.autoLock.helloReady.Load()
 }
 
-func (a *App) canHello() bool {
-	return a.settings.WindowsHello && a.HelloAvailable() && a.vault.OSUnlock()
+func (app *App) canHello() bool {
+	return app.settings.WindowsHello && app.HelloAvailable() && app.vault.OSUnlock()
 }
 
-func (a *App) CanLock() bool {
-	return a.vault.HasPassword() || a.canHello()
+func (app *App) CanLock() bool {
+	return app.vault.HasPassword() || app.canHello()
 }
 
-func (a *App) unlockWithHello() {
-	l := &a.lock
+func (app *App) unlockWithHello() {
+	lockScreen := &app.lock
 
-	if l.busy {
+	if lockScreen.busy {
 		return
 	}
 
-	l.busy, l.viaHello, l.err = true, true, ""
-	l.result = make(chan error, 1)
-	result, hwnd := l.result, a.view
+	lockScreen.busy, lockScreen.viaHello, lockScreen.err = true, true, ""
+	lockScreen.result = make(chan error, 1)
+	result, hwnd := lockScreen.result, app.view
 
 	go func() {
 		err := hello.Verify(hwnd, helloMessage)
 
 		if err == nil {
-			err = a.vault.UnlockOS()
+			err = app.vault.UnlockOS()
 		}
 
 		result <- err
-		a.Invalidate()
+		app.Invalidate()
 	}()
 }

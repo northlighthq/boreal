@@ -8,20 +8,20 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func quoteArg(v string) (string, bool) {
-	for _, r := range v {
-		safe := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-:@[] ", r)
+func quoteArg(value string) (string, bool) {
+	for _, letter := range value {
+		safe := letter >= 'a' && letter <= 'z' || letter >= 'A' && letter <= 'Z' || letter >= '0' && letter <= '9' || strings.ContainsRune("._-:@[] ", letter)
 
 		if !safe {
 			return "", false
 		}
 	}
 
-	if strings.Contains(v, " ") {
-		return `"` + v + `"`, true
+	if strings.Contains(value, " ") {
+		return `"` + value + `"`, true
 	}
 
-	return v, true
+	return value, true
 }
 
 func shellCommand(line string) *exec.Cmd {

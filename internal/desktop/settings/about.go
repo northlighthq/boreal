@@ -18,31 +18,31 @@ type about struct {
 	upgrade                        widget.Clickable
 }
 
-func (s *about) update(a base.Host, gtx C) {
+func (section *about) update(app base.Host, gtx Context) {
 	links := map[*widget.Clickable]string{
-		&s.website:  version.Website,
-		&s.repo:     version.Repo,
-		&s.issue:    version.Repo + "/issues/new",
-		&s.licenses: version.Repo + "/blob/main/THIRD_PARTY_NOTICES.md",
+		&section.website:  version.Website,
+		&section.repo:     version.Repo,
+		&section.issue:    version.Repo + "/issues/new",
+		&section.licenses: version.Repo + "/blob/main/THIRD_PARTY_NOTICES.md",
 	}
 
 	for clk, url := range links {
 		if clk.Clicked(gtx) {
-			a.OpenURL(url)
+			app.OpenURL(url)
 		}
 	}
 
-	if !s.upgrade.Clicked(gtx) {
+	if !section.upgrade.Clicked(gtx) {
 		return
 	}
 
-	switch info := a.Update(); {
+	switch info := app.Update(); {
 	case info.State == base.UpdateReady:
-		a.RestartToUpdate()
+		app.RestartToUpdate()
 	case info.State == base.UpdateAvailable, info.State == base.UpdateFailed && info.Version != "":
-		a.DownloadUpdate()
+		app.DownloadUpdate()
 	case info.State != base.UpdateChecking && info.State != base.UpdateDownloading:
-		a.CheckForUpdates()
+		app.CheckForUpdates()
 	}
 }
 
@@ -63,11 +63,11 @@ func updateAction(info base.UpdateInfo) (*icons.Icon, string) {
 	return icons.Refresh, "Check for updates"
 }
 
-func (d *Dialog) aboutPage(a base.Host, p page) []layout.FlexChild {
-	k := a.Kit()
-	th := k.Th
-	s := &d.about
-	info := a.Update()
+func (dialog *Dialog) aboutPage(app base.Host, page page) []layout.FlexChild {
+	ui := app.Kit()
+	th := ui.Th
+	section := &dialog.about
+	info := app.Update()
 	updateIcon, action := updateAction(info)
 
 	build := version.Version
@@ -79,41 +79,41 @@ func (d *Dialog) aboutPage(a base.Host, p page) []layout.FlexChild {
 	build += " · " + version.Go()
 
 	link := func(clk *widget.Clickable, icon *icons.Icon, title, desc string) layout.Widget {
-		return p.item(title, desc, func(gtx C) D {
-			return k.Button(gtx, clk, kit.Ghost, icon, "Open")
+		return page.item(title, desc, func(gtx Context) Dimensions {
+			return ui.Button(gtx, clk, kit.Ghost, icon, "Open")
 		})
 	}
 
-	updateButton := func(gtx C) D {
+	updateButton := func(gtx Context) Dimensions {
 		if action == "" {
-			return D{}
+			return Dimensions{}
 		}
 
-		return k.Button(gtx, &s.upgrade, kit.Secondary, updateIcon, action)
+		return ui.Button(gtx, &section.upgrade, kit.Secondary, updateIcon, action)
 	}
 
 	return []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return heroCard(k, gtx, hero{
-				art:      func(gtx C) D { return mark.Layout(gtx, th.Name, heroMarkSize) },
+		layout.Rigid(func(gtx Context) Dimensions {
+			return heroCard(ui, gtx, hero{
+				art:      func(gtx Context) Dimensions { return mark.Layout(gtx, th.Name, heroMarkSize) },
 				title:    "Windgate",
 				subtitle: "A fast, native SSH client and terminal.",
 				pill:     build,
 			})
 		}),
-		p.group("Updates",
-			p.item("Status", info.Label(), updateButton),
-			p.item("Check automatically", "Look for a new version in the background.", p.toggle(&d.autoUpdate)),
+		page.group("Updates",
+			page.item("Status", info.Label(), updateButton),
+			page.item("Check automatically", "Look for a new version in the background.", page.toggle(&dialog.autoUpdate)),
 		),
-		p.group("Links",
-			link(&s.website, icons.Launch, "Website", "News, downloads and guides."),
-			link(&s.repo, icons.CodeOutline, "Source code", "Windgate is open source on GitHub."),
-			link(&s.issue, icons.Error, "Report a problem", "Open an issue with what went wrong."),
-			link(&s.licenses, icons.File, "Licenses", "Third-party code, icons and fonts."),
+		page.group("Links",
+			link(&section.website, icons.Launch, "Website", "News, downloads and guides."),
+			link(&section.repo, icons.CodeOutline, "Source code", "Windgate is open source on GitHub."),
+			link(&section.issue, icons.Error, "Report a problem", "Open an issue with what went wrong."),
+			link(&section.licenses, icons.File, "Licenses", "Third-party code, icons and fonts."),
 		),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 2, Top: 4}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "© 2026 AlesixDev · MIT License · Icons by MingCute · Fonts under the SIL Open Font License")
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 2, Top: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "© 2026 AlesixDev · MIT License · Icons by MingCute · Fonts under the SIL Open Font License")
 			})
 		}),
 	}

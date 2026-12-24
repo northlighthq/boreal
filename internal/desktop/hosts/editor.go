@@ -23,7 +23,7 @@ import (
 const folderMenuHeight = 280
 
 type Editor struct {
-	h    base.Host
+	app  base.Host
 	host vault.Host
 	dlg  kit.Dialog
 
@@ -58,188 +58,188 @@ var sftpModes = []string{vault.SFTPDefault, vault.SFTPAlways, vault.SFTPNever}
 
 var authMethods = []string{vault.AuthPassword, vault.AuthKey, vault.AuthAgent}
 
-func NewEditor(a base.Host, h vault.Host) *Editor {
-	e := &Editor{h: a, host: h}
-	dialogs.SingleLine(&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.sftpDir, &e.agent.path)
-	e.port.Filter = "0123456789"
-	e.password.Mask = '•'
+func NewEditor(app base.Host, host vault.Host) *Editor {
+	editor := &Editor{app: app, host: host}
+	dialogs.SingleLine(&editor.label, &editor.address, &editor.port, &editor.user, &editor.password, &editor.group, &editor.tags, &editor.startup, &editor.proxy, &editor.tmux, &editor.sftpDir, &editor.agent.path)
+	editor.port.Filter = "0123456789"
+	editor.password.Mask = '•'
 
-	e.label.SetText(h.Label)
-	e.address.SetText(h.Address)
+	editor.label.SetText(host.Label)
+	editor.address.SetText(host.Address)
 
-	if h.Port == 0 {
-		h.Port = 22
+	if host.Port == 0 {
+		host.Port = 22
 	}
 
-	e.port.SetText(strconv.Itoa(h.Port))
-	e.user.SetText(h.Username)
-	e.password.SetText(h.Password)
-	e.group.SetText(h.Group)
-	e.tags.SetText(strings.Join(h.Tags, ", "))
-	e.startup.SetText(h.StartupCommand)
-	e.forward.Value = h.ForwardAgent
-	e.proxy.SetText(h.ProxyCommand)
-	e.tmux.SetText(h.Tmux)
-	e.sftpDir.SetText(h.SFTPDir)
-	e.sftp.Value = max(0, slices.Index(sftpModes, h.SFTP))
-	e.keyOnly.Value = h.IdentitiesOnly
-	e.agent.path.SetText(h.Agent)
-	e.agent.load(h.AgentKey)
+	editor.port.SetText(strconv.Itoa(host.Port))
+	editor.user.SetText(host.Username)
+	editor.password.SetText(host.Password)
+	editor.group.SetText(host.Group)
+	editor.tags.SetText(strings.Join(host.Tags, ", "))
+	editor.startup.SetText(host.StartupCommand)
+	editor.forward.Value = host.ForwardAgent
+	editor.proxy.SetText(host.ProxyCommand)
+	editor.tmux.SetText(host.Tmux)
+	editor.sftpDir.SetText(host.SFTPDir)
+	editor.sftp.Value = max(0, slices.Index(sftpModes, host.SFTP))
+	editor.keyOnly.Value = host.IdentitiesOnly
+	editor.agent.path.SetText(host.Agent)
+	editor.agent.load(host.AgentKey)
 
-	e.auth.Value = 2
+	editor.auth.Value = 2
 
-	for i, m := range authMethods {
-		if m == h.Auth {
-			e.auth.Value = i
+	for index, authMethod := range authMethods {
+		if authMethod == host.Auth {
+			editor.auth.Value = index
 		}
 	}
 
-	if h.ID == "" {
-		e.auth.Value = 0
+	if host.ID == "" {
+		editor.auth.Value = 0
 	}
 
-	d := a.Vault().Snapshot()
-	e.keyIDs = []string{""}
+	data := app.Vault().Snapshot()
+	editor.keyIDs = []string{""}
 
-	for _, k := range d.Keys {
-		e.keyIDs = append(e.keyIDs, k.ID)
+	for _, stored := range data.Keys {
+		editor.keyIDs = append(editor.keyIDs, stored.ID)
 
-		if k.ID == h.KeyID {
-			e.key.Value = len(e.keyIDs) - 1
+		if stored.ID == host.KeyID {
+			editor.key.Value = len(editor.keyIDs) - 1
 		}
 	}
 
-	e.jumpIDs = []string{""}
+	editor.jumpIDs = []string{""}
 
-	for _, x := range d.Hosts {
-		if x.ID == h.ID {
+	for _, candidate := range data.Hosts {
+		if candidate.ID == host.ID {
 			continue
 		}
 
-		e.jumpIDs = append(e.jumpIDs, x.ID)
+		editor.jumpIDs = append(editor.jumpIDs, candidate.ID)
 
-		if x.ID == h.JumpID {
-			e.jump.Value = len(e.jumpIDs) - 1
+		if candidate.ID == host.JumpID {
+			editor.jump.Value = len(editor.jumpIDs) - 1
 		}
 	}
 
-	e.expanded = h.Group != "" || len(h.Tags) > 0 || h.JumpID != "" || h.StartupCommand != "" || h.ForwardAgent || h.ProxyCommand != "" || h.Tmux != "" || h.SFTP != vault.SFTPDefault || h.SFTPDir != ""
-	e.list.Axis = layout.Vertical
-	return e
+	editor.expanded = host.Group != "" || len(host.Tags) > 0 || host.JumpID != "" || host.StartupCommand != "" || host.ForwardAgent || host.ProxyCommand != "" || host.Tmux != "" || host.SFTP != vault.SFTPDefault || host.SFTPDir != ""
+	editor.list.Axis = layout.Vertical
+	return editor
 }
 
-func (e *Editor) collect() (vault.Host, bool) {
-	h := e.host
-	h.Label = strings.TrimSpace(e.label.Text())
-	h.Address = strings.TrimSpace(e.address.Text())
-	h.Port, _ = strconv.Atoi(e.port.Text())
-	h.Username = strings.TrimSpace(e.user.Text())
-	h.Auth = authMethods[e.auth.Value]
-	h.Password = ""
+func (editor *Editor) collect() (vault.Host, bool) {
+	host := editor.host
+	host.Label = strings.TrimSpace(editor.label.Text())
+	host.Address = strings.TrimSpace(editor.address.Text())
+	host.Port, _ = strconv.Atoi(editor.port.Text())
+	host.Username = strings.TrimSpace(editor.user.Text())
+	host.Auth = authMethods[editor.auth.Value]
+	host.Password = ""
 
-	if h.Auth == vault.AuthPassword {
-		h.Password = e.password.Text()
+	if host.Auth == vault.AuthPassword {
+		host.Password = editor.password.Text()
 	}
 
-	h.KeyID = ""
+	host.KeyID = ""
 
-	if h.Auth == vault.AuthKey {
-		h.KeyID = e.keyIDs[e.key.Value]
+	if host.Auth == vault.AuthKey {
+		host.KeyID = editor.keyIDs[editor.key.Value]
 	}
 
-	h.JumpID = e.jumpIDs[e.jump.Value]
-	h.StartupCommand = strings.TrimSpace(e.startup.Text())
-	h.ForwardAgent = e.forward.Value
-	h.Tmux = strings.TrimSpace(e.tmux.Text())
-	h.SFTP = sftpModes[e.sftp.Value]
-	h.SFTPDir = strings.TrimSpace(e.sftpDir.Text())
-	h.ProxyCommand = ""
+	host.JumpID = editor.jumpIDs[editor.jump.Value]
+	host.StartupCommand = strings.TrimSpace(editor.startup.Text())
+	host.ForwardAgent = editor.forward.Value
+	host.Tmux = strings.TrimSpace(editor.tmux.Text())
+	host.SFTP = sftpModes[editor.sftp.Value]
+	host.SFTPDir = strings.TrimSpace(editor.sftpDir.Text())
+	host.ProxyCommand = ""
 
-	if h.JumpID == "" {
-		h.ProxyCommand = strings.TrimSpace(e.proxy.Text())
+	if host.JumpID == "" {
+		host.ProxyCommand = strings.TrimSpace(editor.proxy.Text())
 	}
 
-	h.IdentitiesOnly = h.Auth == vault.AuthKey && e.keyOnly.Value
-	h.Agent = strings.TrimSpace(e.agent.path.Text())
-	h.AgentKey = ""
+	host.IdentitiesOnly = host.Auth == vault.AuthKey && editor.keyOnly.Value
+	host.Agent = strings.TrimSpace(editor.agent.path.Text())
+	host.AgentKey = ""
 
-	if h.Auth == vault.AuthAgent {
-		h.AgentKey = e.agent.chosen()
+	if host.Auth == vault.AuthAgent {
+		host.AgentKey = editor.agent.chosen()
 	}
-	h.Group = vault.CleanFolder(e.group.Text())
-	h.Tags = nil
+	host.Group = vault.CleanFolder(editor.group.Text())
+	host.Tags = nil
 
-	for _, t := range strings.Split(e.tags.Text(), ",") {
-		if t = strings.TrimSpace(t); t != "" {
-			h.Tags = append(h.Tags, t)
+	for _, text := range strings.Split(editor.tags.Text(), ",") {
+		if text = strings.TrimSpace(text); text != "" {
+			host.Tags = append(host.Tags, text)
 		}
 	}
 
-	if h.Address == "" || h.Username == "" || !sshx.LocalAgentPath(h.Agent) {
-		return h, false
+	if host.Address == "" || host.Username == "" || !sshx.LocalAgentPath(host.Agent) {
+		return host, false
 	}
 
-	if h.Auth == vault.AuthKey && h.KeyID == "" {
-		e.keyMissing = true
-		return h, false
+	if host.Auth == vault.AuthKey && host.KeyID == "" {
+		editor.keyMissing = true
+		return host, false
 	}
 
-	if h.Port <= 0 || h.Port > 65535 {
-		h.Port = 22
+	if host.Port <= 0 || host.Port > 65535 {
+		host.Port = 22
 	}
 
-	return h, true
+	return host, true
 }
 
-func (e *Editor) submit(a base.Host, connect bool) bool {
-	h, ok := e.collect()
+func (editor *Editor) submit(app base.Host, connect bool) bool {
+	host, ok := editor.collect()
 
 	if !ok {
-		e.invalid = true
+		editor.invalid = true
 		return false
 	}
 
-	if cur, ok := a.Vault().Host(h.ID); ok {
-		h.OS = cur.OS
+	if cur, ok := app.Vault().Host(host.ID); ok {
+		host.OS = cur.OS
 	}
 
-	saved, err := a.Vault().SaveHost(h)
+	saved, err := app.Vault().SaveHost(host)
 
 	if err != nil {
-		a.Toasts().Error("Couldn't save", err.Error())
+		app.Toasts().Error("Couldn't save", err.Error())
 		return false
 	}
 
 	if connect {
-		a.Connect(saved)
+		app.Connect(saved)
 	}
 
 	return true
 }
 
-func (e *Editor) Layout(gtx C) bool {
-	a := e.h
-	k := a.Kit()
-	th := a.Kit().Th
+func (editor *Editor) Layout(gtx Context) bool {
+	app := editor.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if e.save.Clicked(gtx) && e.submit(a, false) {
+	if editor.save.Clicked(gtx) && editor.submit(app, false) {
 		return true
 	}
 
-	if e.saveConnect.Clicked(gtx) && e.submit(a, true) {
+	if editor.saveConnect.Clicked(gtx) && editor.submit(app, true) {
 		return true
 	}
 
-	if e.reveal.Clicked(gtx) {
-		e.showPass = !e.showPass
-		e.password.Mask = '•'
+	if editor.reveal.Clicked(gtx) {
+		editor.showPass = !editor.showPass
+		editor.password.Mask = '•'
 
-		if e.showPass {
-			e.password.Mask = 0
+		if editor.showPass {
+			editor.password.Mask = 0
 		}
 	}
 
-	for _, ed := range []*widget.Editor{&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.sftpDir, &e.agent.path} {
+	for _, ed := range []*widget.Editor{&editor.label, &editor.address, &editor.port, &editor.user, &editor.password, &editor.group, &editor.tags, &editor.startup, &editor.proxy, &editor.tmux, &editor.sftpDir, &editor.agent.path} {
 		for {
 			ev, ok := ed.Update(gtx)
 
@@ -247,186 +247,192 @@ func (e *Editor) Layout(gtx C) bool {
 				break
 			}
 
-			if _, ok := ev.(widget.ChangeEvent); ok && ed == &e.agent.path {
-				e.agent.load(e.agent.chosen())
+			if _, ok := ev.(widget.ChangeEvent); ok && ed == &editor.agent.path {
+				editor.agent.load(editor.agent.chosen())
 			}
 
-			if _, ok := ev.(widget.SubmitEvent); ok && e.submit(a, false) {
+			if _, ok := ev.(widget.SubmitEvent); ok && editor.submit(app, false) {
 				return true
 			}
 		}
 	}
 
-	if !e.focused {
-		gtx.Execute(key.FocusCmd{Tag: &e.address})
+	if !editor.focused {
+		gtx.Execute(key.FocusCmd{Tag: &editor.address})
 
-		if e.host.ID != "" {
-			gtx.Execute(key.FocusCmd{Tag: &e.label})
+		if editor.host.ID != "" {
+			gtx.Execute(key.FocusCmd{Tag: &editor.label})
 		}
 
-		e.focused = true
+		editor.focused = true
 	}
 
 	title := "New host"
 
-	if e.host.ID != "" {
+	if editor.host.ID != "" {
 		title = "Edit host"
 	}
 
 	keyNames := []kit.Option{{Label: "Choose a key…"}}
 	jumpNames := []string{"None (direct connection)"}
-	d := a.Vault().Snapshot()
+	data := app.Vault().Snapshot()
 
-	for _, id := range e.keyIDs[1:] {
-		for _, kk := range d.Keys {
+	for _, id := range editor.keyIDs[1:] {
+		for _, kk := range data.Keys {
 			if kk.ID == id {
 				keyNames = append(keyNames, kit.Option{Label: kk.Label + "  ·  " + strings.ToUpper(strings.TrimPrefix(kk.Type, "ssh-")), Icon: icons.Key})
 			}
 		}
 	}
 
-	for _, id := range e.jumpIDs[1:] {
-		for _, h := range d.Hosts {
-			if h.ID == id {
-				jumpNames = append(jumpNames, h.Title())
+	for _, id := range editor.jumpIDs[1:] {
+		for _, host := range data.Hosts {
+			if host.ID == id {
+				jumpNames = append(jumpNames, host.Title())
 			}
 		}
 	}
 
-	for len(keyNames) < len(e.keyIDs) {
+	for len(keyNames) < len(editor.keyIDs) {
 		keyNames = append(keyNames, kit.Option{Label: "?", Icon: icons.Key})
 	}
 
-	for len(jumpNames) < len(e.jumpIDs) {
+	for len(jumpNames) < len(editor.jumpIDs) {
 		jumpNames = append(jumpNames, "?")
 	}
 
-	field := func(label string, w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D {
+	field := func(label string, content layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						if label == "" {
-							return D{}
+							return Dimensions{}
 						}
 
-						return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, label)
+						return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, label)
 						})
 					}),
-					layout.Rigid(w),
+					layout.Rigid(content),
 				)
 			})
 		})
 	}
 
 	card := func(_ string, rows ...layout.FlexChild) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 			})
 		})
 	}
 
-	if e.more.Clicked(gtx) {
-		e.expanded = !e.expanded
+	if editor.more.Clicked(gtx) {
+		editor.expanded = !editor.expanded
 	}
 
 	connection := card("Connection",
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Flex{}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, field("Address", func(gtx C) D {
-						return k.Field(gtx, &e.address, kit.FieldOpts{Hint: "example.com or 10.0.0.5", Invalid: e.invalid && strings.TrimSpace(e.address.Text()) == ""})
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, field("Address", func(gtx Context) Dimensions {
+						return ui.Field(gtx, &editor.address, kit.FieldOpts{Hint: "example.com or 10.0.0.5", Invalid: editor.invalid && strings.TrimSpace(editor.address.Text()) == ""})
 					}))
 				}),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(72), gtx.Dp(72)
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, field("Port", func(gtx C) D {
-						return k.Field(gtx, &e.port, kit.FieldOpts{Hint: "22"})
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, field("Port", func(gtx Context) Dimensions {
+						return ui.Field(gtx, &editor.port, kit.FieldOpts{Hint: "22"})
 					}))
 				}),
 			)
 		}),
-		field("Username", func(gtx C) D {
-			return k.Field(gtx, &e.user, kit.FieldOpts{Hint: "e.g. root", Invalid: e.invalid && strings.TrimSpace(e.user.Text()) == ""})
+		field("Username", func(gtx Context) Dimensions {
+			return ui.Field(gtx, &editor.user, kit.FieldOpts{Hint: "e.g. root", Invalid: editor.invalid && strings.TrimSpace(editor.user.Text()) == ""})
 		}),
-		field("Label", func(gtx C) D { return k.Field(gtx, &e.label, kit.FieldOpts{Hint: "Display name (optional)"}) }),
+		field("Label", func(gtx Context) Dimensions {
+			return ui.Field(gtx, &editor.label, kit.FieldOpts{Hint: "Display name (optional)"})
+		}),
 	)
 
-	if e.auth.Value == 1 && e.key.Value == 0 && len(e.keyIDs) > 1 {
-		e.key.Value = 1
+	if editor.auth.Value == 1 && editor.key.Value == 0 && len(editor.keyIDs) > 1 {
+		editor.key.Value = 1
 	}
 
-	if e.key.Value != 0 {
-		e.keyMissing = false
+	if editor.key.Value != 0 {
+		editor.keyMissing = false
 	}
 
 	authRows := []layout.FlexChild{
-		field("Sign in with", func(gtx C) D {
-			return k.Segmented(gtx, &e.auth, []string{"Password", "SSH key", "Agent"})
+		field("Sign in with", func(gtx Context) Dimensions {
+			return ui.Segmented(gtx, &editor.auth, []string{"Password", "SSH key", "Agent"})
 		}),
 	}
 
-	switch e.auth.Value {
+	switch editor.auth.Value {
 	case 0:
-		authRows = append(authRows, field("Password", func(gtx C) D {
+		authRows = append(authRows, field("Password", func(gtx Context) Dimensions {
 			ic := icons.Visibility
 
-			if e.showPass {
+			if editor.showPass {
 				ic = icons.VisibilityOff
 			}
 
-			return k.Field(gtx, &e.password, kit.FieldOpts{
+			return ui.Field(gtx, &editor.password, kit.FieldOpts{
 				Hint: "Leave empty to ask when connecting",
-				Trailing: func(gtx C) D {
-					return k.IconButtonSized(gtx, &e.reveal, ic, false, 22, 16, th.TextMuted)
+				Trailing: func(gtx Context) Dimensions {
+					return ui.IconButtonSized(gtx, &editor.reveal, ic, false, 22, 16, th.TextMuted)
 				},
 			})
 		}))
 	case 1:
-		authRows = append(authRows, field("Key", func(gtx C) D {
+		authRows = append(authRows, field("Key", func(gtx Context) Dimensions {
 			if len(keyNames) == 1 {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "No keys yet. Add one in Keychain (Alt+2).")
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "No keys yet. Add one in Keychain (Alt+2).")
 			}
 
-			if !e.keyMissing {
+			if !editor.keyMissing {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.SelectOptions(gtx, &e.key, keyNames) }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.SelectOptions(gtx, &editor.key, keyNames) }),
 					layout.Rigid(kit.Gap(8)),
-					layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &e.keyOnly, "Only offer this key, not the ones in the agent") }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Checkbox(gtx, &editor.keyOnly, "Only offer this key, not the ones in the agent")
+					}),
 				)
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return k.SelectOptions(gtx, &e.key, keyNames) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.SelectOptions(gtx, &editor.key, keyNames) }),
 				layout.Rigid(kit.Gap(6)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger}, "Choose the key to use.")
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger}, "Choose the key to use.")
 				}),
 			)
 		}))
 	case 2:
-		authRows = append(authRows, e.agentRows(field)...)
+		authRows = append(authRows, editor.agentRows(field)...)
 	}
 
-	moreToggle := layout.Rigid(func(gtx C) D {
-		return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D {
-			return e.more.Layout(gtx, func(gtx C) D {
-				hv := k.Hover(gtx, kit.Key(&e.more, 0), e.more.Hovered())
+	moreToggle := layout.Rigid(func(gtx Context) Dimensions {
+		return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions {
+			return editor.more.Layout(gtx, func(gtx Context) Dimensions {
+				hv := ui.Hover(gtx, kit.Key(&editor.more, 0), editor.more.Hovered())
 				fg := kit.Lerp(th.TextMuted, th.Text, hv)
 				ic := icons.ChevronRight
 
-				if e.expanded {
+				if editor.expanded {
 					ic = icons.ExpandMore
 				}
 
-				return layout.Inset{Left: 4, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Left: 4, Top: 4, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, fg) }),
+						layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 16, fg) }),
 						layout.Rigid(kit.Gap(6)),
-						layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: fg, Weight: font.Medium}, "More options") }),
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Color: fg, Weight: font.Medium}, "More options")
+						}),
 					)
 				})
 			})
@@ -435,45 +441,47 @@ func (e *Editor) Layout(gtx C) bool {
 
 	children := []layout.FlexChild{connection, card("Authentication", authRows...), moreToggle}
 
-	if e.expanded {
+	if editor.expanded {
 		children = append(children,
 			card("Organization",
-				field("Folder", e.folderField),
-				field("Tags", func(gtx C) D { return k.Field(gtx, &e.tags, kit.FieldOpts{Hint: "web, db"}) }),
+				field("Folder", editor.folderField),
+				field("Tags", func(gtx Context) Dimensions { return ui.Field(gtx, &editor.tags, kit.FieldOpts{Hint: "web, db"}) }),
 			),
 			card("Advanced",
-				field("Jump host", func(gtx C) D { return k.Select(gtx, &e.jump, jumpNames) }),
-				field("Proxy command", func(gtx C) D {
-					if e.jump.Value != 0 {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "Not used while a jump host is set.")
+				field("Jump host", func(gtx Context) Dimensions { return ui.Select(gtx, &editor.jump, jumpNames) }),
+				field("Proxy command", func(gtx Context) Dimensions {
+					if editor.jump.Value != 0 {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "Not used while a jump host is set.")
 					}
 
-					return k.Field(gtx, &e.proxy, kit.FieldOpts{Hint: "e.g. cloudflared access ssh --hostname %h", Mono: true})
+					return ui.Field(gtx, &editor.proxy, kit.FieldOpts{Hint: "e.g. cloudflared access ssh --hostname %h", Mono: true})
 				}),
-				field("tmux session", func(gtx C) D {
+				field("tmux session", func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.Field(gtx, &e.tmux, kit.FieldOpts{Hint: "e.g. main", Mono: true}) }),
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Field(gtx, &editor.tmux, kit.FieldOpts{Hint: "e.g. main", Mono: true})
+						}),
 						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "Attaches to this tmux session, or creates it, so a reconnect brings back where you were. Run on connect only runs when the session is created. Leave empty for a plain shell.")
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "Attaches to this tmux session, or creates it, so a reconnect brings back where you were. Run on connect only runs when the session is created. Leave empty for a plain shell.")
 						}),
 					)
 				}),
-				field("Run on connect", func(gtx C) D {
-					return k.Field(gtx, &e.startup, kit.FieldOpts{Hint: "e.g. cd /srv/app", Mono: true})
+				field("Run on connect", func(gtx Context) Dimensions {
+					return ui.Field(gtx, &editor.startup, kit.FieldOpts{Hint: "e.g. cd /srv/app", Mono: true})
 				}),
-				field("SFTP on connect", func(gtx C) D {
-					return k.Segmented(gtx, &e.sftp, []string{"Default", "Always", "Never"})
+				field("SFTP on connect", func(gtx Context) Dimensions {
+					return ui.Segmented(gtx, &editor.sftp, []string{"Default", "Always", "Never"})
 				}),
-				field("SFTP folder", func(gtx C) D {
-					return k.Field(gtx, &e.sftpDir, kit.FieldOpts{Hint: "e.g. /var/www (home if empty)", Mono: true})
+				field("SFTP folder", func(gtx Context) Dimensions {
+					return ui.Field(gtx, &editor.sftpDir, kit.FieldOpts{Hint: "e.g. /var/www (home if empty)", Mono: true})
 				}),
-				field("", func(gtx C) D {
+				field("", func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &e.forward, "Forward my SSH agent") }),
+						layout.Rigid(func(gtx Context) Dimensions { return ui.Checkbox(gtx, &editor.forward, "Forward my SSH agent") }),
 						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "Lets this server use your local keys. Only for servers you trust.")
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "Lets this server use your local keys. Only for servers you trust.")
 						}),
 					)
 				}),
@@ -481,9 +489,9 @@ func (e *Editor) Layout(gtx C) bool {
 		)
 	}
 
-	preview := strings.TrimSpace(e.user.Text())
+	preview := strings.TrimSpace(editor.user.Text())
 
-	if addr := strings.TrimSpace(e.address.Text()); addr != "" {
+	if addr := strings.TrimSpace(editor.address.Text()); addr != "" {
 		if preview != "" {
 			preview += "@"
 		}
@@ -491,81 +499,83 @@ func (e *Editor) Layout(gtx C) bool {
 		preview += addr
 	}
 
-	closed := k.Dialog(gtx, &e.dlg, kit.DialogOpts{
+	closed := ui.Dialog(gtx, &editor.dlg, kit.DialogOpts{
 		Title: title,
 		Width: 560,
-		Body: func(gtx C) D {
-			return e.list.Layout(gtx, 1, func(gtx C, _ int) D {
-				all := append([]layout.FlexChild{layout.Rigid(func(gtx C) D {
-					return layout.Inset{Bottom: 18}.Layout(gtx, func(gtx C) D {
+		Body: func(gtx Context) Dimensions {
+			return editor.list.Layout(gtx, 1, func(gtx Context, _ int) Dimensions {
+				all := append([]layout.FlexChild{layout.Rigid(func(gtx Context) Dimensions {
+					return layout.Inset{Bottom: 18}.Layout(gtx, func(gtx Context) Dimensions {
 						if preview == "" {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Fill in the address and username to connect.")
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Fill in the address and username to connect.")
 						}
 
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, preview)
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, preview)
 					})
 				})}, children...)
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, all...)
 			})
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &e.save, kit.Ghost, nil, "Save") },
-			func(gtx C) D { return k.Button(gtx, &e.saveConnect, kit.Primary, icons.Play, "Save and connect") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &editor.save, kit.Ghost, nil, "Save") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &editor.saveConnect, kit.Primary, icons.Play, "Save and connect")
+			},
 		),
 	})
 	return closed
 }
 
-func (e *Editor) folderField(gtx C) D {
-	k := e.h.Kit()
+func (editor *Editor) folderField(gtx Context) Dimensions {
+	ui := editor.app.Kit()
 
-	if i, ok := e.folderMenu.Chosen(); ok && i < len(e.folderPaths) {
-		e.group.SetText(e.folderPaths[i])
+	if index, ok := editor.folderMenu.Chosen(); ok && index < len(editor.folderPaths) {
+		editor.group.SetText(editor.folderPaths[index])
 	}
 
-	if e.folderBtn.Clicked(gtx) {
-		e.openFolderMenu(gtx)
+	if editor.folderBtn.Clicked(gtx) {
+		editor.openFolderMenu(gtx)
 	}
 
-	dims := k.Field(gtx, &e.group, kit.FieldOpts{
+	dims := ui.Field(gtx, &editor.group, kit.FieldOpts{
 		Hint: "Production/Web",
-		Trailing: func(gtx C) D {
-			return k.IconButtonSized(gtx, &e.folderBtn, icons.ExpandMore, false, 22, 16, k.Th.TextMuted)
+		Trailing: func(gtx Context) Dimensions {
+			return ui.IconButtonSized(gtx, &editor.folderBtn, icons.ExpandMore, false, 22, 16, ui.Th.TextMuted)
 		},
 	})
 
-	e.folderMenu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
-	k.Menu(gtx, &e.folderMenu)
+	editor.folderMenu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
+	ui.Menu(gtx, &editor.folderMenu)
 	return dims
 }
 
-func (e *Editor) openFolderMenu(gtx C) {
-	k := e.h.Kit()
-	current := vault.CleanFolder(e.group.Text())
-	e.folderPaths = append(e.folderPaths[:0], "")
+func (editor *Editor) openFolderMenu(gtx Context) {
+	ui := editor.app.Kit()
+	current := vault.CleanFolder(editor.group.Text())
+	editor.folderPaths = append(editor.folderPaths[:0], "")
 	items := []kit.MenuItem{{Label: "No folder", Icon: icons.HomeOutline, Checked: current == ""}}
 
-	for _, f := range e.h.Vault().Snapshot().AllFolders() {
-		e.folderPaths = append(e.folderPaths, f)
-		items = append(items, kit.MenuItem{Label: vault.FolderName(f), Icon: icons.FolderOutline, Checked: f == current, Depth: strings.Count(f, vault.FolderSep)})
+	for _, allFolder := range editor.app.Vault().Snapshot().AllFolders() {
+		editor.folderPaths = append(editor.folderPaths, allFolder)
+		items = append(items, kit.MenuItem{Label: vault.FolderName(allFolder), Icon: icons.FolderOutline, Checked: allFolder == current, Depth: strings.Count(allFolder, vault.FolderSep)})
 	}
 
-	e.folderMenu.MaxHeight = folderMenuHeight
-	e.folderMenu.Open(items, image.Pt(0, gtx.Dp(k.Th.FieldHeight)+gtx.Dp(2)))
+	editor.folderMenu.MaxHeight = folderMenuHeight
+	editor.folderMenu.Open(items, image.Pt(0, gtx.Dp(ui.Th.FieldHeight)+gtx.Dp(2)))
 }
 
-func (e *Editor) Dialog() *kit.Dialog {
-	return &e.dlg
+func (editor *Editor) Dialog() *kit.Dialog {
+	return &editor.dlg
 }
 
 func Defaults() vault.Host {
 	return vault.Host{Port: 22, Auth: vault.AuthPassword}
 }
 
-func (e *Editor) SetAuth(method int) {
-	e.auth.Value = method
+func (editor *Editor) SetAuth(method int) {
+	editor.auth.Value = method
 }
 
-func (e *Editor) KeyIndex() int {
-	return e.key.Value
+func (editor *Editor) KeyIndex() int {
+	return editor.key.Value
 }

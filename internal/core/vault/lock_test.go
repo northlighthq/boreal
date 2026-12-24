@@ -6,33 +6,33 @@ import (
 )
 
 func TestLockWithoutPasswordAndUnlockOS(t *testing.T) {
-	v, err := OpenAt(filepath.Join(t.TempDir(), FileName))
+	vault, err := OpenAt(filepath.Join(t.TempDir(), FileName))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := v.SaveHost(Host{Address: "example.com", Password: "secret"}); err != nil {
+	if _, err := vault.SaveHost(Host{Address: "example.com", Password: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.Lock(); err != nil {
+	if err := vault.Lock(); err != nil {
 		t.Fatal(err)
 	}
 
-	if !v.Locked() || len(v.Snapshot().Hosts) != 0 {
+	if !vault.Locked() || len(vault.Snapshot().Hosts) != 0 {
 		t.Fatal("locking must hide the data")
 	}
 
-	if err := v.Unlock("anything"); err != ErrNoPassword {
+	if err := vault.Unlock("anything"); err != ErrNoPassword {
 		t.Fatalf("got %v, want ErrNoPassword", err)
 	}
 
-	if err := v.UnlockOS(); err != nil {
+	if err := vault.UnlockOS(); err != nil {
 		t.Fatal(err)
 	}
 
-	hosts := v.Snapshot().Hosts
+	hosts := vault.Snapshot().Hosts
 
 	if len(hosts) != 1 || hosts[0].Password != "secret" {
 		t.Fatalf("unexpected hosts after unlock: %+v", hosts)
@@ -40,38 +40,38 @@ func TestLockWithoutPasswordAndUnlockOS(t *testing.T) {
 }
 
 func TestUnlockOSNeedsOSKey(t *testing.T) {
-	v, err := OpenAt(filepath.Join(t.TempDir(), FileName))
+	vault, err := OpenAt(filepath.Join(t.TempDir(), FileName))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetPassword("", "a long master password"); err != nil {
+	if err := vault.SetPassword("", "a long master password"); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetOSUnlock(false); err != nil {
+	if err := vault.SetOSUnlock(false); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.Lock(); err != nil {
+	if err := vault.Lock(); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.UnlockOS(); err != ErrNeedUnlock {
+	if err := vault.UnlockOS(); err != ErrNeedUnlock {
 		t.Fatalf("got %v, want ErrNeedUnlock", err)
 	}
 }
 
 func TestSetTriggers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetTriggers([]Trigger{{Pattern: "error", Color: TriggerRed, Notify: true}}); err != nil {
+	if err := vault.SetTriggers([]Trigger{{Pattern: "error", Color: TriggerRed, Notify: true}}); err != nil {
 		t.Fatal(err)
 	}
 

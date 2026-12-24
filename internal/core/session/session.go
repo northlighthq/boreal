@@ -68,7 +68,7 @@ type Options struct {
 	OnOutput   func()
 
 	OnClipboard func(text string)
-	OnConnect   func(c *sshx.Client)
+	OnConnect   func(client *sshx.Client)
 	Dir         string
 }
 
@@ -101,7 +101,7 @@ type Session struct {
 
 	logMu  sync.Mutex
 	log    *textLog
-	mirror func(p []byte)
+	mirror func(data []byte)
 }
 
 type Step struct {
@@ -110,258 +110,258 @@ type Step struct {
 	Error bool
 }
 
-func (s *Session) Steps() []Step {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]Step(nil), s.steps...)
+func (session *Session) Steps() []Step {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	return append([]Step(nil), session.steps...)
 }
 
-func (s *Session) step(text string, isErr bool) {
-	s.mu.Lock()
-	s.steps = append(s.steps, Step{At: time.Now(), Text: text, Error: isErr})
-	s.mu.Unlock()
+func (session *Session) step(text string, isErr bool) {
+	session.mu.Lock()
+	session.steps = append(session.steps, Step{At: time.Now(), Text: text, Error: isErr})
+	session.mu.Unlock()
 }
 
-func New(o Options) *Session {
-	if o.OnChange == nil {
-		o.OnChange = func() {}
+func New(options Options) *Session {
+	if options.OnChange == nil {
+		options.OnChange = func() {}
 	}
 
-	if o.OnOutput == nil {
-		o.OnOutput = o.OnChange
+	if options.OnOutput == nil {
+		options.OnOutput = options.OnChange
 	}
 
-	s := &Session{
+	session := &Session{
 		ID:     vault.NewID(),
-		Kind:   o.Kind,
-		HostID: o.Target.Host.ID,
-		opts:   o,
-		title:  o.Title,
+		Kind:   options.Kind,
+		HostID: options.Target.Host.ID,
+		opts:   options,
+		title:  options.Title,
 		writes: make(chan []byte, writeQueueSize),
 		done:   make(chan struct{}),
 		sized:  make(chan struct{}),
 	}
 
-	s.term = vt.New(max(o.Cols, 1), max(o.Rows, 1),
-		vt.WithReply(s.write),
+	session.term = vt.New(max(options.Cols, 1), max(options.Rows, 1),
+		vt.WithReply(session.write),
 		vt.WithClipboard(func(text string) {
-			if o.OnClipboard != nil {
-				o.OnClipboard(text)
+			if options.OnClipboard != nil {
+				options.OnClipboard(text)
 			}
 		}),
-		vt.WithScrollback(o.Scrollback),
+		vt.WithScrollback(options.Scrollback),
 	)
 
-	go s.writeLoop()
+	go session.writeLoop()
 	go func() {
 		select {
-		case <-s.sized:
+		case <-session.sized:
 		case <-time.After(initialSizeWait):
-		case <-s.done:
+		case <-session.done:
 			return
 		}
 
-		s.connect()
+		session.connect()
 	}()
-	return s
+	return session
 }
 
-func (s *Session) Terminal() *vt.Terminal {
-	return s.term
+func (session *Session) Terminal() *vt.Terminal {
+	return session.term
 }
 
-func (s *Session) State() (State, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (session *Session) State() (State, error) {
+	session.mu.Lock()
+	defer session.mu.Unlock()
 
-	return s.state, s.err
+	return session.state, session.err
 }
 
-func (s *Session) Title() string {
-	t := s.term.Title()
+func (session *Session) Title() string {
+	title := session.term.Title()
 
-	if lt := strings.ToLower(t); t == "" || strings.HasSuffix(lt, ".exe") || strings.Contains(lt, ".exe - ") {
-		return s.title
+	if lt := strings.ToLower(title); title == "" || strings.HasSuffix(lt, ".exe") || strings.Contains(lt, ".exe - ") {
+		return session.title
 	}
 
-	return t
+	return title
 }
 
-func (s *Session) Client() *sshx.Client {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (session *Session) Client() *sshx.Client {
+	session.mu.Lock()
+	defer session.mu.Unlock()
 
-	if s.state != Connected {
+	if session.state != Connected {
 		return nil
 	}
 
-	return s.client
+	return session.client
 }
 
-func (s *Session) Target() sshx.Target {
-	return s.opts.Target
+func (session *Session) Target() sshx.Target {
+	return session.opts.Target
 }
 
-func (s *Session) Uptime() time.Duration {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (session *Session) Uptime() time.Duration {
+	session.mu.Lock()
+	defer session.mu.Unlock()
 
-	if s.state != Connected {
+	if session.state != Connected {
 		return 0
 	}
 
-	return time.Since(s.started)
+	return time.Since(session.started)
 }
 
-func (s *Session) Send(p []byte) {
-	if len(p) == 0 {
+func (session *Session) Send(data []byte) {
+	if len(data) == 0 {
 		return
 	}
 
-	if m := s.mirrorFunc(); m != nil {
-		m(p)
+	if mirror := session.mirrorFunc(); mirror != nil {
+		mirror(data)
 	}
 
-	s.SendOnly(p)
+	session.SendOnly(data)
 }
 
-func (s *Session) SendOnly(p []byte) {
-	if len(p) == 0 {
+func (session *Session) SendOnly(data []byte) {
+	if len(data) == 0 {
 		return
 	}
 
-	s.activity.hush(time.Now(), echoQuiet)
-	s.matcher.typed()
-	s.write(p)
+	session.activity.hush(time.Now(), echoQuiet)
+	session.matcher.typed()
+	session.write(data)
 }
 
-func (s *Session) write(p []byte) {
-	if len(p) == 0 {
+func (session *Session) write(data []byte) {
+	if len(data) == 0 {
 		return
 	}
 
-	st, _ := s.State()
+	st, _ := session.State()
 
 	if st == Closed || st == Failed {
-		if s.Kind == SSH && (p[0] == '\r' || p[0] == '\n') {
-			s.Reconnect()
+		if session.Kind == SSH && (data[0] == '\r' || data[0] == '\n') {
+			session.Reconnect()
 		}
 
 		return
 	}
 
-	buf := make([]byte, len(p))
-	copy(buf, p)
+	buf := make([]byte, len(data))
+	copy(buf, data)
 
 	select {
-	case s.writes <- buf:
-	case <-s.done:
+	case session.writes <- buf:
+	case <-session.done:
 	}
 }
 
-func (s *Session) Resize(cols, rows int) {
-	s.activity.hush(time.Now(), echoQuiet)
-	s.term.Resize(cols, rows)
+func (session *Session) Resize(cols, rows int) {
+	session.activity.hush(time.Now(), echoQuiet)
+	session.term.Resize(cols, rows)
 
-	s.mu.Lock()
-	t := s.transport
-	s.opts.Cols, s.opts.Rows = cols, rows
-	s.mu.Unlock()
+	session.mu.Lock()
+	transport := session.transport
+	session.opts.Cols, session.opts.Rows = cols, rows
+	session.mu.Unlock()
 
-	if t != nil {
-		t.Resize(cols, rows)
+	if transport != nil {
+		transport.Resize(cols, rows)
 	}
 
-	s.sizedOnce.Do(func() { close(s.sized) })
-	s.opts.OnChange()
+	session.sizedOnce.Do(func() { close(session.sized) })
+	session.opts.OnChange()
 }
 
-func (s *Session) Reconnect() {
-	s.mu.Lock()
+func (session *Session) Reconnect() {
+	session.mu.Lock()
 
-	if s.state == Connecting || s.state == Connected {
-		s.mu.Unlock()
+	if session.state == Connecting || session.state == Connected {
+		session.mu.Unlock()
 		return
 	}
 
-	s.state = Connecting
-	s.err = nil
-	s.mu.Unlock()
+	session.state = Connecting
+	session.err = nil
+	session.mu.Unlock()
 
-	s.print("\r\n")
-	go s.connect()
+	session.print("\r\n")
+	go session.connect()
 }
 
-func (s *Session) Close() {
-	s.StopLog()
+func (session *Session) Close() {
+	session.StopLog()
 
-	s.mu.Lock()
-	t, c := s.transport, s.client
+	session.mu.Lock()
+	transport, client := session.transport, session.client
 
 	select {
-	case <-s.done:
+	case <-session.done:
 	default:
-		close(s.done)
+		close(session.done)
 	}
 
-	s.mu.Unlock()
-	go release(t, c)
+	session.mu.Unlock()
+	go release(transport, client)
 }
 
-func release(t Transport, c *sshx.Client) {
-	if t != nil {
-		t.Close()
+func release(transport Transport, client *sshx.Client) {
+	if transport != nil {
+		transport.Close()
 	}
 
-	if c != nil {
-		c.Close()
+	if client != nil {
+		client.Close()
 	}
 }
 
-func (s *Session) Done() <-chan struct{} {
-	return s.done
+func (session *Session) Done() <-chan struct{} {
+	return session.done
 }
 
-func (s *Session) connect() {
-	s.mu.Lock()
-	s.gen++
-	gen := s.gen
-	cols, rows := s.opts.Cols, s.opts.Rows
-	dir := s.opts.Dir
-	s.mu.Unlock()
+func (session *Session) connect() {
+	session.mu.Lock()
+	session.gen++
+	gen := session.gen
+	cols, rows := session.opts.Cols, session.opts.Rows
+	dir := session.opts.Dir
+	session.mu.Unlock()
 
-	if cwd := s.Dir(); cwd != "" {
+	if cwd := session.Dir(); cwd != "" {
 		dir = cwd
 	}
 
-	var t Transport
+	var transport Transport
 	var client *sshx.Client
 	var err error
 
-	switch s.Kind {
+	switch session.Kind {
 	case Local:
-		t, err = pty.Start(pty.Options{
-			Command: s.opts.Command,
+		transport, err = pty.Start(pty.Options{
+			Command: session.opts.Command,
 			Dir:     localDir(dir),
 			Cols:    cols,
 			Rows:    rows,
 			Env:     []string{"TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=Windgate"},
 		})
 	case SSH:
-		client, t, err = s.dialSSH(cols, rows)
+		client, transport, err = session.dialSSH(cols, rows)
 	}
 
 	if err != nil {
-		s.fail(gen, err)
+		session.fail(gen, err)
 		return
 	}
 
-	s.mu.Lock()
+	session.mu.Lock()
 
 	select {
-	case <-s.done:
-		s.mu.Unlock()
-		t.Close()
+	case <-session.done:
+		session.mu.Unlock()
+		transport.Close()
 
 		if client != nil {
 			client.Close()
@@ -371,152 +371,152 @@ func (s *Session) connect() {
 	default:
 	}
 
-	s.transport, s.client = t, client
-	s.state = Connected
-	s.started = time.Now()
-	s.mu.Unlock()
-	s.activity.hush(time.Now(), startupQuiet)
+	session.transport, session.client = transport, client
+	session.state = Connected
+	session.started = time.Now()
+	session.mu.Unlock()
+	session.activity.hush(time.Now(), startupQuiet)
 
-	if s.Kind == SSH {
-		t.Resize(s.term.Size())
+	if session.Kind == SSH {
+		transport.Resize(session.term.Size())
 
-		if cmd := strings.TrimSpace(s.opts.Target.Host.StartupCommand); cmd != "" && s.opts.Target.Host.Tmux == "" {
-			s.SendOnly([]byte(cmd + ""))
+		if cmd := strings.TrimSpace(session.opts.Target.Host.StartupCommand); cmd != "" && session.opts.Target.Host.Tmux == "" {
+			session.SendOnly([]byte(cmd + ""))
 		}
 	}
 
-	if s.Kind == SSH && dir != "" && s.opts.Target.Host.Tmux == "" {
-		s.SendOnly([]byte(cdCommand(dir)))
+	if session.Kind == SSH && dir != "" && session.opts.Target.Host.Tmux == "" {
+		session.SendOnly([]byte(cdCommand(dir)))
 	}
 
-	if client != nil && s.opts.OnConnect != nil {
-		s.opts.OnConnect(client)
+	if client != nil && session.opts.OnConnect != nil {
+		session.opts.OnConnect(client)
 	}
 
-	s.opts.OnChange()
-	s.readLoop(gen, t)
+	session.opts.OnChange()
+	session.readLoop(gen, transport)
 }
 
-func (s *Session) dialSSH(cols, rows int) (*sshx.Client, Transport, error) {
-	s.mu.Lock()
-	s.steps = nil
-	s.mu.Unlock()
-	s.step("Starting connection to "+sshx.User(s.opts.Target.Host)+"@"+s.opts.Target.Host.Address, false)
+func (session *Session) dialSSH(cols, rows int) (*sshx.Client, Transport, error) {
+	session.mu.Lock()
+	session.steps = nil
+	session.mu.Unlock()
+	session.step("Starting connection to "+sshx.User(session.opts.Target.Host)+"@"+session.opts.Target.Host.Address, false)
 
-	hooks := s.opts.Hooks
+	hooks := session.opts.Hooks
 	hooks.Progress = func(msg string) {
-		s.step(msg, false)
+		session.step(msg, false)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		select {
-		case <-s.done:
+		case <-session.done:
 			cancel()
 		case <-ctx.Done():
 		}
 	}()
 	defer cancel()
 
-	client, err := sshx.Dial(ctx, s.opts.Target, s.opts.Vault, hooks, s.opts.KeepAlive)
+	client, err := sshx.Dial(ctx, session.opts.Target, session.opts.Vault, hooks, session.opts.KeepAlive)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	s.step("Opening shell…", false)
-	shell, err := sshx.OpenShell(client, cols, rows, s.opts.Target.Host)
+	session.step("Opening shell…", false)
+	shell, err := sshx.OpenShell(client, cols, rows, session.opts.Target.Host)
 
 	if err != nil {
 		client.Close()
 		return nil, nil, err
 	}
 
-	s.step("Connected", false)
+	session.step("Connected", false)
 	return client, shell, nil
 }
 
-func (s *Session) readLoop(gen int, t Transport) {
+func (session *Session) readLoop(gen int, transport Transport) {
 	buf := make([]byte, readBufferSize)
 
 	for {
-		n, err := t.Read(buf)
+		count, err := transport.Read(buf)
 
-		if n > 0 {
-			if _, werr := s.term.Write(buf[:n]); werr != nil {
-				s.print("\r\n" + styleError + "Windgate reset this terminal after an internal error." + styleReset + "\r\n")
+		if count > 0 {
+			if _, werr := session.term.Write(buf[:count]); werr != nil {
+				session.print("\r\n" + styleError + "Windgate reset this terminal after an internal error." + styleReset + "\r\n")
 			}
 
-			s.writeLog(buf[:n])
-			s.activity.note(time.Now())
-			s.matcher.feed(buf[:n])
-			s.opts.OnOutput()
+			session.writeLog(buf[:count])
+			session.activity.note(time.Now())
+			session.matcher.feed(buf[:count])
+			session.opts.OnOutput()
 		}
 
 		if err != nil {
-			s.closed(gen, err)
+			session.closed(gen, err)
 			return
 		}
 	}
 }
 
-func (s *Session) writeLoop() {
+func (session *Session) writeLoop() {
 	for {
 		select {
-		case p := <-s.writes:
-			s.mu.Lock()
-			t := s.transport
-			ok := s.state == Connected
-			s.mu.Unlock()
+		case writes := <-session.writes:
+			session.mu.Lock()
+			transport := session.transport
+			ok := session.state == Connected
+			session.mu.Unlock()
 
-			if ok && t != nil {
-				if _, err := t.Write(p); err != nil {
-					t.Close()
+			if ok && transport != nil {
+				if _, err := transport.Write(writes); err != nil {
+					transport.Close()
 				}
 			}
-		case <-s.done:
+		case <-session.done:
 			return
 		}
 	}
 }
 
-func (s *Session) closed(gen int, err error) {
-	s.mu.Lock()
+func (session *Session) closed(gen int, err error) {
+	session.mu.Lock()
 
-	if gen != s.gen || s.state != Connected {
-		s.mu.Unlock()
+	if gen != session.gen || session.state != Connected {
+		session.mu.Unlock()
 		return
 	}
 
-	s.state = Closed
+	session.state = Closed
 
 	if !errors.Is(err, io.EOF) {
-		s.err = err
+		session.err = err
 	}
 
-	t, c := s.transport, s.client
-	s.transport, s.client = nil, nil
-	s.mu.Unlock()
-	release(t, c)
+	transport, client := session.transport, session.client
+	session.transport, session.client = nil, nil
+	session.mu.Unlock()
+	release(transport, client)
 
-	if s.Kind == SSH {
-		s.print("\r\n" + styleInfo + "Connection closed. Press Enter to reconnect." + styleReset + "\r\n")
+	if session.Kind == SSH {
+		session.print("\r\n" + styleInfo + "Connection closed. Press Enter to reconnect." + styleReset + "\r\n")
 	}
 
-	s.opts.OnChange()
+	session.opts.OnChange()
 }
 
-func (s *Session) fail(gen int, err error) {
-	s.mu.Lock()
+func (session *Session) fail(gen int, err error) {
+	session.mu.Lock()
 
-	if gen != s.gen {
-		s.mu.Unlock()
+	if gen != session.gen {
+		session.mu.Unlock()
 		return
 	}
 
-	s.state = Failed
-	s.err = err
-	s.mu.Unlock()
+	session.state = Failed
+	session.err = err
+	session.mu.Unlock()
 
 	msg := err.Error()
 
@@ -524,31 +524,31 @@ func (s *Session) fail(gen int, err error) {
 		msg = "Server key rejected."
 	}
 
-	if s.Kind == SSH {
-		s.step(msg, true)
+	if session.Kind == SSH {
+		session.step(msg, true)
 	}
 
 	hint := ""
 
-	if s.Kind == SSH {
+	if session.Kind == SSH {
 		hint = " Press Enter to retry."
 	}
 
-	s.print(styleError + "✗ " + msg + styleReset + styleInfo + hint + styleReset + "\r\n")
-	s.opts.OnChange()
+	session.print(styleError + "✗ " + msg + styleReset + styleInfo + hint + styleReset + "\r\n")
+	session.opts.OnChange()
 }
 
-func (s *Session) print(msg string) {
-	if s.opts.Redact != nil {
-		msg = s.opts.Redact(msg)
+func (session *Session) print(msg string) {
+	if session.opts.Redact != nil {
+		msg = session.opts.Redact(msg)
 	}
 
-	s.term.Write([]byte(msg))
-	s.opts.OnChange()
+	session.term.Write([]byte(msg))
+	session.opts.OnChange()
 }
 
-func (s *Session) Dir() string {
-	_, dir := s.term.Cwd()
+func (session *Session) Dir() string {
+	_, dir := session.term.Cwd()
 	return dir
 }
 
@@ -574,14 +574,14 @@ func localDir(dir string) string {
 	return dir
 }
 
-func (s *Session) Describe() string {
-	if s.Kind == Local {
+func (session *Session) Describe() string {
+	if session.Kind == Local {
 		return "Local terminal"
 	}
 
-	return s.opts.Target.Host.Target()
+	return session.opts.Target.Host.Target()
 }
 
-func (s *Session) String() string {
-	return fmt.Sprintf("session(%s)", s.Describe())
+func (session *Session) String() string {
+	return fmt.Sprintf("session(%s)", session.Describe())
 }

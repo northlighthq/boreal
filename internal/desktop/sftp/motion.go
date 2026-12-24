@@ -11,7 +11,6 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/core/transfer"
 )
 
@@ -22,7 +21,7 @@ const (
 	checkBounce = 0.18
 )
 
-func keepMoving(gtx C) {
+func keepMoving(gtx Context) {
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(motionStep)})
 }
 
@@ -34,7 +33,7 @@ func directionIcon(kind transfer.Kind) *icons.Icon {
 	return icons.Upload
 }
 
-func poppedCheck(gtx C, size unit.Dp, c color.NRGBA, since time.Duration) D {
+func poppedCheck(gtx Context, size unit.Dp, tint color.NRGBA, since time.Duration) Dimensions {
 	px := gtx.Dp(size)
 	at := min(float32(since)/float32(checkPop), 1)
 	scale := checkFrom + (1-checkFrom)*kit.EaseOut(at) + checkBounce*float32(math.Sin(float64(at)*math.Pi))
@@ -45,13 +44,5 @@ func poppedCheck(gtx C, size unit.Dp, c color.NRGBA, since time.Duration) D {
 		keepMoving(gtx)
 	}
 
-	return icons.Check.Layout(gtx, size, kit.Fade(c, at*2))
-}
-
-func fillColor(th *theme.Theme) color.NRGBA {
-	if th.Colorful() {
-		return th.Accent
-	}
-
-	return th.Text
+	return icons.Check.Layout(gtx, size, kit.Fade(tint, at*2))
 }

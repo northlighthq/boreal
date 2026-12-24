@@ -25,7 +25,7 @@ const (
 	inkSlack         = 2
 )
 
-type filler func(r image.Rectangle, c color.NRGBA)
+type filler func(area image.Rectangle, tint color.NRGBA)
 
 type rowEntry struct {
 	cells []vt.Cell
@@ -36,22 +36,22 @@ type rowEntry struct {
 	valid bool
 }
 
-func (e *rowEntry) canvas(w, h int) {
-	if w <= 0 {
-		e.img = nil
+func (entry *rowEntry) canvas(width, height int) {
+	if width <= 0 {
+		entry.img = nil
 		return
 	}
 
-	need := w * h * 4
+	need := width * height * 4
 
-	if cap(e.pix) < need {
-		e.pix = make([]byte, need)
+	if cap(entry.pix) < need {
+		entry.pix = make([]byte, need)
 	} else {
-		e.pix = e.pix[:need]
-		clear(e.pix)
+		entry.pix = entry.pix[:need]
+		clear(entry.pix)
 	}
 
-	e.img = &image.RGBA{Pix: e.pix, Stride: w * 4, Rect: image.Rect(0, 0, w, h)}
+	entry.img = &image.RGBA{Pix: entry.pix, Stride: width * 4, Rect: image.Rect(0, 0, width, height)}
 }
 
 type rowCache struct {
@@ -63,89 +63,89 @@ type rowCache struct {
 	taken []bool
 }
 
-func (c *rowCache) invalidate() {
-	c.rows = nil
-	c.stale = true
+func (cache *rowCache) invalidate() {
+	cache.rows = nil
+	cache.stale = true
 }
 
 func hashCells(cells []vt.Cell) uint64 {
-	h := uint64(14695981039346656037)
+	height := uint64(14695981039346656037)
 
-	for _, c := range cells {
-		h = (h ^ (uint64(uint32(c.Rune)) | uint64(c.Fg)<<32)) * 1099511628211
-		h = (h ^ (uint64(c.Bg) | uint64(c.Attr)<<32 | uint64(c.Link)<<48)) * 1099511628211
+	for _, cell := range cells {
+		height = (height ^ (uint64(uint32(cell.Rune)) | uint64(cell.Fg)<<32)) * 1099511628211
+		height = (height ^ (uint64(cell.Bg) | uint64(cell.Attr)<<32 | uint64(cell.Link)<<48)) * 1099511628211
 	}
 
-	return h
+	return height
 }
 
-func (v *View) paintRows(gtx layout.Context, fresh bool) {
-	f := &v.frame
-	c := &v.cache
-	rowSize := image.Pt(f.Cols*v.m.w, v.m.h)
+func (view *View) paintRows(gtx layout.Context, fresh bool) {
+	frame := &view.frame
+	cache := &view.cache
+	rowSize := image.Pt(frame.Cols*view.metrics.width, view.metrics.height)
 
-	if len(c.rows) != f.Rows || c.size != rowSize {
-		c.rows = make([]rowEntry, f.Rows)
-		c.size = rowSize
-		c.stale = true
+	if len(cache.rows) != frame.Rows || cache.size != rowSize {
+		cache.rows = make([]rowEntry, frame.Rows)
+		cache.size = rowSize
+		cache.stale = true
 	}
 
-	if fresh || c.stale {
-		v.updateRows()
-		c.stale = false
+	if fresh || cache.stale {
+		view.updateRows()
+		cache.stale = false
 	}
 
-	for y := range c.rows {
-		if c.rows[y].img == nil {
+	for y := range cache.rows {
+		if cache.rows[y].img == nil {
 			continue
 		}
 
 		off := op.Offset(image.Pt(0, y*rowSize.Y)).Push(gtx.Ops)
-		area := clip.Rect{Max: c.rows[y].img.Rect.Size()}.Push(gtx.Ops)
-		c.rows[y].op.Add(gtx.Ops)
+		area := clip.Rect{Max: cache.rows[y].img.Rect.Size()}.Push(gtx.Ops)
+		cache.rows[y].op.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 		area.Pop()
 		off.Pop()
 	}
 }
 
-func (v *View) updateRows() {
-	f := &v.frame
-	c := &v.cache
+func (view *View) updateRows() {
+	frame := &view.frame
+	cache := &view.cache
 
-	if f.AltScreen != v.hlAlt {
-		v.hlAlt = f.AltScreen
-		c.invalidate()
+	if frame.AltScreen != view.hlAlt {
+		view.hlAlt = frame.AltScreen
+		cache.invalidate()
 	}
 
-	c.dirty = c.dirty[:0]
-	c.pool = c.pool[:0]
+	cache.dirty = cache.dirty[:0]
+	cache.pool = cache.pool[:0]
 
-	for y := range c.rows {
-		e := &c.rows[y]
+	for y := range cache.rows {
+		entry := &cache.rows[y]
 
-		if !e.valid || !slices.Equal(e.cells, f.Row(y)) {
-			c.dirty = append(c.dirty, y)
-			c.pool = append(c.pool, *e)
+		if !entry.valid || !slices.Equal(entry.cells, frame.Row(y)) {
+			cache.dirty = append(cache.dirty, y)
+			cache.pool = append(cache.pool, *entry)
 		}
 	}
 
-	if len(c.dirty) == 0 {
+	if len(cache.dirty) == 0 {
 		return
 	}
 
-	c.taken = slices.Grow(c.taken[:0], len(c.pool))[:len(c.pool)]
-	clear(c.taken)
-	todo := c.dirty[:0]
+	cache.taken = slices.Grow(cache.taken[:0], len(cache.pool))[:len(cache.pool)]
+	clear(cache.taken)
+	todo := cache.dirty[:0]
 
-	for _, y := range c.dirty {
-		cells := f.Row(y)
-		h := hashCells(cells)
+	for _, y := range cache.dirty {
+		cells := frame.Row(y)
+		height := hashCells(cells)
 		found := -1
 
-		for i, e := range c.pool {
-			if !c.taken[i] && e.valid && e.hash == h && slices.Equal(e.cells, cells) {
-				found = i
+		for index, entry := range cache.pool {
+			if !cache.taken[index] && entry.valid && entry.hash == height && slices.Equal(entry.cells, cells) {
+				found = index
 				break
 			}
 		}
@@ -155,99 +155,99 @@ func (v *View) updateRows() {
 			continue
 		}
 
-		c.taken[found] = true
-		c.rows[y] = c.pool[found]
+		cache.taken[found] = true
+		cache.rows[y] = cache.pool[found]
 	}
 
 	next := 0
 
 	for _, y := range todo {
-		for c.taken[next] {
+		for cache.taken[next] {
 			next++
 		}
 
-		e := c.pool[next]
-		c.taken[next] = true
-		cells := f.Row(y)
+		entry := cache.pool[next]
+		cache.taken[next] = true
+		cells := frame.Row(y)
 
-		v.rasterRow(&e, cells)
-		e.cells = append(e.cells[:0], cells...)
-		e.hash = hashCells(cells)
-		e.valid = true
+		view.rasterRow(&entry, cells)
+		entry.cells = append(entry.cells[:0], cells...)
+		entry.hash = hashCells(cells)
+		entry.valid = true
 
-		if e.img != nil {
-			e.op = paint.NewImageOp(e.img)
-			e.op.Filter = paint.FilterNearest
+		if entry.img != nil {
+			entry.op = paint.NewImageOp(entry.img)
+			entry.op.Filter = paint.FilterNearest
 		}
 
-		c.rows[y] = e
+		cache.rows[y] = entry
 	}
 
-	clear(c.pool)
+	clear(cache.pool)
 }
 
-func (v *View) rasterRow(e *rowEntry, cells []vt.Cell) {
-	cells = v.highlight(cells)
-	e.canvas(v.inkWidth(cells), v.m.h)
+func (view *View) rasterRow(entry *rowEntry, cells []vt.Cell) {
+	cells = view.highlight(cells)
+	entry.canvas(view.inkWidth(cells), view.metrics.height)
 
-	if e.img != nil {
-		v.paintRow(e.img, cells)
+	if entry.img != nil {
+		view.paintRow(entry.img, cells)
 	}
 }
 
-func (v *View) paintRow(img *image.RGBA, cells []vt.Cell) {
+func (view *View) paintRow(img *image.RGBA, cells []vt.Cell) {
 	origin := img.Rect.Min
-	fill := func(r image.Rectangle, c color.NRGBA) { fillImage(img, r.Add(origin), c) }
+	fill := func(area image.Rectangle, tint color.NRGBA) { fillImage(img, area.Add(origin), tint) }
 
 	for x := 0; x < len(cells); {
-		_, bg := v.colors(cells[x])
+		_, bg := view.colors(cells[x])
 		start := x
 
 		for x < len(cells) {
-			if _, bc := v.colors(cells[x]); bc != bg {
+			if _, bc := view.colors(cells[x]); bc != bg {
 				break
 			}
 
 			x++
 		}
 
-		if bg != v.theme.Background {
-			fill(image.Rect(start*v.m.w, 0, x*v.m.w, v.m.h), bg)
+		if bg != view.theme.Background {
+			fill(image.Rect(start*view.metrics.width, 0, x*view.metrics.width, view.metrics.height), bg)
 		}
 	}
 
-	ligs := v.ligatures(cells)
+	ligs := view.ligatures(cells)
 
-	for x, c := range cells {
-		if c.Width() == 0 || c.Rune == 0 || c.Rune == ' ' {
+	for x, cell := range cells {
+		if cell.Width() == 0 || cell.Rune == 0 || cell.Rune == ' ' {
 			continue
 		}
 
-		fg, _ := v.colors(c)
+		fg, _ := view.colors(cell)
 
-		if isBoxRune(c.Rune) {
-			v.drawBox(fill, c.Rune, x*v.m.w, fg)
+		if isBoxRune(cell.Rune) {
+			view.drawBox(fill, cell.Rune, x*view.metrics.width, fg)
 			continue
 		}
 
-		g := v.glyphs.Get(c.Rune, cellStyle(c), int(c.Width()))
+		glyph := view.glyphs.Get(cell.Rune, cellStyle(cell), int(cell.Width()))
 
 		if ligs != nil && ligs[x] != 0 {
-			g = v.glyphs.GetGlyph(ligs[x], cellStyle(c))
+			glyph = view.glyphs.GetGlyph(ligs[x], cellStyle(cell))
 		}
 
-		blitGlyph(img, g, origin.Add(image.Pt(x*v.m.w, 0)), fg)
+		blitGlyph(img, glyph, origin.Add(image.Pt(x*view.metrics.width, 0)), fg)
 	}
 
-	v.paintDecorations(fill, cells)
+	view.paintDecorations(fill, cells)
 }
 
-func (v *View) inkWidth(cells []vt.Cell) int {
+func (view *View) inkWidth(cells []vt.Cell) int {
 	last := -1
 
-	for i, c := range cells {
-		if (c.Rune != 0 && c.Rune != ' ') || c.Style() != 0 || c.Bg != vt.DefaultColor || c.Link != 0 {
-			last = i
+	for index, cell := range cells {
+		if (cell.Rune != 0 && cell.Rune != ' ') || cell.Style() != 0 || cell.Bg != vt.DefaultColor || cell.Link != 0 {
+			last = index
 		}
 	}
 
@@ -255,12 +255,12 @@ func (v *View) inkWidth(cells []vt.Cell) int {
 		return 0
 	}
 
-	return min(last+1+inkSlack, len(cells)) * v.m.w
+	return min(last+1+inkSlack, len(cells)) * view.metrics.width
 }
 
-func cellStyle(c vt.Cell) glyphs.Style {
-	bold := c.Attr&vt.AttrBold != 0
-	italic := c.Attr&vt.AttrItalic != 0
+func cellStyle(cell vt.Cell) glyphs.Style {
+	bold := cell.Attr&vt.AttrBold != 0
+	italic := cell.Attr&vt.AttrItalic != 0
 
 	switch {
 	case bold && italic:
@@ -340,74 +340,74 @@ func blitMask(canvas *image.RGBA, mask *image.Alpha, at image.Point, ink color.N
 	}
 }
 
-func fillImage(dst *image.RGBA, r image.Rectangle, c color.NRGBA) {
-	r = r.Intersect(dst.Bounds())
-	a := uint32(c.A)
-	ia := 255 - a
-	pr, pg, pb := uint32(c.R)*a/255, uint32(c.G)*a/255, uint32(c.B)*a/255
+func fillImage(dst *image.RGBA, area image.Rectangle, tint color.NRGBA) {
+	area = area.Intersect(dst.Bounds())
+	start := uint32(tint.A)
+	ia := 255 - start
+	pr, pg, pb := uint32(tint.R)*start/255, uint32(tint.G)*start/255, uint32(tint.B)*start/255
 
-	for y := r.Min.Y; y < r.Max.Y; y++ {
-		i := dst.PixOffset(r.Min.X, y)
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		index := dst.PixOffset(area.Min.X, y)
 
-		for x := r.Min.X; x < r.Max.X; x++ {
-			p := dst.Pix[i : i+4 : i+4]
+		for x := area.Min.X; x < area.Max.X; x++ {
+			pix := dst.Pix[index : index+4 : index+4]
 
-			if a == 255 {
-				p[0], p[1], p[2], p[3] = uint8(pr), uint8(pg), uint8(pb), 255
+			if start == 255 {
+				pix[0], pix[1], pix[2], pix[3] = uint8(pr), uint8(pg), uint8(pb), 255
 			} else {
-				p[0] = uint8(pr + uint32(p[0])*ia/255)
-				p[1] = uint8(pg + uint32(p[1])*ia/255)
-				p[2] = uint8(pb + uint32(p[2])*ia/255)
-				p[3] = uint8(a + uint32(p[3])*ia/255)
+				pix[0] = uint8(pr + uint32(pix[0])*ia/255)
+				pix[1] = uint8(pg + uint32(pix[1])*ia/255)
+				pix[2] = uint8(pb + uint32(pix[2])*ia/255)
+				pix[3] = uint8(start + uint32(pix[3])*ia/255)
 			}
 
-			i += 4
+			index += 4
 		}
 	}
 }
 
-func (v *View) colors(c vt.Cell) (fg, bg color.NRGBA) {
-	fgc := c.Fg
+func (view *View) colors(cell vt.Cell) (fg, bg color.NRGBA) {
+	fgc := cell.Fg
 
-	if c.Attr&vt.AttrBold != 0 && fgc.Kind() == vt.ColorIndexed && fgc.Index() < 8 {
+	if cell.Attr&vt.AttrBold != 0 && fgc.Kind() == vt.ColorIndexed && fgc.Index() < 8 {
 		fgc = vt.Indexed(fgc.Index() + 8)
 	}
 
-	fg = v.theme.Color(fgc, true)
-	bg = v.theme.Color(c.Bg, false)
+	fg = view.theme.Color(fgc, true)
+	bg = view.theme.Color(cell.Bg, false)
 
-	if c.Attr&vt.AttrInverse != 0 {
+	if cell.Attr&vt.AttrInverse != 0 {
 		fg, bg = bg, fg
 	}
 
-	if c.Attr&vt.AttrFaint != 0 {
+	if cell.Attr&vt.AttrFaint != 0 {
 		fg.A = faintAlpha
 	}
 
-	if c.Attr&vt.AttrInvisible != 0 {
+	if cell.Attr&vt.AttrInvisible != 0 {
 		fg = bg
 	}
 
 	return fg, bg
 }
 
-func (v *View) paintDecorations(fill filler, cells []vt.Cell) {
-	thick := max(v.m.h/16, 1)
+func (view *View) paintDecorations(fill filler, cells []vt.Cell) {
+	thick := max(view.metrics.height/16, 1)
 
-	for x, c := range cells {
-		under := c.Attr&(vt.AttrUnderline|vt.AttrDoubleUnderline|vt.AttrCurlyUnderline) != 0
-		strike := c.Attr&vt.AttrStrike != 0
+	for x, cell := range cells {
+		under := cell.Attr&(vt.AttrUnderline|vt.AttrDoubleUnderline|vt.AttrCurlyUnderline) != 0
+		strike := cell.Attr&vt.AttrStrike != 0
 
 		if !under && !strike {
 			continue
 		}
 
-		fg, _ := v.colors(c)
-		x0, x1 := x*v.m.w, (x+1)*v.m.w
-		y := min(v.m.baseline+thick+1, v.m.h-thick)
+		fg, _ := view.colors(cell)
+		x0, x1 := x*view.metrics.width, (x+1)*view.metrics.width
+		y := min(view.metrics.baseline+thick+1, view.metrics.height-thick)
 
 		switch {
-		case c.Attr&vt.AttrCurlyUnderline != 0:
+		case cell.Attr&vt.AttrCurlyUnderline != 0:
 			for px := x0; px < x1; px++ {
 				dy := 0
 
@@ -417,141 +417,141 @@ func (v *View) paintDecorations(fill filler, cells []vt.Cell) {
 
 				fill(image.Rect(px, y+dy, px+1, y+dy+thick), fg)
 			}
-		case c.Attr&vt.AttrDoubleUnderline != 0:
+		case cell.Attr&vt.AttrDoubleUnderline != 0:
 			fill(image.Rect(x0, y, x1, y+thick), fg)
-			fill(image.Rect(x0, min(y+2*thick, v.m.h-thick), x1, min(y+3*thick, v.m.h)), fg)
+			fill(image.Rect(x0, min(y+2*thick, view.metrics.height-thick), x1, min(y+3*thick, view.metrics.height)), fg)
 		case under:
 			fill(image.Rect(x0, y, x1, y+thick), fg)
 		}
 
 		if strike {
-			sy := v.m.h / 2
+			sy := view.metrics.height / 2
 			fill(image.Rect(x0, sy, x1, sy+thick), fg)
 		}
 	}
 }
 
-func (v *View) cellRect(y, x0, x1 int) image.Rectangle {
-	return image.Rect(x0*v.m.w, y*v.m.h, x1*v.m.w, (y+1)*v.m.h)
+func (view *View) cellRect(y, x0, x1 int) image.Rectangle {
+	return image.Rect(x0*view.metrics.width, y*view.metrics.height, x1*view.metrics.width, (y+1)*view.metrics.height)
 }
 
-func (v *View) paintSelection(gtx layout.Context) {
-	if !v.sel.active {
+func (view *View) paintSelection(gtx layout.Context) {
+	if !view.sel.active {
 		return
 	}
 
-	a, b := v.sel.bounds()
-	f := &v.frame
+	first, second := view.sel.bounds()
+	frame := &view.frame
 
-	for y := 0; y < f.Rows; y++ {
-		id := f.TopLine + y
+	for y := 0; y < frame.Rows; y++ {
+		id := frame.TopLine + y
 
-		if id < a.Line || id > b.Line {
+		if id < first.Line || id > second.Line {
 			continue
 		}
 
-		x0, x1 := 0, f.Cols
+		x0, x1 := 0, frame.Cols
 
-		if id == a.Line {
-			x0 = a.Col
+		if id == first.Line {
+			x0 = first.Col
 		}
 
-		if id == b.Line {
-			x1 = min(b.Col+1, f.Cols)
+		if id == second.Line {
+			x1 = min(second.Col+1, frame.Cols)
 		}
 
 		if x1 > x0 {
-			fillRect(gtx, v.cellRect(y, x0, x1), v.theme.TermSelect)
+			fillRect(gtx, view.cellRect(y, x0, x1), view.theme.TermSelect)
 		}
 	}
 }
 
-func (v *View) paintSearch(gtx layout.Context) {
-	if !v.search.open || len(v.search.matches) == 0 {
+func (view *View) paintSearch(gtx layout.Context) {
+	if !view.search.open || len(view.search.matches) == 0 {
 		return
 	}
 
-	f := &v.frame
-	top, bottom := f.TopLine, f.TopLine+f.Rows-1
+	frame := &view.frame
+	top, bottom := frame.TopLine, frame.TopLine+frame.Rows-1
 
-	for i, m := range v.search.matches {
-		if m.End.Line < top || m.Start.Line > bottom {
+	for index, match := range view.search.matches {
+		if match.End.Line < top || match.Start.Line > bottom {
 			continue
 		}
 
-		c := v.theme.SearchMatch
+		tint := view.theme.SearchMatch
 
-		if i == v.search.current {
-			c = theme.WithAlpha(v.theme.Accent, 0xaa)
+		if index == view.search.current {
+			tint = theme.WithAlpha(view.theme.Accent, 0xaa)
 		}
 
-		for id := max(m.Start.Line, top); id <= min(m.End.Line, bottom); id++ {
-			x0, x1 := 0, f.Cols
+		for id := max(match.Start.Line, top); id <= min(match.End.Line, bottom); id++ {
+			x0, x1 := 0, frame.Cols
 
-			if id == m.Start.Line {
-				x0 = m.Start.Col
+			if id == match.Start.Line {
+				x0 = match.Start.Col
 			}
 
-			if id == m.End.Line {
-				x1 = m.End.Col + 1
+			if id == match.End.Line {
+				x1 = match.End.Col + 1
 			}
 
-			fillRect(gtx, v.cellRect(id-top, x0, x1), c)
+			fillRect(gtx, view.cellRect(id-top, x0, x1), tint)
 		}
 	}
 }
 
 type cursorImage struct {
 	key struct {
-		cell vt.Cell
-		w, h int
-		bg   color.NRGBA
-		fg   color.NRGBA
+		cell          vt.Cell
+		width, height int
+		bg            color.NRGBA
+		fg            color.NRGBA
 	}
 	img *image.RGBA
 	op  paint.ImageOp
 }
 
-func (v *View) paintCursor(gtx layout.Context) {
-	cur := v.frame.Cursor
+func (view *View) paintCursor(gtx layout.Context) {
+	cur := view.frame.Cursor
 
-	if !cur.Visible || cur.Y >= v.frame.Rows || cur.X >= v.frame.Cols {
+	if !cur.Visible || cur.Y >= view.frame.Rows || cur.X >= view.frame.Cols {
 		return
 	}
 
 	grow := float32(1)
 
-	if v.focused {
-		grow = v.cursorAlpha()
+	if view.focused {
+		grow = view.cursorAlpha()
 
 		if grow <= 0.02 {
 			return
 		}
 	}
 
-	cell := v.frame.Row(cur.Y)[cur.X]
-	w := v.m.w
+	cell := view.frame.Row(cur.Y)[cur.X]
+	width := view.metrics.width
 
 	if cell.Width() == 2 {
-		w *= 2
+		width *= 2
 	}
 
-	r := image.Rect(cur.X*v.m.w, cur.Y*v.m.h, cur.X*v.m.w+w, (cur.Y+1)*v.m.h)
-	shrunk := r
+	bounds := image.Rect(cur.X*view.metrics.width, cur.Y*view.metrics.height, cur.X*view.metrics.width+width, (cur.Y+1)*view.metrics.height)
+	shrunk := bounds
 
 	if grow < 1 {
-		cy, half := (r.Min.Y+r.Max.Y)/2, int(float32(r.Dy())*grow/2+0.5)
+		cy, half := (bounds.Min.Y+bounds.Max.Y)/2, int(float32(bounds.Dy())*grow/2+0.5)
 		shrunk.Min.Y, shrunk.Max.Y = cy-half, cy+half
 	}
 
-	col := v.theme.Cursor
+	col := view.theme.Cursor
 
-	if !v.focused {
-		kit.Border(gtx, r, 2, 1, theme.WithAlpha(col, 0x99))
+	if !view.focused {
+		kit.Border(gtx, bounds, 2, 1, theme.WithAlpha(col, 0x99))
 		return
 	}
 
-	shape := v.set.CursorStyle
+	shape := view.set.CursorStyle
 
 	if cur.Custom {
 		shape = cur.Style
@@ -559,26 +559,26 @@ func (v *View) paintCursor(gtx layout.Context) {
 
 	switch shape {
 	case vt.CursorBar:
-		paint.FillShape(gtx.Ops, col, clip.UniformRRect(image.Rect(r.Min.X, max(shrunk.Min.Y, r.Min.Y+1), r.Min.X+cursorBarWidth, min(shrunk.Max.Y, r.Max.Y-1)), 1).Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, col, clip.UniformRRect(image.Rect(bounds.Min.X, max(shrunk.Min.Y, bounds.Min.Y+1), bounds.Min.X+cursorBarWidth, min(shrunk.Max.Y, bounds.Max.Y-1)), 1).Op(gtx.Ops))
 	case vt.CursorUnderline:
-		cx, half := (r.Min.X+r.Max.X)/2, int(float32(r.Dx())*grow/2+0.5)
-		fillRect(gtx, image.Rect(cx-half, r.Max.Y-cursorLineHeight, cx+half, r.Max.Y), col)
+		cx, half := (bounds.Min.X+bounds.Max.X)/2, int(float32(bounds.Dx())*grow/2+0.5)
+		fillRect(gtx, image.Rect(cx-half, bounds.Max.Y-cursorLineHeight, cx+half, bounds.Max.Y), col)
 	default:
-		ci := &v.cursorImg
-		k := ci.key
-		k.cell, k.w, k.h, k.bg, k.fg = cell, w, v.m.h, col, v.theme.CursorText
+		ci := &view.cursorImg
+		key := ci.key
+		key.cell, key.width, key.height, key.bg, key.fg = cell, width, view.metrics.height, col, view.theme.CursorText
 
-		if ci.img == nil || k != ci.key {
-			ci.key = k
-			ci.img = image.NewRGBA(image.Rect(0, 0, w, v.m.h))
+		if ci.img == nil || key != ci.key {
+			ci.key = key
+			ci.img = image.NewRGBA(image.Rect(0, 0, width, view.metrics.height))
 			fillImage(ci.img, ci.img.Bounds(), col)
 
 			if cell.Rune != 0 && cell.Rune != ' ' {
 				if isBoxRune(cell.Rune) {
 					img := ci.img
-					v.drawBox(func(r image.Rectangle, c color.NRGBA) { fillImage(img, r, c) }, cell.Rune, 0, v.theme.CursorText)
+					view.drawBox(func(area image.Rectangle, tint color.NRGBA) { fillImage(img, area, tint) }, cell.Rune, 0, view.theme.CursorText)
 				} else {
-					blitGlyph(ci.img, v.glyphs.Get(cell.Rune, cellStyle(cell), int(cell.Width())), image.Point{}, v.theme.CursorText)
+					blitGlyph(ci.img, view.glyphs.Get(cell.Rune, cellStyle(cell), int(cell.Width())), image.Point{}, view.theme.CursorText)
 				}
 			}
 
@@ -586,46 +586,46 @@ func (v *View) paintCursor(gtx layout.Context) {
 			ci.op.Filter = paint.FilterNearest
 		}
 
-		t := op.Offset(r.Min).Push(gtx.Ops)
-		area := clip.Rect{Min: image.Pt(0, shrunk.Min.Y-r.Min.Y), Max: image.Pt(r.Dx(), shrunk.Max.Y-r.Min.Y)}.Push(gtx.Ops)
+		shifted := op.Offset(bounds.Min).Push(gtx.Ops)
+		area := clip.Rect{Min: image.Pt(0, shrunk.Min.Y-bounds.Min.Y), Max: image.Pt(bounds.Dx(), shrunk.Max.Y-bounds.Min.Y)}.Push(gtx.Ops)
 		ci.op.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 		area.Pop()
-		t.Pop()
+		shifted.Pop()
 	}
 }
 
-func (v *View) paintScrollbar(gtx layout.Context, size image.Point) {
-	f := &v.frame
+func (view *View) paintScrollbar(gtx layout.Context, size image.Point) {
+	frame := &view.frame
 
-	if f.Offset == 0 || f.Scrollback == 0 {
+	if frame.Offset == 0 || frame.Scrollback == 0 {
 		return
 	}
 
-	total := f.Scrollback + f.Rows
+	total := frame.Scrollback + frame.Rows
 	trackH := size.Y - 8
-	thumbH := max(trackH*f.Rows/total, v.m.h*2)
-	top := 4 + (trackH-thumbH)*(f.Scrollback-f.Offset)/f.Scrollback
+	thumbH := max(trackH*frame.Rows/total, view.metrics.height*2)
+	top := 4 + (trackH-thumbH)*(frame.Scrollback-frame.Offset)/frame.Scrollback
 	x := size.X - scrollbarWidth - 3
 
-	c := theme.WithAlpha(v.theme.TextFaint, 0x99)
-	paint.FillShape(gtx.Ops, c, clip.UniformRRect(image.Rect(x, top, x+scrollbarWidth, top+thumbH), 2).Op(gtx.Ops))
+	tint := theme.WithAlpha(view.theme.TextFaint, 0x99)
+	paint.FillShape(gtx.Ops, tint, clip.UniformRRect(image.Rect(x, top, x+scrollbarWidth, top+thumbH), 2).Op(gtx.Ops))
 }
 
-func (v *View) paintDebug(gtx layout.Context, size image.Point) {
-	msg := fmt.Sprintf("%d×%d  %.2fms", v.frame.Cols, v.frame.Rows, float64(v.lastFrame.Microseconds())/1000)
+func (view *View) paintDebug(gtx layout.Context, size image.Point) {
+	msg := fmt.Sprintf("%d×%d  %.2fms", view.frame.Cols, view.frame.Rows, float64(view.lastFrame.Microseconds())/1000)
 
 	rec := op.Record(gtx.Ops)
 	dims := layout.UniformInset(4).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return v.kit.Label(gtx, kit.TextStyle{Color: v.theme.Accent, Mono: true}, msg)
+		return view.kit.Label(gtx, kit.TextStyle{Color: view.theme.Accent, Mono: true}, msg)
 	})
 	call := rec.Stop()
 
 	defer op.Offset(image.Pt(size.X-dims.Size.X-8, 4)).Push(gtx.Ops).Pop()
-	fillRect(gtx, image.Rectangle{Max: dims.Size}, v.theme.Panel)
+	fillRect(gtx, image.Rectangle{Max: dims.Size}, view.theme.Panel)
 	call.Add(gtx.Ops)
 }
 
-func fillRect(gtx layout.Context, r image.Rectangle, c color.NRGBA) {
-	paint.FillShape(gtx.Ops, c, clip.Rect(r).Op())
+func fillRect(gtx layout.Context, area image.Rectangle, tint color.NRGBA) {
+	paint.FillShape(gtx.Ops, tint, clip.Rect(area).Op())
 }

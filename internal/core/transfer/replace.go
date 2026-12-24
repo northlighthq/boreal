@@ -18,67 +18,67 @@ const (
 
 var errInPlace = errors.New("the file has to be written in place")
 
-func (j *Job) replaceFile(in *os.File, dst string) error {
-	target, info, ok := replaceable(j.client, dst)
+func (job *Job) replaceFile(in *os.File, dst string) error {
+	target, info, ok := replaceable(job.client, dst)
 
 	if !ok {
 		return errInPlace
 	}
 
-	if err := writable(j.client, target); err != nil {
+	if err := writable(job.client, target); err != nil {
 		return err
 	}
 
 	part := path.Join(path.Dir(target), "."+path.Base(target)+PartSuffix)
-	out, err := createPart(j.client, part, info)
+	out, err := createPart(job.client, part, info)
 
 	if err != nil {
 		return err
 	}
 
-	before := j.done.Load()
-	err = j.copy(out, in)
+	before := job.done.Load()
+	err = job.copy(out, in)
 
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 
 	if err == nil {
-		err = j.ctx.Err()
+		err = job.ctx.Err()
 	}
 
 	if err != nil {
-		j.client.Remove(part)
+		job.client.Remove(part)
 		return err
 	}
 
-	err = j.client.Chmod(part, info.Mode())
+	err = job.client.Chmod(part, info.Mode())
 
 	if err == nil {
-		err = j.client.PosixRename(part, target)
+		err = job.client.PosixRename(part, target)
 	}
 
 	if err != nil {
-		j.client.Remove(part)
-		j.done.Store(before)
+		job.client.Remove(part)
+		job.done.Store(before)
 		return errInPlace
 	}
 
 	return nil
 }
 
-func replaceable(c *sftp.Client, dst string) (string, os.FileInfo, bool) {
-	if _, ok := c.HasExtension(posixRename); !ok {
+func replaceable(client *sftp.Client, dst string) (string, os.FileInfo, bool) {
+	if _, ok := client.HasExtension(posixRename); !ok {
 		return "", nil, false
 	}
 
-	info, err := c.Stat(dst)
+	info, err := client.Stat(dst)
 
 	if err != nil || !info.Mode().IsRegular() {
 		return "", nil, false
 	}
 
-	target, ok := followLinks(c, dst, info)
+	target, ok := followLinks(client, dst, info)
 
 	if !ok || len(path.Base(target))+len(PartSuffix)+1 > maxName {
 		return "", nil, false
@@ -87,11 +87,11 @@ func replaceable(c *sftp.Client, dst string) (string, os.FileInfo, bool) {
 	return target, info, true
 }
 
-func followLinks(c *sftp.Client, dst string, want os.FileInfo) (string, bool) {
+func followLinks(client *sftp.Client, dst string, want os.FileInfo) (string, bool) {
 	target := dst
 
 	for range maxLinks {
-		info, err := c.Lstat(target)
+		info, err := client.Lstat(target)
 
 		if err != nil {
 			return "", false
@@ -101,13 +101,13 @@ func followLinks(c *sftp.Client, dst string, want os.FileInfo) (string, bool) {
 			return target, sameFile(info, want)
 		}
 
-		dir, err := c.RealPath(path.Dir(target))
+		dir, err := client.RealPath(path.Dir(target))
 
 		if err != nil {
 			return "", false
 		}
 
-		link, err := c.ReadLink(target)
+		link, err := client.ReadLink(target)
 
 		if err != nil {
 			return "", false
@@ -123,23 +123,23 @@ func followLinks(c *sftp.Client, dst string, want os.FileInfo) (string, bool) {
 	return "", false
 }
 
-func sameFile(a, b os.FileInfo) bool {
-	return a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+func sameFile(first, second os.FileInfo) bool {
+	return first.Mode() == second.Mode() && first.Size() == second.Size() && first.ModTime().Equal(second.ModTime())
 }
 
-func writable(c *sftp.Client, target string) error {
-	f, err := c.OpenFile(target, os.O_WRONLY)
+func writable(client *sftp.Client, target string) error {
+	file, err := client.OpenFile(target, os.O_WRONLY)
 
 	if err != nil {
 		return err
 	}
 
-	return f.Close()
+	return file.Close()
 }
 
-func createPart(c *sftp.Client, part string, original os.FileInfo) (io.WriteCloser, error) {
-	c.Remove(part)
-	out, err := c.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+func createPart(client *sftp.Client, part string, original os.FileInfo) (io.WriteCloser, error) {
+	client.Remove(part)
+	out, err := client.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
 
 	if errors.Is(err, os.ErrPermission) {
 		return nil, errInPlace
@@ -149,23 +149,23 @@ func createPart(c *sftp.Client, part string, original os.FileInfo) (io.WriteClos
 		return nil, err
 	}
 
-	err = c.Chmod(part, unreadable)
+	err = client.Chmod(part, unreadable)
 
 	if err == nil {
-		err = keepOwner(c, part, original)
+		err = keepOwner(client, part, original)
 	}
 
 	if err != nil {
 		out.Close()
-		c.Remove(part)
+		client.Remove(part)
 		return nil, errInPlace
 	}
 
 	return out, nil
 }
 
-func keepOwner(c *sftp.Client, part string, original os.FileInfo) error {
-	info, err := c.Lstat(part)
+func keepOwner(client *sftp.Client, part string, original os.FileInfo) error {
+	info, err := client.Lstat(part)
 
 	if err != nil {
 		return err
@@ -178,5 +178,5 @@ func keepOwner(c *sftp.Client, part string, original os.FileInfo) error {
 		return nil
 	}
 
-	return c.Chown(part, int(theirs.UID), int(theirs.GID))
+	return client.Chown(part, int(theirs.UID), int(theirs.GID))
 }

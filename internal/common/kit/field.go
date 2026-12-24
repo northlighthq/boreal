@@ -26,90 +26,88 @@ type FieldOpts struct {
 	Icon     *icons.Icon
 	Mono     bool
 	Invalid  bool
-	Trailing W
+	Trailing Widget
 }
 
-func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
-	th := k.Th
-	h := gtx.Dp(th.FieldHeight)
+func (ui *Kit) Field(gtx Context, ed *widget.Editor, fieldOpts FieldOpts) Dimensions {
+	th := ui.Th
+	height := gtx.Dp(th.FieldHeight)
 	radius := gtx.Dp(th.Radius)
-	focus := k.Animated(gtx, Key(ed, keyFocus), B2F(gtx.Focused(ed)), Normal)
+	focus := ui.Animated(gtx, Key(ed, keyFocus), B2F(gtx.Focused(ed)), Normal)
 
-	gtx.Constraints.Min.Y = h
-	gtx.Constraints.Max.Y = h
+	gtx.Constraints.Min.Y = height
+	gtx.Constraints.Max.Y = height
 	width := gtx.Constraints.Max.X
 
 	if gtx.Constraints.Min.X > 0 {
 		width = max(gtx.Constraints.Min.X, 0)
 	}
 
-	size := image.Pt(width, h)
-	r := image.Rectangle{Max: size}
+	size := image.Pt(width, height)
+	area := image.Rectangle{Max: size}
 
 	accent := th.TextFaint
 
-	if o.Invalid {
+	if fieldOpts.Invalid {
 		accent = th.Danger
 		focus = max(focus, 0.8)
 	}
 
-	RRect(gtx, r, radius, th.Field)
-	k.FieldArea(gtx, ed, size)
+	RRect(gtx, area, radius, th.Field)
+	ui.FieldArea(gtx, ed, size)
 
 	gtx.Constraints = layout.Exact(size)
-	layout.Inset{Left: 10, Right: 6}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: 10, Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				if o.Icon == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if fieldOpts.Icon == nil {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D {
-					return o.Icon.Layout(gtx, 16, Lerp(th.TextFaint, th.TextMuted, focus))
+				return layout.Inset{Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
+					return fieldOpts.Icon.Layout(gtx, 16, Lerp(th.TextFaint, th.TextMuted, focus))
 				})
 			}),
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.Y = h
-				return layout.W.Layout(gtx, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
+				gtx.Constraints.Min.Y = height
+				return layout.W.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-					if !gtx.Focused(ed) && k.Redact != nil {
-						t := ed.Text()
-						shown := k.Redact(t)
+					if !gtx.Focused(ed) && ui.Redact != nil {
+						text := ed.Text()
+						shown := ui.Redact(text)
 
-						if shown != t {
+						if shown != text {
 							hidden := paint.PushOpacity(gtx.Ops, 0)
-							dims := k.Editor(gtx, ed, o.Hint, o.Mono)
+							dims := ui.Editor(gtx, ed, fieldOpts.Hint, fieldOpts.Mono)
 							hidden.Pop()
-							k.Label(gtx, TextStyle{Mono: o.Mono, MaxLines: 1}, shown)
+							ui.Label(gtx, TextStyle{Mono: fieldOpts.Mono, MaxLines: 1}, shown)
 							return dims
 						}
 					}
 
-					return k.Editor(gtx, ed, o.Hint, o.Mono)
+					return ui.Editor(gtx, ed, fieldOpts.Hint, fieldOpts.Mono)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Trailing == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if fieldOpts.Trailing == nil {
+					return Dimensions{}
 				}
 
-				return o.Trailing(gtx)
+				return fieldOpts.Trailing(gtx)
 			}),
 		)
 	})
 
-	Border(gtx, r, radius, 1, Lerp(th.FieldLine, accent, focus))
-	return D{Size: size}
+	Border(gtx, area, radius, 1, Lerp(th.FieldLine, accent, focus))
+	return Dimensions{Size: size}
 }
 
 type fieldArea struct {
 	ed *widget.Editor
 }
 
-// FieldArea makes the whole box of a text field clickable. Lay it out before the
-// editor: the editor stays on top and only the padding around it lands here.
-func (k *Kit) FieldArea(gtx C, ed *widget.Editor, size image.Point) {
+func (ui *Kit) FieldArea(gtx Context, ed *widget.Editor, size image.Point) {
 	tag := fieldArea{ed}
 
 	for {
@@ -119,7 +117,7 @@ func (k *Kit) FieldArea(gtx C, ed *widget.Editor, size image.Point) {
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok && e.Buttons.Contain(pointer.ButtonPrimary) {
+		if pointerEvent, ok := ev.(pointer.Event); ok && pointerEvent.Buttons.Contain(pointer.ButtonPrimary) {
 			gtx.Execute(key.FocusCmd{Tag: ed})
 			ed.SetCaret(ed.Len(), ed.Len())
 		}
@@ -130,42 +128,42 @@ func (k *Kit) FieldArea(gtx C, ed *widget.Editor, size image.Point) {
 	event.Op(gtx.Ops, tag)
 }
 
-func (k *Kit) LabeledField(gtx C, label string, ed *widget.Editor, o FieldOpts) D {
+func (ui *Kit) LabeledField(gtx Context, label string, ed *widget.Editor, fieldOpts FieldOpts) Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.Medium}, label)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, TextStyle{Size: ui.Th.TextSizeSmall, Color: ui.Th.TextMuted, Weight: font.Medium}, label)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			return k.Field(gtx, ed, o)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Field(gtx, ed, fieldOpts)
 		}),
 	)
 }
 
-func (k *Kit) FormRow(gtx C, label string, labelWidth unit.Dp, w W) D {
-	if k.narrow {
+func (ui *Kit) FormRow(gtx Context, label string, labelWidth unit.Dp, content Widget) Dimensions {
+	if ui.narrow {
 		if label == "" {
-			return w(gtx)
+			return content(gtx)
 		}
 
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, TextStyle{Size: k.Th.TextSizeSmall, Color: k.Th.TextMuted, Weight: font.Medium}, label)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, TextStyle{Size: ui.Th.TextSizeSmall, Color: ui.Th.TextMuted, Weight: font.Medium}, label)
 				})
 			}),
-			layout.Rigid(w),
+			layout.Rigid(content),
 		)
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			gtx.Constraints.Min.X = gtx.Dp(labelWidth)
 			gtx.Constraints.Max.X = gtx.Constraints.Min.X
-			return k.Label(gtx, TextStyle{Color: k.Th.TextMuted}, label)
+			return ui.Label(gtx, TextStyle{Color: ui.Th.TextMuted}, label)
 		}),
-		layout.Flexed(1, w),
+		layout.Flexed(1, content),
 	)
 }
 
@@ -174,51 +172,51 @@ const (
 	toggleHoverMix = 0.3
 )
 
-func (k *Kit) Toggle(gtx C, b *widget.Bool) D {
-	th := k.Th
-	t := k.Animated(gtx, Key(b, keyActive), B2F(b.Value), Normal)
-	hv := k.Hover(gtx, Key(b, keyHover), b.Hovered())
+func (ui *Kit) Toggle(gtx Context, toggle *widget.Bool) Dimensions {
+	th := ui.Th
+	progress := ui.Animated(gtx, Key(toggle, keyActive), B2F(toggle.Value), Normal)
+	hv := ui.Hover(gtx, Key(toggle, keyHover), toggle.Hovered())
 
-	return b.Layout(gtx, func(gtx C) D {
-		w, h := gtx.Dp(36), gtx.Dp(20)
-		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, toggleOffMix+hv*toggleHoverMix), th.Accent, t)
-		RRect(gtx, image.Rect(0, 0, w, h), h/2, bg)
+	return toggle.Layout(gtx, func(gtx Context) Dimensions {
+		width, height := gtx.Dp(36), gtx.Dp(20)
+		bg := Lerp(Lerp(th.FieldLine, th.TextFaint, toggleOffMix+hv*toggleHoverMix), th.Accent, progress)
+		RRect(gtx, image.Rect(0, 0, width, height), height/2, bg)
 
 		pad := gtx.Dp(3)
-		knob := h - 2*pad
-		x := pad + int(float32(w-knob-2*pad)*t)
+		knob := height - 2*pad
+		x := pad + int(float32(width-knob-2*pad)*progress)
 		knobOff := th.Text
 
 		if !th.Dark {
 			knobOff = th.Editor
 		}
 
-		RRect(gtx, image.Rect(x, pad, x+knob, pad+knob), knob/2, Lerp(knobOff, th.OnAccent, t))
-		Cursor(gtx, image.Pt(w, h), pointer.CursorPointer)
-		return D{Size: image.Pt(w, h)}
+		RRect(gtx, image.Rect(x, pad, x+knob, pad+knob), knob/2, Lerp(knobOff, th.OnAccent, progress))
+		Cursor(gtx, image.Pt(width, height), pointer.CursorPointer)
+		return Dimensions{Size: image.Pt(width, height)}
 	})
 }
 
-func (k *Kit) Checkbox(gtx C, b *widget.Bool, label string) D {
-	th := k.Th
-	t := k.Animated(gtx, Key(b, keyActive), B2F(b.Value), Fast)
+func (ui *Kit) Checkbox(gtx Context, toggle *widget.Bool, label string) Dimensions {
+	th := ui.Th
+	progress := ui.Animated(gtx, Key(toggle, keyActive), B2F(toggle.Value), Fast)
 
-	return b.Layout(gtx, func(gtx C) D {
+	return toggle.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				s := gtx.Dp(18)
-				r := image.Rect(0, 0, s, s)
-				RRect(gtx, r, gtx.Dp(5), Lerp(th.Field, th.Accent, t))
-				Border(gtx, r, gtx.Dp(5), 1, Lerp(th.FieldLine, th.Accent, t))
+			layout.Rigid(func(gtx Context) Dimensions {
+				size := gtx.Dp(18)
+				area := image.Rect(0, 0, size, size)
+				RRect(gtx, area, gtx.Dp(5), Lerp(th.Field, th.Accent, progress))
+				Border(gtx, area, gtx.Dp(5), 1, Lerp(th.FieldLine, th.Accent, progress))
 
-				if t > 0 {
-					icons.Check.Layout(gtx, 18, Fade(th.OnAccent, t))
+				if progress > 0 {
+					icons.Check.Layout(gtx, 18, Fade(th.OnAccent, progress))
 				}
 
-				return D{Size: image.Pt(s, s)}
+				return Dimensions{Size: image.Pt(size, size)}
 			}),
 			layout.Rigid(Gap(10)),
-			layout.Rigid(func(gtx C) D { return k.Text(gtx, label) }),
+			layout.Rigid(func(gtx Context) Dimensions { return ui.Text(gtx, label) }),
 		)
 	})
 }
@@ -228,12 +226,12 @@ type Segmented struct {
 	clks  []widget.Clickable
 }
 
-func (s *Segmented) Update(gtx C) bool {
+func (segmented *Segmented) Update(gtx Context) bool {
 	changed := false
 
-	for i := range s.clks {
-		if s.clks[i].Clicked(gtx) && s.Value != i {
-			s.Value = i
+	for index := range segmented.clks {
+		if segmented.clks[index].Clicked(gtx) && segmented.Value != index {
+			segmented.Value = index
 			changed = true
 		}
 	}
@@ -241,16 +239,16 @@ func (s *Segmented) Update(gtx C) bool {
 	return changed
 }
 
-func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
-	th := k.Th
+func (ui *Kit) Segmented(gtx Context, segmented *Segmented, options []string) Dimensions {
+	th := ui.Th
 
-	if len(s.clks) != len(options) {
-		s.clks = make([]widget.Clickable, len(options))
+	if len(segmented.clks) != len(options) {
+		segmented.clks = make([]widget.Clickable, len(options))
 	}
 
-	s.Update(gtx)
+	segmented.Update(gtx)
 
-	h := gtx.Dp(th.FieldHeight)
+	height := gtx.Dp(th.FieldHeight)
 	radius := gtx.Dp(th.Radius)
 	pad := gtx.Dp(3)
 
@@ -261,46 +259,46 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 	children := make([]layout.FlexChild, len(options))
 	equal, spare := 0, 0
 
-	if k.narrow {
+	if ui.narrow {
 		room := gtx.Constraints.Max.X - 2*pad
 		equal, spare = room/len(options), room%len(options)
 	}
 
-	for i, opt := range options {
-		children[i] = layout.Rigid(func(gtx C) D {
+	for index, opt := range options {
+		children[index] = layout.Rigid(func(gtx Context) Dimensions {
 			if equal > 0 {
 				width := equal
 
-				if i < spare {
+				if index < spare {
 					width++
 				}
 
 				gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
 			}
 
-			dims := s.clks[i].Layout(gtx, func(gtx C) D {
-				selected := s.Value == i
-				hv := k.Hover(gtx, Key(&s.clks[i], keyHover), s.clks[i].Hovered())
-				on := k.Animated(gtx, Key(&s.clks[i], keyActive), B2F(selected), Normal)
+			dims := segmented.clks[index].Layout(gtx, func(gtx Context) Dimensions {
+				selected := segmented.Value == index
+				hv := ui.Hover(gtx, Key(&segmented.clks[index], keyHover), segmented.clks[index].Hovered())
+				on := ui.Animated(gtx, Key(&segmented.clks[index], keyActive), B2F(selected), Normal)
 				fg := Lerp(Lerp(th.TextMuted, th.Text, hv), th.Text, on)
-				gtx.Constraints.Min.Y = h
+				gtx.Constraints.Min.Y = height
 				padX := unit.Dp(14)
 
-				if k.narrow {
+				if ui.narrow {
 					padX = 9
 				}
 
-				d := layout.Inset{Left: padX, Right: padX}.Layout(gtx, func(gtx C) D {
-					return layout.Center.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, TextStyle{Color: fg, Weight: font.Medium}, opt)
+				dims := layout.Inset{Left: padX, Right: padX}.Layout(gtx, func(gtx Context) Dimensions {
+					return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, TextStyle{Color: fg, Weight: font.Medium}, opt)
 					})
 				})
-				Cursor(gtx, d.Size, pointer.CursorPointer)
-				return d
+				Cursor(gtx, dims.Size, pointer.CursorPointer)
+				return dims
 			})
-			xs[i] = x
+			xs[index] = x
 			x += dims.Size.X
-			xs[i+1] = x
+			xs[index+1] = x
 			return dims
 		})
 	}
@@ -312,7 +310,7 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 	call := rec.Stop()
 
 	size := image.Pt(inner.Size.X+2*pad, inner.Size.Y)
-	r := image.Rectangle{Max: size}
+	area := image.Rectangle{Max: size}
 	pillFill, line := th.Selection, th.FieldLine
 
 	trackLine := line
@@ -325,32 +323,32 @@ func (k *Kit) Segmented(gtx C, s *Segmented, options []string) D {
 		pillFill = th.GlassRaised
 	}
 
-	RRect(gtx, r, radius, th.Field)
-	Border(gtx, r, radius, 1, trackLine)
+	RRect(gtx, area, radius, th.Field)
+	Border(gtx, area, radius, 1, trackLine)
 
-	if s.Value >= 0 && s.Value < len(options) {
-		px := k.Animated(gtx, Key(s, keyPos), float32(xs[s.Value]), Normal)
-		pw := k.Animated(gtx, Key(s, keyWidth), float32(xs[s.Value+1]-xs[s.Value]), Normal)
+	if segmented.Value >= 0 && segmented.Value < len(options) {
+		px := ui.Animated(gtx, Key(segmented, keyPos), float32(xs[segmented.Value]), Normal)
+		pw := ui.Animated(gtx, Key(segmented, keyWidth), float32(xs[segmented.Value+1]-xs[segmented.Value]), Normal)
 		pill := image.Rect(int(px), pad, int(px+pw), size.Y-pad)
 		RRect(gtx, pill, radius-pad, pillFill)
 		Border(gtx, pill, radius-pad, 1, line)
 	}
 
 	call.Add(gtx.Ops)
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (k *Kit) Editor(gtx C, ed *widget.Editor, hint string, mono bool) D {
-	st := material.Editor(k.Mat, ed, hint)
-	st.Font = k.Font(font.Normal)
+func (ui *Kit) Editor(gtx Context, ed *widget.Editor, hint string, mono bool) Dimensions {
+	st := material.Editor(ui.Mat, ed, hint)
+	st.Font = ui.Font(font.Normal)
 
 	if mono {
 		st.Font = font.Font{Typeface: fonts.Mono}
 	}
 
-	st.TextSize = k.Th.TextSize
-	st.Color = k.Th.Text
-	st.HintColor = k.Th.TextFaint
-	st.SelectionColor = theme.WithAlpha(k.Th.Text, 0x30)
+	st.TextSize = ui.Th.TextSize
+	st.Color = ui.Th.Text
+	st.HintColor = ui.Th.TextFaint
+	st.SelectionColor = theme.WithAlpha(ui.Th.Text, 0x30)
 	return st.Layout(gtx)
 }

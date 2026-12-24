@@ -56,23 +56,23 @@ var midnightChrome = Chrome{
 	Docked:         true,
 }
 
-func refineMidnight(t *Theme) {
-	t.Window = hex(0x0a0a0a)
-	t.Panel = hex(0x0a0a0a)
-	t.Editor = hex(0x000000)
-	t.Background = hex(0x000000)
-	t.Border = hex(0x232323)
-	t.Divider = hex(0x1c1c1c)
-	t.Field = hex(0x141414)
-	t.FieldLine = hex(0x2a2a2a)
-	t.Hover = hex(0x161616)
-	t.Pressed = hex(0x1d1d1d)
-	t.Selection = hex(0x1f1f1f)
-	t.Inactive = hex(0x1a1a1a)
-	t.TextFaint = hex(0x5e5e5e)
-	t.Popup = hex(0x161616)
-	t.Scrim = alpha(hex(0x000000), 0xb8)
-	t.Chrome = midnightChrome
+func refineMidnight(colors *Theme) {
+	colors.Window = hex(0x0a0a0a)
+	colors.Panel = hex(0x0a0a0a)
+	colors.Editor = hex(0x000000)
+	colors.Background = hex(0x000000)
+	colors.Border = hex(0x232323)
+	colors.Divider = hex(0x1c1c1c)
+	colors.Field = hex(0x141414)
+	colors.FieldLine = hex(0x2a2a2a)
+	colors.Hover = hex(0x161616)
+	colors.Pressed = hex(0x1d1d1d)
+	colors.Selection = hex(0x1f1f1f)
+	colors.Inactive = hex(0x1a1a1a)
+	colors.TextFaint = hex(0x5e5e5e)
+	colors.Popup = hex(0x161616)
+	colors.Scrim = alpha(hex(0x000000), 0xb8)
+	colors.Chrome = midnightChrome
 }
 
 const (
@@ -88,35 +88,35 @@ const (
 	dockedTermPick  = 0.30
 )
 
-func refineDocked(t *Theme, sp spec) {
+func refineDocked(colors *Theme, sp spec) {
 	frame, editor := hex(sp.surface), hex(sp.canvas)
 
 	if !sp.dark {
 		frame, editor = hex(sp.canvas), hex(sp.surface)
 	}
 
-	ink := t.Text
+	ink := colors.Text
 	tone := func(share float32) color.NRGBA { return Mix(frame, ink, share) }
 
-	t.Window, t.Panel, t.Frame = frame, frame, frame
-	t.Editor, t.Background, t.CursorText = editor, editor, editor
-	t.Border = tone(dockedBorder)
-	t.Divider = tone(dockedDivider)
-	t.Field = tone(dockedField)
-	t.FieldLine = tone(dockedFieldLine)
-	t.Hover = tone(dockedHover)
-	t.Pressed = tone(dockedPressed)
-	t.Selection = tone(dockedSelection)
-	t.Inactive = tone(dockedInactive)
-	t.Popup = tone(dockedPopup)
-	t.FramePanel, t.FrameHover, t.FrameBorder = t.Field, t.Hover, t.Border
-	t.TermSelect = Mix(editor, t.Accent, dockedTermPick)
+	colors.Window, colors.Panel, colors.Frame = frame, frame, frame
+	colors.Editor, colors.Background, colors.CursorText = editor, editor, editor
+	colors.Border = tone(dockedBorder)
+	colors.Divider = tone(dockedDivider)
+	colors.Field = tone(dockedField)
+	colors.FieldLine = tone(dockedFieldLine)
+	colors.Hover = tone(dockedHover)
+	colors.Pressed = tone(dockedPressed)
+	colors.Selection = tone(dockedSelection)
+	colors.Inactive = tone(dockedInactive)
+	colors.Popup = tone(dockedPopup)
+	colors.FramePanel, colors.FrameHover, colors.FrameBorder = colors.Field, colors.Hover, colors.Border
+	colors.TermSelect = Mix(editor, colors.Accent, dockedTermPick)
 
 	if sp.dark {
-		t.OnAccent = editor
+		colors.OnAccent = editor
 	}
 
-	t.Chrome = midnightChrome
+	colors.Chrome = midnightChrome
 }
 
 const (
@@ -158,8 +158,8 @@ type glassTones struct {
 	content      color.NRGBA
 }
 
-func (t *Theme) glassTones() glassTones {
-	if t.Name == Midnight {
+func (colors *Theme) glassTones() glassTones {
+	if colors.Name == Midnight {
 		return glassTones{
 			veil:        hex(0x000000),
 			fieldLine:   hex(glassFieldLine),
@@ -172,20 +172,20 @@ func (t *Theme) glassTones() glassTones {
 		}
 	}
 
-	frame := t.Window
+	frame := colors.Window
 
-	if !t.Dark {
+	if !colors.Dark {
 		white := hex(0xffffff)
 
 		return glassTones{
 			veil:        white,
-			fieldLine:   Mix(frame, t.Text, glassLightLineShare),
-			divider:     Mix(frame, t.Text, glassLightDividerShare),
-			raised:      Mix(t.Editor, white, glassLightRaisedShare),
-			raisedHover: Mix(frame, t.Text, glassLightHoverShare),
-			muted:       t.TextMuted,
-			faint:       t.TextFaint,
-			content:     t.Editor,
+			fieldLine:   Mix(frame, colors.Text, glassLightLineShare),
+			divider:     Mix(frame, colors.Text, glassLightDividerShare),
+			raised:      Mix(colors.Editor, white, glassLightRaisedShare),
+			raisedHover: Mix(frame, colors.Text, glassLightHoverShare),
+			muted:       colors.TextMuted,
+			faint:       colors.TextFaint,
+			content:     colors.Editor,
 		}
 	}
 
@@ -193,64 +193,64 @@ func (t *Theme) glassTones() glassTones {
 
 	return glassTones{
 		veil:        veil,
-		fieldLine:   Mix(frame, t.Text, glassLineShare),
-		divider:     Mix(frame, t.Text, glassDividerShare),
-		raised:      Mix(frame, t.Text, glassRaisedShare),
-		raisedHover: Mix(frame, t.Text, glassRaisedHoverShare),
-		muted:       Mix(t.TextMuted, t.Text, glassTextLift),
-		faint:       Mix(t.TextFaint, t.Text, glassTextLift),
-		content:     Mix(frame, t.Text, glassContentShare),
+		fieldLine:   Mix(frame, colors.Text, glassLineShare),
+		divider:     Mix(frame, colors.Text, glassDividerShare),
+		raised:      Mix(frame, colors.Text, glassRaisedShare),
+		raisedHover: Mix(frame, colors.Text, glassRaisedHoverShare),
+		muted:       Mix(colors.TextMuted, colors.Text, glassTextLift),
+		faint:       Mix(colors.TextFaint, colors.Text, glassTextLift),
+		content:     Mix(frame, colors.Text, glassContentShare),
 	}
 }
 
-func (t *Theme) Translucent(frame, terminal float32) {
-	tones := t.glassTones()
-	themeTerminal := t.Background == t.Editor
-	t.Window = scaleAlpha(t.Window, frame)
-	t.Frame = scaleAlpha(t.Frame, frame)
-	t.Panel = color.NRGBA{}
-	t.Field = alpha(tones.veil, glassFieldVeil)
-	t.FieldLine = tones.fieldLine
-	t.Hover = alpha(tones.veil, glassHoverVeil)
-	t.Pressed = alpha(tones.veil, glassPressedVeil)
-	t.Selection = alpha(tones.veil, glassSelectVeil)
-	t.Inactive = t.Selection
+func (colors *Theme) Translucent(frame, terminal float32) {
+	tones := colors.glassTones()
+	themeTerminal := colors.Background == colors.Editor
+	colors.Window = scaleAlpha(colors.Window, frame)
+	colors.Frame = scaleAlpha(colors.Frame, frame)
+	colors.Panel = color.NRGBA{}
+	colors.Field = alpha(tones.veil, glassFieldVeil)
+	colors.FieldLine = tones.fieldLine
+	colors.Hover = alpha(tones.veil, glassHoverVeil)
+	colors.Pressed = alpha(tones.veil, glassPressedVeil)
+	colors.Selection = alpha(tones.veil, glassSelectVeil)
+	colors.Inactive = colors.Selection
 
-	if !t.Dark {
+	if !colors.Dark {
 		shade := hex(0x000000)
-		t.Hover = alpha(shade, glassLightHoverVeil)
-		t.Pressed = alpha(shade, glassLightPressedVeil)
-		t.Selection = alpha(shade, glassLightSelectVeil)
-		t.Inactive = t.Selection
+		colors.Hover = alpha(shade, glassLightHoverVeil)
+		colors.Pressed = alpha(shade, glassLightPressedVeil)
+		colors.Selection = alpha(shade, glassLightSelectVeil)
+		colors.Inactive = colors.Selection
 	}
 
-	t.Divider = tones.divider
-	t.Chrome.Glass = true
-	t.GlassRaised = tones.raised
-	t.GlassRaisedHover = tones.raisedHover
-	t.TextMuted = tones.muted
-	t.TextFaint = tones.faint
+	colors.Divider = tones.divider
+	colors.Chrome.Glass = true
+	colors.GlassRaised = tones.raised
+	colors.GlassRaisedHover = tones.raisedHover
+	colors.TextMuted = tones.muted
+	colors.TextFaint = tones.faint
 
-	t.Editor = tones.content
+	colors.Editor = tones.content
 
 	if themeTerminal {
-		t.Background, t.CursorText = t.Editor, t.Editor
-		t.buildPalette()
+		colors.Background, colors.CursorText = colors.Editor, colors.Editor
+		colors.buildPalette()
 	}
 
 	if terminal < 1 {
-		t.Editor = scaleAlpha(t.Editor, terminal)
-		t.Background = scaleAlpha(t.Background, terminal)
-		t.buildPalette()
+		colors.Editor = scaleAlpha(colors.Editor, terminal)
+		colors.Background = scaleAlpha(colors.Background, terminal)
+		colors.buildPalette()
 	}
 }
 
-func (t *Theme) TerminalVeil(opacity float32) {
-	t.Background = scaleAlpha(t.Background, opacity)
-	t.buildPalette()
+func (colors *Theme) TerminalVeil(opacity float32) {
+	colors.Background = scaleAlpha(colors.Background, opacity)
+	colors.buildPalette()
 }
 
-func scaleAlpha(c color.NRGBA, opacity float32) color.NRGBA {
-	c.A = uint8(float32(c.A) * min(max(opacity, 0), 1))
-	return c
+func scaleAlpha(tint color.NRGBA, opacity float32) color.NRGBA {
+	tint.A = uint8(float32(tint.A) * min(max(opacity, 0), 1))
+	return tint
 }

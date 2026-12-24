@@ -22,26 +22,26 @@ func TestTunnelCloseDoesNotWaitForOpenConnections(t *testing.T) {
 
 	go func() {
 		for {
-			c, err := backend.Accept()
+			conn, err := backend.Accept()
 
 			if err != nil {
 				return
 			}
 
-			defer c.Close()
+			defer conn.Close()
 		}
 	}()
 
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	tun := &Tunnel{Rule: vault.Forward{Kind: vault.ForwardLocal}, listener: l, closed: make(chan struct{})}
+	tun := &Tunnel{Rule: vault.Forward{Kind: vault.ForwardLocal}, listener: listener, closed: make(chan struct{})}
 	go tun.accept(nil, func() (net.Conn, error) { return net.Dial("tcp", backend.Addr().String()) })
 
-	client, err := net.Dial("tcp", l.Addr().String())
+	client, err := net.Dial("tcp", listener.Addr().String())
 
 	if err != nil {
 		t.Fatal(err)

@@ -121,20 +121,20 @@ func spawn(hpc windows.Handle, cmdline string, opts Options) (windows.Handle, er
 	return pi.Process, nil
 }
 
-func (c *conPTY) Read(p []byte) (int, error) {
-	return c.out.Read(p)
+func (pty *conPTY) Read(data []byte) (int, error) {
+	return pty.out.Read(data)
 }
 
-func (c *conPTY) Write(p []byte) (int, error) {
-	return c.in.Write(p)
+func (pty *conPTY) Write(data []byte) (int, error) {
+	return pty.in.Write(data)
 }
 
-func (c *conPTY) Resize(cols, rows int) error {
-	return windows.ResizePseudoConsole(c.hpc, windows.Coord{X: int16(max(cols, 1)), Y: int16(max(rows, 1))})
+func (pty *conPTY) Resize(cols, rows int) error {
+	return windows.ResizePseudoConsole(pty.hpc, windows.Coord{X: int16(max(cols, 1)), Y: int16(max(rows, 1))})
 }
 
-func (c *conPTY) Wait() (int, error) {
-	_, err := windows.WaitForSingleObject(c.process, windows.INFINITE)
+func (pty *conPTY) Wait() (int, error) {
+	_, err := windows.WaitForSingleObject(pty.process, windows.INFINITE)
 
 	if err != nil {
 		return -1, err
@@ -142,19 +142,19 @@ func (c *conPTY) Wait() (int, error) {
 
 	var code uint32
 
-	if err := windows.GetExitCodeProcess(c.process, &code); err != nil {
+	if err := windows.GetExitCodeProcess(pty.process, &code); err != nil {
 		return -1, err
 	}
 
 	return int(code), nil
 }
 
-func (c *conPTY) Close() error {
-	c.closeOnce.Do(func() {
-		c.in.Close()
-		windows.ClosePseudoConsole(c.hpc)
-		c.out.Close()
-		windows.CloseHandle(c.process)
+func (pty *conPTY) Close() error {
+	pty.closeOnce.Do(func() {
+		pty.in.Close()
+		windows.ClosePseudoConsole(pty.hpc)
+		pty.out.Close()
+		windows.CloseHandle(pty.process)
 	})
 	return nil
 }
@@ -173,8 +173,8 @@ func commandLine(command []string) (string, error) {
 	args := make([]string, len(command))
 	args[0] = windows.EscapeArg(exe)
 
-	for i, a := range command[1:] {
-		args[i+1] = windows.EscapeArg(a)
+	for index, address := range command[1:] {
+		args[index+1] = windows.EscapeArg(address)
 	}
 
 	return strings.Join(args, " "), nil
@@ -199,11 +199,11 @@ func envBlock(env []string) []uint16 {
 	var kept []string
 
 	for _, kv := range env {
-		k, _, _ := strings.Cut(kv, "=")
-		key := strings.ToUpper(k)
+		name, _, _ := strings.Cut(kv, "=")
+		key := strings.ToUpper(name)
 
-		if i, ok := seen[key]; ok {
-			kept[i] = kv
+		if index, ok := seen[key]; ok {
+			kept[index] = kv
 			continue
 		}
 
@@ -214,13 +214,13 @@ func envBlock(env []string) []uint16 {
 	var block []uint16
 
 	for _, kv := range kept {
-		u, err := windows.UTF16FromString(kv)
+		update, err := windows.UTF16FromString(kv)
 
 		if err != nil {
 			continue
 		}
 
-		block = append(block, u...)
+		block = append(block, update...)
 	}
 
 	return append(block, 0)

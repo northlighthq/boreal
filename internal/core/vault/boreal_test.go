@@ -22,23 +22,23 @@ func openBorealCopy(t *testing.T) (*Vault, string) {
 		t.Fatal(err)
 	}
 
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatalf("open boreal vault: %v", err)
 	}
 
-	return v, path
+	return vault, path
 }
 
 func TestBorealVaultUnlocksWithItsPassword(t *testing.T) {
-	v, _ := openBorealCopy(t)
+	vault, _ := openBorealCopy(t)
 
-	if err := v.Unlock(borealPassword); err != nil {
+	if err := vault.Unlock(borealPassword); err != nil {
 		t.Fatalf("unlock boreal vault: %v", err)
 	}
 
-	hosts := v.Snapshot().Hosts
+	hosts := vault.Snapshot().Hosts
 
 	if len(hosts) != 1 || hosts[0].Label != "boreal-pass" {
 		t.Fatalf("got hosts %+v, want boreal-pass", hosts)
@@ -46,9 +46,9 @@ func TestBorealVaultUnlocksWithItsPassword(t *testing.T) {
 }
 
 func TestBorealVaultStillUnlocksAfterUpgrade(t *testing.T) {
-	v, path := openBorealCopy(t)
+	vault, path := openBorealCopy(t)
 
-	if err := v.Unlock(borealPassword); err != nil {
+	if err := vault.Unlock(borealPassword); err != nil {
 		t.Fatalf("unlock boreal vault: %v", err)
 	}
 

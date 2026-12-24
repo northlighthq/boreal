@@ -18,8 +18,8 @@ func TestRecentReadsTheEndOfABigLog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for i := range 3000 {
-		log.Record(Record{Time: time.Now(), Tool: "tool-" + strconv.Itoa(i), Outcome: OutcomeOK})
+	for index := range 3000 {
+		log.Record(Record{Time: time.Now(), Tool: "tool-" + strconv.Itoa(index), Outcome: OutcomeOK})
 	}
 
 	got := Recent(3)

@@ -14,8 +14,8 @@ import (
 func names(entries []sshx.Entry) []string {
 	out := make([]string, len(entries))
 
-	for i, e := range entries {
-		out[i] = e.Name
+	for index, entry := range entries {
+		out[index] = entry.Name
 	}
 
 	return out
@@ -73,47 +73,47 @@ func TestResolvePath(t *testing.T) {
 
 func TestSelection(t *testing.T) {
 	entries := arrange(sample(), viewOptions{hidden: true})
-	var s selection
+	var picked selection
 
 	check := func(step string, want ...string) {
 		t.Helper()
 
-		if got := names(s.of(entries)); !slices.Equal(got, want) {
+		if got := names(picked.of(entries)); !slices.Equal(got, want) {
 			t.Errorf("%s: got %v, want %v", step, got, want)
 		}
 	}
 
-	s.click(entries, "src", 0)
+	picked.click(entries, "src", 0)
 	check("click", "src")
-	s.click(entries, "A.txt", key.ModShift)
+	picked.click(entries, "A.txt", key.ModShift)
 	check("shift click", "src", ".env", "A.txt")
-	s.click(entries, "current", key.ModShift)
+	picked.click(entries, "current", key.ModShift)
 	check("shift click the other way keeps the anchor", "current", "src")
-	s.click(entries, "b.txt", key.ModShortcut)
+	picked.click(entries, "b.txt", key.ModShortcut)
 	check("add one", "current", "src", "b.txt")
-	s.click(entries, "src", key.ModShortcut)
+	picked.click(entries, "src", key.ModShortcut)
 	check("take one out", "current", "b.txt")
 }
 
 func TestHiddenEntriesLeaveTheSelection(t *testing.T) {
-	var s selection
-	s.all(sample())
+	var picked selection
+	picked.all(sample())
 	visible := arrange(sample(), viewOptions{query: "txt"})
 
-	if got := names(s.of(visible)); !slices.Equal(got, []string{"A.txt", "b.txt"}) {
+	if got := names(picked.of(visible)); !slices.Equal(got, []string{"A.txt", "b.txt"}) {
 		t.Fatalf("got %v: an action must only reach what is on screen", got)
 	}
 }
 
 func TestMeter(t *testing.T) {
-	var m meter
+	var gauge meter
 	now := time.Now()
 
-	if got, _ := m.parts(now, 4096, 14336); got != "" {
+	if got, _ := gauge.parts(now, 4096, 14336); got != "" {
 		t.Fatalf("got %q before there is a speed to show", got)
 	}
 
-	if speed, left := m.parts(now.Add(time.Second), 6144, 14336); speed != "2.0 KB/s" || left != "4s" {
+	if speed, left := gauge.parts(now.Add(time.Second), 6144, 14336); speed != "2.0 KB/s" || left != "4s" {
 		t.Fatalf("got %q and %q, want 2.0 KB/s and 4s", speed, left)
 	}
 }

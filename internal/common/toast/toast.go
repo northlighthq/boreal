@@ -35,8 +35,8 @@ const (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const toastExit = 260 * time.Millisecond
@@ -61,52 +61,54 @@ type Stack struct {
 	onChange func()
 }
 
-func (t *Stack) push(it *toast) {
-	t.mu.Lock()
+func (stack *Stack) push(it *toast) {
+	stack.mu.Lock()
 	it.born = time.Now()
 	it.appear.Set(0)
-	t.items = append(t.items, it)
+	stack.items = append(stack.items, it)
 
-	if len(t.items) > maxToasts {
-		t.items = t.items[len(t.items)-maxToasts:]
+	if len(stack.items) > maxToasts {
+		stack.items = stack.items[len(stack.items)-maxToasts:]
 	}
 
-	changed := t.onChange
-	t.mu.Unlock()
+	changed := stack.onChange
+	stack.mu.Unlock()
 
 	if changed != nil {
 		changed()
 	}
 }
 
-func (t *Stack) Info(title, msg string) { t.push(&toast{kind: toastInfo, title: title, message: msg}) }
-
-func (t *Stack) Notice(title, msg, label string, fn func()) {
-	t.push(&toast{kind: toastNotice, title: title, message: msg, label: label, action: fn})
+func (stack *Stack) Info(title, msg string) {
+	stack.push(&toast{kind: toastInfo, title: title, message: msg})
 }
 
-func (t *Stack) Success(title, msg string) {
-	t.push(&toast{kind: toastSuccess, title: title, message: msg})
+func (stack *Stack) Notice(title, msg, label string, fn func()) {
+	stack.push(&toast{kind: toastNotice, title: title, message: msg, label: label, action: fn})
 }
 
-func (t *Stack) Error(title, msg string) {
-	t.push(&toast{kind: toastError, title: title, message: msg})
+func (stack *Stack) Success(title, msg string) {
+	stack.push(&toast{kind: toastSuccess, title: title, message: msg})
 }
 
-func (t *Stack) SuccessAction(title, msg, label string, fn func()) {
-	t.push(&toast{kind: toastSuccess, title: title, message: msg, label: label, action: fn})
+func (stack *Stack) Error(title, msg string) {
+	stack.push(&toast{kind: toastError, title: title, message: msg})
 }
 
-func (t *Stack) ErrorAction(title, msg, label string, fn func()) {
-	t.push(&toast{kind: toastError, title: title, message: msg, label: label, action: fn})
+func (stack *Stack) SuccessAction(title, msg, label string, fn func()) {
+	stack.push(&toast{kind: toastSuccess, title: title, message: msg, label: label, action: fn})
 }
 
-func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
-	t.mu.Lock()
+func (stack *Stack) ErrorAction(title, msg, label string, fn func()) {
+	stack.push(&toast{kind: toastError, title: title, message: msg, label: label, action: fn})
+}
+
+func (stack *Stack) Layout(gtx Context, ui *kit.Kit, lift int) {
+	stack.mu.Lock()
 	now := time.Now()
 	var live []*toast
 
-	for _, it := range t.items {
+	for _, it := range stack.items {
 		if it.act.Clicked(gtx) {
 			go it.action()
 			it.leaving = true
@@ -121,9 +123,9 @@ func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
 		}
 	}
 
-	t.items = live
+	stack.items = live
 	items := append([]*toast(nil), live...)
-	t.mu.Unlock()
+	stack.mu.Unlock()
 
 	if len(items) == 0 {
 		return
@@ -141,19 +143,19 @@ func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
 		gtx.Execute(op.InvalidateCmd{At: next})
 	}
 
-	th := k.Th
+	th := ui.Th
 	size := gtx.Constraints.Max
-	w := gtx.Dp(toastWidth)
+	width := gtx.Dp(toastWidth)
 	y := size.Y - gtx.Dp(th.StatusHeight) - gtx.Dp(12) - lift
 
-	for i := len(items) - 1; i >= 0; i-- {
-		it := items[i]
+	for index := len(items) - 1; index >= 0; index-- {
+		it := items[index]
 
 		rec := op.Record(gtx.Ops)
-		g := gtx
-		g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y)}
-		dims := layout.Inset{Top: 10, Bottom: 12, Left: 12, Right: 8}.Layout(g, func(gtx C) D {
-			return it.layout(gtx, k)
+		nested := gtx
+		nested.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+		dims := layout.Inset{Top: 10, Bottom: 12, Left: 12, Right: 8}.Layout(nested, func(gtx Context) Dimensions {
+			return it.layout(gtx, ui)
 		})
 		call := rec.Stop()
 
@@ -169,10 +171,10 @@ func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
 			continue
 		}
 
-		x := size.X - w - gtx.Dp(16) + int(float32(gtx.Dp(40))*(1-ap))
+		x := size.X - width - gtx.Dp(16) + int(float32(gtx.Dp(40))*(1-ap))
 		off := op.Offset(image.Pt(x, y-dims.Size.Y)).Push(gtx.Ops)
 		opacity := paint.PushOpacity(gtx.Ops, ap)
-		k.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(12), th.Popup, true)
+		ui.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(12), th.Popup, true)
 		call.Add(gtx.Ops)
 		opacity.Pop()
 		off.Pop()
@@ -180,8 +182,8 @@ func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
 	}
 }
 
-func (it *toast) layout(gtx C, k *kit.Kit) D {
-	th := k.Th
+func (it *toast) layout(gtx Context, ui *kit.Kit) Dimensions {
+	th := ui.Th
 	ic, col := icons.Info, th.TextMuted
 
 	switch it.kind {
@@ -194,75 +196,75 @@ func (it *toast) layout(gtx C, k *kit.Kit) D {
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, col) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 16, col) }),
 				layout.Rigid(kit.Gap(8)),
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, it.title)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, it.title)
 				}),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if it.action == nil {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Left: 12, Right: 4}.Layout(gtx, func(gtx C) D { return it.actionLink(gtx, k) })
+					return layout.Inset{Left: 12, Right: 4}.Layout(gtx, func(gtx Context) Dimensions { return it.actionLink(gtx, ui) })
 				}),
-				layout.Rigid(func(gtx C) D {
-					return k.IconButtonSized(gtx, &it.close, icons.Close, false, 22, 14, th.TextMuted)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.IconButtonSized(gtx, &it.close, icons.Close, false, 22, 14, th.TextMuted)
 				}),
 			)
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if it.message == "" {
-				return D{}
+				return Dimensions{}
 			}
 
 			if it.kind == toastNotice {
-				return layout.Inset{Top: 8, Right: 4}.Layout(gtx, func(gtx C) D { return it.line(gtx, k) })
+				return layout.Inset{Top: 8, Right: 4}.Layout(gtx, func(gtx Context) Dimensions { return it.line(gtx, ui) })
 			}
 
-			return layout.Inset{Top: 2, Left: 24, Right: 26}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, Size: th.TextSizeSmall, MaxLines: 3}, it.message)
+			return layout.Inset{Top: 2, Left: 24, Right: 26}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, Size: th.TextSizeSmall, MaxLines: 3}, it.message)
 			})
 		}),
 	)
 }
 
-func (it *toast) actionLink(gtx C, k *kit.Kit) D {
-	th := k.Th
-	h := k.Hover(gtx, kit.Key(&it.act, keyAction), it.act.Hovered())
+func (it *toast) actionLink(gtx Context, ui *kit.Kit) Dimensions {
+	th := ui.Th
+	hover := ui.Hover(gtx, kit.Key(&it.act, keyAction), it.act.Hovered())
 
-	return it.act.Layout(gtx, func(gtx C) D {
-		c := kit.Lerp(th.Accent, th.Text, h)
-		dims := k.Label(gtx, kit.TextStyle{Color: c, Weight: font.Medium, Size: th.TextSizeSmall}, it.label)
+	return it.act.Layout(gtx, func(gtx Context) Dimensions {
+		tint := kit.Lerp(th.Accent, th.Text, hover)
+		dims := ui.Label(gtx, kit.TextStyle{Color: tint, Weight: font.Medium, Size: th.TextSizeSmall}, it.label)
 		kit.Cursor(gtx, dims.Size, pointer.CursorPointer)
 		return dims
 	})
 }
 
-func (it *toast) line(gtx C, k *kit.Kit) D {
-	th := k.Th
+func (it *toast) line(gtx Context, ui *kit.Kit) Dimensions {
+	th := ui.Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 
 	rec := op.Record(gtx.Ops)
-	dims := layout.Inset{Top: 7, Bottom: 7, Left: 10, Right: 10}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Color: th.Foreground, Size: th.TextSizeSmall, MaxLines: 2, Mono: true}, it.message)
+	dims := layout.Inset{Top: 7, Bottom: 7, Left: 10, Right: 10}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.Label(gtx, kit.TextStyle{Color: th.Foreground, Size: th.TextSizeSmall, MaxLines: 2, Mono: true}, it.message)
 	})
 	call := rec.Stop()
 
-	r := image.Rectangle{Max: dims.Size}
-	area := clip.UniformRRect(r, gtx.Dp(6)).Push(gtx.Ops)
-	kit.Rect(gtx, r, th.Background)
+	bounds := image.Rectangle{Max: dims.Size}
+	area := clip.UniformRRect(bounds, gtx.Dp(6)).Push(gtx.Ops)
+	kit.Rect(gtx, bounds, th.Background)
 	area.Pop()
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func (t *Stack) OnChange(fn func()) {
-	t.mu.Lock()
-	t.onChange = fn
-	t.mu.Unlock()
+func (stack *Stack) OnChange(fn func()) {
+	stack.mu.Lock()
+	stack.onChange = fn
+	stack.mu.Unlock()
 }
 
 func (it *toast) life() time.Duration {

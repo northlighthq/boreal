@@ -99,13 +99,13 @@ type Theme struct {
 	palette [256]color.NRGBA
 }
 
-func hex(v uint32) color.NRGBA {
-	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}
+func hex(value uint32) color.NRGBA {
+	return color.NRGBA{R: uint8(value >> 16), G: uint8(value >> 8), B: uint8(value), A: 0xff}
 }
 
-func alpha(c color.NRGBA, a uint8) color.NRGBA {
-	c.A = a
-	return c
+func alpha(tint color.NRGBA, opacity uint8) color.NRGBA {
+	tint.A = opacity
+	return tint
 }
 
 var metrics = Metrics{
@@ -292,9 +292,9 @@ func build(sp spec) *Theme {
 		fg = color.NRGBA{A: 0xff}
 	}
 
-	line := func(f float32) color.NRGBA { return Mix(surface, fg, f) }
+	line := func(fraction float32) color.NRGBA { return Mix(surface, fg, fraction) }
 
-	t := &Theme{
+	colors := &Theme{
 		Name:    sp.name,
 		Dark:    sp.dark,
 		Metrics: metrics,
@@ -331,102 +331,102 @@ func build(sp spec) *Theme {
 		TermSelect:  line(0.22),
 		SearchMatch: alpha(fg, 0x33),
 	}
-	t.Success = t.Text
-	t.Warning = t.TextMuted
+	colors.Success = colors.Text
+	colors.Warning = colors.TextMuted
 
 	if sp.accent != 0 {
 		accent := hex(sp.accent)
-		t.Accent, t.AccentHover, t.AccentSoft = accent, Mix(accent, fg, 0.2), alpha(accent, 0x26)
-		t.Success, t.Warning = hex(sp.success), hex(sp.warning)
-		t.Cursor, t.SearchMatch = accent, alpha(accent, 0x55)
-		t.TermSelect = Mix(surface, accent, 0.25)
+		colors.Accent, colors.AccentHover, colors.AccentSoft = accent, Mix(accent, fg, 0.2), alpha(accent, 0x26)
+		colors.Success, colors.Warning = hex(sp.success), hex(sp.warning)
+		colors.Cursor, colors.SearchMatch = accent, alpha(accent, 0x55)
+		colors.TermSelect = Mix(surface, accent, 0.25)
 
 		if sp.dark {
-			t.OnAccent = hex(sp.canvas)
+			colors.OnAccent = hex(sp.canvas)
 		}
 
-		for _, i := range []int{12, 10, 11, 9, 13, 14} {
-			t.Tags = append(t.Tags, hex(sp.ansi[i]))
+		for _, index := range []int{12, 10, 11, 9, 13, 14} {
+			colors.Tags = append(colors.Tags, hex(sp.ansi[index]))
 		}
 	}
 
 	if !sp.dark {
-		t.Scrim = alpha(hex(0x000000), 0x33)
-		t.Dim = alpha(surface, 0x55)
+		colors.Scrim = alpha(hex(0x000000), 0x33)
+		colors.Dim = alpha(surface, 0x55)
 	}
 
-	for i, v := range sp.ansi {
-		t.ANSI[i] = hex(v)
+	for index, value := range sp.ansi {
+		colors.ANSI[index] = hex(value)
 	}
 
 	canvas := hex(sp.canvas)
-	t.Frame, t.FrameText, t.FrameMuted = canvas, t.Text, t.TextMuted
-	t.FramePanel, t.FrameHover, t.FrameBorder = Mix(canvas, fg, 0.06), Mix(canvas, fg, 0.05), Mix(canvas, fg, 0.07)
+	colors.Frame, colors.FrameText, colors.FrameMuted = canvas, colors.Text, colors.TextMuted
+	colors.FramePanel, colors.FrameHover, colors.FrameBorder = Mix(canvas, fg, 0.06), Mix(canvas, fg, 0.05), Mix(canvas, fg, 0.07)
 
-	t.Chrome = defaultChrome
+	colors.Chrome = defaultChrome
 
 	if sp.name == Midnight {
-		refineMidnight(t)
+		refineMidnight(colors)
 	} else {
-		refineDocked(t, sp)
+		refineDocked(colors, sp)
 	}
 
-	t.buildPalette()
-	return t
+	colors.buildPalette()
+	return colors
 }
 
-func (t *Theme) Colorful() bool {
-	return len(t.Tags) > 0
+func (colors *Theme) Colorful() bool {
+	return len(colors.Tags) > 0
 }
 
-func (t *Theme) OnFrame() *Theme {
-	return t
+func (colors *Theme) OnFrame() *Theme {
+	return colors
 }
 
-func (t *Theme) TagColor(i int) color.NRGBA {
-	if len(t.Tags) == 0 {
-		return t.TextMuted
+func (colors *Theme) TagColor(index int) color.NRGBA {
+	if len(colors.Tags) == 0 {
+		return colors.TextMuted
 	}
 
-	return t.Tags[(i%len(t.Tags)+len(t.Tags))%len(t.Tags)]
+	return colors.Tags[(index%len(colors.Tags)+len(colors.Tags))%len(colors.Tags)]
 }
 
-func (t *Theme) buildPalette() {
-	copy(t.palette[:16], t.ANSI[:])
+func (colors *Theme) buildPalette() {
+	copy(colors.palette[:16], colors.ANSI[:])
 
 	levels := [6]uint8{0, 95, 135, 175, 215, 255}
 
-	for i := 0; i < 216; i++ {
-		t.palette[16+i] = color.NRGBA{R: levels[i/36], G: levels[(i/6)%6], B: levels[i%6], A: 0xff}
+	for index := 0; index < 216; index++ {
+		colors.palette[16+index] = color.NRGBA{R: levels[index/36], G: levels[(index/6)%6], B: levels[index%6], A: 0xff}
 	}
 
-	for i := 0; i < 24; i++ {
-		v := uint8(8 + i*10)
-		t.palette[232+i] = color.NRGBA{R: v, G: v, B: v, A: 0xff}
+	for index := 0; index < 24; index++ {
+		value := uint8(8 + index*10)
+		colors.palette[232+index] = color.NRGBA{R: value, G: value, B: value, A: 0xff}
 	}
 }
 
-func (t *Theme) Color(c vt.Color, fg bool) color.NRGBA {
-	switch c.Kind() {
+func (colors *Theme) Color(column vt.Color, fg bool) color.NRGBA {
+	switch column.Kind() {
 	case vt.ColorIndexed:
-		return t.palette[c.Index()]
+		return colors.palette[column.Index()]
 	case vt.ColorRGB:
-		r, g, b := c.RGB()
-		return color.NRGBA{R: r, G: g, B: b, A: 0xff}
+		red, green, value := column.RGB()
+		return color.NRGBA{R: red, G: green, B: value, A: 0xff}
 	}
 
 	if fg {
-		return t.Foreground
+		return colors.Foreground
 	}
 
-	return t.Background
+	return colors.Background
 }
 
-func Mix(a, b color.NRGBA, f float32) color.NRGBA {
-	lerp := func(x, y uint8) uint8 { return uint8(float32(x) + (float32(y)-float32(x))*f) }
-	return color.NRGBA{R: lerp(a.R, b.R), G: lerp(a.G, b.G), B: lerp(a.B, b.B), A: lerp(a.A, b.A)}
+func Mix(first, second color.NRGBA, fraction float32) color.NRGBA {
+	lerp := func(x, y uint8) uint8 { return uint8(float32(x) + (float32(y)-float32(x))*fraction) }
+	return color.NRGBA{R: lerp(first.R, second.R), G: lerp(first.G, second.G), B: lerp(first.B, second.B), A: lerp(first.A, second.A)}
 }
 
-func WithAlpha(c color.NRGBA, a uint8) color.NRGBA {
-	return alpha(c, a)
+func WithAlpha(tint color.NRGBA, opacity uint8) color.NRGBA {
+	return alpha(tint, opacity)
 }

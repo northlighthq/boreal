@@ -40,13 +40,13 @@ func linkedSFTP(t *testing.T) *SFTP {
 		}
 	}
 
-	f, err := client.Create(keptFile)
+	file, err := client.Create(keptFile)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	f.Close()
+	file.Close()
 
 	if err := client.Symlink("/releases", "/site/current"); err != nil {
 		t.Fatal(err)
@@ -58,17 +58,17 @@ func linkedSFTP(t *testing.T) *SFTP {
 func TestRemovingALinkKeepsItsTarget(t *testing.T) {
 	for _, name := range []string{"/site/current", "/site"} {
 		t.Run(name, func(t *testing.T) {
-			s := linkedSFTP(t)
+			files := linkedSFTP(t)
 
-			if err := s.RemoveAll(name); err != nil {
+			if err := files.RemoveAll(name); err != nil {
 				t.Fatal(err)
 			}
 
-			if _, err := s.Lstat(name); !os.IsNotExist(err) {
+			if _, err := files.Lstat(name); !os.IsNotExist(err) {
 				t.Fatalf("%s is still there: %v", name, err)
 			}
 
-			if _, err := s.Stat(keptFile); err != nil {
+			if _, err := files.Stat(keptFile); err != nil {
 				t.Fatal("deleting a link deleted what it points to")
 			}
 		})

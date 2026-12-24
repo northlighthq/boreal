@@ -77,64 +77,64 @@ func checkCommand(cmd string) error {
 func shortCommand(cmd string) string {
 	cmd = strings.Join(strings.Fields(cmd), " ")
 
-	if r := []rune(cmd); len(r) > loggedCommand {
-		return string(r[:loggedCommand]) + "…"
+	if letters := []rune(cmd); len(letters) > loggedCommand {
+		return string(letters[:loggedCommand]) + "…"
 	}
 
 	return cmd
 }
 
-func (s *Server) addExec(srv *mcp.Server) {
+func (server *Server) addExec(srv *mcp.Server) {
 	destructive, closed := true, false
 	ann := &mcp.ToolAnnotations{DestructiveHint: &destructive, OpenWorldHint: &closed}
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolRunCommand, Description: fmt.Sprintf("Run a command on a host shared over MCP and return its exit code, stdout and stderr. It runs in the user's shell without a terminal, so interactive programs won't work. Output is capped at %d KB per stream and the command is stopped after the timeout.", sshx.MaxRunOutput>>10), Annotations: ann}, s.runCommand)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolRunSnippet, Description: "Run a snippet saved in Windgate on a host shared over MCP. Works like run_command.", Annotations: ann}, s.runSnippet)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolRunCommand, Description: fmt.Sprintf("Run a command on a host shared over MCP and return its exit code, stdout and stderr. It runs in the user's shell without a terminal, so interactive programs won't work. Output is capped at %d KB per stream and the command is stopped after the timeout.", sshx.MaxRunOutput>>10), Annotations: ann}, server.runCommand)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolRunSnippet, Description: "Run a snippet saved in Windgate on a host shared over MCP. Works like run_command.", Annotations: ann}, server.runSnippet)
 }
 
-func (s *Server) recordRun(tool, host, cmd string, err error) {
-	r := Record{Time: s.now(), Tool: tool, Host: host, Command: shortCommand(cmd), Outcome: OutcomeOK}
+func (server *Server) recordRun(tool, host, cmd string, err error) {
+	record := Record{Time: server.now(), Tool: tool, Host: host, Command: shortCommand(cmd), Outcome: OutcomeOK}
 
 	if err != nil {
-		r.Outcome, r.Error = OutcomeFail, err.Error()
+		record.Outcome, record.Error = OutcomeFail, err.Error()
 	}
 
-	s.log.Record(r)
+	server.log.Record(record)
 }
 
-func (s *Server) execute(ctx context.Context, host, cmd string, seconds int) (RunOut, error) {
+func (server *Server) execute(ctx context.Context, host, cmd string, seconds int) (RunOut, error) {
 	if err := checkCommand(cmd); err != nil {
 		return RunOut{}, err
 	}
 
-	v, err := s.load(tierExecute)
+	view, err := server.load(tierExecute)
 
 	if err != nil {
 		return RunOut{}, err
 	}
 
-	h, err := findHost(v, host)
+	candidate, err := findHost(view, host)
 
 	if err != nil {
 		return RunOut{}, err
 	}
 
-	r, err := v.Run(ctx, h, cmd, runTimeout(seconds))
-	out := RunOut{Host: h.Title(), ExitCode: r.ExitCode, Stdout: r.Stdout, Stderr: r.Stderr, Truncated: r.Truncated, Seconds: r.Duration.Seconds()}
+	runResult, err := view.Run(ctx, candidate, cmd, runTimeout(seconds))
+	out := RunOut{Host: candidate.Title(), ExitCode: runResult.ExitCode, Stdout: runResult.Stdout, Stderr: runResult.Stderr, Truncated: runResult.Truncated, Seconds: runResult.Duration.Seconds()}
 	return out, err
 }
 
-func (s *Server) runCommand(ctx context.Context, _ *mcp.CallToolRequest, in RunIn) (*mcp.CallToolResult, RunOut, error) {
-	out, err := s.execute(ctx, in.Host, in.Command, in.TimeoutSeconds)
-	s.recordRun(toolRunCommand, in.Host, in.Command, err)
+func (server *Server) runCommand(ctx context.Context, _ *mcp.CallToolRequest, in RunIn) (*mcp.CallToolResult, RunOut, error) {
+	out, err := server.execute(ctx, in.Host, in.Command, in.TimeoutSeconds)
+	server.recordRun(toolRunCommand, in.Host, in.Command, err)
 	return nil, out, err
 }
 
-func findSnippet(d vault.Data, ref string) (vault.Snippet, error) {
+func findSnippet(data vault.Data, ref string) (vault.Snippet, error) {
 	ref = strings.TrimSpace(ref)
 	var found []vault.Snippet
 
-	for _, sn := range d.Snippets {
+	for _, sn := range data.Snippets {
 		if sn.ID == ref {
 			return sn, nil
 		}
@@ -154,20 +154,20 @@ func findSnippet(d vault.Data, ref string) (vault.Snippet, error) {
 	return vault.Snippet{}, fmt.Errorf("several snippets are called %q; use the id from list_snippets", ref)
 }
 
-func (s *Server) runSnippet(ctx context.Context, _ *mcp.CallToolRequest, in RunSnippetIn) (*mcp.CallToolResult, RunOut, error) {
+func (server *Server) runSnippet(ctx context.Context, _ *mcp.CallToolRequest, in RunSnippetIn) (*mcp.CallToolResult, RunOut, error) {
 	var out RunOut
 	var cmd string
-	v, err := s.load(tierExecute)
+	view, err := server.load(tierExecute)
 
 	if err == nil {
 		var sn vault.Snippet
 
-		if sn, err = findSnippet(v.Data(), in.Snippet); err == nil {
+		if sn, err = findSnippet(view.Data(), in.Snippet); err == nil {
 			cmd = sn.Command
-			out, err = s.execute(ctx, in.Host, cmd, in.TimeoutSeconds)
+			out, err = server.execute(ctx, in.Host, cmd, in.TimeoutSeconds)
 		}
 	}
 
-	s.recordRun(toolRunSnippet, in.Host, cmd, err)
+	server.recordRun(toolRunSnippet, in.Host, cmd, err)
 	return nil, out, err
 }

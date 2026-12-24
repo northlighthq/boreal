@@ -67,18 +67,18 @@ func TestSystemHashedEntry(t *testing.T) {
 	other, _ := newKey(t)
 	withHome(t, knownhosts.Line([]string{knownhosts.HashHostname("web.example.com")}, key))
 
-	if v, _ := checkSystem("web.example.com:22", remote, key); v != systemTrusted {
-		t.Fatalf("hashed entry: got %v", v)
+	if verdict, _ := checkSystem("web.example.com:22", remote, key); verdict != systemTrusted {
+		t.Fatalf("hashed entry: got %v", verdict)
 	}
 
-	v, want := checkSystem("web.example.com:22", remote, other)
+	verdict, want := checkSystem("web.example.com:22", remote, other)
 
-	if v != systemChanged || want == nil || string(want.Marshal()) != string(key.Marshal()) {
-		t.Fatalf("changed key: got %v", v)
+	if verdict != systemChanged || want == nil || string(want.Marshal()) != string(key.Marshal()) {
+		t.Fatalf("changed key: got %v", verdict)
 	}
 
-	if v, _ := checkSystem("other.example.com:22", remote, key); v != systemUnknown {
-		t.Fatalf("unknown host: got %v", v)
+	if verdict, _ := checkSystem("other.example.com:22", remote, key); verdict != systemUnknown {
+		t.Fatalf("unknown host: got %v", verdict)
 	}
 }
 
@@ -86,8 +86,8 @@ func TestSystemRevoked(t *testing.T) {
 	key, _ := newKey(t)
 	withHome(t, "@revoked * "+strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))))
 
-	if v, _ := checkSystem("web.example.com:22", remote, key); v != systemRevoked {
-		t.Fatalf("got %v", v)
+	if verdict, _ := checkSystem("web.example.com:22", remote, key); verdict != systemRevoked {
+		t.Fatalf("got %v", verdict)
 	}
 }
 
@@ -107,8 +107,8 @@ func TestSystemCertAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if v, _ := checkSystem("web.example.com:22", remote, cert); v != systemTrusted {
-		t.Fatalf("got %v", v)
+	if verdict, _ := checkSystem("web.example.com:22", remote, cert); verdict != systemTrusted {
+		t.Fatalf("got %v", verdict)
 	}
 }
 
@@ -123,8 +123,8 @@ func TestAddToKnownHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if v, _ := checkSystem("db.example.com:2222", remote, key); v != systemTrusted {
-		t.Fatalf("got %v", v)
+	if verdict, _ := checkSystem("db.example.com:2222", remote, key); verdict != systemTrusted {
+		t.Fatalf("got %v", verdict)
 	}
 
 	raw, _ = os.ReadFile(path)

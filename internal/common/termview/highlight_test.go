@@ -9,8 +9,8 @@ import (
 	"github.com/northlighthq/vt"
 )
 
-func (v *View) highlightOld(cells []vt.Cell) []vt.Cell {
-	if !v.set.Highlight || v.frame.AltScreen {
+func (view *View) highlightOld(cells []vt.Cell) []vt.Cell {
+	if !view.set.Highlight || view.frame.AltScreen {
 		return cells
 	}
 
@@ -57,25 +57,25 @@ func (v *View) highlightOld(cells []vt.Cell) []vt.Cell {
 
 func TestHighlightMatchesReference(t *testing.T) {
 	words := []string{"error", "ok", "https://example.com/a", "10.0.0.1:22", "2026-11-03", "12:30:00", "/var/log/syslog", "~/src/app", "warning", "timed out", "x", "=", ":", "漢字", "failed", "running"}
-	r := rand.New(rand.NewPCG(5, 6))
-	v := &View{set: Settings{Highlight: true}}
+	random := rand.New(rand.NewPCG(5, 6))
+	view := &View{set: Settings{Highlight: true}}
 	ref := &View{set: Settings{Highlight: true}}
 
 	for range 3000 {
 		var parts []string
 
-		for range r.IntN(8) {
-			parts = append(parts, words[r.IntN(len(words))])
+		for range random.IntN(8) {
+			parts = append(parts, words[random.IntN(len(words))])
 		}
 
-		text := strings.Join(parts, strings.Repeat(" ", 1+r.IntN(2)))
+		text := strings.Join(parts, strings.Repeat(" ", 1+random.IntN(2)))
 		term := vt.New(80, 1)
 		term.Write([]byte(text))
-		var f vt.Frame
-		term.Snapshot(&f, 0)
-		row := f.Row(0)
+		var frame vt.Frame
+		term.Snapshot(&frame, 0)
+		row := frame.Row(0)
 
-		got := slices.Clone(v.highlight(row))
+		got := slices.Clone(view.highlight(row))
 		want := ref.highlightOld(row)
 
 		if !slices.Equal(got, want) {

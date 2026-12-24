@@ -29,10 +29,10 @@ func TestLocalDir(t *testing.T) {
 		t.Fatalf("missing folders must be ignored, got %q", got)
 	}
 
-	f := filepath.Join(dir, "file")
-	os.WriteFile(f, nil, 0o600)
+	file := filepath.Join(dir, "file")
+	os.WriteFile(file, nil, 0o600)
 
-	if got := localDir(f); got != "" {
+	if got := localDir(file); got != "" {
 		t.Fatalf("files must be ignored, got %q", got)
 	}
 }

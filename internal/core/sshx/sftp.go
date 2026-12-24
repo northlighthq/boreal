@@ -24,16 +24,16 @@ type Entry struct {
 
 const linkLookups = 8
 
-func (e Entry) Folder() bool {
-	return e.IsDir || e.LinkDir
+func (entry Entry) Folder() bool {
+	return entry.IsDir || entry.LinkDir
 }
 
 type SFTP struct {
 	*sftp.Client
 }
 
-func OpenSFTP(c *Client) (*SFTP, error) {
-	sc, err := sftp.NewClient(c.Client)
+func OpenSFTP(client *Client) (*SFTP, error) {
+	sc, err := sftp.NewClient(client.Client)
 
 	if err != nil {
 		return nil, err
@@ -42,8 +42,8 @@ func OpenSFTP(c *Client) (*SFTP, error) {
 	return &SFTP{Client: sc}, nil
 }
 
-func (s *SFTP) List(dir string) ([]Entry, error) {
-	infos, err := s.ReadDir(dir)
+func (files *SFTP) List(dir string) ([]Entry, error) {
+	infos, err := files.ReadDir(dir)
 
 	if err != nil {
 		return nil, err
@@ -61,26 +61,26 @@ func (s *SFTP) List(dir string) ([]Entry, error) {
 		})
 	}
 
-	s.followLinks(dir, out)
+	files.followLinks(dir, out)
 
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Folder() != out[j].Folder() {
-			return out[i].Folder()
+	sort.Slice(out, func(index, next int) bool {
+		if out[index].Folder() != out[next].Folder() {
+			return out[index].Folder()
 		}
 
-		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+		return strings.ToLower(out[index].Name) < strings.ToLower(out[next].Name)
 	})
 	return out, nil
 }
 
-func (s *SFTP) followLinks(dir string, entries []Entry) {
+func (files *SFTP) followLinks(dir string, entries []Entry) {
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, linkLookups)
 
-	for i := range entries {
-		e := &entries[i]
+	for index := range entries {
+		entry := &entries[index]
 
-		if e.Mode&os.ModeSymlink == 0 {
+		if entry.Mode&os.ModeSymlink == 0 {
 			continue
 		}
 
@@ -93,11 +93,11 @@ func (s *SFTP) followLinks(dir string, entries []Entry) {
 				wg.Done()
 			}()
 
-			full := path.Join(dir, e.Name)
-			e.Target, _ = s.ReadLink(full)
+			full := path.Join(dir, entry.Name)
+			entry.Target, _ = files.ReadLink(full)
 
-			if fi, err := s.Stat(full); err == nil {
-				e.LinkDir = fi.IsDir()
+			if fi, err := files.Stat(full); err == nil {
+				entry.LinkDir = fi.IsDir()
 			}
 		}()
 	}
@@ -105,52 +105,52 @@ func (s *SFTP) followLinks(dir string, entries []Entry) {
 	wg.Wait()
 }
 
-func (s *SFTP) Upload(r io.Reader, dst string) (int64, error) {
-	f, err := s.Create(dst)
+func (files *SFTP) Upload(reader io.Reader, dst string) (int64, error) {
+	file, err := files.Create(dst)
 
 	if err != nil {
 		return 0, err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	return io.Copy(f, r)
+	return io.Copy(file, reader)
 }
 
-func (s *SFTP) Download(src string, w io.Writer) (int64, error) {
-	f, err := s.Open(src)
+func (files *SFTP) Download(src string, writer io.Writer) (int64, error) {
+	file, err := files.Open(src)
 
 	if err != nil {
 		return 0, err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	return f.WriteTo(w)
+	return file.WriteTo(writer)
 }
 
-func (s *SFTP) RemoveAll(p string) error {
-	fi, err := s.Lstat(p)
+func (files *SFTP) RemoveAll(location string) error {
+	fi, err := files.Lstat(location)
 
 	if err != nil {
 		return err
 	}
 
 	if !fi.IsDir() {
-		return s.Remove(p)
+		return files.Remove(location)
 	}
 
-	entries, err := s.ReadDir(p)
+	entries, err := files.ReadDir(location)
 
 	if err != nil {
 		return err
 	}
 
-	for _, e := range entries {
-		if err := s.RemoveAll(path.Join(p, e.Name())); err != nil {
+	for _, info := range entries {
+		if err := files.RemoveAll(path.Join(location, info.Name())); err != nil {
 			return err
 		}
 	}
 
-	return s.RemoveDirectory(p)
+	return files.RemoveDirectory(location)
 }

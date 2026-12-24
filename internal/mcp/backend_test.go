@@ -8,25 +8,25 @@ import (
 
 func TestHostKeysAreNeverAccepted(t *testing.T) {
 	for _, changed := range []bool{false, true} {
-		var k keyCheck
+		var check keyCheck
 
-		if k.reject(sshx.HostKeyInfo{Changed: changed}) {
+		if check.reject(sshx.HostKeyInfo{Changed: changed}) {
 			t.Fatalf("a host key was accepted (changed=%v)", changed)
 		}
 	}
 }
 
 func TestChangedHostKeyIsReportedAsChanged(t *testing.T) {
-	var k keyCheck
+	var check keyCheck
 
-	if k.err() != errNewHostKey {
-		t.Fatalf("unknown key: %v", k.err())
+	if check.err() != errNewHostKey {
+		t.Fatalf("unknown key: %v", check.err())
 	}
 
-	k.reject(sshx.HostKeyInfo{Changed: true})
-	k.reject(sshx.HostKeyInfo{})
+	check.reject(sshx.HostKeyInfo{Changed: true})
+	check.reject(sshx.HostKeyInfo{})
 
-	if k.err() != errHostKeyMoved {
-		t.Fatalf("changed key: %v", k.err())
+	if check.err() != errHostKeyMoved {
+		t.Fatalf("changed key: %v", check.err())
 	}
 }

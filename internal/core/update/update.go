@@ -60,14 +60,14 @@ type ghRelease struct {
 	} `json:"assets"`
 }
 
-func mustKey(s string) ed25519.PublicKey {
-	b, err := base64.StdEncoding.DecodeString(s)
+func mustKey(text string) ed25519.PublicKey {
+	data, err := base64.StdEncoding.DecodeString(text)
 
-	if err != nil || len(b) != ed25519.PublicKeySize {
+	if err != nil || len(data) != ed25519.PublicKeySize {
 		panic("update: bad public key")
 	}
 
-	return ed25519.PublicKey(b)
+	return ed25519.PublicKey(data)
 }
 
 func Check(ctx context.Context, current string) (Release, bool, error) {
@@ -85,25 +85,25 @@ func Check(ctx context.Context, current string) (Release, bool, error) {
 
 	var best Release
 
-	for _, r := range list {
-		v := strings.TrimPrefix(r.Tag, "v")
+	for _, ghRelease := range list {
+		value := strings.TrimPrefix(ghRelease.Tag, "v")
 
-		if r.Draft || !valid(v) {
+		if ghRelease.Draft || !valid(value) {
 			continue
 		}
 
 		assets := map[string]string{}
 
-		for _, a := range r.Assets {
-			assets[a.Name] = a.URL
+		for _, asset := range ghRelease.Assets {
+			assets[asset.Name] = asset.URL
 		}
 
 		if assets[sumsName] == "" || assets[sigName] == "" {
 			continue
 		}
 
-		if best.Version == "" || Newer(v, best.Version) {
-			best = Release{Version: v, Page: r.Page, assets: assets}
+		if best.Version == "" || Newer(value, best.Version) {
+			best = Release{Version: value, Page: ghRelease.Page, assets: assets}
 		}
 	}
 
@@ -114,25 +114,25 @@ func Check(ctx context.Context, current string) (Release, bool, error) {
 	return best, Newer(best.Version, current), nil
 }
 
-func (r Release) assetName(k Kind) string {
-	return assetFor(r.Version, k)
+func (release Release) assetName(kind Kind) string {
+	return assetFor(release.Version, kind)
 }
 
-func (r Release) Download(ctx context.Context, k Kind, dir string, progress func(done, total int64)) (string, error) {
-	name := r.assetName(k)
-	url := r.assets[name]
+func (release Release) Download(ctx context.Context, kind Kind, dir string, progress func(done, total int64)) (string, error) {
+	name := release.assetName(kind)
+	url := release.assets[name]
 
 	if url == "" {
 		return "", ErrMissing
 	}
 
-	sums, err := fetch(ctx, r.assets[sumsName], maxMeta, "")
+	sums, err := fetch(ctx, release.assets[sumsName], maxMeta, "")
 
 	if err != nil {
 		return "", err
 	}
 
-	sig, err := fetch(ctx, r.assets[sigName], maxMeta, "")
+	sig, err := fetch(ctx, release.assets[sigName], maxMeta, "")
 
 	if err != nil {
 		return "", err
@@ -174,13 +174,13 @@ func lookup(sums []byte, name string) ([]byte, bool) {
 			continue
 		}
 
-		b, err := hex.DecodeString(hash)
+		data, err := hex.DecodeString(hash)
 
-		if err != nil || len(b) != sha256.Size {
+		if err != nil || len(data) != sha256.Size {
 			return nil, false
 		}
 
-		return b, true
+		return data, true
 	}
 
 	return nil, false
@@ -201,9 +201,9 @@ func save(ctx context.Context, url, dst string, want []byte, progress func(done,
 		return err
 	}
 
-	h := sha256.New()
-	w := &counter{w: io.MultiWriter(out, h), total: resp.ContentLength, progress: progress}
-	_, err = io.Copy(w, io.LimitReader(resp.Body, maxAsset))
+	hash := sha256.New()
+	counted := &counter{writer: io.MultiWriter(out, hash), total: resp.ContentLength, progress: progress}
+	_, err = io.Copy(counted, io.LimitReader(resp.Body, maxAsset))
 
 	if cerr := out.Close(); err == nil {
 		err = cerr
@@ -213,7 +213,7 @@ func save(ctx context.Context, url, dst string, want []byte, progress func(done,
 		return err
 	}
 
-	if !bytes.Equal(h.Sum(nil), want) {
+	if !bytes.Equal(hash.Sum(nil), want) {
 		return ErrChecksum
 	}
 
@@ -221,21 +221,21 @@ func save(ctx context.Context, url, dst string, want []byte, progress func(done,
 }
 
 type counter struct {
-	w        io.Writer
+	writer   io.Writer
 	done     int64
 	total    int64
 	progress func(done, total int64)
 }
 
-func (c *counter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.done += int64(n)
+func (counter *counter) Write(data []byte) (int, error) {
+	count, err := counter.writer.Write(data)
+	counter.done += int64(count)
 
-	if c.progress != nil {
-		c.progress(c.done, c.total)
+	if counter.progress != nil {
+		counter.progress(counter.done, counter.total)
 	}
 
-	return n, err
+	return count, err
 }
 
 func fetch(ctx context.Context, url string, limit int64, current string) ([]byte, error) {
@@ -286,8 +286,8 @@ type cancelBody struct {
 	cancel context.CancelFunc
 }
 
-func (b *cancelBody) Close() error {
-	err := b.ReadCloser.Close()
-	b.cancel()
+func (cancelBody *cancelBody) Close() error {
+	err := cancelBody.ReadCloser.Close()
+	cancelBody.cancel()
 	return err
 }

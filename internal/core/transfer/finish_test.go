@@ -7,12 +7,12 @@ import (
 	"time"
 )
 
-func readAll(t *testing.T, r io.Reader) error {
+func readAll(t *testing.T, reader io.Reader) error {
 	t.Helper()
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := io.ReadAll(r)
+		_, err := io.ReadAll(reader)
 		done <- err
 	}()
 
@@ -26,30 +26,30 @@ func readAll(t *testing.T, r io.Reader) error {
 }
 
 func TestFinishClosesTheWriterWithTheError(t *testing.T) {
-	r, w := io.Pipe()
-	j := &Job{Writer: w}
+	pipeReader, pipeWriter := io.Pipe()
+	job := &Job{Writer: pipeWriter}
 	lost := errors.New("session dropped")
 
-	j.finish(Failed, lost)
+	job.finish(Failed, lost)
 
-	if err := readAll(t, r); !errors.Is(err, lost) {
+	if err := readAll(t, pipeReader); !errors.Is(err, lost) {
 		t.Fatalf("reader got %v, want the failure so a half file isn't kept", err)
 	}
 
-	if !errors.Is(j.Err(), lost) {
-		t.Fatalf("Err = %v", j.Err())
+	if !errors.Is(job.Err(), lost) {
+		t.Fatalf("Err = %v", job.Err())
 	}
 
-	j.finish(Failed, lost)
+	job.finish(Failed, lost)
 }
 
 func TestFinishClosesTheWriterCleanlyOnSuccess(t *testing.T) {
-	r, w := io.Pipe()
-	j := &Job{Writer: w}
+	pipeReader, pipeWriter := io.Pipe()
+	job := &Job{Writer: pipeWriter}
 
-	j.finish(Done, nil)
+	job.finish(Done, nil)
 
-	if err := readAll(t, r); err != nil {
+	if err := readAll(t, pipeReader); err != nil {
 		t.Fatalf("reader got %v, want a clean end", err)
 	}
 }

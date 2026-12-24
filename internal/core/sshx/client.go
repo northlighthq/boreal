@@ -34,7 +34,7 @@ type HostKeyInfo struct {
 type Hooks struct {
 	ConfirmHostKey func(HostKeyInfo) bool
 	AskPassword    func(prompt string) (string, bool)
-	KeyPassphrase  func(k vault.Key) (string, bool)
+	KeyPassphrase  func(key vault.Key) (string, bool)
 	Progress       func(msg string)
 	KnownHosts     SystemHosts
 }
@@ -56,52 +56,52 @@ type Client struct {
 	agentClose func()
 }
 
-func (c *Client) Close() error {
-	c.closeMu.Do(func() {
-		close(c.stop)
-		c.Client.Close()
+func (client *Client) Close() error {
+	client.closeMu.Do(func() {
+		close(client.stop)
+		client.Client.Close()
 
-		if c.jump != nil {
-			c.jump.Close()
+		if client.jump != nil {
+			client.jump.Close()
 		}
 
-		if c.agentClose != nil {
-			c.agentClose()
+		if client.agentClose != nil {
+			client.agentClose()
 		}
 	})
 	return nil
 }
 
-func Dial(ctx context.Context, t Target, v *vault.Vault, hooks Hooks, keepAlive time.Duration) (*Client, error) {
+func Dial(ctx context.Context, target Target, store *vault.Vault, hooks Hooks, keepAlive time.Duration) (*Client, error) {
 	progress := hooks.Progress
 
 	if progress == nil {
 		progress = func(string) {}
 	}
 
-	addr := net.JoinHostPort(t.Host.Address, strconv.Itoa(port(t.Host)))
+	addr := net.JoinHostPort(target.Host.Address, strconv.Itoa(port(target.Host)))
 
 	var jump *Client
 	var conn net.Conn
 	var err error
 
-	if t.Jump != nil {
-		progress(fmt.Sprintf("Connecting to jump host %s…", t.Jump.Host.Title()))
-		jump, err = Dial(ctx, *t.Jump, v, hooks, keepAlive)
+	if target.Jump != nil {
+		progress(fmt.Sprintf("Connecting to jump host %s…", target.Jump.Host.Title()))
+		jump, err = Dial(ctx, *target.Jump, store, hooks, keepAlive)
 
 		if err != nil {
-			return nil, fmt.Errorf("jump host %s: %w", t.Jump.Host.Title(), err)
+			return nil, fmt.Errorf("jump host %s: %w", target.Jump.Host.Title(), err)
 		}
 
 		progress(fmt.Sprintf("Opening tunnel to %s…", addr))
 		conn, err = jump.Dial("tcp", addr)
-	} else if t.Host.ProxyCommand != "" {
+	} else if target.Host.ProxyCommand != "" {
 		progress(fmt.Sprintf("Starting the proxy command for %s…", addr))
-		conn, err = proxyConn(t.Host)
+		conn, err = proxyConn(target.Host)
 	} else {
 		progress(fmt.Sprintf("Connecting to %s…", addr))
-		d := net.Dialer{Timeout: dialTimeout}
-		conn, err = d.DialContext(ctx, "tcp", addr)
+		dialer := net.Dialer{Timeout: dialTimeout}
+		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
 
 	if err != nil {
@@ -112,22 +112,22 @@ func Dial(ctx context.Context, t Target, v *vault.Vault, hooks Hooks, keepAlive 
 		return nil, err
 	}
 
-	auths, cleanup := authMethods(t, hooks)
+	auths, cleanup := authMethods(target, hooks)
 	defer cleanup()
 
 	cfg := &ssh.ClientConfig{
-		User:            username(t.Host),
+		User:            username(target.Host),
 		Auth:            auths,
-		HostKeyCallback: hostKeyCallback(v, hooks),
+		HostKeyCallback: hostKeyCallback(store, hooks),
 		Timeout:         dialTimeout,
 	}
 
 	progress("Authenticating…")
 	abort := context.AfterFunc(ctx, func() { conn.Close() })
-	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+	clientConn, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
 
 	if !abort() && err == nil {
-		c.Close()
+		clientConn.Close()
 		err = ctx.Err()
 	}
 
@@ -145,7 +145,7 @@ func Dial(ctx context.Context, t Target, v *vault.Vault, hooks Hooks, keepAlive 
 		return nil, err
 	}
 
-	client := &Client{Client: ssh.NewClient(c, chans, reqs), jump: jump, stop: make(chan struct{})}
+	client := &Client{Client: ssh.NewClient(clientConn, chans, reqs), jump: jump, stop: make(chan struct{})}
 
 	if keepAlive > 0 {
 		go client.keepAlive(keepAlive)
@@ -154,44 +154,44 @@ func Dial(ctx context.Context, t Target, v *vault.Vault, hooks Hooks, keepAlive 
 	return client, nil
 }
 
-func (c *Client) keepAlive(every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
+func (client *Client) keepAlive(every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
 
 	for {
 		select {
-		case <-t.C:
-			if _, _, err := c.SendRequest("keepalive@openssh.com", true, nil); err != nil {
-				c.Close()
+		case <-ticker.C:
+			if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+				client.Close()
 				return
 			}
-		case <-c.stop:
+		case <-client.stop:
 			return
 		}
 	}
 }
 
-func port(h vault.Host) int {
-	if h.Port == 0 {
+func port(host vault.Host) int {
+	if host.Port == 0 {
 		return 22
 	}
 
-	return h.Port
+	return host.Port
 }
 
-func username(h vault.Host) string {
-	if h.Username != "" {
-		return h.Username
+func username(host vault.Host) string {
+	if host.Username != "" {
+		return host.Username
 	}
 
-	if u := os.Getenv("USERNAME"); u != "" {
-		return u
+	if address := os.Getenv("USERNAME"); address != "" {
+		return address
 	}
 
 	return os.Getenv("USER")
 }
 
-func authMethods(t Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
+func authMethods(target Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
 	var methods []ssh.AuthMethod
 	cleanup := func() {}
 
@@ -203,40 +203,40 @@ func authMethods(t Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
 
 	keyTried, warned := false, false
 
-	if t.Host.Username == "" {
-		progress(fmt.Sprintf("No username set for this host: logging in as “%s”. Edit the host to set the right user.", username(t.Host)))
+	if target.Host.Username == "" {
+		progress(fmt.Sprintf("No username set for this host: logging in as “%s”. Edit the host to set the right user.", username(target.Host)))
 	}
 
-	switch t.Host.Auth {
+	switch target.Host.Auth {
 	case vault.AuthKey:
 		switch {
-		case t.Key == nil:
+		case target.Key == nil:
 			progress("This host has no key selected: edit it and choose one in Keychain.")
 		default:
-			signers, err := Signers(*t.Key, hooks)
+			signers, err := Signers(*target.Key, hooks)
 
 			if err != nil {
-				progress(fmt.Sprintf("Couldn't load the key “%s”: %v", t.Key.Label, err))
+				progress(fmt.Sprintf("Couldn't load the key “%s”: %v", target.Key.Label, err))
 				break
 			}
 
-			progress(fmt.Sprintf("Trying key “%s”…", t.Key.Label))
+			progress(fmt.Sprintf("Trying key “%s”…", target.Key.Label))
 			methods = append(methods, ssh.PublicKeysCallback(func() ([]ssh.Signer, error) {
 				keyTried = true
 				return signers, nil
 			}))
 		}
 	case vault.AuthPassword:
-		if t.Host.Password != "" {
-			methods = append(methods, ssh.Password(t.Host.Password))
+		if target.Host.Password != "" {
+			methods = append(methods, ssh.Password(target.Host.Password))
 		}
 	}
 
-	onlyKey := t.Host.IdentitiesOnly && t.Host.Auth == vault.AuthKey && t.Key != nil
+	onlyKey := target.Host.IdentitiesOnly && target.Host.Auth == vault.AuthKey && target.Key != nil
 
 	if !onlyKey {
-		if ag, closeFn, err := dialAgent(t.Host.Agent); err == nil {
-			methods = append(methods, ssh.PublicKeysCallback(agentSigners(ag, t.Host.AgentKey, progress)))
+		if ag, closeFn, err := dialAgent(target.Host.Agent); err == nil {
+			methods = append(methods, ssh.PublicKeysCallback(agentSigners(ag, target.Host.AgentKey, progress)))
 			cleanup = closeFn
 		}
 	}
@@ -245,10 +245,10 @@ func authMethods(t Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
 		ask := func() (string, error) {
 			if keyTried && !warned {
 				warned = true
-				progress(fmt.Sprintf("The server didn't accept the key “%s”. Add its public key to ~/.ssh/authorized_keys on the server.", t.Key.Label))
+				progress(fmt.Sprintf("The server didn't accept the key “%s”. Add its public key to ~/.ssh/authorized_keys on the server.", target.Key.Label))
 			}
 
-			pw, ok := hooks.AskPassword(fmt.Sprintf("Password for %s@%s", username(t.Host), t.Host.Address))
+			pw, ok := hooks.AskPassword(fmt.Sprintf("Password for %s@%s", username(target.Host), target.Host.Address))
 
 			if !ok {
 				return "", errors.New("cancelled")
@@ -261,14 +261,14 @@ func authMethods(t Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
 			ssh.RetryableAuthMethod(ssh.KeyboardInteractive(func(name, instruction string, questions []string, echos []bool) ([]string, error) {
 				answers := make([]string, len(questions))
 
-				for i, q := range questions {
-					a, ok := hooks.AskPassword(q)
+				for index, question := range questions {
+					address, ok := hooks.AskPassword(question)
 
 					if !ok {
 						return nil, errors.New("cancelled")
 					}
 
-					answers[i] = a
+					answers[index] = address
 				}
 
 				return answers, nil
@@ -279,7 +279,7 @@ func authMethods(t Target, hooks Hooks) ([]ssh.AuthMethod, func()) {
 	return methods, cleanup
 }
 
-func hostKeyCallback(v *vault.Vault, hooks Hooks) ssh.HostKeyCallback {
+func hostKeyCallback(store *vault.Vault, hooks Hooks) ssh.HostKeyCallback {
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 		fp := ssh.FingerprintSHA256(key)
 		encoded := base64.StdEncoding.EncodeToString(key.Marshal())
@@ -293,7 +293,7 @@ func hostKeyCallback(v *vault.Vault, hooks Hooks) ssh.HostKeyCallback {
 			return ErrHostKeyRevoked
 		}
 
-		known, ok := v.KnownHost(hostname)
+		known, ok := store.KnownHost(hostname)
 
 		if ok && known.Key == encoded {
 			return nil
@@ -322,8 +322,8 @@ func hostKeyCallback(v *vault.Vault, hooks Hooks) ssh.HostKeyCallback {
 			addToKnownHosts(hostname, key)
 		}
 
-		return v.TrustHost(vault.KnownHost{Host: hostname, KeyType: key.Type(), Key: encoded, Fingerprint: fp})
+		return store.TrustHost(vault.KnownHost{Host: hostname, KeyType: key.Type(), Key: encoded, Fingerprint: fp})
 	}
 }
 
-func User(h vault.Host) string { return username(h) }
+func User(host vault.Host) string { return username(host) }

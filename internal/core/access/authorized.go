@@ -61,36 +61,36 @@ type Entry struct {
 	Options     []string `json:"options,omitempty"`
 }
 
-func (r Restrictions) Validate(now time.Time) error {
-	if len(r.From) > maxFrom {
+func (limits Restrictions) Validate(now time.Time) error {
+	if len(limits.From) > maxFrom {
 		return fmt.Errorf("at most %d sources: %w", maxFrom, ErrFrom)
 	}
 
-	for _, f := range r.From {
-		if !fromPattern.MatchString(f) {
-			return fmt.Errorf("%q: %w", f, ErrFrom)
+	for _, file := range limits.From {
+		if !fromPattern.MatchString(file) {
+			return fmt.Errorf("%q: %w", file, ErrFrom)
 		}
 	}
 
-	if len(r.Command) > maxCommand || strings.ContainsAny(r.Command, `"\`) || strings.IndexFunc(r.Command, unicode.IsControl) >= 0 {
+	if len(limits.Command) > maxCommand || strings.ContainsAny(limits.Command, `"\`) || strings.IndexFunc(limits.Command, unicode.IsControl) >= 0 {
 		return ErrCommand
 	}
 
-	if r.Expiry == "" {
+	if limits.Expiry == "" {
 		return nil
 	}
 
-	if !expiryPattern.MatchString(r.Expiry) {
+	if !expiryPattern.MatchString(limits.Expiry) {
 		return ErrExpiry
 	}
 
 	layout := expiryDay
 
-	if len(r.Expiry) == len(expiryMinute) {
+	if len(limits.Expiry) == len(expiryMinute) {
 		layout = expiryMinute
 	}
 
-	at, err := time.Parse(layout, r.Expiry)
+	at, err := time.Parse(layout, limits.Expiry)
 
 	if err != nil || !at.After(now) {
 		return ErrExpiry
@@ -99,26 +99,26 @@ func (r Restrictions) Validate(now time.Time) error {
 	return nil
 }
 
-func (r Restrictions) options() []string {
+func (limits Restrictions) options() []string {
 	var out []string
 
-	if len(r.From) > 0 {
-		out = append(out, optFrom+`="`+strings.Join(r.From, optSeparator)+`"`)
+	if len(limits.From) > 0 {
+		out = append(out, optFrom+`="`+strings.Join(limits.From, optSeparator)+`"`)
 	}
 
-	if r.Command != "" {
-		out = append(out, optCommand+`="`+r.Command+`"`)
+	if limits.Command != "" {
+		out = append(out, optCommand+`="`+limits.Command+`"`)
 	}
 
-	if r.Expiry != "" {
-		out = append(out, optExpiry+`="`+r.Expiry+`"`)
+	if limits.Expiry != "" {
+		out = append(out, optExpiry+`="`+limits.Expiry+`"`)
 	}
 
-	if r.NoForwarding {
+	if limits.NoForwarding {
 		out = append(out, optNoPortFwd, optNoAgentFwd, optNoX11Fwd)
 	}
 
-	if r.NoPTY {
+	if limits.NoPTY {
 		out = append(out, optNoPTY)
 	}
 
@@ -128,7 +128,7 @@ func (r Restrictions) options() []string {
 func Parse(content []byte) []Entry {
 	var out []Entry
 
-	for i, line := range strings.Split(string(content), lineSeparator) {
+	for index, line := range strings.Split(string(content), lineSeparator) {
 		key, comment, opts, ok := parseLine(line)
 
 		if !ok {
@@ -136,7 +136,7 @@ func Parse(content []byte) []Entry {
 		}
 
 		out = append(out, Entry{
-			Line:        i + 1,
+			Line:        index + 1,
 			Type:        key.Type(),
 			Fingerprint: ssh.FingerprintSHA256(key),
 			Comment:     comment,
@@ -163,28 +163,28 @@ func parseLine(line string) (ssh.PublicKey, string, []string, bool) {
 	return key, comment, opts, true
 }
 
-func cleanComment(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+func cleanComment(text string) string {
+	text = strings.Map(func(letter rune) rune {
+		if unicode.IsControl(letter) {
 			return -1
 		}
 
-		return r
-	}, s)
-	s = strings.TrimSpace(s)
+		return letter
+	}, text)
+	text = strings.TrimSpace(text)
 
-	if len([]rune(s)) > maxComment {
-		s = string([]rune(s)[:maxComment])
+	if len([]rune(text)) > maxComment {
+		text = string([]rune(text)[:maxComment])
 	}
 
-	return s + commentSuffix
+	return text + commentSuffix
 }
 
-func Line(key ssh.PublicKey, label string, r Restrictions) string {
+func Line(key ssh.PublicKey, label string, limits Restrictions) string {
 	body := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 	line := body + fieldSeparator + cleanComment(label)
 
-	if opts := r.options(); len(opts) > 0 {
+	if opts := limits.options(); len(opts) > 0 {
 		line = strings.Join(opts, optSeparator) + fieldSeparator + line
 	}
 
@@ -192,27 +192,27 @@ func Line(key ssh.PublicKey, label string, r Restrictions) string {
 }
 
 func certificateLine(opts []string) bool {
-	return slices.ContainsFunc(opts, func(o string) bool {
-		return strings.EqualFold(o, optCA) || strings.HasPrefix(strings.ToLower(o), optPrincipals)
+	return slices.ContainsFunc(opts, func(option string) bool {
+		return strings.EqualFold(option, optCA) || strings.HasPrefix(strings.ToLower(option), optPrincipals)
 	})
 }
 
 func userLine(line, fp string) bool {
-	k, _, opts, ok := parseLine(line)
-	return ok && !certificateLine(opts) && ssh.FingerprintSHA256(k) == fp
+	key, _, opts, ok := parseLine(line)
+	return ok && !certificateLine(opts) && ssh.FingerprintSHA256(key) == fp
 }
 
-func Grant(content []byte, key ssh.PublicKey, label string, r Restrictions, now time.Time) ([]byte, bool, error) {
-	if err := r.Validate(now); err != nil {
+func Grant(content []byte, key ssh.PublicKey, label string, limits Restrictions, now time.Time) ([]byte, bool, error) {
+	if err := limits.Validate(now); err != nil {
 		return nil, false, err
 	}
 
 	fp := ssh.FingerprintSHA256(key)
-	want := Line(key, label, r)
+	want := Line(key, label, limits)
 	lines := strings.Split(string(content), lineSeparator)
 
-	if matches := slices.IndexFunc(lines, func(l string) bool { return userLine(l, fp) }); matches >= 0 {
-		if slices.ContainsFunc(lines[matches+1:], func(l string) bool { return userLine(l, fp) }) {
+	if matches := slices.IndexFunc(lines, func(line string) bool { return userLine(line, fp) }); matches >= 0 {
+		if slices.ContainsFunc(lines[matches+1:], func(line string) bool { return userLine(line, fp) }) {
 			return nil, false, ErrSeveral
 		}
 	}

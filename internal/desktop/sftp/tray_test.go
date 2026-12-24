@@ -31,27 +31,27 @@ func TestHeadlineSaysWhatMatters(t *testing.T) {
 }
 
 func TestRetriedTransferStopsCountingAsFailed(t *testing.T) {
-	p, h, c := remote(t)
+	panel, host, conn := remote(t)
 	source := local(t, "a.txt", "text")
 	send := func() {
 		t.Helper()
-		h.queue.Add(c.client.Client, &transfer.Job{Kind: transfer.Upload, Local: source, Remote: "/new/a.txt"}, nil)
-		settle(t, h)
+		host.queue.Add(conn.client.Client, &transfer.Job{Kind: transfer.Upload, Local: source, Remote: "/new/a.txt"}, nil)
+		settle(t, host)
 	}
 
 	send()
 
-	if got := p.tray.count(h.queue.Jobs(), 0); got.failed != 1 {
+	if got := panel.tray.count(host.queue.Jobs(), 0); got.failed != 1 {
 		t.Fatalf("got %+v, want one failure", got)
 	}
 
-	if err := c.client.Mkdir("/new"); err != nil {
+	if err := conn.client.Mkdir("/new"); err != nil {
 		t.Fatal(err)
 	}
 
 	send()
 
-	if got := p.tray.count(h.queue.Jobs(), 0); got.failed != 0 || got.finished != 1 {
+	if got := panel.tray.count(host.queue.Jobs(), 0); got.failed != 0 || got.finished != 1 {
 		t.Fatalf("got %+v, want only the finished one", got)
 	}
 }

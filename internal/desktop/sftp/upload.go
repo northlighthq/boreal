@@ -30,24 +30,24 @@ const (
 	clashMixed
 )
 
-func (p *Panel) uploadPaths(a base.Host, c *sftpConn, locals []string, cwd string) {
-	client := c.sftp()
+func (panel *Panel) uploadPaths(app base.Host, conn *sftpConn, locals []string, cwd string) {
+	client := conn.sftp()
 
 	if client == nil {
-		a.Toasts().Error("SFTP unavailable", "The session isn't connected.")
+		app.Toasts().Error("SFTP unavailable", "The session isn't connected.")
 		return
 	}
 
-	taken := p.uploading(a, c)
+	taken := panel.uploading(app, conn)
 	always := map[clash]int{}
 
-	for i, local := range locals {
+	for index, local := range locals {
 		name := filepath.Base(local)
 		remote := path.Join(cwd, name)
 		found, err := clashAt(client.Client, local, remote)
 
 		if err != nil {
-			a.Toasts().Error("Couldn't upload "+name, err.Error())
+			app.Toasts().Error("Couldn't upload "+name, err.Error())
 			continue
 		}
 
@@ -59,7 +59,7 @@ func (p *Panel) uploadPaths(a base.Host, c *sftpConn, locals []string, cwd strin
 
 		if found != clashNone && !decided {
 			var all, ok bool
-			action, all, ok = a.AskChoice(clashChoice(name, found, len(locals)-i-1))
+			action, all, ok = app.AskChoice(clashChoice(name, found, len(locals)-index-1))
 
 			if !ok {
 				return
@@ -80,7 +80,7 @@ func (p *Panel) uploadPaths(a base.Host, c *sftpConn, locals []string, cwd strin
 
 		if action == uploadKeepBoth {
 			if remote, err = freeName(client.Client, remote, taken); err != nil {
-				a.Toasts().Error("Couldn't upload "+name, err.Error())
+				app.Toasts().Error("Couldn't upload "+name, err.Error())
 				continue
 			}
 		}
@@ -88,16 +88,16 @@ func (p *Panel) uploadPaths(a base.Host, c *sftpConn, locals []string, cwd strin
 		taken[remote] = struct{}{}
 		job := &transfer.Job{Kind: transfer.Upload, Name: path.Base(remote), Local: local, Remote: remote}
 		job.Replace = found != clashNone && action == uploadReplace
-		p.enqueue(a, c, job, cwd, nil)
+		panel.enqueue(app, conn, job, cwd, nil)
 	}
 }
 
-func (p *Panel) uploading(a base.Host, c *sftpConn) map[string]struct{} {
+func (panel *Panel) uploading(app base.Host, conn *sftpConn) map[string]struct{} {
 	out := map[string]struct{}{}
 
-	for _, j := range a.Transfers().Jobs() {
-		if j.Kind == transfer.Upload && j.HostID == c.hostID && !j.Finished() {
-			out[j.Remote] = struct{}{}
+	for _, job := range app.Transfers().Jobs() {
+		if job.Kind == transfer.Upload && job.HostID == conn.hostID && !job.Finished() {
+			out[job.Remote] = struct{}{}
 		}
 	}
 
@@ -172,8 +172,8 @@ func freeName(client *sftp.Client, remote string, taken map[string]struct{}) (st
 		stem, ext = remote, ""
 	}
 
-	for i := 2; ; i++ {
-		candidate := fmt.Sprintf("%s (%d)%s", stem, i, ext)
+	for index := 2; ; index++ {
+		candidate := fmt.Sprintf("%s (%d)%s", stem, index, ext)
 
 		if _, busy := taken[candidate]; busy {
 			continue

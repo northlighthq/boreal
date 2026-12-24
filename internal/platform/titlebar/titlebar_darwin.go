@@ -11,14 +11,14 @@ package titlebar
 static CGFloat pl_x, pl_center, pl_height;
 static char pl_observed;
 
-static void pl_place(NSWindow *w) {
-	if ((w.styleMask & NSWindowStyleMaskFullScreen) != 0) {
+static void pl_place(NSWindow *window) {
+	if ((window.styleMask & NSWindowStyleMaskFullScreen) != 0) {
 		return;
 	}
 
-	NSButton *close = [w standardWindowButton:NSWindowCloseButton];
-	NSButton *mini = [w standardWindowButton:NSWindowMiniaturizeButton];
-	NSButton *zoom = [w standardWindowButton:NSWindowZoomButton];
+	NSButton *close = [window standardWindowButton:NSWindowCloseButton];
+	NSButton *mini = [window standardWindowButton:NSWindowMiniaturizeButton];
+	NSButton *zoom = [window standardWindowButton:NSWindowZoomButton];
 
 	if (close == nil || mini == nil || zoom == nil) {
 		return;
@@ -30,20 +30,20 @@ static void pl_place(NSWindow *w) {
 		return;
 	}
 
-	NSRect r = container.frame;
-	r.size.height = pl_height;
-	r.origin.y = w.frame.size.height - pl_height;
-	container.frame = r;
+	NSRect bounds = container.frame;
+	bounds.size.height = pl_height;
+	bounds.origin.y = window.frame.size.height - pl_height;
+	container.frame = bounds;
 
 	CGFloat space = mini.frame.origin.x - close.frame.origin.x;
 	NSArray<NSButton *> *buttons = @[close, mini, zoom];
 
-	for (NSUInteger i = 0; i < buttons.count; i++) {
-		NSButton *b = buttons[i];
-		CGFloat h = b.frame.size.height;
-		CGFloat y = b.superview.isFlipped ? pl_center - h / 2 : b.superview.frame.size.height - pl_center - h / 2;
-		b.hidden = NO;
-		[b setFrameOrigin:NSMakePoint(pl_x + i * space, round(y))];
+	for (NSUInteger index = 0; index < buttons.count; index++) {
+		NSButton *button = buttons[index];
+		CGFloat tall = button.frame.size.height;
+		CGFloat bottom = button.superview.isFlipped ? pl_center - tall / 2 : button.superview.frame.size.height - pl_center - tall / 2;
+		button.hidden = NO;
+		[button setFrameOrigin:NSMakePoint(pl_x + index * space, round(bottom))];
 	}
 }
 
@@ -51,9 +51,9 @@ static void pl_attach(CFTypeRef viewRef, CGFloat x, CGFloat center, CGFloat heig
 	NSView *view = (__bridge NSView *)viewRef;
 
 	dispatch_async(dispatch_get_main_queue(), ^{
-		NSWindow *w = view.window;
+		NSWindow *window = view.window;
 
-		if (w == nil) {
+		if (window == nil) {
 			return;
 		}
 
@@ -61,8 +61,8 @@ static void pl_attach(CFTypeRef viewRef, CGFloat x, CGFloat center, CGFloat heig
 		pl_center = center;
 		pl_height = height;
 
-		if (objc_getAssociatedObject(w, &pl_observed) == nil) {
-			objc_setAssociatedObject(w, &pl_observed, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		if (objc_getAssociatedObject(window, &pl_observed) == nil) {
+			objc_setAssociatedObject(window, &pl_observed, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			NSArray<NSNotificationName> *names = @[
 				NSWindowDidResizeNotification,
 				NSWindowDidExitFullScreenNotification,
@@ -71,13 +71,13 @@ static void pl_attach(CFTypeRef viewRef, CGFloat x, CGFloat center, CGFloat heig
 			];
 
 			for (NSNotificationName name in names) {
-				[NSNotificationCenter.defaultCenter addObserverForName:name object:w queue:nil usingBlock:^(NSNotification *n) {
-					pl_place((NSWindow *)n.object);
+				[NSNotificationCenter.defaultCenter addObserverForName:name object:window queue:nil usingBlock:^(NSNotification *note) {
+					pl_place((NSWindow *)note.object);
 				}];
 			}
 		}
 
-		pl_place(w);
+		pl_place(window);
 	});
 }
 */

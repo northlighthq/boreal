@@ -32,49 +32,49 @@ type termImagePicker struct {
 	thumb   imageThumb
 }
 
-func (d *Dialog) loadTermImage(s config.Settings) {
-	d.image.path = s.TermImage
-	d.image.dim.SingleLine = true
-	d.image.dim.Filter = "0123456789"
-	d.image.dim.SetText(strconv.Itoa(s.TermImageDim))
-	d.image.opacity.SingleLine = true
-	d.image.opacity.Filter = "0123456789"
-	d.image.opacity.SetText(strconv.Itoa(s.TermImageOpacity))
-	d.image.chosen = make(chan string, 1)
+func (dialog *Dialog) loadTermImage(settings config.Settings) {
+	dialog.image.path = settings.TermImage
+	dialog.image.dim.SingleLine = true
+	dialog.image.dim.Filter = "0123456789"
+	dialog.image.dim.SetText(strconv.Itoa(settings.TermImageDim))
+	dialog.image.opacity.SingleLine = true
+	dialog.image.opacity.Filter = "0123456789"
+	dialog.image.opacity.SetText(strconv.Itoa(settings.TermImageOpacity))
+	dialog.image.chosen = make(chan string, 1)
 }
 
-func (d *Dialog) collectTermImage(s *config.Settings) {
-	s.TermImage = d.image.path
+func (dialog *Dialog) collectTermImage(settings *config.Settings) {
+	settings.TermImage = dialog.image.path
 
-	if v, err := strconv.Atoi(d.image.dim.Text()); err == nil {
-		s.TermImageDim = min(max(v, config.MinOpacity), config.MaxOpacity)
+	if number, err := strconv.Atoi(dialog.image.dim.Text()); err == nil {
+		settings.TermImageDim = min(max(number, config.MinOpacity), config.MaxOpacity)
 	}
 
-	if v, err := strconv.Atoi(d.image.opacity.Text()); err == nil {
-		s.TermImageOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
+	if number, err := strconv.Atoi(dialog.image.opacity.Text()); err == nil {
+		settings.TermImageOpacity = min(max(number, config.MinOpacity), config.MaxOpacity)
 	}
 }
 
-func (d *Dialog) updateTermImage(a base.Host, gtx C) {
-	d.updateImageThumb(a)
+func (dialog *Dialog) updateTermImage(app base.Host, gtx Context) {
+	dialog.updateImageThumb(app)
 
-	if d.image.choose.Clicked(gtx) {
-		go d.chooseTermImage(a)
+	if dialog.image.choose.Clicked(gtx) {
+		go dialog.chooseTermImage(app)
 	}
 
-	if d.image.remove.Clicked(gtx) {
-		d.image.path = ""
+	if dialog.image.remove.Clicked(gtx) {
+		dialog.image.path = ""
 	}
 
 	select {
-	case path := <-d.image.chosen:
-		d.image.path = path
+	case path := <-dialog.image.chosen:
+		dialog.image.path = path
 	default:
 	}
 }
 
-func (d *Dialog) chooseTermImage(a base.Host) {
-	file, err := a.Explorer().ChooseFile(imageExtensions...)
+func (dialog *Dialog) chooseTermImage(app base.Host) {
+	file, err := app.Explorer().ChooseFile(imageExtensions...)
 
 	if err != nil {
 		return
@@ -84,7 +84,7 @@ func (d *Dialog) chooseTermImage(a base.Host) {
 	file.Close()
 
 	if err != nil {
-		a.Toasts().Error("Couldn't read the image", err.Error())
+		app.Toasts().Error("Couldn't read the image", err.Error())
 		return
 	}
 
@@ -107,45 +107,47 @@ func (d *Dialog) chooseTermImage(a base.Host) {
 	}
 
 	if err != nil {
-		a.Toasts().Error("Couldn't save the image", err.Error())
+		app.Toasts().Error("Couldn't save the image", err.Error())
 		return
 	}
 
-	d.image.chosen <- target
-	a.Invalidate()
+	dialog.image.chosen <- target
+	app.Invalidate()
 }
 
-func (d *Dialog) termImageRows(p page) []layout.Widget {
-	k := p.k
+func (dialog *Dialog) termImageRows(page page) []layout.Widget {
+	ui := page.ui
 	label := "None"
 
-	if d.image.path != "" {
-		label = filepath.Base(d.image.path)
+	if dialog.image.path != "" {
+		label = filepath.Base(dialog.image.path)
 	}
 
 	rows := []layout.Widget{
-		p.item("Background image", label, func(gtx C) D {
+		page.item("Background image", label, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					if d.image.path == "" {
-						return D{}
+				layout.Rigid(func(gtx Context) Dimensions {
+					if dialog.image.path == "" {
+						return Dimensions{}
 					}
 
-					return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D {
-						return k.Button(gtx, &d.image.remove, kit.Ghost, nil, "Remove")
+					return layout.Inset{Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Button(gtx, &dialog.image.remove, kit.Ghost, nil, "Remove")
 					})
 				}),
-				layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.image.choose, kit.Secondary, nil, "Choose…") }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Button(gtx, &dialog.image.choose, kit.Secondary, nil, "Choose…")
+				}),
 			)
 		}),
 	}
 
-	if d.image.path == "" {
+	if dialog.image.path == "" {
 		return rows
 	}
 
-	rows = append(rows, d.imageThumbView(p))
-	rows = append(rows, p.item("Image opacity", "Lower it to let the acrylic or Mica show through the image.", d.slider(p, &d.image.opacity, percentSlider)))
+	rows = append(rows, dialog.imageThumbView(page))
+	rows = append(rows, page.item("Image opacity", "Lower it to let the acrylic or Mica show through the image.", dialog.slider(page, &dialog.image.opacity, percentSlider)))
 
-	return append(rows, p.item("Image dim", "How much the terminal color covers the image.", d.slider(p, &d.image.dim, percentSlider)))
+	return append(rows, page.item("Image dim", "How much the terminal color covers the image.", dialog.slider(page, &dialog.image.dim, percentSlider)))
 }

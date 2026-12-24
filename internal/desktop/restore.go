@@ -39,158 +39,158 @@ func sessionPath() (string, error) {
 	return filepath.Join(dir, sessionFile), nil
 }
 
-func saveNode(n *node) *savedNode {
-	if n == nil {
+func saveNode(node *node) *savedNode {
+	if node == nil {
 		return nil
 	}
 
-	if n.leaf() {
-		if n.pane.origin.empty() {
+	if node.leaf() {
+		if node.pane.origin.empty() {
 			return nil
 		}
 
-		o := n.pane.origin
-		o.Dir = n.pane.sess.Dir()
-		return &savedNode{Origin: &o}
+		origin := node.pane.origin
+		origin.Dir = node.pane.sess.Dir()
+		return &savedNode{Origin: &origin}
 	}
 
-	a, b := saveNode(n.a), saveNode(n.b)
+	first, second := saveNode(node.first), saveNode(node.second)
 
 	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
+	case first == nil:
+		return second
+	case second == nil:
+		return first
 	}
 
-	return &savedNode{Vertical: n.vertical, Ratio: n.ratio, A: a, B: b}
+	return &savedNode{Vertical: node.vertical, Ratio: node.ratio, A: first, B: second}
 }
 
-func (a *App) saveTabs() {
+func (app *App) saveTabs() {
 	if path, err := sessionPath(); err == nil {
-		a.saveTabsTo(path)
+		app.saveTabsTo(path)
 	}
 }
 
-func (a *App) saveTabsTo(path string) {
+func (app *App) saveTabsTo(path string) {
 
-	if !a.settings.RestoreTabs {
+	if !app.settings.RestoreTabs {
 		os.Remove(path)
 		return
 	}
 
-	var s savedTabs
+	var saved savedTabs
 
-	for i, t := range a.ws.tabs {
-		if t.closing {
+	for index, tab := range app.ws.tabs {
+		if tab.closing {
 			continue
 		}
 
-		root := saveNode(t.root)
+		root := saveNode(tab.root)
 
 		if root == nil {
 			continue
 		}
 
-		if i == a.ws.active {
-			s.Active = len(s.Tabs)
+		if index == app.ws.active {
+			saved.Active = len(saved.Tabs)
 		}
 
-		s.Tabs = append(s.Tabs, savedTab{Name: t.name, Root: root})
+		saved.Tabs = append(saved.Tabs, savedTab{Name: tab.name, Root: root})
 	}
 
-	s.Tunnels = a.tunnels.Running()
-	raw, err := json.MarshalIndent(s, "", "  ")
+	saved.Tunnels = app.tunnels.Running()
+	raw, err := json.MarshalIndent(saved, "", "  ")
 
 	if err == nil {
 		config.WriteAtomic(path, raw)
 	}
 }
 
-func (a *App) restoreNode(n *savedNode) *node {
-	if n == nil {
+func (app *App) restoreNode(savedNode *savedNode) *node {
+	if savedNode == nil {
 		return nil
 	}
 
-	if n.Origin != nil {
-		p, ok := a.paneFrom(*n.Origin)
+	if savedNode.Origin != nil {
+		pane, ok := app.paneFrom(*savedNode.Origin)
 
 		if !ok {
 			return nil
 		}
 
-		return &node{pane: p}
+		return &node{pane: pane}
 	}
 
-	x, y := a.restoreNode(n.A), a.restoreNode(n.B)
+	first, second := app.restoreNode(savedNode.A), app.restoreNode(savedNode.B)
 
 	switch {
-	case x == nil:
-		return y
-	case y == nil:
-		return x
+	case first == nil:
+		return second
+	case second == nil:
+		return first
 	}
 
-	ratio := n.Ratio
+	ratio := savedNode.Ratio
 
 	if ratio <= 0 || ratio >= 1 {
 		ratio = 0.5
 	}
 
-	return &node{vertical: n.Vertical, ratio: ratio, a: x, b: y}
+	return &node{vertical: savedNode.Vertical, ratio: ratio, first: first, second: second}
 }
 
-func (a *App) restoreTabs() {
-	if a.restored || a.vault.Locked() {
+func (app *App) restoreTabs() {
+	if app.restored || app.vault.Locked() {
 		return
 	}
 
-	a.restored = true
+	app.restored = true
 
-	if !a.settings.RestoreTabs {
+	if !app.settings.RestoreTabs {
 		return
 	}
 
 	if path, err := sessionPath(); err == nil {
-		a.restoreTabsFrom(path)
+		app.restoreTabsFrom(path)
 	}
 }
 
-func (a *App) restoreTabsFrom(path string) {
+func (app *App) restoreTabsFrom(path string) {
 	raw, err := os.ReadFile(path)
 
 	if err != nil {
 		return
 	}
 
-	var s savedTabs
+	var saved savedTabs
 
-	if json.Unmarshal(raw, &s) != nil {
+	if json.Unmarshal(raw, &saved) != nil {
 		return
 	}
 
-	for _, st := range s.Tabs {
-		root := a.restoreNode(st.Root)
+	for _, st := range saved.Tabs {
+		root := app.restoreNode(st.Root)
 
 		if root == nil {
 			continue
 		}
 
 		panes := root.panes(nil)
-		t := &Tab{root: root, active: panes[0], name: st.Name}
-		t.appear.Set(0)
-		a.ws.tabs = append(a.ws.tabs, t)
+		tab := &Tab{root: root, active: panes[0], name: st.Name}
+		tab.appear.Set(0)
+		app.ws.tabs = append(app.ws.tabs, tab)
 	}
 
-	if len(a.ws.tabs) > 0 {
-		a.ws.active = min(max(s.Active, 0), len(a.ws.tabs)-1)
-		a.ws.focusActive()
+	if len(app.ws.tabs) > 0 {
+		app.ws.active = min(max(saved.Active, 0), len(app.ws.tabs)-1)
+		app.ws.focusActive()
 	}
 
-	a.restoreTunnels(s.Tunnels)
+	app.restoreTunnels(saved.Tunnels)
 }
 
-func (a *App) restoreTunnels(ids []string) {
+func (app *App) restoreTunnels(ids []string) {
 	if len(ids) == 0 {
 		return
 	}
@@ -201,9 +201,9 @@ func (a *App) restoreTunnels(ids []string) {
 		want[id] = struct{}{}
 	}
 
-	for _, r := range a.vault.Snapshot().Forwards {
-		if _, ok := want[r.ID]; ok {
-			a.tunnels.Start(r)
+	for _, forward := range app.vault.Snapshot().Forwards {
+		if _, ok := want[forward.ID]; ok {
+			app.tunnels.Start(forward)
 		}
 	}
 }

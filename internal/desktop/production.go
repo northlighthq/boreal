@@ -12,21 +12,21 @@ import (
 
 const pasteSample = 3
 
-func (a *App) paneHost(p *Pane) (vault.Host, bool) {
-	if p.origin.Host != nil {
-		return *p.origin.Host, true
+func (app *App) paneHost(pane *Pane) (vault.Host, bool) {
+	if pane.origin.Host != nil {
+		return *pane.origin.Host, true
 	}
 
-	if p.origin.HostID == "" {
+	if pane.origin.HostID == "" {
 		return vault.Host{}, false
 	}
 
-	return a.vault.Host(p.origin.HostID)
+	return app.vault.Host(pane.origin.HostID)
 }
 
-func (a *App) tabProtected(t *Tab) bool {
-	for _, p := range t.root.panes(nil) {
-		if a.protected(p) {
+func (app *App) tabProtected(tab *Tab) bool {
+	for _, pane := range tab.root.panes(nil) {
+		if app.protected(pane) {
 			return true
 		}
 	}
@@ -34,19 +34,19 @@ func (a *App) tabProtected(t *Tab) bool {
 	return false
 }
 
-func (a *App) guardPaste(p *Pane, text string) bool {
+func (app *App) guardPaste(pane *Pane, text string) bool {
 	lines := strings.Count(strings.TrimRight(text, "\r\n"), "\n") + 1
 
-	protected := a.protected(p)
+	protected := app.protected(pane)
 
-	if lines < 2 || (!protected && p.view.BracketedPaste()) {
+	if lines < 2 || (!protected && pane.view.BracketedPaste()) {
 		return false
 	}
 
-	title := p.sess.Title()
+	title := pane.sess.Title()
 
-	if h, ok := a.paneHost(p); ok {
-		title = h.Title()
+	if host, ok := app.paneHost(pane); ok {
+		title = host.Title()
 	}
 	preview := strings.Split(strings.TrimRight(text, "\r\n"), "\n")
 
@@ -60,32 +60,32 @@ func (a *App) guardPaste(p *Pane, text string) bool {
 		msg = fmt.Sprintf("%s is a protected host. You're about to paste %d lines:\n%s", title, lines, strings.Join(preview, "\n"))
 	}
 
-	a.Open(dialogs.NewConfirm(a.kit, "Paste into "+title+"?", msg, "Paste", func() {
-		p.view.Paste(text)
-		p.view.Focus()
+	app.Open(dialogs.NewConfirm(app.kit, "Paste into "+title+"?", msg, "Paste", func() {
+		pane.view.Paste(text)
+		pane.view.Focus()
 	}))
-	a.Invalidate()
+	app.Invalidate()
 	return true
 }
 
-func (a *App) protectedBorder(gtx C, p *Pane, size image.Point) {
-	if !a.protected(p) {
+func (app *App) protectedBorder(gtx Context, pane *Pane, size image.Point) {
+	if !app.protected(pane) {
 		return
 	}
 
-	th := a.th()
+	th := app.th()
 	kit.Border(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), gtx.Dp(th.RadiusSmall), float32(gtx.Dp(2)), kit.Fade(th.Danger, 0.8))
 }
 
-func (a *App) protectedLead(p *Pane) func(gtx C) D {
-	if !a.protected(p) {
+func (app *App) protectedLead(pane *Pane) func(gtx Context) Dimensions {
+	if !app.protected(pane) {
 		return nil
 	}
 
-	h, _ := a.paneHost(p)
-	th := a.th()
+	host, _ := app.paneHost(pane)
+	th := app.th()
 
-	return func(gtx C) D {
-		return a.kit.Badge(gtx, "PROTECTED · "+h.Title(), th.Danger)
+	return func(gtx Context) Dimensions {
+		return app.kit.Badge(gtx, "PROTECTED · "+host.Title(), th.Danger)
 	}
 }
