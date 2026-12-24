@@ -64,10 +64,10 @@ struct HostRow: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.title)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                     Text(host.detail)
                         .font(.subheadline.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
                 .lineLimit(1)
 
@@ -76,7 +76,7 @@ struct HostRow: View {
                 if let lastUsed = host.lastUsed {
                     Text(lastUsed, format: .relative(presentation: .named, unitsStyle: .narrow))
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.secondary)
                 }
             }
         }

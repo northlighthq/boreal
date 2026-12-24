@@ -177,10 +177,10 @@ struct SnippetsView: View {
                 Button { editing = snippet } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(snippet.title)
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.primary)
                         Text(snippet.command)
                             .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                     }
                 }

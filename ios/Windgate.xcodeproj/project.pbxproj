@@ -7,20 +7,31 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		02E842F4B866B81CDA55A424 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CAA7B48FB9843C4732F83B88 /* JetBrainsMono-Regular.ttf */; };
-		064189B22ECE3CAFF858CD46 /* JetBrainsMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 25E6869B90EB79F63E133912 /* JetBrainsMono-Bold.ttf */; };
-		38C21B4EAA09545B489DF92F /* OFL-JetBrainsMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = 47C32167D3C9D1707651B29E /* OFL-JetBrainsMono.txt */; };
-		7009CE5E67E39F5FCE410F06 /* JetBrainsMono-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 14AC6F8D27CD9448BE140B3A /* JetBrainsMono-BoldItalic.ttf */; };
-		EF00955D966829BCED9736B4 /* JetBrainsMono-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5C549A4B94C42698E1B0A77A /* JetBrainsMono-Italic.ttf */; };
+		6A29DDA53C04996F679E6E83 /* JetBrainsMono-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B2728FA8930DE2D17971065B /* JetBrainsMono-Italic.ttf */; };
+		AE68C5C52A2A7630E81A7D4F /* JetBrainsMono-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2BB8D4F8D0D4AF2671095211 /* JetBrainsMono-BoldItalic.ttf */; };
+		C76C2F15A8914CF9BF5E5368 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 23B3334BAE5D3A776A106FB4 /* JetBrainsMono-Regular.ttf */; };
+		CA0CBE282B592F2B8074131F /* JetBrainsMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C9D01806211462EB0FB4BBEF /* JetBrainsMono-Bold.ttf */; };
+		CF08C874C1EA13C8C188A4F4 /* OFL-JetBrainsMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6D8C213AE5571BEA866232EA /* OFL-JetBrainsMono.txt */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		4DE725BA7B76B5421905AEE8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0C65048368E982C8826E9233 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EEAF12B52DECF0D4C350A7EC;
+			remoteInfo = Windgate;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
-		14AC6F8D27CD9448BE140B3A /* JetBrainsMono-BoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-BoldItalic.ttf"; sourceTree = "<group>"; };
-		25E6869B90EB79F63E133912 /* JetBrainsMono-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Bold.ttf"; sourceTree = "<group>"; };
-		47C32167D3C9D1707651B29E /* OFL-JetBrainsMono.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-JetBrainsMono.txt"; sourceTree = "<group>"; };
+		23B3334BAE5D3A776A106FB4 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+		2BB8D4F8D0D4AF2671095211 /* JetBrainsMono-BoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-BoldItalic.ttf"; sourceTree = "<group>"; };
+		3A010A77C17ADC431BFEC47A /* WindgateUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WindgateUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		58D8D7C87938CEF70FD325F2 /* Windgate.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Windgate.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		5C549A4B94C42698E1B0A77A /* JetBrainsMono-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Italic.ttf"; sourceTree = "<group>"; };
-		CAA7B48FB9843C4732F83B88 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+		6D8C213AE5571BEA866232EA /* OFL-JetBrainsMono.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-JetBrainsMono.txt"; sourceTree = "<group>"; };
+		B2728FA8930DE2D17971065B /* JetBrainsMono-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Italic.ttf"; sourceTree = "<group>"; };
+		C9D01806211462EB0FB4BBEF /* JetBrainsMono-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -33,75 +44,108 @@
 			path = Windgate;
 			sourceTree = "<group>";
 		};
+		821CA67D7AEC69237D56F2EB /* WindgateUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = WindgateUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
-		24925B4BF66C8BFDD4066377 /* windgate */ = {
-			isa = PBXGroup;
-			children = (
-				398BE3E5920625DE3D179A0B /* internal */,
-			);
-			name = windgate;
-			path = ..;
-			sourceTree = "<group>";
-		};
 		30D200EC91B0E8F49DC34A1E /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				58D8D7C87938CEF70FD325F2 /* Windgate.app */,
+				3A010A77C17ADC431BFEC47A /* WindgateUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		398BE3E5920625DE3D179A0B /* internal */ = {
+		4E94CAF9AEA1BC691AC8EB83 /* clone */ = {
 			isa = PBXGroup;
 			children = (
-				50D31614990359A33FB45512 /* common */,
+				551804897822B7DC395F03D0 /* internal */,
+			);
+			name = clone;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		551804897822B7DC395F03D0 /* internal */ = {
+			isa = PBXGroup;
+			children = (
+				932D41AFEF201FEDFF677696 /* common */,
 			);
 			path = internal;
-			sourceTree = "<group>";
-		};
-		4FF7660410534C1CDCB7E964 /* fonts */ = {
-			isa = PBXGroup;
-			children = (
-				A6F47D2AFDF62AB05883490E /* Fonts */,
-			);
-			path = fonts;
-			sourceTree = "<group>";
-		};
-		50D31614990359A33FB45512 /* common */ = {
-			isa = PBXGroup;
-			children = (
-				4FF7660410534C1CDCB7E964 /* fonts */,
-			);
-			path = common;
 			sourceTree = "<group>";
 		};
 		56ED6D8747734198C0CD9C73 = {
 			isa = PBXGroup;
 			children = (
+				4E94CAF9AEA1BC691AC8EB83 /* clone */,
 				0CF71C3C81CE6BE568C3691F /* Windgate */,
-				24925B4BF66C8BFDD4066377 /* windgate */,
+				821CA67D7AEC69237D56F2EB /* WindgateUITests */,
 				30D200EC91B0E8F49DC34A1E /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A6F47D2AFDF62AB05883490E /* Fonts */ = {
+		6BD984D6A325AADF660099A9 /* Fonts */ = {
 			isa = PBXGroup;
 			children = (
-				25E6869B90EB79F63E133912 /* JetBrainsMono-Bold.ttf */,
-				14AC6F8D27CD9448BE140B3A /* JetBrainsMono-BoldItalic.ttf */,
-				5C549A4B94C42698E1B0A77A /* JetBrainsMono-Italic.ttf */,
-				CAA7B48FB9843C4732F83B88 /* JetBrainsMono-Regular.ttf */,
-				47C32167D3C9D1707651B29E /* OFL-JetBrainsMono.txt */,
+				C9D01806211462EB0FB4BBEF /* JetBrainsMono-Bold.ttf */,
+				2BB8D4F8D0D4AF2671095211 /* JetBrainsMono-BoldItalic.ttf */,
+				B2728FA8930DE2D17971065B /* JetBrainsMono-Italic.ttf */,
+				23B3334BAE5D3A776A106FB4 /* JetBrainsMono-Regular.ttf */,
+				6D8C213AE5571BEA866232EA /* OFL-JetBrainsMono.txt */,
 			);
 			name = Fonts;
 			path = data;
 			sourceTree = "<group>";
 		};
+		6F77400163B8DFD0AA0EA7FA /* fonts */ = {
+			isa = PBXGroup;
+			children = (
+				6BD984D6A325AADF660099A9 /* Fonts */,
+			);
+			path = fonts;
+			sourceTree = "<group>";
+		};
+		932D41AFEF201FEDFF677696 /* common */ = {
+			isa = PBXGroup;
+			children = (
+				6F77400163B8DFD0AA0EA7FA /* fonts */,
+			);
+			path = common;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0993BB4377C740395D646DCC /* WindgateUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9ECE65350E75462EF03C7DB0 /* Build configuration list for PBXNativeTarget "WindgateUITests" */;
+			buildPhases = (
+				CC1CA3A1EC1B612945709268 /* Sources */,
+				EF441ECA2B27705649E67E1F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5BE3DE39FE071935E6A8226C /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				821CA67D7AEC69237D56F2EB /* WindgateUITests */,
+			);
+			name = WindgateUITests;
+			packageProductDependencies = (
+			);
+			productName = WindgateUITests;
+			productReference = 3A010A77C17ADC431BFEC47A /* WindgateUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		EEAF12B52DECF0D4C350A7EC /* Windgate */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 75FF2468B59F274090238BD0 /* Build configuration list for PBXNativeTarget "Windgate" */;
@@ -133,6 +177,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					0993BB4377C740395D646DCC = {
+						TestTargetID = EEAF12B52DECF0D4C350A7EC;
+					};
 				};
 			};
 			buildConfigurationList = F4A7C6314F866ACFFBD2998E /* Build configuration list for PBXProject "Windgate" */;
@@ -150,6 +197,7 @@
 			projectRoot = "";
 			targets = (
 				EEAF12B52DECF0D4C350A7EC /* Windgate */,
+				0993BB4377C740395D646DCC /* WindgateUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -159,11 +207,18 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				064189B22ECE3CAFF858CD46 /* JetBrainsMono-Bold.ttf in Resources */,
-				7009CE5E67E39F5FCE410F06 /* JetBrainsMono-BoldItalic.ttf in Resources */,
-				EF00955D966829BCED9736B4 /* JetBrainsMono-Italic.ttf in Resources */,
-				02E842F4B866B81CDA55A424 /* JetBrainsMono-Regular.ttf in Resources */,
-				38C21B4EAA09545B489DF92F /* OFL-JetBrainsMono.txt in Resources */,
+				CA0CBE282B592F2B8074131F /* JetBrainsMono-Bold.ttf in Resources */,
+				AE68C5C52A2A7630E81A7D4F /* JetBrainsMono-BoldItalic.ttf in Resources */,
+				6A29DDA53C04996F679E6E83 /* JetBrainsMono-Italic.ttf in Resources */,
+				C76C2F15A8914CF9BF5E5368 /* JetBrainsMono-Regular.ttf in Resources */,
+				CF08C874C1EA13C8C188A4F4 /* OFL-JetBrainsMono.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF441ECA2B27705649E67E1F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,7 +255,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC1CA3A1EC1B612945709268 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5BE3DE39FE071935E6A8226C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EEAF12B52DECF0D4C350A7EC /* Windgate */;
+			targetProxy = 4DE725BA7B76B5421905AEE8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1EF2298F51DB8A0F7369752D /* Debug */ = {
@@ -286,6 +356,40 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		430155362A49036684EFE4CD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.windgatesh.windgate.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Windgate;
+			};
+			name = Release;
+		};
+		5878B123D66B3B1D69E445D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.windgatesh.windgate.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Windgate;
 			};
 			name = Debug;
 		};
@@ -376,6 +480,15 @@
 			buildConfigurations = (
 				1EF2298F51DB8A0F7369752D /* Debug */,
 				8FBDBEE6A998E11D49827DDA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9ECE65350E75462EF03C7DB0 /* Build configuration list for PBXNativeTarget "WindgateUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5878B123D66B3B1D69E445D3 /* Debug */,
+				430155362A49036684EFE4CD /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
