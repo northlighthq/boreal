@@ -18,7 +18,7 @@
   <img src=".github/screens/terminal.jpg" alt="Windgate with the host list beside a split terminal" />
 </div>
 
-## <img src=".github/icons/terminal.svg" width="20" height="20" alt="" /> Why Windgate
+## <img src=".github/icons/zap.svg" width="20" height="20" alt="" /> Why Windgate
 
 - **Native and fast.** No browser engine. A full redraw at 1080p takes under 6 ms, and an idle screen costs 0.04 ms per frame.
 - **Everything in one place.** Hosts, keys, tunnels, SFTP and snippets share the same window and the same search.
@@ -26,20 +26,20 @@
 
 ## <img src=".github/icons/grid.svg" width="20" height="20" alt="" /> Features
 
-**Terminal**
+### <img src=".github/icons/terminal.svg" width="16" height="16" alt="" /> Terminal
 - Its own VT emulator: truecolor, alternate screen, scrollback and reflow on resize
 - GPU glyph rasterizer with color emoji and ligatures
 - Tabs you can drag to reorder, split panes, and both restored on launch
 - Broadcast input, scrollback search, clickable links, mouse reporting, OSC 7, 8 and 52, session logs
 - A background image behind the terminal, with its own dim and opacity
 
-**Hosts and connections**
+### <img src=".github/icons/server.svg" width="16" height="16" alt="" /> Hosts and connections
 - Folders, tags and drag and drop, with the server's OS shown per host
 - Import from `~/.ssh/config` and Bitvise profiles, and Search Everywhere with Ctrl+Shift+P
 - Password, key, SSH agent and keyboard-interactive sign in, jump hosts, keep-alive and reconnect
 - Host key verification, certificates, agent forwarding and FIDO keys, and a command to run on connect
 
-**Tools**
+### <img src=".github/icons/wrench.svg" width="16" height="16" alt="" /> Tools
 - Keychain with ed25519 generation and import, and a detail panel with the fingerprint, public key and the hosts that use each key
 - Local, remote and SOCKS5 port forwarding
 - SFTP with a transfer queue, remote editing and drag and drop in both directions
