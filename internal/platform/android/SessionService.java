@@ -104,7 +104,7 @@ public final class SessionService extends Service {
 			b = new Notification.Builder(this);
 		}
 
-		b.setContentTitle(title).setContentText(text).setSmallIcon(getApplicationInfo().icon).setOngoing(true).setShowWhen(false);
+		b.setContentTitle(title).setContentText(text).setSmallIcon(Mark.icon()).setOngoing(true).setShowWhen(false);
 		Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
 
 		if (open != null) {
