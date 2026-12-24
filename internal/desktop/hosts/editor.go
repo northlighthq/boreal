@@ -2,6 +2,7 @@ package hosts
 
 import (
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,10 +27,11 @@ type Editor struct {
 	host vault.Host
 	dlg  kit.Dialog
 
-	label, address, port, user, password, group, tags, startup, proxy, tmux widget.Editor
-	forward, keyOnly                                                        widget.Bool
+	label, address, port, user, password, group, tags, startup, proxy, tmux, sftpDir widget.Editor
+	forward, keyOnly                                                                 widget.Bool
 
 	auth     kit.Segmented
+	sftp     kit.Segmented
 	agent    agentField
 	key      kit.Select
 	jump     kit.Select
@@ -52,11 +54,13 @@ type Editor struct {
 	list              layout.List
 }
 
+var sftpModes = []string{vault.SFTPDefault, vault.SFTPAlways, vault.SFTPNever}
+
 var authMethods = []string{vault.AuthPassword, vault.AuthKey, vault.AuthAgent}
 
 func NewEditor(a base.Host, h vault.Host) *Editor {
 	e := &Editor{h: a, host: h}
-	dialogs.SingleLine(&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.agent.path)
+	dialogs.SingleLine(&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.sftpDir, &e.agent.path)
 	e.port.Filter = "0123456789"
 	e.password.Mask = '•'
 
@@ -76,6 +80,8 @@ func NewEditor(a base.Host, h vault.Host) *Editor {
 	e.forward.Value = h.ForwardAgent
 	e.proxy.SetText(h.ProxyCommand)
 	e.tmux.SetText(h.Tmux)
+	e.sftpDir.SetText(h.SFTPDir)
+	e.sftp.Value = max(0, slices.Index(sftpModes, h.SFTP))
 	e.keyOnly.Value = h.IdentitiesOnly
 	e.agent.path.SetText(h.Agent)
 	e.agent.load(h.AgentKey)
@@ -117,7 +123,7 @@ func NewEditor(a base.Host, h vault.Host) *Editor {
 		}
 	}
 
-	e.expanded = h.Group != "" || len(h.Tags) > 0 || h.JumpID != "" || h.StartupCommand != "" || h.ForwardAgent || h.ProxyCommand != "" || h.Tmux != ""
+	e.expanded = h.Group != "" || len(h.Tags) > 0 || h.JumpID != "" || h.StartupCommand != "" || h.ForwardAgent || h.ProxyCommand != "" || h.Tmux != "" || h.SFTP != vault.SFTPDefault || h.SFTPDir != ""
 	e.list.Axis = layout.Vertical
 	return e
 }
@@ -145,6 +151,8 @@ func (e *Editor) collect() (vault.Host, bool) {
 	h.StartupCommand = strings.TrimSpace(e.startup.Text())
 	h.ForwardAgent = e.forward.Value
 	h.Tmux = strings.TrimSpace(e.tmux.Text())
+	h.SFTP = sftpModes[e.sftp.Value]
+	h.SFTPDir = strings.TrimSpace(e.sftpDir.Text())
 	h.ProxyCommand = ""
 
 	if h.JumpID == "" {
@@ -231,7 +239,7 @@ func (e *Editor) Layout(gtx C) bool {
 		}
 	}
 
-	for _, ed := range []*widget.Editor{&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.agent.path} {
+	for _, ed := range []*widget.Editor{&e.label, &e.address, &e.port, &e.user, &e.password, &e.group, &e.tags, &e.startup, &e.proxy, &e.tmux, &e.sftpDir, &e.agent.path} {
 		for {
 			ev, ok := ed.Update(gtx)
 
@@ -453,6 +461,12 @@ func (e *Editor) Layout(gtx C) bool {
 				}),
 				field("Run on connect", func(gtx C) D {
 					return k.Field(gtx, &e.startup, kit.FieldOpts{Hint: "e.g. cd /srv/app", Mono: true})
+				}),
+				field("SFTP on connect", func(gtx C) D {
+					return k.Segmented(gtx, &e.sftp, []string{"Default", "Always", "Never"})
+				}),
+				field("SFTP folder", func(gtx C) D {
+					return k.Field(gtx, &e.sftpDir, kit.FieldOpts{Hint: "e.g. /var/www (home if empty)", Mono: true})
 				}),
 				field("", func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

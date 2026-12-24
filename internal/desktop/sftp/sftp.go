@@ -174,7 +174,8 @@ func (p *Panel) start(a base.Host, c *sftpConn, client *sshx.SFTP, s *session.Se
 	c.mu.Unlock()
 
 	_, terminal := s.Terminal().Cwd()
-	chosen := firstSet(p.wanted(s.ID), previous)
+	host, _ := a.Vault().Host(c.hostID)
+	chosen := firstSet(p.wanted(s.ID), previous, host.SFTPDir)
 
 	if chosen == "" {
 		return firstSet(terminal, home)

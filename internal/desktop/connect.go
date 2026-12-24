@@ -196,6 +196,13 @@ func (a *App) detectOS(hostID string, c *sshx.Client) {
 
 func (a *App) Connect(h vault.Host) {
 	a.ws.addTab(a.newSSHPane(h))
+	a.sftpOnConnect(h)
+}
+
+func (a *App) sftpOnConnect(h vault.Host) {
+	if h.OpensSFTP(a.settings.SFTPOnConnect) {
+		a.tools.show(a, a.tools.sftp)
+	}
 }
 
 func (a *App) target(h vault.Host, depth int) sshx.Target {

@@ -71,6 +71,7 @@ func (a *App) UpdateSettings(s config.Settings) {
 func (a *App) ConnectSplit(h vault.Host) {
 	if t := a.ws.current(); t != nil && t.active != nil {
 		a.splitWith(a.newSSHPane(h), true)
+		a.sftpOnConnect(h)
 		return
 	}
 
@@ -89,7 +90,7 @@ func (a *App) QuickConnect(s string) bool {
 		return false
 	}
 
-	a.ws.addTab(a.newSSHPane(a.savedHost(h)))
+	a.Connect(a.savedHost(h))
 	return true
 }
 

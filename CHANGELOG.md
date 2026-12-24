@@ -10,6 +10,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Panes slide in when you split and slide out when you close them, and inactive panes dim gradually.
 
 ### SFTP
+- SFTP can open when you connect to a host, from Settings › SSH. Each host can choose otherwise and set the folder to start in.
 - Select several files with Ctrl, Shift or Ctrl+A to download, delete or copy their paths together, and upload several at once.
 - Filter a folder with Ctrl+F, sort by name, size or date, and hide hidden files.
 - The panel can follow the terminal's folder, for shells that report it.

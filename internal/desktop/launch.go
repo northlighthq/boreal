@@ -86,6 +86,7 @@ func (a *App) openLaunch(r launch.Request) {
 	a.ws.addTab(p)
 
 	if r.Kind != launch.KindSFTP {
+		a.sftpOnConnect(h)
 		return
 	}
 

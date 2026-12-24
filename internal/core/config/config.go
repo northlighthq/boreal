@@ -98,6 +98,7 @@ type Settings struct {
 	WindowsHello     bool `json:"windowsHello"`
 	TaskbarHosts     bool `json:"taskbarHosts"`
 
+	SFTPOnConnect  bool   `json:"sftpOnConnect"`
 	SFTPSort       string `json:"sftpSort"`
 	SFTPReverse    bool   `json:"sftpReverse"`
 	SFTPHideHidden bool   `json:"sftpHideHidden"`
