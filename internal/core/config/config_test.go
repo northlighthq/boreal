@@ -49,49 +49,14 @@ func readSettings(t *testing.T, dir string) string {
 	return string(content)
 }
 
-func TestDirMovesLegacyFolders(t *testing.T) {
-	for _, legacy := range legacyDirs {
-		t.Run(legacy, func(t *testing.T) {
-			base := isolateConfigBase(t)
-			writeSettings(t, filepath.Join(base, legacy), legacy)
+func TestUnknownUploadAnimationFallsBack(t *testing.T) {
+	s := Defaults()
 
-			dir, err := Dir()
+	for saved, want := range map[string]string{"": UploadGlow, "sparkles": UploadGlow, UploadNone: UploadNone, UploadWave: UploadWave} {
+		s.UploadEffect = saved
 
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if got, want := dir, filepath.Join(base, appDir); got != want {
-				t.Fatalf("got dir %q, want %q", got, want)
-			}
-
-			if got := readSettings(t, dir); got != legacy {
-				t.Fatalf("got settings %q, want %q", got, legacy)
-			}
-
-			if _, err := os.Stat(filepath.Join(base, legacy)); !os.IsNotExist(err) {
-				t.Fatalf("got legacy folder still present, want it moved")
-			}
-		})
-	}
-}
-
-func TestDirKeepsExistingFolder(t *testing.T) {
-	base := isolateConfigBase(t)
-	writeSettings(t, filepath.Join(base, appDir), "windgate")
-	writeSettings(t, filepath.Join(base, "Boreal"), "boreal")
-
-	dir, err := Dir()
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := readSettings(t, dir); got != "windgate" {
-		t.Fatalf("got settings %q, want windgate", got)
-	}
-
-	if got := readSettings(t, filepath.Join(base, "Boreal")); got != "boreal" {
-		t.Fatalf("got legacy settings %q, want them untouched", got)
+		if got := s.sanitized().UploadEffect; got != want {
+			t.Errorf("got %q for %q, want %q", got, saved, want)
+		}
 	}
 }

@@ -27,7 +27,6 @@ type FieldOpts struct {
 	Mono     bool
 	Invalid  bool
 	Trailing W
-	Display  func(string) string
 }
 
 func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
@@ -74,17 +73,9 @@ func (k *Kit) Field(gtx C, ed *widget.Editor, o FieldOpts) D {
 				return layout.W.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-					if !gtx.Focused(ed) && (k.Redact != nil || o.Display != nil) {
+					if !gtx.Focused(ed) && k.Redact != nil {
 						t := ed.Text()
-						shown := t
-
-						if o.Display != nil {
-							shown = o.Display(shown)
-						}
-
-						if k.Redact != nil {
-							shown = k.Redact(shown)
-						}
+						shown := k.Redact(t)
 
 						if shown != t {
 							hidden := paint.PushOpacity(gtx.Ops, 0)

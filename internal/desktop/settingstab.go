@@ -31,8 +31,12 @@ type settingsTab struct {
 	slot   int
 	placed bool
 	shown  bool
-	row    widget.Clickable
-	close  widget.Clickable
+
+	closing bool
+	lit     bool
+
+	row   widget.Clickable
+	close widget.Clickable
 }
 
 func (a *App) OpenSettings() {
@@ -41,6 +45,7 @@ func (a *App) OpenSettings() {
 	if a.settingsTab.page == nil {
 		a.settingsTab.page = settings.New(a)
 		a.settingsTab.grow.Set(0)
+		a.settingsTab.appear.Set(0)
 		a.settingsTab.slot, a.settingsTab.placed = len(a.ws.tabs), true
 	}
 
@@ -48,15 +53,23 @@ func (a *App) OpenSettings() {
 }
 
 func (a *App) revealSettings() {
-	if !a.settingsTab.shown {
-		a.settingsTab.appear.Set(0)
-	}
-
-	a.settingsTab.shown = true
+	a.settingsTab.shown, a.settingsTab.closing = true, false
 }
 
 func (a *App) settingsPage(gtx C) D {
-	shown := a.settingsTab.appear.Animate(gtx, 1, kit.Slow)
+	kit.Fill(gtx, a.th().Editor)
+	return a.paintSettings(gtx, a.settingsTab.appear.Animate(gtx, 1, kit.Slow))
+}
+
+func (a *App) settingsExit(gtx C) float32 {
+	if a.settingsTab.page == nil {
+		return 0
+	}
+
+	return a.settingsTab.appear.Leave(gtx, 0, kit.Slow)
+}
+
+func (a *App) paintSettings(gtx C, shown float32) D {
 	rise := int(float32(gtx.Dp(settingsRise)) * (1 - shown))
 	defer paint.PushOpacity(gtx.Ops, shown).Pop()
 	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
@@ -68,7 +81,17 @@ func (a *App) settingsChipWidth(gtx C, full int) int {
 		return 0
 	}
 
-	return int(float32(full) * a.settingsTab.grow.Animate(gtx, 1, kit.Slow))
+	if !a.settingsTab.closing {
+		return int(float32(full) * a.settingsTab.grow.Animate(gtx, 1, kit.Slow))
+	}
+
+	width := int(float32(full) * a.settingsTab.grow.Leave(gtx, 0, kit.Slow))
+
+	if width <= 0 {
+		a.settingsTab = settingsTab{}
+	}
+
+	return width
 }
 
 func (a *App) settingsSlot() int {
@@ -145,8 +168,28 @@ func (c *chrome) crossSettings(a *App, from int, center float32) bool {
 	return false
 }
 
+func (a *App) hideSettings() {
+	if !a.showingSettings() {
+		return
+	}
+
+	a.settingsTab.shown = false
+	a.settingsTab.page.Flush()
+}
+
+func (a *App) closeCurrent() {
+	if a.showingSettings() {
+		a.closeSettings()
+		return
+	}
+
+	a.ws.closeActivePane(a)
+}
+
 func (a *App) closeSettings() {
-	a.settingsTab = settingsTab{}
+	a.settingsTab.page.Flush()
+	a.settingsTab.lit = a.settingsTab.shown
+	a.settingsTab.shown, a.settingsTab.closing = false, true
 	a.ws.focusActive()
 }
 
@@ -173,9 +216,13 @@ func (c *chrome) settingsTabChip(a *App, gtx C, x, w int) int {
 		return 0
 	}
 
+	if tab.closing {
+		gtx = gtx.Disabled()
+	}
+
 	if tab.close.Clicked(gtx) {
 		a.closeSettings()
-		return 0
+		gtx.Execute(op.InvalidateCmd{})
 	}
 
 	if tab.row.Clicked(gtx) {
@@ -207,7 +254,12 @@ func (c *chrome) settingsTabChip(a *App, gtx C, x, w int) int {
 		kit.RRect(gtx, image.Rect(gtx.Dp(3), gtx.Dp(4), w-gtx.Dp(3), height-gtx.Dp(4)), gtx.Dp(th.RadiusSmall), kit.Fade(th.Hover, hover*2))
 	}
 
-	foreground := kit.Lerp(kit.Lerp(th.TextMuted, th.Text, hover), th.Text, kit.B2F(tab.shown))
+	foreground := kit.Lerp(kit.Lerp(th.TextMuted, th.Text, hover), th.Text, kit.B2F(tab.shown || tab.closing && tab.lit))
+
+	if tab.closing {
+		left := float32(w) / float32(gtx.Dp(tabMaxWidth))
+		foreground = kit.Fade(foreground, left*left)
+	}
 
 	tab.row.Layout(gtx, func(gtx C) D {
 		gtx.Constraints = layout.Exact(size)

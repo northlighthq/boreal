@@ -21,7 +21,11 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/hello"
 )
 
-const lockWidth = 360
+const (
+	lockWidth     = 360
+	lockRise      = unit.Dp(14)
+	idleLockGrace = time.Second
+)
 
 type lockScreen struct {
 	password widget.Editor
@@ -59,6 +63,19 @@ func (a *App) LockVault() {
 	a.Invalidate()
 }
 
+func (a *App) lockInstantly() {
+	a.LockVault()
+	a.dissolve.instant = a.vault.Locked()
+}
+
+func (a *App) unlocked() {
+	a.lock = lockScreen{}
+
+	if a.modal == nil {
+		a.ws.focusActive()
+	}
+}
+
 func (a *App) idleLock(gtx C) {
 	if a.settings.LockAfter <= 0 || !a.CanLock() {
 		return
@@ -79,6 +96,11 @@ func (a *App) idleLock(gtx C) {
 	}
 
 	deadline := last.Add(time.Duration(a.settings.LockAfter) * time.Minute)
+
+	if gtx.Now.After(deadline.Add(idleLockGrace)) {
+		a.lockInstantly()
+		return
+	}
 
 	if gtx.Now.After(deadline) {
 		a.LockVault()
@@ -155,6 +177,9 @@ func (a *App) lockLayout(gtx C) {
 	opaque.A = 0xff
 	kit.Rect(gtx, image.Rectangle{Max: size}, opaque)
 	a.TitleBar(gtx)
+
+	rise := int(float32(gtx.Dp(lockRise)) * (1 - a.dissolve.progress(gtx.Now)))
+	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
 
 	layout.Center.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}

@@ -81,7 +81,7 @@ func (a *App) shortcut(e key.Event) {
 	case "T":
 		a.NewLocalTab(a.DefaultProfile())
 	case "W":
-		a.ws.closeActivePane(a)
+		a.closeCurrent()
 	case "D":
 		a.ws.split(a, true)
 	case "E":

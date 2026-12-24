@@ -54,6 +54,7 @@ const (
 	minWidth     = 640
 	minHeight    = 420
 	transferFile = "transfers.json"
+	editsDir     = "edits"
 )
 
 type App struct {
@@ -71,15 +72,16 @@ type App struct {
 	vault    *vault.Vault
 	profiles []shell.Profile
 
-	ws        workspace
-	tools     tools
-	chrome    chrome
-	welcome   *welcome.Screen
-	palette   *palette.Palette
-	toasts    toast.Stack
-	tunnels   *tunnel.Manager
-	transfers *transfer.Queue
-	cloud     *accountsync.Syncer
+	ws         workspace
+	tools      tools
+	chrome     chrome
+	welcome    *welcome.Screen
+	palette    *palette.Palette
+	toasts     toast.Stack
+	bannerLift int
+	tunnels    *tunnel.Manager
+	transfers  *transfer.Queue
+	cloud      *accountsync.Syncer
 
 	conflictsSeen string
 
@@ -90,6 +92,7 @@ type App struct {
 	prompts     promptQueue
 	passes      passphrases
 	lock        lockScreen
+	dissolve    dissolve
 	autoLock    autoLock
 	taskbar     taskbar
 	started     time.Time
@@ -100,6 +103,7 @@ type App struct {
 	dragOver    atomic.Bool
 	extKeys     chan string
 	snipKeys    snippetKeys
+	frames      frameClock
 	clips       chan serverClip
 	allowedClip *serverClip
 
@@ -143,7 +147,6 @@ func Run(args []string) error {
 	a.shaper, a.face = fonts.Load()
 	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
 	settings.ReloadSchemes()
-	go fonts.ScanInstalled()
 	a.kit = kit.New(a.buildTheme(), a.shaper)
 	a.explorer = explorer.NewExplorer(a.win)
 	a.tunnels = a.newTunnels()
@@ -153,7 +156,14 @@ func Run(args []string) error {
 	if dir, err := config.Dir(); err == nil {
 		a.transfers.Persist(filepath.Join(dir, transferFile))
 	}
+
 	a.tools.init(a)
+
+	if dir, err := config.Dir(); err == nil {
+		a.tools.sftp.RestoreEdits(filepath.Join(dir, editsDir))
+	}
+
+	a.ws.onShow = a.hideSettings
 	a.started = time.Now()
 	a.welcome = welcome.New(a)
 	a.palette = palette.New(a.kit, a.paletteEntries, a.paletteQuick, a.ws.focusActive)
@@ -181,8 +191,6 @@ func Run(args []string) error {
 }
 
 func (a *App) loop() error {
-	var ops op.Ops
-
 	for {
 		ev := a.win.Event()
 		a.explorer.ListenEvents(ev)
@@ -203,8 +211,10 @@ func (a *App) loop() error {
 		case gioapp.ViewEvent:
 			a.attachView(e)
 		case gioapp.FrameEvent:
-			gtx := gioapp.NewContext(&ops, e)
-			a.frame(gtx)
+			gtx := gioapp.NewContext(a.dissolve.begin(), e)
+			scene := op.Record(gtx.Ops)
+			locked := a.frame(gtx)
+			a.dissolve.finish(gtx, scene.Stop(), locked)
 			e.Frame(gtx.Ops)
 		}
 	}
@@ -247,6 +257,7 @@ func (a *App) shutdown() {
 
 	a.stopTaskbar()
 	a.saveTabs()
+	a.tools.sftp.Close()
 	a.ws.closeAll()
 	a.tunnels.StopAll()
 	config.Save(a.settings)
@@ -262,18 +273,18 @@ func (a *App) th() *theme.Theme {
 
 var Frames atomic.Int64
 
-func (a *App) frame(gtx C) {
+func (a *App) frame(gtx C) bool {
 	Frames.Add(1)
+	a.frames.begin(time.Now())
 	a.syncTaskbar()
 
 	if a.vault.Locked() {
-		a.ws.reap(a)
-		gtx.Constraints.Min = gtx.Constraints.Max
-		a.kit.ReadPointer(gtx)
-		a.lockLayout(gtx)
-		a.toasts.Layout(gtx, a.kit)
-		a.kit.TrackPointer(gtx)
-		return
+		a.lockedFrame(gtx)
+		return true
+	}
+
+	if a.dissolve.locked {
+		a.unlocked()
 	}
 
 	a.watchConflicts()
@@ -303,21 +314,24 @@ func (a *App) frame(gtx C) {
 	a.handleLaunches()
 	a.revealPending()
 
-	if rev := a.vault.Revision(); rev != a.vaultRev {
-		a.vaultRev = rev
-		a.tools.refresh(a)
-		a.applyTriggers()
+	if a.vault.Locked() {
+		a.lockedFrame(gtx)
+		return true
 	}
+
+	a.syncVault()
 
 	gtx.Constraints.Min = gtx.Constraints.Max
 	a.kit.ReadPointer(gtx)
 	a.kit.Redact = a.redactor()
+	a.bannerLift = 0
+
 	if _, intro := a.modal.(*onboarding.Intro); !intro {
 		a.chrome.shell(a, gtx)
 		a.dropOverlay(gtx)
 	}
 
-	a.toasts.Layout(gtx, a.kit)
+	a.toasts.Layout(gtx, a.kit, a.bannerLift)
 
 	a.palette.Layout(gtx)
 
@@ -329,6 +343,30 @@ func (a *App) frame(gtx C) {
 	if a.vault.Revision() != a.vaultRev {
 		gtx.Execute(op.InvalidateCmd{})
 	}
+
+	return false
+}
+
+func (a *App) lockedFrame(gtx C) {
+	a.syncVault()
+	a.ws.reap(a)
+	gtx.Constraints.Min = gtx.Constraints.Max
+	a.kit.ReadPointer(gtx)
+	a.lockLayout(gtx)
+	a.toasts.Layout(gtx, a.kit, 0)
+	a.kit.TrackPointer(gtx)
+}
+
+func (a *App) syncVault() {
+	rev := a.vault.Revision()
+
+	if rev == a.vaultRev {
+		return
+	}
+
+	a.vaultRev = rev
+	a.tools.refresh(a)
+	a.applyTriggers()
 }
 
 func (a *App) layoutModal(gtx C) {

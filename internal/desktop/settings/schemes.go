@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"gioui.org/layout"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
@@ -19,9 +18,6 @@ import (
 )
 
 const (
-	previewPadding    = unit.Dp(14)
-	previewLineGap    = unit.Dp(4)
-	swatchTopGap      = unit.Dp(12)
 	importedName      = "scheme"
 	schemesFolderPerm = 0o700
 	ansiRed           = 1
@@ -29,7 +25,6 @@ const (
 	ansiYellow        = 3
 	ansiBlue          = 4
 	ansiMagenta       = 5
-	ansiBrightBlack   = 8
 )
 
 type schemeImport struct {

@@ -1,32 +1,85 @@
 # Changelog
 
-All notable changes to Windgate (formerly Boreal and Platty) are listed here. Versions follow [Semantic Versioning](https://semver.org).
+All notable changes to Windgate (formerly Boreal) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
-
-Boreal is now Windgate, with the Midnight design as the default.
-
-### Windgate
-- Boreal is now Windgate: new name, the W mark and app icon. Settings and the vault move from `%AppData%\Boreal` on first launch, and `.boreal` and `.platty` exports still import.
-- Boreal updates itself to Windgate: releases also ship the Boreal file names, and the installer removes the old Boreal program and shortcuts.
-- The app icon can be dark or light, from the intro or Settings › Appearance.
 
 ### Sync
 - Sign in with Google to keep hosts, keys and snippets on every computer. Everything is encrypted with a key only you know before it reaches a private Drive folder.
 - When the same item changed on two computers, Windgate asks which version to keep and uploads nothing until you choose.
 - Your profile picture, or a generated avatar, sits above Settings in the activity bar.
 
+### Small windows
+- On small windows the side panels give way to the terminal, forms take the full width and Settings folds its index to icons.
+
+### Interface
+- Locking and unlocking Windgate fade between screens. The vault still locks at once, and there is no fade when Windows locks.
+- Closing settings fades the page out and shrinks its tab.
+- Panes slide in when you split and slide out when you close them, and inactive panes dim gradually.
+
+### SFTP
+- SFTP can open when you connect to a host, from Settings › SSH. Each host can choose otherwise and set the folder to start in.
+- Select several files with Ctrl, Shift or Ctrl+A to download, delete or copy their paths together, and upload several at once.
+- Filter a folder with Ctrl+F, sort by name, size or date, and hide hidden files.
+- The panel can follow the terminal's folder, for shells that report it.
+- Transfers show their speed and the time left.
+- Links to folders open like folders, and the path field accepts ~ and relative paths.
+- Reconnecting returns to the folder you were in.
+- Files take one line each, so more fit. The date shows when the panel is wide or sorted by date, and permissions are in Properties.
+- Each part of the path opens its folder. Click the empty space or press Ctrl+L to type a path.
+- Selecting files shows download and delete buttons above the list, and the menu only lists what applies to the selection.
+- Links show where they point.
+- The line above the files shows the transfers while there are any: it lights up as they progress, with the percentage and the time left. Click it to see each file, cancel them or retry the ones that failed, one by one or all together.
+- Files you upload appear in the list at once, and their name lights up as they go up. Settings › SSH has eight other animations, or none. Several uploads show one notification at the end.
+- Failed transfers can be retried from the list, and finished downloads open their folder.
+- Buttons in the panel show their name and shortcut on hover, and folders have a filled icon to tell them from files.
+- A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
+
+### Performance
+- The scrollback takes about a tenth of the memory it used to.
+- Heavy output uses about half the processor time, and nothing is redrawn more often than the screen can show.
+- Tabs you aren't looking at release their drawn text, and their output no longer redraws the window each time.
+- Fonts for unusual characters load only the one that is needed and are released after a while. They used to stay in memory.
+- Windgate no longer reads every installed font on startup. The list loads in the background when you open settings.
+
+### Fixes
+- Replacing a file on the server keeps the original until the new one is complete, so cancelling or losing the connection no longer leaves it half written.
+- Cancelling an upload removes the unfinished file it left on the server.
+- Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
+- Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
+- Changes made right before closing settings are no longer lost.
+- After unlocking, the keyboard goes back to the terminal.
+- Deleting a link to a folder over SFTP removes only the link. It used to delete the contents of the folder it points to.
+- Uploading a file that already exists asks whether to replace it, keep both or skip it. It used to replace it without asking.
+- Saving a file opened from the server asks first if it changed there in the meantime.
+- Edits saved while the connection is down are kept, also after closing Windgate, and upload when you reconnect.
+- Open folder on a finished download opens its folder. For a single file, it used to open the file.
+- Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
+
+### Security
+- Windgate is built with golang.org/x/crypto v0.62.0 and golang.org/x/net v0.65.0.
+
+## 1.0.0 (2026-12-23)
+
+The first stable release, out of beta. Boreal is now Windgate, with new branding and the Midnight design as the default.
+
+### Branding
+- Boreal is now Windgate: new name, the W mark and app icon. Settings and the vault move from `%AppData%\Boreal` on first launch, and `.boreal` exports still import.
+- Boreal updates itself to Windgate: releases also ship the Boreal file names, and the installer removes the old Boreal program and shortcuts.
+- The app icon can be dark or light, from the intro or Settings › Appearance.
+
 ### Themes
 - Every theme follows the Midnight layout with its own palette, and works with Mica and Acrylic.
 - The terminal can show a background image, with its own dim and opacity.
+
+### Hosts
+- Hosts can be imported from Bitvise profiles (`.tlp`) into a Bitvise folder, from the hosts menu or the command list.
 
 ### Interface
 - Settings open in a tab instead of a dialog, apply at once and show a live preview.
 - Tabs can be reordered by dragging, and right-clicking + opens a shell picker.
 - Clicking a key opens its details: fingerprint, public key, certificate and the hosts that use it.
 - A new intro, and the start screen eases in when it ends.
-- On small windows the side panels give way to the terminal, forms take the full width and Settings folds its index to icons.
-
 
 ## 0.1.1-beta.12 (2026-12-17)
 

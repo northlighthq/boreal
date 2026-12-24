@@ -52,6 +52,8 @@ var fieldNames = map[string]string{
 	"agentKey":       "Agent key",
 	"tmux":           "tmux",
 	"os":             "System",
+	"sftp":           "Open SFTP on connect",
+	"sftpDir":        "SFTP folder",
 	"type":           "Type",
 	"private":        "Private key",
 	"public":         "Public key",

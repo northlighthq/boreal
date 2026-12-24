@@ -3,6 +3,7 @@ package desktop
 import (
 	"image"
 	"image/color"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/gesture"
@@ -36,6 +37,7 @@ type Pane struct {
 	color      color.NRGBA
 	icon       *icons.Icon
 	asker      *int
+	shownAt    *atomic.Uint64
 }
 
 type node struct {
@@ -47,6 +49,8 @@ type node struct {
 	drag     gesture.Drag
 	dragFrom float32
 	size     int
+	open     kit.Anim
+	leaving  *leavingPane
 }
 
 func (n *node) leaf() bool {
@@ -110,9 +114,11 @@ func (t *Tab) title() string {
 type workspace struct {
 	tabs   []*Tab
 	active int
+	onShow func()
 
 	menu   kit.Menu
 	recent []string
+	drawn  *Tab
 }
 
 func (w *workspace) current() *Tab {
@@ -131,12 +137,20 @@ func (w *workspace) activePane() *Pane {
 	return nil
 }
 
+func (w *workspace) show(i int) {
+	w.active = i
+	w.focusActive()
+
+	if w.onShow != nil {
+		w.onShow()
+	}
+}
+
 func (w *workspace) addTab(p *Pane) {
 	t := &Tab{root: &node{pane: p}, active: p}
 	t.appear.Set(0)
 	w.tabs = append(w.tabs, t)
-	w.active = len(w.tabs) - 1
-	p.view.Focus()
+	w.show(len(w.tabs) - 1)
 }
 
 func (w *workspace) addGrid(panes []*Pane) {
@@ -171,8 +185,7 @@ func (w *workspace) cycle(dir int) {
 		i := ((w.active+dir*step)%n + n) % n
 
 		if !w.tabs[i].closing {
-			w.active = i
-			w.focusActive()
+			w.show(i)
 			return
 		}
 	}
@@ -196,14 +209,9 @@ func (w *workspace) split(a *App, vertical bool) {
 	}
 
 	leaf, _ := t.root.find(cur, nil)
-	*leaf = node{
-		vertical: vertical,
-		ratio:    0.5,
-		a:        &node{pane: cur},
-		b:        &node{pane: p},
-	}
+	leaf.split(p, vertical)
 	t.active = p
-	p.view.Focus()
+	w.show(w.active)
 }
 
 func (w *workspace) closePane(p *Pane) {
@@ -214,6 +222,7 @@ func (w *workspace) closePane(p *Pane) {
 			continue
 		}
 
+		blank := p.failed() || p.isConnecting()
 		p.sess.Close()
 
 		if parent == nil {
@@ -227,7 +236,12 @@ func (w *workspace) closePane(p *Pane) {
 			sibling = parent.b
 		}
 
+		leaving := parent.leave(leaf, blank)
 		*parent = *sibling
+
+		if t == w.current() {
+			parent.leaving = leaving
+		}
 
 		if t.active == p {
 			t.active = parent.panes(nil)[0]

@@ -40,14 +40,16 @@ var (
 )
 
 type Job struct {
-	ID     int
-	Kind   Kind
-	Name   string
-	Local  string
-	Remote string
-	HostID string
-	Resume bool
-	Writer io.WriteCloser
+	ID        int
+	Kind      Kind
+	Name      string
+	Local     string
+	Remote    string
+	HostID    string
+	Resume    bool
+	Replace   bool
+	Transient bool
+	Writer    io.WriteCloser
 
 	client *sftp.Client
 	total  atomic.Int64
@@ -337,55 +339,95 @@ func (j *Job) uploadFile(src, dst string) error {
 
 	defer in.Close()
 
-	offset, out, err := j.openRemote(in, dst)
+	if j.Resume && !j.Replace {
+		if offset, out := reopen(j.client, in, dst); out != nil {
+			return j.resumeFile(in, out, offset)
+		}
+	}
+
+	err = j.replaceFile(in, dst)
+
+	if errors.Is(err, errInPlace) {
+		err = j.writeFile(in, dst)
+	}
 
 	if err != nil {
 		return err
 	}
 
-	if fi, err := in.Stat(); err == nil && offset == fi.Size() {
-		out.Close()
-		j.done.Add(offset)
-		j.files.Add(1)
-		return nil
+	j.files.Add(1)
+	return nil
+}
+
+func reopen(c *sftp.Client, in *os.File, dst string) (int64, *sftp.File) {
+	offset := remoteResume(c, in, dst)
+
+	if offset == 0 {
+		return 0, nil
 	}
 
-	if _, err := in.Seek(offset, io.SeekStart); err != nil {
+	out, err := c.OpenFile(dst, os.O_WRONLY)
+
+	if err != nil {
+		return 0, nil
+	}
+
+	if _, err := out.Seek(offset, io.SeekStart); err != nil {
 		out.Close()
+		return 0, nil
+	}
+
+	return offset, out
+}
+
+func (j *Job) resumeFile(in *os.File, out *sftp.File, offset int64) error {
+	_, err := in.Seek(offset, io.SeekStart)
+
+	if err == nil {
+		j.done.Add(offset)
+		err = j.copy(out, in)
+	}
+
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+
+	if err != nil {
 		return err
 	}
 
-	j.done.Add(offset)
+	j.files.Add(1)
+	return nil
+}
+
+func (j *Job) writeFile(in *os.File, dst string) error {
+	if err := j.ctx.Err(); err != nil {
+		return err
+	}
+
+	if _, err := in.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+
+	_, err := j.client.Lstat(dst)
+	created := errors.Is(err, os.ErrNotExist)
+	out, err := j.client.Create(dst)
+
+	if err != nil {
+		return err
+	}
+
 	err = j.copy(out, in)
 
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 
-	if err == nil {
-		j.files.Add(1)
+	if err != nil && created && j.ctx.Err() != nil {
+		j.client.Remove(dst)
 	}
 
 	return err
-}
-
-func (j *Job) openRemote(in *os.File, dst string) (int64, *sftp.File, error) {
-	if j.Resume {
-		if offset := remoteResume(j.client, in, dst); offset > 0 {
-			out, err := j.client.OpenFile(dst, os.O_WRONLY)
-
-			if err == nil {
-				if _, err = out.Seek(offset, io.SeekStart); err == nil {
-					return offset, out, nil
-				}
-
-				out.Close()
-			}
-		}
-	}
-
-	out, err := j.client.Create(dst)
-	return 0, out, err
 }
 
 func (j *Job) download() error {

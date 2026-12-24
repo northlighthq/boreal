@@ -13,13 +13,28 @@ import (
 )
 
 func (w *workspace) layout(a *App, gtx C) D {
-	th := a.th()
-	t := w.current()
-
 	if a.showingSettings() {
-		kit.Fill(gtx, th.Editor)
+		w.releaseHidden(nil)
 		return a.settingsPage(gtx)
 	}
+
+	leaving := a.settingsExit(gtx)
+
+	if leaving <= 0 {
+		return w.content(a, gtx)
+	}
+
+	entering := paint.PushOpacity(gtx.Ops, max(1-2*leaving, 0))
+	dims := w.content(a, gtx)
+	entering.Pop()
+	a.paintSettings(gtx.Disabled(), max(2*leaving-1, 0))
+	return dims
+}
+
+func (w *workspace) content(a *App, gtx C) D {
+	th := a.th()
+	t := w.current()
+	w.releaseHidden(t)
 
 	if t == nil {
 		kit.Fill(gtx, th.Editor)
@@ -45,6 +60,20 @@ func (w *workspace) layout(a *App, gtx C) D {
 	}
 
 	return w.layoutNode(a, gtx, t, t.root, image.Point{})
+}
+
+func (w *workspace) releaseHidden(shown *Tab) {
+	if w.drawn == shown {
+		return
+	}
+
+	if w.drawn != nil {
+		for _, pane := range w.drawn.root.panes(nil) {
+			pane.view.Release()
+		}
+	}
+
+	w.drawn = shown
 }
 
 func (w *workspace) update(a *App, gtx C) {
@@ -104,18 +133,25 @@ func (w *workspace) update(a *App, gtx C) {
 }
 
 func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Point) D {
+	if n.leaving != nil {
+		return w.layoutLeaving(a, gtx, t, n, origin)
+	}
+
 	size := gtx.Constraints.Max
 
 	if n.leaf() {
 		gtx.Constraints = layout.Exact(size)
 		t.rects[n.pane] = image.Rectangle{Min: origin, Max: origin.Add(size)}
 		dims := n.pane.view.Layout(gtx)
+		a.markShown(n.pane)
 
 		a.paneOverlay(gtx, n.pane)
 		a.protectedBorder(gtx, n.pane, size)
 
-		if t.root != n && t.active != n.pane {
-			kit.Rect(gtx, image.Rectangle{Max: size}, a.th().Dim)
+		dim := a.kit.Animated(gtx, kit.Key(n.pane, 0), kit.B2F(t.root != n && t.active != n.pane), kit.Normal)
+
+		if dim > 0 {
+			kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(a.th().Dim, dim))
 		}
 
 		if t.broadcast {
@@ -138,6 +174,12 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	first := int(float32(total-div) * n.ratio)
 	second := total - div - first
+	opened := n.open.Animate(gtx, 1, kit.Slow)
+
+	if opened < 1 {
+		defer clipRect(gtx, size).Pop()
+		first = total - int(float32(total-first)*opened)
+	}
 
 	var firstSize, secondSize, divOff image.Point
 

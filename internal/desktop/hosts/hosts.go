@@ -56,6 +56,7 @@ const (
 	moreNewHost = iota
 	moreNewFolder
 	moreImport
+	moreImportBitvise
 	moreQuick
 )
 
@@ -176,10 +177,11 @@ func (p *Panel) Actions(gtx C) D {
 	if p.more.Clicked(gtx) {
 		p.moreMenu.Width = moreMenuWidth
 		p.moreMenu.Open([]kit.MenuItem{
-			moreNewHost:   {Label: "New host", Icon: icons.PlusOutline, Shortcut: "Ctrl+Shift+N"},
-			moreNewFolder: {Label: "New folder…", Icon: icons.FolderOutline},
-			moreImport:    {Label: "Import ~/.ssh/config", Icon: icons.DownloadOutline},
-			moreQuick:     {Label: "Quick connect…", Icon: icons.ArrowRight},
+			moreNewHost:       {Label: "New host", Icon: icons.PlusOutline, Shortcut: "Ctrl+Shift+N"},
+			moreNewFolder:     {Label: "New folder…", Icon: icons.FolderOutline},
+			moreImport:        {Label: "Import ~/.ssh/config", Icon: icons.DownloadOutline},
+			moreImportBitvise: {Label: "Import Bitvise profiles…", Icon: icons.DownloadOutline},
+			moreQuick:         {Label: "Quick connect…", Icon: icons.ArrowRight},
 		}, image.Pt(gtx.Dp(actionButton*actionButtons-moreMenuWidth), gtx.Dp(actionButton+4)))
 	}
 
@@ -191,6 +193,8 @@ func (p *Panel) Actions(gtx C) D {
 			p.newFolder(a, "")
 		case moreImport:
 			a.ImportSSHConfig()
+		case moreImportBitvise:
+			a.ImportBitvise()
 		case moreQuick:
 			a.ShowPalette()
 		}

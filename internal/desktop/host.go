@@ -73,6 +73,7 @@ func (a *App) UpdateSettings(s config.Settings) {
 func (a *App) ConnectSplit(h vault.Host) {
 	if t := a.ws.current(); t != nil && t.active != nil {
 		a.splitWith(a.newSSHPane(h), true)
+		a.sftpOnConnect(h)
 		return
 	}
 
@@ -91,7 +92,7 @@ func (a *App) QuickConnect(s string) bool {
 		return false
 	}
 
-	a.ws.addTab(a.newSSHPane(a.savedHost(h)))
+	a.Connect(a.savedHost(h))
 	return true
 }
 
@@ -99,9 +100,9 @@ func (a *App) splitWith(p *Pane, vertical bool) {
 	t := a.ws.current()
 	cur := t.active
 	leaf, _ := t.root.find(cur, nil)
-	*leaf = node{vertical: vertical, ratio: 0.5, a: &node{pane: cur}, b: &node{pane: p}}
+	leaf.split(p, vertical)
 	t.active = p
-	p.view.Focus()
+	a.ws.show(a.ws.active)
 }
 
 var errRuleWithoutHost = errors.New("this rule's host no longer exists")

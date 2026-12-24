@@ -6,6 +6,9 @@ on:
       version:
         required: true
         type: string
+      platforms:
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -16,6 +19,7 @@ env:
 
 jobs:
   linux:
+    if: inputs.platforms != 'macos'
     strategy:
       matrix:
         include:
@@ -56,7 +60,8 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-latest
+    if: inputs.platforms != 'others'
+    runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:
@@ -104,6 +109,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: inputs.platforms != 'macos'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

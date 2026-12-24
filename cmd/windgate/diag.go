@@ -19,7 +19,7 @@ const (
 	cpuWindow    = 15 * time.Second
 )
 
-func init() {
+func startDiagnostics() {
 	if dir, err := config.Dir(); err == nil {
 		if f, err := os.OpenFile(filepath.Join(dir, "crash.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 			fmt.Fprintf(f, "--- start %s (pid %d)\n", time.Now().Format(time.RFC3339), os.Getpid())

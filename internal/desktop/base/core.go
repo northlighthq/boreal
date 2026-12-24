@@ -8,8 +8,8 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/toast"
 	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/common/toast"
 	"github.com/northlighthq/windgate/internal/core/accountsync"
 	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/session"
@@ -34,6 +34,18 @@ const (
 
 type Modal interface {
 	Layout(gtx C) bool
+}
+
+type Choice struct {
+	Title   string
+	Message string
+	Actions []ChoiceAction
+	All     string
+}
+
+type ChoiceAction struct {
+	Label  string
+	Danger bool
 }
 
 type Docker interface {
@@ -76,6 +88,7 @@ type Host interface {
 	ShowPalette()
 	AskPassword(title, message string) (string, bool)
 	AskTrustHosts(hosts []vault.KnownHost) bool
+	AskChoice(c Choice) (action int, all, ok bool)
 	AskKeyPassphrase(message string) (pass string, remember bool, ok bool)
 	RememberPassphrase(keyID, pass string)
 	LockVault()
@@ -93,6 +106,7 @@ type Host interface {
 	QuickConnect(target string) bool
 	NewLocalTab(p shell.Profile)
 	ImportSSHConfig()
+	ImportBitvise()
 	RunSnippet(s vault.Snippet, execute bool)
 	RunSnippetOn(s vault.Snippet, hostIDs []string)
 	ActiveSession() *session.Session

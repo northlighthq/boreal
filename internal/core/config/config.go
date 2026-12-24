@@ -52,6 +52,19 @@ const (
 	HostIconTintMono  = "mono"
 )
 
+const (
+	UploadGlow   = "glow"
+	UploadDecode = "decode"
+	UploadType   = "type"
+	UploadWave   = "wave"
+	UploadScan   = "scan"
+	UploadBlocks = "blocks"
+	UploadCount  = "count"
+	UploadRing   = "ring"
+	UploadLine   = "line"
+	UploadNone   = "none"
+)
+
 type Settings struct {
 	Theme            string  `json:"theme"`
 	FontSize         float32 `json:"fontSize"`
@@ -100,9 +113,24 @@ type Settings struct {
 	TaskbarHosts     bool `json:"taskbarHosts"`
 
 	AvatarSeed string `json:"avatarSeed"`
+
+	SFTPOnConnect  bool   `json:"sftpOnConnect"`
+	SFTPSort       string `json:"sftpSort"`
+	SFTPReverse    bool   `json:"sftpReverse"`
+	SFTPHideHidden bool   `json:"sftpHideHidden"`
+	SFTPFollow     bool   `json:"sftpFollowTerminal"`
+	UploadEffect   string `json:"uploadAnimation"`
 }
 
+const (
+	SFTPSortName     = ""
+	SFTPSortSize     = "size"
+	SFTPSortModified = "modified"
+)
+
 const designVersion = 3
+
+var uploadEffects = map[string]struct{}{UploadGlow: {}, UploadDecode: {}, UploadType: {}, UploadWave: {}, UploadScan: {}, UploadBlocks: {}, UploadCount: {}, UploadRing: {}, UploadLine: {}, UploadNone: {}}
 
 var themes = map[string]struct{}{"carbon": {}, "graphite": {}, "midnight": {}, "paper": {}, "catppuccin": {}, "rosepine": {}, "nord": {}, "everforest": {}, "gruvbox": {}, "tokyonight": {}, "latte": {}, "dawn": {}}
 
@@ -148,6 +176,7 @@ func Defaults() Settings {
 		TermImageDim:     defaultImageDim,
 		TermImageOpacity: MaxOpacity,
 		DesignVersion:    designVersion,
+		UploadEffect:     UploadGlow,
 	}
 }
 
@@ -159,13 +188,6 @@ func Dir() (string, error) {
 	}
 
 	dir := filepath.Join(base, appDir)
-
-	for _, legacy := range legacyDirs {
-		if _, err := os.Stat(dir); !os.IsNotExist(err) {
-			break
-		}
-		os.Rename(filepath.Join(base, legacy), dir)
-	}
 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -279,6 +301,10 @@ func (s Settings) sanitized() Settings {
 
 	if s.HostIconTint != HostIconTintMono {
 		s.HostIconTint = HostIconTintColor
+	}
+
+	if _, ok := uploadEffects[s.UploadEffect]; !ok {
+		s.UploadEffect = d.UploadEffect
 	}
 
 	return s

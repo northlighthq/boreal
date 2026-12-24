@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/northlighthq/windgate/internal/common/effect"
 	"github.com/northlighthq/windgate/internal/common/fonts"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
@@ -84,6 +86,10 @@ type Dialog struct {
 
 	fontSize, lineHeight, scrollback, keepAlive         widget.Editor
 	blink, copySel, confirm, hideIPs, restore, ligs, hl widget.Bool
+	sftpOpen                                            widget.Bool
+	uploadEffect                                        kit.Select
+	effectStart                                         time.Time
+	effectShown                                         int
 	autoUpdate                                          widget.Bool
 	links                                               widget.Bool
 	linksJob                                            async
@@ -104,6 +110,7 @@ type Dialog struct {
 
 	frameOpacity, termOpacity widget.Editor
 	fontNames                 []string
+	fontsScanned              bool
 
 	list kit.ScrollList
 }
@@ -154,6 +161,14 @@ func New(a base.Host) *Dialog {
 	d.blink.Value = s.CursorBlink
 	d.copySel.Value = s.CopyOnSelect
 	d.confirm.Value = s.ConfirmClose
+	d.sftpOpen.Value = s.SFTPOnConnect
+
+	for i, style := range effect.Styles {
+		if style.ID == s.UploadEffect {
+			d.uploadEffect.Value = i
+		}
+	}
+
 	d.hideIPs.Value = s.HideAddresses
 	d.restore.Value = s.RestoreTabs
 	d.ligs.Value = s.Ligatures
@@ -176,13 +191,13 @@ func New(a base.Host) *Dialog {
 	d.autoUpdate.Value = s.AutoUpdate
 	d.links.Value = urlhandler.Registered()
 
-	fonts.ScanInstalled()
-	d.fontNames = fonts.TerminalFamilies()
+	d.listFonts(s.TerminalFont)
 
-	for i, name := range d.fontNames {
-		if name == s.TerminalFont {
-			d.termFont.Value = i
-		}
+	if !d.fontsScanned {
+		go func() {
+			fonts.ScanInstalled()
+			a.Invalidate()
+		}()
 	}
 
 	d.sec.init(s.LockAfter)
@@ -197,8 +212,23 @@ func New(a base.Host) *Dialog {
 	return d
 }
 
+func (d *Dialog) listFonts(selected string) {
+	d.fontsScanned = fonts.Scanned()
+	d.fontNames = fontChoices(fonts.TerminalFamilies(), selected, d.fontsScanned)
+	d.termFont.Value = max(0, index(d.fontNames, selected))
+}
+
+func fontChoices(families []string, selected string, scanned bool) []string {
+	if scanned || selected == "" || slices.Contains(families, selected) {
+		return families
+	}
+
+	return append(families, selected)
+}
+
 func (d *Dialog) collect(a base.Host) config.Settings {
-	s := d.s
+	s, live := d.s, a.Settings()
+	s.SFTPSort, s.SFTPReverse, s.SFTPHideHidden, s.SFTPFollow = live.SFTPSort, live.SFTPReverse, live.SFTPHideHidden, live.SFTPFollow
 	s.Theme = theme.Names[d.theme.Value]
 	s.CursorStyle = cursorStyles[d.cur.Value]
 	s.Clipboard = clipboardModes[d.clip.Value]
@@ -227,6 +257,8 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.CursorBlink = d.blink.Value
 	s.CopyOnSelect = d.copySel.Value
 	s.ConfirmClose = d.confirm.Value
+	s.SFTPOnConnect = d.sftpOpen.Value
+	s.UploadEffect = effect.Styles[d.uploadEffect.Value].ID
 	s.HideAddresses = d.hideIPs.Value
 	s.RestoreTabs = d.restore.Value
 	s.Ligatures = d.ligs.Value
@@ -266,6 +298,11 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.WindowsHello = d.sec.hello.Value
 	s.TaskbarHosts = d.sec.taskbarHosts.Value
 	return s
+}
+
+func (d *Dialog) Flush() {
+	d.pending = false
+	d.commit(d.h)
 }
 
 func (d *Dialog) commit(a base.Host) {
@@ -375,6 +412,11 @@ func (d *Dialog) pageBody(gtx C) D {
 
 func (d *Dialog) Page(gtx C) D {
 	a := d.h
+
+	if !d.fontsScanned && fonts.Scanned() {
+		d.listFonts(d.fontNames[d.termFont.Value])
+	}
+
 	d.handle(gtx)
 	d.applyWhenSettled(gtx)
 

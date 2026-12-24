@@ -37,7 +37,6 @@ const (
 
 type chrome struct {
 	tipOff     *kit.Row
-	tip        tooltipState
 	sideToggle widget.Clickable
 	sideShown  int
 	sideSwap   kit.Anim

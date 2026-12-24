@@ -31,7 +31,7 @@ func (c *chrome) header(a *App, gtx C) D {
 	icon := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
 			dims := k.IconButtonSized(gtx, clk, ic, false, titleButton, titleIcon, th.TextMuted)
-			c.buttonTip(a, gtx, clk, dims.Size, label, shortcut, tipBelowEnd)
+			c.buttonTip(a, gtx, clk, dims.Size, label, shortcut, kit.TipBelowEnd)
 			return dims
 		})
 	}
@@ -51,7 +51,7 @@ func (c *chrome) header(a *App, gtx C) D {
 			leading(a.trafficLightsGap),
 			leading(func(gtx C) D {
 				dims := k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
-				c.buttonTip(a, gtx, &c.sideToggle, dims.Size, "Show sidebar", "", tipBelowStart)
+				c.buttonTip(a, gtx, &c.sideToggle, dims.Size, "Show sidebar", "", kit.TipBelowStart)
 				return dims
 			}),
 			leading(kit.Gap(8)),
@@ -221,7 +221,7 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			dims := c.windowButton(a, gtx, &c.minimize, icons.Minimize, false)
-			c.buttonTip(a, gtx, &c.minimize, dims.Size, "Minimize", "", tipBelowEnd)
+			c.buttonTip(a, gtx, &c.minimize, dims.Size, "Minimize", "", kit.TipBelowEnd)
 			return dims
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -232,12 +232,12 @@ func (c *chrome) windowControls(a *App, gtx C) D {
 			}
 
 			dims := c.windowButton(a, gtx, &c.maximize, ic, false)
-			c.buttonTip(a, gtx, &c.maximize, dims.Size, maximizeLabel(a.maximized), "", tipBelowEnd)
+			c.buttonTip(a, gtx, &c.maximize, dims.Size, maximizeLabel(a.maximized), "", kit.TipBelowEnd)
 			return dims
 		}),
 		layout.Rigid(func(gtx C) D {
 			dims := c.windowButton(a, gtx, &c.close, icons.WindowClose, true)
-			c.buttonTip(a, gtx, &c.close, dims.Size, "Close", "", tipBelowEnd)
+			c.buttonTip(a, gtx, &c.close, dims.Size, "Close", "", kit.TipBelowEnd)
 			return dims
 		}),
 	)

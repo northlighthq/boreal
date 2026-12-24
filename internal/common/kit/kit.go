@@ -47,6 +47,7 @@ type Kit struct {
 
 	pointer f32.Point
 	window  image.Point
+	tip     tooltipState
 
 	narrow  bool
 	presses int

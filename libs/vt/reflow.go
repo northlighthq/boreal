@@ -16,9 +16,7 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 	sbLen := t.sb.len()
 	phys := make([]line, 0, sbLen+last+1)
 
-	for i := range sbLen {
-		phys = append(phys, *t.sb.at(i))
-	}
+	phys = t.sb.unpackAll(phys)
 
 	curPhys := len(phys) + cur.y
 	phys = append(phys, b.lines[:last+1]...)
@@ -136,10 +134,10 @@ func (t *Terminal) reflow(cols, rows int, cur *cursor) {
 	startRow = min(startRow, curLine)
 
 	t.sb.clear()
-	t.sb.lines = make([]line, 0, min(startRow, t.sb.max))
+	t.sb.lines = make([]packedLine, 0, min(startRow, t.sb.max))
 
 	for _, l := range out[:startRow] {
-		t.sb.adopt(l)
+		t.sb.push(l)
 	}
 
 	screen := make([]line, rows)

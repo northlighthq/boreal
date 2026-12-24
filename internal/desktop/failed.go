@@ -147,6 +147,7 @@ func (a *App) lostBanner(gtx C, p *Pane) {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
+	a.bannerLift = max(a.bannerLift, int(float32(dims.Size.Y+gtx.Dp(16))*x))
 	at := image.Pt((size.X-dims.Size.X)/2, size.Y-dims.Size.Y-gtx.Dp(16)+int(float32(gtx.Dp(28))*(1-x)))
 	off := op.Offset(at).Push(gtx.Ops)
 	opa := paint.PushOpacity(gtx.Ops, x)

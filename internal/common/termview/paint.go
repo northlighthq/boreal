@@ -182,6 +182,8 @@ func (v *View) updateRows() {
 
 		c.rows[y] = e
 	}
+
+	clear(c.pool)
 }
 
 func (v *View) rasterRow(e *rowEntry, cells []vt.Cell) {
@@ -272,82 +274,68 @@ func cellStyle(c vt.Cell) glyphs.Style {
 	return glyphs.Regular
 }
 
-func blitGlyph(dst *image.RGBA, g *glyphs.Glyph, org image.Point, fg color.NRGBA) {
-	if g.Empty() {
-		return
+func blitGlyph(canvas *image.RGBA, glyph *glyphs.Glyph, origin image.Point, ink color.NRGBA) {
+	switch {
+	case glyph.Empty():
+	case glyph.Color != nil:
+		blitColor(canvas, glyph.Color, origin.Add(glyph.Off))
+	default:
+		blitMask(canvas, glyph.Mask, origin.Add(glyph.Off), ink)
 	}
+}
 
-	b := dst.Bounds()
-	at := org.Add(g.Off)
+func blitColor(canvas, source *image.RGBA, at image.Point) {
+	area := source.Rect.Sub(source.Rect.Min).Add(at).Intersect(canvas.Rect)
 
-	if g.Color != nil {
-		src := g.Color
-		sb := src.Bounds()
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		from := (y-at.Y)*source.Stride + (area.Min.X-at.X)*4
+		pixels := source.Pix[from : from+area.Dx()*4]
+		row := canvas.Pix[canvas.PixOffset(area.Min.X, y):]
+		row = row[:len(pixels)]
 
-		for y := 0; y < sb.Dy(); y++ {
-			dy := at.Y + y
+		for index := 0; index+3 < len(pixels) && index+3 < len(row); index += 4 {
+			alpha := uint32(pixels[index+3])
 
-			if dy < b.Min.Y || dy >= b.Max.Y {
+			if alpha == 0 {
 				continue
 			}
 
-			for x := 0; x < sb.Dx(); x++ {
-				dx := at.X + x
-
-				if dx < b.Min.X || dx >= b.Max.X {
-					continue
-				}
-
-				si := src.PixOffset(x, y)
-				sa := uint32(src.Pix[si+3])
-
-				if sa == 0 {
-					continue
-				}
-
-				di := dst.PixOffset(dx, dy)
-				ia := 255 - sa
-				dst.Pix[di] = uint8(uint32(src.Pix[si]) + uint32(dst.Pix[di])*ia/255)
-				dst.Pix[di+1] = uint8(uint32(src.Pix[si+1]) + uint32(dst.Pix[di+1])*ia/255)
-				dst.Pix[di+2] = uint8(uint32(src.Pix[si+2]) + uint32(dst.Pix[di+2])*ia/255)
-				dst.Pix[di+3] = uint8(sa + uint32(dst.Pix[di+3])*ia/255)
-			}
+			rest := 255 - alpha
+			row[index] = uint8(uint32(pixels[index]) + uint32(row[index])*rest/255)
+			row[index+1] = uint8(uint32(pixels[index+1]) + uint32(row[index+1])*rest/255)
+			row[index+2] = uint8(uint32(pixels[index+2]) + uint32(row[index+2])*rest/255)
+			row[index+3] = uint8(alpha + uint32(row[index+3])*rest/255)
 		}
-
-		return
 	}
+}
 
-	m := g.Mask
-	mw, mh := m.Rect.Dx(), m.Rect.Dy()
-	fa := uint32(fg.A)
+func blitMask(canvas *image.RGBA, mask *image.Alpha, at image.Point, ink color.NRGBA) {
+	area := mask.Rect.Sub(mask.Rect.Min).Add(at).Intersect(canvas.Rect)
+	red, green, blue, opacity := uint32(ink.R), uint32(ink.G), uint32(ink.B), uint32(ink.A)
 
-	for y := 0; y < mh; y++ {
-		dy := at.Y + y
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		from := (y-at.Y)*mask.Stride + area.Min.X - at.X
+		coverage := mask.Pix[from : from+area.Dx()]
+		row := canvas.Pix[canvas.PixOffset(area.Min.X, y):]
 
-		if dy < b.Min.Y || dy >= b.Max.Y {
-			continue
-		}
-
-		row := m.Pix[y*m.Stride : y*m.Stride+mw]
-
-		for x, cov := range row {
-			if cov == 0 {
+		for x, covered := range coverage {
+			if covered == 0 {
 				continue
 			}
 
-			dx := at.X + x
+			pixel := row[x*4 : x*4+4 : x*4+4]
+			alpha := uint32(covered) * opacity / 255
 
-			if dx < b.Min.X || dx >= b.Max.X {
+			if alpha == 255 {
+				pixel[0], pixel[1], pixel[2], pixel[3] = ink.R, ink.G, ink.B, 255
 				continue
 			}
 
-			a := uint32(cov) * fa / 255
-			di := dst.PixOffset(dx, dy)
-			ia := 255 - a
-			dst.Pix[di] = uint8((uint32(fg.R)*a + uint32(dst.Pix[di])*ia) / 255)
-			dst.Pix[di+1] = uint8((uint32(fg.G)*a + uint32(dst.Pix[di+1])*ia) / 255)
-			dst.Pix[di+2] = uint8((uint32(fg.B)*a + uint32(dst.Pix[di+2])*ia) / 255)
-			dst.Pix[di+3] = uint8(a + uint32(dst.Pix[di+3])*ia/255)
+			rest := 255 - alpha
+			pixel[0] = uint8((red*alpha + uint32(pixel[0])*rest) / 255)
+			pixel[1] = uint8((green*alpha + uint32(pixel[1])*rest) / 255)
+			pixel[2] = uint8((blue*alpha + uint32(pixel[2])*rest) / 255)
+			pixel[3] = uint8(alpha + uint32(pixel[3])*rest/255)
 		}
 	}
 }
