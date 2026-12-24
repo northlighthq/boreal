@@ -133,11 +133,13 @@ Run with `WINDGATE_DIAG=<folder>` to write the frame rate, memory stats and CPU 
 ```
 windgate/
 ├── cmd/windgate/          # entry point
+├── ios/                   # the native iPhone app (SwiftUI)
 ├── internal/
 │   ├── core/              # no UI: sessions, SSH, vault, tunnels, transfers, backup, updates
 │   ├── common/            # shared UI: kit, terminal view, themes, icons, fonts
 │   ├── desktop/           # the desktop app: sidebar, tabs, split panes and every panel
 │   ├── mobile/            # the Android app: screens, navigation and touch controls
+│   ├── bridge/            # the core behind the iPhone app, see docs/ios.md
 │   ├── mcp/               # the Model Context Protocol server
 │   └── platform/          # OS integration: shells, file drop, keyring, Hello, app icon
 ├── libs/                  # reusable libraries, each with its own go.mod

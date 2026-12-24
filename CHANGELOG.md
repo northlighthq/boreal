@@ -13,6 +13,11 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - The vault locks again after Windgate has been in the background for the time you choose in Settings.
 - Fields for keys, commands and addresses turn off autocorrect and suggestions.
 
+### iPhone
+- A native iPhone app for iOS 27, not built or tested on a device yet. It has hosts, keys, snippets, several sessions, themes and a master password with Face ID.
+- Its tabs, menus and key bar use Liquid Glass, and open sessions stay one tap away above the tab bar.
+- Sessions that drop while Windgate is in the background reconnect when you come back.
+
 ## 1.1.0 (2026-12-24)
 
 SFTP gets a new panel with safer transfers, Windgate uses much less memory and processor time, and the interface moves more smoothly.
