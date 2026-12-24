@@ -1,6 +1,8 @@
 package glyphs
 
 import (
+	"unicode/utf8"
+
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/language"
@@ -8,10 +10,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-type ligKey struct {
-	text  string
-	style Style
-}
+const anyDigit = '5'
 
 type gidKey struct {
 	gid   font.GID
@@ -29,22 +28,51 @@ func (c *Cache) styleFace(style Style) *face {
 }
 
 func (c *Cache) Ligatures(text []rune, style Style) []font.GID {
-	key := ligKey{string(text), style}
-
 	c.ligMu.Lock()
 	defer c.ligMu.Unlock()
 
-	if gids, ok := c.ligs[key]; ok {
+	c.pattern = appendPattern(c.pattern[:0], text)
+	gids := c.shaped(c.pattern, style)
+
+	for index, gid := range gids {
+		if gid != 0 && c.pattern[index] != text[index] {
+			return c.shaped(text, style)
+		}
+	}
+
+	return gids
+}
+
+func appendPattern(pattern, text []rune) []rune {
+	for _, letter := range text {
+		if letter >= '2' && letter <= '9' {
+			letter = anyDigit
+		}
+
+		pattern = append(pattern, letter)
+	}
+
+	return pattern
+}
+
+func (c *Cache) shaped(text []rune, style Style) []font.GID {
+	c.ligText = c.ligText[:0]
+
+	for _, letter := range text {
+		c.ligText = utf8.AppendRune(c.ligText, letter)
+	}
+
+	if gids, ok := c.ligs[style][string(c.ligText)]; ok {
 		return gids
 	}
 
 	gids := c.shape(text, style)
 
-	if len(c.ligs) >= maxLigatures {
-		clear(c.ligs)
+	if c.ligs[style] == nil || len(c.ligs[style]) >= maxLigatures {
+		c.ligs[style] = map[string][]font.GID{}
 	}
 
-	c.ligs[key] = gids
+	c.ligs[style][string(c.ligText)] = gids
 	return gids
 }
 
