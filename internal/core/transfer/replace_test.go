@@ -11,7 +11,8 @@ import (
 	"github.com/pkg/sftp"
 )
 
-func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
+func memoryServer(t *testing.T) *sftp.Client {
+	t.Helper()
 	clientIn, serverOut := io.Pipe()
 	serverIn, clientOut := io.Pipe()
 
@@ -28,10 +29,17 @@ func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	defer client.Close()
-	defer clientIn.Close()
-	defer server.Close()
+	t.Cleanup(func() {
+		server.Close()
+		clientIn.Close()
+		client.Close()
+	})
 
+	return client
+}
+
+func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
+	client := memoryServer(t)
 	old := bytes.Repeat([]byte("a"), 2*verifySize)
 	edited := append([]byte("changed"), old[7:]...)
 	f, err := client.Create("/a.bin")
@@ -64,5 +72,36 @@ func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
 
 	if raw, _ := io.ReadAll(got); !bytes.Equal(raw, edited) {
 		t.Fatal("the server kept the old start of the file")
+	}
+}
+
+func TestCancelledUploadOnlyRemovesWhatItCreated(t *testing.T) {
+	client := memoryServer(t)
+	existing, err := client.Create("/existing.bin")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	existing.Close()
+	local := filepath.Join(t.TempDir(), "a.bin")
+
+	if err := os.WriteFile(local, []byte("text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for remote, kept := range map[string]bool{"/new.bin": false, "/existing.bin": true} {
+		j := &Job{Kind: Upload, Local: local, Remote: remote, client: client, ctx: ctx}
+
+		if err := j.upload(); err == nil {
+			t.Fatalf("%s: got no error from a cancelled upload", remote)
+		}
+
+		if _, err := client.Lstat(remote); (err == nil) != kept {
+			t.Errorf("%s: got %v, want it kept: %v", remote, err, kept)
+		}
 	}
 }

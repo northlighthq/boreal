@@ -28,6 +28,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
 
 ### Fixes
+- Cancelling an upload removes the unfinished file it left on the server.
 - Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
 - Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
 - Changes made right before closing settings are no longer lost.

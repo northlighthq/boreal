@@ -339,6 +339,8 @@ func (j *Job) uploadFile(src, dst string) error {
 
 	defer in.Close()
 
+	_, statErr := j.client.Lstat(dst)
+	created := errors.Is(statErr, os.ErrNotExist)
 	offset, out, err := j.openRemote(in, dst)
 
 	if err != nil {
@@ -364,11 +366,16 @@ func (j *Job) uploadFile(src, dst string) error {
 		err = cerr
 	}
 
-	if err == nil {
-		j.files.Add(1)
+	if err != nil {
+		if created && j.ctx.Err() != nil {
+			j.client.Remove(dst)
+		}
+
+		return err
 	}
 
-	return err
+	j.files.Add(1)
+	return nil
 }
 
 func (j *Job) openRemote(in *os.File, dst string) (int64, *sftp.File, error) {
