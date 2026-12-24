@@ -4,9 +4,8 @@ Windgate on iPhone is a native SwiftUI app in `ios/`. The SSH layer, the vault a
 engine are the same Go code as on the desktop, reached through a small C interface. It needs iOS 27
 and Xcode 27.
 
-> The app hasn't been built or run on an iPhone yet. The Go core and the Swift code that talks to it
-> run together on Linux, and the interface was only type-checked. Expect to fix details on the first
-> build.
+> The app builds with Xcode 27 and opens in the simulator. It hasn't been tested on an iPhone yet, and
+> connecting to a server hasn't been confirmed on iOS.
 
 ## Layout of the code
 
@@ -39,6 +38,13 @@ and Xcode 27.
 - Open sessions show above the tab bar, and next to it when it shrinks on scroll.
 - The terminal hides the tab bar and stays inside the safe area.
 
+## Look
+
+- Black and white, like the logo. Green, orange and red only show the state of a session.
+- Buttons that lead a screen use `mainAction()`, so their label stays readable in both appearances.
+- Each host has a badge with its initials. It is solid under Recent and has a green dot while connected.
+- A failed connection is explained once, in the card over the terminal.
+
 ## Differences with Android
 
 - iOS suspends apps soon after they leave the screen. Windgate asks for the extra time iOS gives, and
@@ -56,6 +62,9 @@ open ios/Windgate.xcodeproj
 
 Choose your team under Signing & Capabilities and run. The "Build the Go core" phase compiles the
 core for the device or the Apple silicon simulator.
+
+Without a Mac, `codemagic.yaml` has two workflows: "iPhone app" makes an unsigned `.ipa`, and "iPhone
+screenshots" runs `ios/tour.sh` in the simulator.
 
 After changing `ios/project.yml`, run `xcodegen generate` inside `ios/`. New Swift files are picked up
 without it.
