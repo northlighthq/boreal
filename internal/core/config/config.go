@@ -97,7 +97,19 @@ type Settings struct {
 	LockOnSystemLock bool `json:"lockOnSystemLock"`
 	WindowsHello     bool `json:"windowsHello"`
 	TaskbarHosts     bool `json:"taskbarHosts"`
+
+	SFTPOnConnect  bool   `json:"sftpOnConnect"`
+	SFTPSort       string `json:"sftpSort"`
+	SFTPReverse    bool   `json:"sftpReverse"`
+	SFTPHideHidden bool   `json:"sftpHideHidden"`
+	SFTPFollow     bool   `json:"sftpFollowTerminal"`
 }
+
+const (
+	SFTPSortName     = ""
+	SFTPSortSize     = "size"
+	SFTPSortModified = "modified"
+)
 
 const designVersion = 3
 

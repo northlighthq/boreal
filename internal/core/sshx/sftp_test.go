@@ -74,3 +74,15 @@ func TestRemovingALinkKeepsItsTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestListMarksLinksToFolders(t *testing.T) {
+	entries, err := linkedSFTP(t).List("/site")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(entries) != 1 || entries[0].IsDir || !entries[0].Folder() {
+		t.Fatalf("got %+v, want one link to a folder", entries)
+	}
+}
