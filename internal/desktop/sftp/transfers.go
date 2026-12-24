@@ -3,19 +3,28 @@ package sftp
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"gioui.org/font"
+	"gioui.org/gesture"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/northlighthq/windgate/internal/common/effect"
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/northlighthq/windgate/internal/core/config"
 	"github.com/northlighthq/windgate/internal/core/format"
 	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/core/transfer"
@@ -23,13 +32,17 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/open"
 )
 
-const (
-	maxJobsShow = 6
-)
+const ()
+
+const jobHeight = unit.Dp(30)
 
 type jobRow struct {
-	cancel widget.Clickable
-	speed  meter
+	cancel, retry, reveal widget.Clickable
+	hover                 gesture.Hover
+	appear                kit.Anim
+	filled                kit.Anim
+	finished              time.Time
+	watched               bool
 }
 
 func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string, after func(*transfer.Job)) {
@@ -47,15 +60,8 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 	a.Transfers().Add(client.Client, j, func(j *transfer.Job) {
 		switch j.State() {
 		case transfer.Done:
-			done, _ := j.Progress()
-			verb := "Downloaded "
-
-			if j.Kind == transfer.Upload {
-				verb = "Uploaded "
-			}
-
 			if after == nil {
-				a.Toasts().Success(verb+j.Name, size(done, j.Files()))
+				p.announce(a, j)
 			}
 		case transfer.Failed:
 			if j.Local == "" {
@@ -63,9 +69,8 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 				break
 			}
 
-			retry := &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, Resume: true, Replace: j.Replace}
 			a.Toasts().ErrorAction("Transfer failed: "+j.Name, j.Err().Error(), "Retry", func() {
-				p.enqueue(a, c, retry, reload, after)
+				p.enqueue(a, c, again(j), reload, after)
 				a.Invalidate()
 			})
 		}
@@ -78,6 +83,44 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 			after(j)
 		}
 	})
+}
+
+func again(j *transfer.Job) *transfer.Job {
+	return &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, HostID: j.HostID, Resume: true, Replace: j.Replace}
+}
+
+func (p *Panel) announce(a base.Host, j *transfer.Job) {
+	done, _ := j.Progress()
+
+	if j.Kind == transfer.Download {
+		a.Toasts().Success("Downloaded "+j.Name, size(done, j.Files()))
+		return
+	}
+
+	p.uploaded.Add(1)
+
+	if busyUploads(a.Transfers().Jobs()) {
+		return
+	}
+
+	switch n := p.uploaded.Swap(0); {
+	case n == 1:
+		a.Toasts().Success("Uploaded "+j.Name, size(done, j.Files()))
+	case n > 1:
+		a.Toasts().Success("Uploaded "+plural(int(n), "item"), "Everything is on the server.")
+	}
+}
+
+func busyUploads(jobs []*transfer.Job) bool {
+	return slices.ContainsFunc(jobs, func(j *transfer.Job) bool { return j.Kind == transfer.Upload && !j.Finished() })
+}
+
+func folderOf(local string) string {
+	if info, err := os.Stat(local); err == nil && info.IsDir() {
+		return local
+	}
+
+	return filepath.Dir(local)
 }
 
 func size(n, files int64) string {
@@ -183,7 +226,7 @@ func (p *Panel) saveToDownloads(a base.Host, c *sftpConn, name, src string) {
 
 	p.enqueue(a, c, &transfer.Job{Kind: transfer.Download, Name: name, Remote: src, Local: dst}, "", func(j *transfer.Job) {
 		done, _ := j.Progress()
-		a.Toasts().SuccessAction("Downloaded "+name, size(done, j.Files())+" · saved in Downloads", "Open folder", func() { open.File(dst) })
+		a.Toasts().SuccessAction("Downloaded "+name, size(done, j.Files())+" · saved in Downloads", "Open folder", func() { open.File(folderOf(dst)) })
 	})
 }
 
@@ -204,168 +247,153 @@ func unique(p string) string {
 	}
 }
 
-func (p *Panel) transfers(a base.Host, gtx C) D {
-	k := a.Kit()
-	th := k.Th
-	q := a.Transfers()
-	jobs := q.Jobs()
-	pending := q.Pending()
-
-	unsaved := p.unsaved()
-
-	if len(jobs) == 0 && len(pending) == 0 && len(unsaved) == 0 {
-		return D{}
-	}
-
-	if len(jobs) > maxJobsShow {
-		jobs = jobs[len(jobs)-maxJobsShow:]
-	}
-
-	if p.jobRows == nil {
-		p.jobRows = map[int]*jobRow{}
-	}
-
-	if p.clear.Clicked(gtx) {
-		q.ClearFinished()
-	}
-
-	rows := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 4, Right: 4, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D {
-						title := "Transfers"
-
-						if n := q.Active(); n > 0 {
-							title = fmt.Sprintf("Transfers · %d active", n)
-						}
-
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, title)
-					}),
-					layout.Rigid(func(gtx C) D {
-						if q.Active() == len(q.Jobs()) {
-							return D{}
-						}
-
-						return k.Button(gtx, &p.clear, kit.Ghost, nil, "Clear")
-					}),
-				)
-			})
-		}),
-	}
-
-	for i := len(jobs) - 1; i >= 0; i-- {
-		j := jobs[i]
-		r := p.jobRows[j.ID]
-
-		if r == nil {
-			r = &jobRow{}
-			p.jobRows[j.ID] = r
-		}
-
-		if r.cancel.Clicked(gtx) {
-			q.Cancel(j.ID)
-		}
-
-		rows = append(rows, layout.Rigid(func(gtx C) D { return p.jobRow(a, gtx, j, r) }))
-	}
-
-	if len(p.dismiss) < len(pending) {
-		p.dismiss = make([]widget.Clickable, len(pending))
-	}
-
-	for i, s := range pending {
-		if p.dismiss[i].Clicked(gtx) {
-			q.Dismiss(s)
-			continue
-		}
-
-		rows = append(rows, layout.Rigid(func(gtx C) D { return p.pendingRow(a, gtx, s, &p.dismiss[i]) }))
-	}
-
-	for _, d := range unsaved {
-		rows = append(rows, layout.Rigid(func(gtx C) D { return p.draftRow(a, gtx, d) }))
-	}
-
-	return layout.Inset{Left: 8, Right: 8, Top: 8, Bottom: 4}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	})
-}
-
-func (p *Panel) jobRow(a base.Host, gtx C, j *transfer.Job, r *jobRow) D {
+func (p *Panel) jobRow(a base.Host, gtx C, j *transfer.Job, r *jobRow, mixed bool) D {
 	k := a.Kit()
 	th := k.Th
 	done, total := j.Progress()
-	ic := icons.Upload
+	state := j.State()
 
-	if j.Kind == transfer.Download {
-		ic = icons.Download
+	if !j.Finished() {
+		r.watched = true
 	}
 
-	status := format.Size(done) + " of " + format.Size(total)
-	color := th.TextMuted
-
-	switch j.State() {
-	case transfer.Running:
-		status += r.speed.label(gtx.Now, done, total)
-	case transfer.Queued:
-		status = "Waiting…"
-	case transfer.Done:
-		status = size(done, j.Files())
-	case transfer.Failed:
-		status, color = j.Err().Error(), th.Danger
-	case transfer.Cancelled:
-		status = "Cancelled"
+	if j.Finished() && r.finished.IsZero() && r.watched {
+		r.finished = gtx.Now
 	}
 
-	frac := float32(1)
+	if r.reveal.Clicked(gtx) {
+		open.File(folderOf(j.Local))
+	}
+
+	fraction := float32(0)
 
 	if total > 0 {
-		frac = float32(done) / float32(total)
+		fraction = float32(done) / float32(total)
 	}
 
-	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
+	row := effect.Row{Style: rowStyle(a.Settings().UploadEffect), Name: j.Name, Size: total, Shown: r.filled.Animate(gtx, fraction, flightFill)}
+	row.Waiting, row.Done = state == transfer.Queued, j.Finished()
+
+	hovered := r.hover.Update(gtx.Source)
+
+	button := func(gtx C, clk *widget.Clickable, icon *icons.Icon, label string) D {
+		gtx.Constraints.Min = image.Point{}
+		return tipped(k, gtx, clk, label, "", kit.TipAbove, func(C) D { return k.IconButtonSized(gtx, clk, icon, false, 22, 14, th.TextMuted) })
+	}
+
+	small := func(gtx C, c color.NRGBA, s string) D {
+		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: c, MaxLines: 2}, s)
+	}
+
+	trailing := func(gtx C) D {
+		gtx.Constraints.Min = image.Point{}
+
+		switch {
+		case hovered && !j.Finished():
+			return button(gtx, &r.cancel, icons.Close, "Cancel")
+		case state == transfer.Failed && retryable(j):
+			return quietButton(k, gtx, &r.retry, "Retry")
+		case hovered && state == transfer.Done && j.Kind == transfer.Download && j.Local != "" && !j.Transient:
+			return button(gtx, &r.reveal, icons.FolderOpen, "Open folder")
+		case state == transfer.Done:
+			return small(gtx, th.TextMuted, format.Size(done))
+		case state == transfer.Cancelled:
+			return small(gtx, th.TextFaint, "Cancelled")
+		case state == transfer.Failed:
+			return D{}
+		}
+
+		return row.Detail(k, gtx)
+	}
+
+	grown := r.appear.Animate(gtx, 1, kit.Slow)
+	rec := op.Record(gtx.Ops)
+	dims := layout.Inset{Left: 4, Right: 4}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(jobHeight)
+
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, th.TextMuted) }),
+			layout.Rigid(func(gtx C) D { return jobIcon(gtx, th, j, r, row, mixed) }),
 			layout.Rigid(kit.Gap(10)),
 			layout.Flexed(1, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, j.Name)
-					}),
-					layout.Rigid(kit.Gap(4)),
-					layout.Rigid(func(gtx C) D {
-						if j.State() != transfer.Running {
-							return D{}
-						}
+				gtx.Constraints.Min.Y = 0
 
-						return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx C) D { return bar(gtx, th, frac) })
-					}),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: color, MaxLines: 1}, status)
-					}),
-				)
-			}),
-			layout.Rigid(func(gtx C) D {
-				if j.Finished() {
-					return D{}
+				if state != transfer.Failed {
+					return row.Label(k, gtx)
 				}
 
-				return k.IconButtonSized(gtx, &r.cancel, icons.Close, false, 24, 14, th.TextMuted)
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(kit.Gap(5)),
+					layout.Rigid(func(gtx C) D { return row.Label(k, gtx) }),
+					layout.Rigid(func(gtx C) D { return small(gtx, th.Danger, j.Err().Error()) }),
+					layout.Rigid(kit.Gap(5)),
+				)
 			}),
+			layout.Rigid(kit.Gap(8)),
+			layout.Rigid(trailing),
 		)
 	})
+	call := rec.Stop()
+	dims.Size.Y = int(float32(dims.Size.Y) * grown)
+	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, grown).Pop()
+	r.hover.Add(gtx.Ops)
+	lit := k.Hover(gtx, kit.Key(r, 1), hovered)
+	kit.RRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(th.RadiusSmall), kit.Fade(th.Hover, lit))
+	call.Add(gtx.Ops)
+	return dims
+}
+
+func retryable(j *transfer.Job) bool {
+	return j.Local != "" && !j.Transient
+}
+
+func (p *Panel) sendAgain(a base.Host, j *transfer.Job) {
+	c := p.connFrom(j.HostID)
+
+	if c == nil {
+		a.Toasts().Error("Couldn't retry "+j.Name, "Open SFTP on its host first.")
+		return
+	}
+
+	reload := ""
+
+	if j.Kind == transfer.Upload {
+		reload = path.Dir(j.Remote)
+	}
+
+	p.enqueue(a, c, again(j), reload, nil)
+}
+
+func rowStyle(chosen string) string {
+	switch chosen {
+	case config.UploadBlocks, config.UploadLine:
+		return config.UploadGlow
+	}
+
+	return chosen
+}
+
+func jobIcon(gtx C, th *theme.Theme, j *transfer.Job, r *jobRow, row effect.Row, mixed bool) D {
+	switch j.State() {
+	case transfer.Failed:
+		return icons.Error.Layout(gtx, 16, th.Danger)
+	case transfer.Cancelled:
+		return icons.Close.Layout(gtx, 16, th.TextFaint)
+	case transfer.Done:
+		return poppedCheck(gtx, 16, th.Success, gtx.Now.Sub(r.finished))
+	}
+
+	if mixed {
+		return row.Icon(gtx, th, directionIcon(j.Kind), th.TextMuted)
+	}
+
+	icon, tint := entryStyle(th, sshx.Entry{Name: j.Name, IsDir: j.Files() > 1})
+	return row.Icon(gtx, th, icon, tint)
 }
 
 func (p *Panel) pendingRow(a base.Host, gtx C, s transfer.Saved, dismiss *widget.Clickable) D {
 	k := a.Kit()
 	th := k.Th
-	ic := icons.Upload
-
-	if s.Kind == transfer.Download {
-		ic = icons.Download
-	}
-
 	host := "its host"
 
 	if h, ok := a.Vault().Host(s.HostID); ok {
@@ -374,7 +402,7 @@ func (p *Panel) pendingRow(a base.Host, gtx C, s transfer.Saved, dismiss *widget
 
 	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, th.TextFaint) }),
+			layout.Rigid(func(gtx C) D { return directionIcon(s.Kind).Layout(gtx, 16, th.TextFaint) }),
 			layout.Rigid(kit.Gap(10)),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -388,23 +416,6 @@ func (p *Panel) pendingRow(a base.Host, gtx C, s transfer.Saved, dismiss *widget
 			layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, dismiss, icons.Close, false, 24, 14, th.TextMuted) }),
 		)
 	})
-}
-
-func bar(gtx C, th *theme.Theme, frac float32) D {
-	w, h := gtx.Constraints.Max.X, gtx.Dp(4)
-	kit.RRect(gtx, image.Rect(0, 0, w, h), h/2, kit.Fade(th.Text, 0.12))
-
-	fill := th.TextMuted
-
-	if th.Colorful() {
-		fill = th.Accent
-	}
-
-	if fw := int(float32(w) * min(max(frac, 0), 1)); fw > 0 {
-		kit.RRect(gtx, image.Rect(0, 0, max(fw, h), h), h/2, fill)
-	}
-
-	return D{Size: image.Pt(w, h)}
 }
 
 func (p *Panel) downloadEntries(a base.Host, c *sftpConn, cwd string, picked []sshx.Entry) {

@@ -40,20 +40,20 @@ func (m *meter) sample(now time.Time, done int64) {
 	m.at, m.bytes = now, done
 }
 
-func (m *meter) label(now time.Time, done, total int64) string {
+func (m *meter) parts(now time.Time, done, total int64) (string, string) {
 	m.sample(now, done)
 
 	if m.rate < 1 {
-		return ""
+		return "", ""
 	}
 
-	speed := " · " + format.Size(int64(m.rate)) + "/s"
+	speed := format.Size(int64(m.rate)) + "/s"
 
 	if total <= done {
-		return speed
+		return speed, ""
 	}
 
-	return speed + " · " + remaining(time.Duration(float64(total-done)/m.rate*float64(time.Second))) + " left"
+	return speed, remaining(time.Duration(float64(total-done) / m.rate * float64(time.Second)))
 }
 
 func remaining(d time.Duration) string {

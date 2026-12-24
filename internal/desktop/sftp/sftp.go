@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
@@ -102,6 +103,10 @@ type Panel struct {
 	drags                                       map[string]*dragTrack
 
 	drafts    *edits.Store
+	tray      tray
+	flights   flights
+	drawn     arranged
+	uploaded  atomic.Int32
 	draftRows map[string]*draftRow
 	retryMu   sync.Mutex
 	retries   map[string]struct{}
@@ -329,37 +334,59 @@ func (p *Panel) Body(gtx C) D {
 
 	p.followTerminal(a, c, s)
 	all := len(entries)
+	p.flights.sync(gtx.Now, a.Transfers().Jobs())
+	flying := p.flights.to(c.hostID, cwd)
+	listed, ghosts := p.flights.ghosts.with(entries, flying)
 	entries = p.shown.of(entries, options(a.Settings(), p.query()))
 	p.handle(a, gtx, c, cwd, entries)
 	p.keys(a, gtx, c, cwd, entries)
+	drawn := entries
+
+	if len(ghosts) > 0 {
+		drawn = p.drawn.of(listed, options(a.Settings(), p.query()))
+	}
 
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: 8, Right: 8, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				btn := func(clk *widget.Clickable, ic *icons.Icon) layout.FlexChild {
+				btn := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
 					return layout.Rigid(func(gtx C) D {
-						return k.IconButtonSized(gtx, clk, ic, false, 26, 18, th.TextMuted)
+						return tipped(k, gtx, clk, label, shortcut, kit.TipBelowStart, func(gtx C) D {
+							return k.IconButtonSized(gtx, clk, ic, false, 26, 18, th.TextMuted)
+						})
 					})
 				}
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					btn(&p.up, icons.ArrowUp),
-					btn(&p.reload, icons.Refresh),
-					btn(&p.mkdir, icons.NewFolder),
-					btn(&p.upload, icons.Upload),
+					btn(&p.up, icons.ArrowUp, "Parent folder", "Backspace"),
+					btn(&p.reload, icons.Refresh, "Refresh", "F5"),
+					btn(&p.mkdir, icons.NewFolder, "New folder", ""),
+					btn(&p.upload, icons.Upload, "Upload files", ""),
 					layout.Rigid(func(gtx C) D {
 						if _, cwd := s.Terminal().Cwd(); cwd == "" {
 							return D{}
 						}
 
-						return k.IconButtonSized(gtx, &p.follow, icons.Terminal, false, 26, 18, th.TextMuted)
+						return tipped(k, gtx, &p.follow, "Go to the terminal's folder", "", kit.TipBelowStart, func(gtx C) D {
+							return k.IconButtonSized(gtx, &p.follow, icons.Terminal, false, 26, 18, th.TextMuted)
+						})
 					}),
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(func(gtx C) D {
-						return k.IconButtonSized(gtx, &p.find, icons.Search, p.filtering, 26, 18, th.TextMuted)
+						return tipped(k, gtx, &p.find, "Filter", "Ctrl+F", kit.TipBelowStart, func(gtx C) D {
+							return k.IconButtonSized(gtx, &p.find, icons.Search, p.filtering, 26, 18, th.TextMuted)
+						})
 					}),
 					layout.Rigid(func(gtx C) D {
-						dims := k.IconButtonSized(gtx, &p.view, icons.Tune, p.viewMenu.IsOpen(), 26, 18, th.TextMuted)
+						label := "Sort and view"
+
+						if p.viewMenu.IsOpen() {
+							label = ""
+						}
+
+						dims := tipped(k, gtx, &p.view, label, "", kit.TipBelowStart, func(gtx C) D {
+							return k.IconButtonSized(gtx, &p.view, icons.Tune, p.viewMenu.IsOpen(), 26, 18, th.TextMuted)
+						})
 						k.Menu(gtx, &p.viewMenu)
 						return dims
 					}),
@@ -373,26 +400,32 @@ func (p *Panel) Body(gtx C) D {
 		}),
 		layout.Rigid(func(gtx C) D { return p.filterField(a, gtx) }),
 		layout.Rigid(func(gtx C) D {
-			return p.statusLine(a, gtx, entries, all, loading)
+			line := func(gtx C) D { return p.statusLine(a, gtx, entries, all, loading) }
+			return p.status(a, gtx, line, len(p.sel.of(entries)) > 0)
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 			event.Op(gtx.Ops, p)
 			area.Pop()
 
-			if len(entries) == 0 && all > 0 {
+			if len(drawn) == 0 && all > 0 {
 				return k.EmptyState(gtx, icons.Search, "Nothing to show", "Hidden files or the filter leave out everything in this folder.")
 			}
 
-			if len(entries) == 0 && !loading {
+			if len(drawn) == 0 && !loading {
 				return k.EmptyState(gtx, icons.FolderOpen, "This folder is empty", "Drag files onto the window or use Upload to add some.")
 			}
 
-			return k.List(gtx, &p.list, len(entries), func(gtx C, i int) D {
-				return p.entryRow(a, gtx, c, cwd, entries, entries[i])
+			return k.List(gtx, &p.list, len(drawn), func(gtx C, i int) D {
+				e := drawn[i]
+
+				if _, ok := ghosts[e.Name]; ok {
+					return p.ghostRow(a, gtx, e, flying[e.Name])
+				}
+
+				return p.entryRow(a, gtx, c, cwd, entries, e, flying[e.Name])
 			})
 		}),
-		layout.Rigid(func(gtx C) D { return p.transfers(a, gtx) }),
 	)
 
 	return dims

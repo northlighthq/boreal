@@ -109,11 +109,11 @@ func TestMeter(t *testing.T) {
 	var m meter
 	now := time.Now()
 
-	if got := m.label(now, 4096, 14336); got != "" {
+	if got, _ := m.parts(now, 4096, 14336); got != "" {
 		t.Fatalf("got %q before there is a speed to show", got)
 	}
 
-	if got, want := m.label(now.Add(time.Second), 6144, 14336), " · 2.0 KB/s · 4s left"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
+	if speed, left := m.parts(now.Add(time.Second), 6144, 14336); speed != "2.0 KB/s" || left != "4s" {
+		t.Fatalf("got %q and %q, want 2.0 KB/s and 4s", speed, left)
 	}
 }

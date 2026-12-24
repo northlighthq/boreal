@@ -21,6 +21,10 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Each part of the path opens its folder. Click the empty space or press Ctrl+L to type a path.
 - Selecting files shows download and delete buttons above the list, and the menu only lists what applies to the selection.
 - Links show where they point.
+- The line above the files shows the transfers while there are any: it lights up as they progress, with the percentage and the time left. Click it to see each file, cancel them or retry the ones that failed, one by one or all together.
+- Files you upload appear in the list at once, and their name lights up as they go up. Settings › SSH has eight other animations, or none. Several uploads show one notification at the end.
+- Failed transfers can be retried from the list, and finished downloads open their folder.
+- Buttons in the panel show their name and shortcut on hover, and folders have a filled icon to tell them from files.
 - A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
 
 ### Fixes
@@ -32,6 +36,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Uploading a file that already exists asks whether to replace it, keep both or skip it. It used to replace it without asking.
 - Saving a file opened from the server asks first if it changed there in the meantime.
 - Edits saved while the connection is down are kept, also after closing Windgate, and upload when you reconnect.
+- Open folder on a finished download opens its folder. For a single file, it used to open the file.
 - Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
 
 ### Security

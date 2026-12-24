@@ -8,9 +8,12 @@ import (
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
 
+	"github.com/northlighthq/windgate/internal/common/effect"
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/core/config"
@@ -77,7 +80,7 @@ func (p *Panel) openMenu(entries []sshx.Entry, at image.Point) {
 	p.menu.Open(items, at)
 }
 
-func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry, e sshx.Entry) D {
+func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry, e sshx.Entry, f *flight) D {
 	k := a.Kit()
 	th := k.Th
 	r := p.rows[e.Name]
@@ -111,36 +114,7 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []
 		p.menuRow = e.Name
 	}
 
-	icon, tint := entryStyle(th, e)
-	wide := gtx.Constraints.Max.X >= gtx.Dp(dateFrom)
-	byDate := a.Settings().SFTPSort == config.SFTPSortModified
-
-	dims := k.Row(gtx, r, kit.RowOpts{Selected: p.sel.has(e.Name), Focused: true}, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icon.Layout(gtx, 16, tint) }),
-			layout.Rigid(kit.Gap(10)),
-			layout.Flexed(1, func(gtx C) D { return entryName(k, gtx, e) }),
-			layout.Rigid(func(gtx C) D {
-				if !wide && !byDate {
-					return D{}
-				}
-
-				return column(k, gtx, dateColumn, format.FileTime(e.ModTime))
-			}),
-			layout.Rigid(func(gtx C) D {
-				if e.Folder() && !wide || !wide && byDate {
-					return D{}
-				}
-
-				if e.Folder() {
-					return column(k, gtx, sizeColumn, "")
-				}
-
-				return column(k, gtx, sizeColumn, format.Size(e.Size))
-			}),
-		)
-	})
-
+	dims := p.fileRow(a, gtx, r, e, f, th.RowHeight)
 	p.trackDrag(a, gtx, c, cwd, e, dims.Size)
 
 	if p.menuRow == e.Name {
@@ -150,15 +124,92 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []
 	return dims
 }
 
-func entryName(k *kit.Kit, gtx C, e sshx.Entry) D {
-	weight := font.Normal
+func (p *Panel) ghostRow(a base.Host, gtx C, e sshx.Entry, f *flight) D {
+	r := p.rows[e.Name]
+
+	if r == nil {
+		r = &kit.Row{}
+		p.rows[e.Name] = r
+	}
+
+	grown := f.appear.Animate(gtx, 1, kit.Slow)
+	height := max(unit.Dp(float32(a.Kit().Th.RowHeight)*grown), 1)
+	defer clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, gtx.Dp(height))}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, grown).Pop()
+	return p.fileRow(a, gtx, r, e, f, height)
+}
+
+func (p *Panel) fileRow(a base.Host, gtx C, r *kit.Row, e sshx.Entry, f *flight, height unit.Dp) D {
+	k := a.Kit()
+	th := k.Th
+	icon, tint := entryStyle(th, e)
+	wide := gtx.Constraints.Max.X >= gtx.Dp(dateFrom)
+	byDate := a.Settings().SFTPSort == config.SFTPSortModified
+	row := effect.Row{Done: true, Since: effect.Linger}
+
+	if f != nil && f.showing(gtx.Now) {
+		row = f.row(gtx, a.Settings().UploadEffect, e)
+		row.Under(gtx, th, image.Pt(gtx.Constraints.Max.X, gtx.Dp(height)))
+	}
+
+	return k.Row(gtx, r, kit.RowOpts{Selected: p.sel.has(e.Name), Focused: true, Height: height}, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return row.Icon(gtx, th, icon, tint) }),
+			layout.Rigid(kit.Gap(10)),
+			layout.Flexed(1, func(gtx C) D {
+				if row.Done {
+					return entryName(k, gtx, e)
+				}
+
+				return row.Label(k, gtx)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if row.Done {
+					return entryColumns(k, gtx, e, wide, byDate)
+				}
+
+				return row.Detail(k, gtx)
+			}),
+		)
+	})
+}
+
+func entryColumns(k *kit.Kit, gtx C, e sshx.Entry, wide, byDate bool) D {
+	size := format.Size(e.Size)
 
 	if e.Folder() {
-		weight = font.Medium
+		size = ""
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: weight, MaxLines: 1}, e.Name) }),
+		layout.Rigid(func(gtx C) D {
+			if !wide && !byDate {
+				return D{}
+			}
+
+			return column(k, gtx, dateColumn, format.FileTime(e.ModTime))
+		}),
+		layout.Rigid(func(gtx C) D {
+			if !wide && (byDate || size == "") {
+				return D{}
+			}
+
+			return column(k, gtx, sizeColumn, size)
+		}),
+	)
+}
+
+func nameWeight(e sshx.Entry) font.Weight {
+	if e.Folder() {
+		return font.Medium
+	}
+
+	return font.Normal
+}
+
+func entryName(k *kit.Kit, gtx C, e sshx.Entry) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: nameWeight(e), MaxLines: 1}, e.Name) }),
 		layout.Flexed(1, func(gtx C) D {
 			if e.Target == "" {
 				return D{}
@@ -198,13 +249,19 @@ func (p *Panel) statusLine(a base.Host, gtx C, entries []sshx.Entry, all int, lo
 	if len(picked) > 0 && !loading {
 		children = append(children,
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &p.download, icons.Download, false, 26, 16, th.TextMuted)
+				return tipped(k, gtx, &p.download, "Download", "", kit.TipBelowStart, func(gtx C) D {
+					return k.IconButtonSized(gtx, &p.download, icons.Download, false, 26, 16, th.TextMuted)
+				})
 			}),
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &p.trash, icons.Delete, false, 26, 16, th.Danger)
+				return tipped(k, gtx, &p.trash, "Delete", "Del", kit.TipBelowStart, func(gtx C) D {
+					return k.IconButtonSized(gtx, &p.trash, icons.Delete, false, 26, 16, th.Danger)
+				})
 			}),
 			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &p.unselect, icons.Close, false, 26, 14, th.TextMuted)
+				return tipped(k, gtx, &p.unselect, "Clear selection", "Esc", kit.TipBelowStart, func(gtx C) D {
+					return k.IconButtonSized(gtx, &p.unselect, icons.Close, false, 26, 14, th.TextMuted)
+				})
 			}),
 		)
 	}
