@@ -14,69 +14,44 @@ func (v *View) highlightOld(cells []vt.Cell) []vt.Cell {
 		return cells
 	}
 
-	var sb strings.Builder
-	offs := v.hlOffs[:0]
-	any := false
+	var text strings.Builder
+	var columns []int
+	hasPlain := false
 
-	for i, c := range cells {
-		r := c.Rune
+	for column, cell := range cells {
+		letter := cell.Rune
 
-		if r == 0 {
-			r = ' '
+		if letter == 0 {
+			letter = ' '
 		}
 
-		if r > ' ' && plain(c) {
-			any = true
+		if letter > ' ' && plain(cell) {
+			hasPlain = true
 		}
 
-		for range len(string(r)) {
-			offs = append(offs, i)
-		}
+		text.WriteRune(letter)
 
-		sb.WriteRune(r)
+		for len(columns) < text.Len() {
+			columns = append(columns, column)
+		}
 	}
 
-	offs = append(offs, len(cells))
-	v.hlOffs = offs
+	columns = append(columns, len(cells))
 
-	if !any {
+	if !hasPlain {
 		return cells
 	}
 
-	s := sb.String()
-	matches := highlightRe.FindAllStringSubmatchIndex(s, -1)
+	out := slices.Clone(cells)
 
-	if len(matches) == 0 {
-		return cells
-	}
-
-	out := append(v.hlCells[:0], cells...)
-
-	for _, m := range matches {
-		for g := 2; g+1 < len(m); g += 2 {
-			if m[g] < 0 {
-				continue
+	for _, found := range referenceFindings(text.String()) {
+		for column := columns[found.start]; column < columns[found.end]; column++ {
+			if plain(out[column]) {
+				out[column].Fg = found.color
 			}
-
-			start, end := m[g], m[g+1]
-
-			if g/2 == highlightRe.SubexpIndex("path") {
-				start += len(s[start:end]) - len(strings.TrimLeft(s[start:end], " \t=:"))
-			}
-
-			col := highlightColors[g/2]
-
-			for x := offs[start]; x < offs[end]; x++ {
-				if plain(out[x]) {
-					out[x].Fg = col
-				}
-			}
-
-			break
 		}
 	}
 
-	v.hlCells = out
 	return out
 }
 
