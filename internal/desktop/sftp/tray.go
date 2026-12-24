@@ -52,12 +52,12 @@ type tray struct {
 }
 
 type tally struct {
-	uploading, uploaded                       int
-	active, queued, finished, failed, waiting int
-	name                                      string
-	kind                                      transfer.Kind
-	done, total                               int64
-	progress                                  float32
+	uploading, uploaded                                  int
+	active, queued, finished, failed, waiting, cancelled int
+	name                                                 string
+	kind                                                 transfer.Kind
+	done, total                                          int64
+	progress                                             float32
 }
 
 func (t *tray) count(jobs []*transfer.Job, waiting int) tally {
@@ -80,6 +80,8 @@ func (t *tray) count(jobs []*transfer.Job, waiting int) tally {
 		case transfer.Done:
 			out.finished++
 			out.uploaded += uploads(j)
+		case transfer.Cancelled:
+			out.cancelled++
 		case transfer.Queued:
 			out.queued++
 			out.active++
@@ -155,6 +157,8 @@ func (t tally) headline() string {
 		return fmt.Sprintf("%d failed", t.failed)
 	case t.waiting > 0:
 		return plural(t.waiting, "file") + " waiting to finish"
+	case t.finished == 0 && t.cancelled > 0:
+		return plural(t.cancelled, "file") + " cancelled"
 	}
 
 	return plural(t.finished, "file") + direction(t.uploaded, t.finished, " uploaded", " downloaded", " transferred")

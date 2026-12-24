@@ -19,6 +19,8 @@ func TestHeadlineSaysWhatMatters(t *testing.T) {
 		{tally{finished: 4, waiting: 2}, "2 files waiting to finish"},
 		{tally{finished: 1, uploaded: 1}, "1 file uploaded"},
 		{tally{finished: 2}, "2 files downloaded"},
+		{tally{cancelled: 2}, "2 files cancelled"},
+		{tally{finished: 1, uploaded: 1, cancelled: 2}, "1 file uploaded"},
 	}
 
 	for _, tc := range cases {
