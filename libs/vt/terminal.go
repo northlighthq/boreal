@@ -93,6 +93,7 @@ type Terminal struct {
 	lastRune   rune
 	title      string
 	widths     map[rune]uint8
+	unpacked   []Cell
 
 	reply   func([]byte)
 	onTitle func(string)
@@ -322,7 +323,8 @@ func (t *Terminal) Snapshot(f *Frame, offset int) {
 		idx := y - offset
 
 		if idx < 0 {
-			src = t.sb.at(sbLen + idx).cells
+			t.unpacked = t.sb.unpackInto(t.unpacked, sbLen+idx).cells
+			src = t.unpacked
 		} else {
 			src = t.screen.lines[idx].cells
 		}

@@ -16,7 +16,7 @@ func (t *Terminal) reflowOld(cols, rows int, cur *cursor) {
 	var phys []line
 
 	for i := 0; i < t.sb.len(); i++ {
-		phys = append(phys, *t.sb.at(i))
+		phys = append(phys, t.sb.at(i))
 	}
 
 	curPhys := len(phys) + cur.y
