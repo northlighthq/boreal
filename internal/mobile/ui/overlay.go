@@ -11,11 +11,14 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/windgatesh/windgate/internal/common/icons"
 	"github.com/windgatesh/windgate/internal/common/kit"
 )
+
+const overlayGap = unit.Dp(24)
 
 type SheetItem struct {
 	Icon   *icons.Icon
@@ -30,6 +33,7 @@ type Sheet struct {
 	Subtitle string
 	Items    []SheetItem
 	clks     []widget.Clickable
+	list     layout.List
 	appear   kit.Anim
 	closing  bool
 	chosen   func()
@@ -90,20 +94,20 @@ func (sheet *Sheet) Layout(gtx Context, ui *kit.Kit) bool {
 
 	rec := op.Record(gtx.Ops)
 	nested := gtx
-	nested.Constraints = layout.Constraints{Min: image.Pt(size.X, 0), Max: size}
+	nested.Constraints = layout.Constraints{Min: image.Pt(size.X, 0), Max: image.Pt(size.X, size.Y-gtx.Dp(overlayGap))}
 	dims := layout.Inset{Top: 10, Bottom: 18}.Layout(nested, func(gtx Context) Dimensions {
-		children := []layout.FlexChild{
-			layout.Rigid(func(gtx Context) Dimensions {
+		children := []Widget{
+			func(gtx Context) Dimensions {
 				return layout.N.Layout(gtx, func(gtx Context) Dimensions {
 					area := image.Rect(0, 0, gtx.Dp(36), gtx.Dp(4))
 					kit.RRect(gtx, area, area.Max.Y/2, th.Border)
 					return Dimensions{Size: area.Max}
 				})
-			}),
+			},
 		}
 
 		if sheet.Title != "" {
-			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			children = append(children, func(gtx Context) Dimensions {
 				return layout.Inset{Left: 24, Right: 24, Top: 18, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx Context) Dimensions {
@@ -120,11 +124,11 @@ func (sheet *Sheet) Layout(gtx Context, ui *kit.Kit) bool {
 						}),
 					)
 				})
-			}))
+			})
 		}
 
 		for index, it := range sheet.Items {
-			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			children = append(children, func(gtx Context) Dimensions {
 				fg := th.Text
 
 				if it.Danger {
@@ -139,10 +143,10 @@ func (sheet *Sheet) Layout(gtx Context, ui *kit.Kit) bool {
 						return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return it.Icon.Layout(gtx, 22, fg) })
 					},
 				})
-			}))
+			})
 		}
 
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+		return scroll(gtx, &sheet.list, children)
 	})
 	call := rec.Stop()
 
@@ -168,6 +172,7 @@ type Dialog struct {
 	Reply    func(ok bool, text string)
 	ok       widget.Clickable
 	no       widget.Clickable
+	list     layout.List
 	appear   kit.Anim
 	closing  bool
 	answered bool
@@ -241,24 +246,24 @@ func (dialog *Dialog) Layout(gtx Context, ui *kit.Kit) bool {
 	width := min(size.X-gtx.Dp(48), gtx.Dp(400))
 	rec := op.Record(gtx.Ops)
 	nested := gtx
-	nested.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+	nested.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y-gtx.Dp(overlayGap))}
 	dims := layout.UniformInset(24).Layout(nested, func(gtx Context) Dimensions {
-		children := []layout.FlexChild{
-			layout.Rigid(func(gtx Context) Dimensions {
+		children := []Widget{
+			func(gtx Context) Dimensions {
 				return ui.Label(gtx, kit.TextStyle{Size: TextBar, Weight: font.SemiBold, MaxLines: 2}, dialog.Title)
-			}),
+			},
 		}
 
 		if dialog.Message != "" {
-			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			children = append(children, func(gtx Context) Dimensions {
 				return layout.Inset{Top: 10}.Layout(gtx, func(gtx Context) Dimensions {
 					return ui.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 8}, dialog.Message)
 				})
-			}))
+			})
 		}
 
 		if dialog.Detail != "" {
-			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			children = append(children, func(gtx Context) Dimensions {
 				return layout.Inset{Top: 14}.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					rec := op.Record(gtx.Ops)
@@ -270,20 +275,20 @@ func (dialog *Dialog) Layout(gtx Context, ui *kit.Kit) bool {
 					call.Add(gtx.Ops)
 					return dims
 				})
-			}))
+			})
 		}
 
 		if dialog.Field != nil {
-			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			children = append(children, func(gtx Context) Dimensions {
 				return layout.Inset{Top: 16}.Layout(gtx, func(gtx Context) Dimensions {
 					return Field(gtx, ui, dialog.Field, FieldOpts{Hint: dialog.Hint})
 				})
-			}))
+			})
 		}
 
 		children = append(children,
-			layout.Rigid(Gap(22)),
-			layout.Rigid(func(gtx Context) Dimensions {
+			Gap(22),
+			func(gtx Context) Dimensions {
 				kind := Primary
 
 				if dialog.Danger {
@@ -291,17 +296,17 @@ func (dialog *Dialog) Layout(gtx Context, ui *kit.Kit) bool {
 				}
 
 				return Button(gtx, ui, &dialog.ok, kind, nil, dialog.Confirm, true)
-			}),
+			},
 		)
 
 		if dialog.Cancel != "" {
 			children = append(children,
-				layout.Rigid(Gap(10)),
-				layout.Rigid(func(gtx Context) Dimensions { return Button(gtx, ui, &dialog.no, Secondary, nil, dialog.Cancel, true) }),
+				Gap(10),
+				func(gtx Context) Dimensions { return Button(gtx, ui, &dialog.no, Secondary, nil, dialog.Cancel, true) },
 			)
 		}
 
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+		return scroll(gtx, &dialog.list, children)
 	})
 	call := rec.Stop()
 
@@ -347,4 +352,9 @@ func block(gtx Context, tag event.Tag, size image.Point) {
 
 func easeOut(progress float32) float32 {
 	return 1 - (1-progress)*(1-progress)*(1-progress)
+}
+
+func scroll(gtx Context, list *layout.List, children []Widget) Dimensions {
+	list.Axis = layout.Vertical
+	return list.Layout(gtx, len(children), func(gtx Context, index int) Dimensions { return children[index](gtx) })
 }

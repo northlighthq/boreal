@@ -122,7 +122,10 @@ func Row(gtx Context, ui *kit.Kit, clk *widget.Clickable, options RowOpts) Dimen
 	}
 
 	if options.Trailing == nil {
-		return clk.Layout(gtx, func(gtx Context) Dimensions { return rowBody(gtx, ui, clk, options) })
+		return clk.Layout(gtx, func(gtx Context) Dimensions {
+			Named(gtx, "")
+			return rowBody(gtx, ui, clk, options)
+		})
 	}
 
 	nested := gtx
@@ -132,7 +135,10 @@ func Row(gtx Context, ui *kit.Kit, clk *widget.Clickable, options RowOpts) Dimen
 	trailing := rec.Stop()
 
 	options.Trailing = func(gtx Context) Dimensions { return Dimensions{Size: tdims.Size} }
-	dims := clk.Layout(gtx, func(gtx Context) Dimensions { return rowBody(gtx, ui, clk, options) })
+	dims := clk.Layout(gtx, func(gtx Context) Dimensions {
+		Named(gtx, "")
+		return rowBody(gtx, ui, clk, options)
+	})
 
 	off := image.Pt(dims.Size.X-gtx.Dp(8)-tdims.Size.X, (dims.Size.Y-tdims.Size.Y)/2)
 	if options.Chevron {

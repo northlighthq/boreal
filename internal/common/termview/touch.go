@@ -7,6 +7,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -145,6 +146,19 @@ func (view *View) inputHint() key.InputHint {
 	}
 
 	return key.HintAny
+}
+
+func (view *View) describe(gtx layout.Context, fresh bool) {
+	if !view.set.Touch {
+		return
+	}
+
+	if fresh {
+		view.spoken = view.VisibleText()
+	}
+
+	semantic.DescriptionOp("Terminal").Add(gtx.Ops)
+	semantic.LabelOp(view.spoken).Add(gtx.Ops)
 }
 
 func (view *View) applyKeyboard(gtx layout.Context) {

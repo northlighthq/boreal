@@ -181,6 +181,7 @@ func Button(gtx Context, ui *kit.Kit, clk *widget.Clickable, kind Kind, ic *icon
 	}
 
 	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		Named(gtx, "")
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(ButtonHeight))
 		area := image.Rectangle{Max: size}
 		radius := size.Y / 2
@@ -221,10 +222,11 @@ func iconLabel(gtx Context, ui *kit.Kit, ic *icons.Icon, label string, fg color.
 	)
 }
 
-func IconButton(gtx Context, ui *kit.Kit, clk *widget.Clickable, ic *icons.Icon, fg color.NRGBA) Dimensions {
+func IconButton(gtx Context, ui *kit.Kit, clk *widget.Clickable, ic *icons.Icon, name string, fg color.NRGBA) Dimensions {
 	th := ui.Th
 
 	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		Named(gtx, name)
 		side := gtx.Dp(MinTouch)
 		size := image.Pt(side, side)
 
@@ -274,6 +276,7 @@ func (segmented *Segmented) Layout(gtx Context, ui *kit.Kit, labels []string) Di
 	for index, label := range labels {
 		children[index] = layout.Flexed(1, func(gtx Context) Dimensions {
 			return segmented.clks[index].Layout(gtx, func(gtx Context) Dimensions {
+				Choice(gtx, "", segmented.Value == index)
 				gtx.Constraints.Min = gtx.Constraints.Max
 				on := ui.Animated(gtx, kit.Key(&segmented.clks[index], 0xe2), kit.B2F(segmented.Value == index), kit.Normal)
 

@@ -3,6 +3,7 @@ package terminal
 import (
 	"image"
 
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -28,6 +29,7 @@ const (
 )
 
 type barKey struct {
+	name  string
 	label string
 	icon  *icons.Icon
 	key   input.Key
@@ -47,10 +49,10 @@ var barPages = [pageCount][pageKeys]barKey{
 		{label: "Tab", key: input.KeyTab},
 		{label: "Ctrl", latch: latchCtrl},
 		{label: "Alt", latch: latchAlt},
-		{icon: icons.ArrowLeft, key: input.KeyLeft},
-		{icon: icons.ArrowUp, key: input.KeyUp},
-		{icon: icons.ArrowDown, key: input.KeyDown},
-		{icon: icons.ArrowRight, key: input.KeyRight},
+		{name: "Left", icon: icons.ArrowLeft, key: input.KeyLeft},
+		{name: "Up", icon: icons.ArrowUp, key: input.KeyUp},
+		{name: "Down", icon: icons.ArrowDown, key: input.KeyDown},
+		{name: "Right", icon: icons.ArrowRight, key: input.KeyRight},
 	},
 	{
 		{label: "|", text: "|"},
@@ -129,14 +131,14 @@ func (bar *keyBar) Layout(gtx Context, toolkit *kit.Kit, entry *Session, compact
 	}
 
 	children = append(children, layout.Flexed(1, func(gtx Context) Dimensions {
-		return bar.chip(gtx, toolkit, &bar.more, barKey{label: moreLabel}, bar.page > 0)
+		return bar.chip(gtx, toolkit, &bar.more, barKey{name: "More keys", label: moreLabel}, bar.page > 0)
 	}))
 
 	if compact {
 		children = append(children,
 			layout.Rigid(ui.Gap(chipGap)),
 			layout.Flexed(1, func(gtx Context) Dimensions {
-				return bar.chip(gtx, toolkit, &bar.menu, barKey{icon: icons.LucideMore}, false)
+				return bar.chip(gtx, toolkit, &bar.menu, barKey{name: "Session menu", icon: icons.LucideMore}, false)
 			}),
 		)
 	}
@@ -152,6 +154,8 @@ func (bar *keyBar) chip(gtx Context, toolkit *kit.Kit, clk *widget.Clickable, bk
 	th := toolkit.Th
 
 	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		ui.Named(gtx, bk.name)
+		semantic.SelectedOp(on).Add(gtx.Ops)
 		bg, fg := th.Selection, th.Text
 
 		switch {

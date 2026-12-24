@@ -259,6 +259,7 @@ func (appearance *Appearance) swatch(gtx Context, toolkit *kit.Kit, index int, o
 	clk := &appearance.themes[index]
 
 	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		ui.Choice(gtx, "", on)
 		size := gtx.Constraints.Max
 		preview := image.Rect(0, 0, size.X, size.Y-gtx.Dp(30))
 		radius := gtx.Dp(14)
@@ -361,7 +362,7 @@ func (terminal *Terminal) Layout(gtx Context) Dimensions {
 						Trailing: func(gtx Context) Dimensions {
 							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx Context) Dimensions {
-									return ui.IconButton(gtx, toolkit, &terminal.small, icons.Minus, th.Text)
+									return ui.IconButton(gtx, toolkit, &terminal.small, icons.Minus, "Smaller text", th.Text)
 								}),
 								layout.Rigid(func(gtx Context) Dimensions {
 									gtx.Constraints.Min.X = gtx.Dp(36)
@@ -369,7 +370,9 @@ func (terminal *Terminal) Layout(gtx Context) Dimensions {
 										return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBody, Weight: font.SemiBold}, strconv.Itoa(int(settings.FontSize)))
 									})
 								}),
-								layout.Rigid(func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, &terminal.bigger, icons.Add, th.Text) }),
+								layout.Rigid(func(gtx Context) Dimensions {
+									return ui.IconButton(gtx, toolkit, &terminal.bigger, icons.Add, "Larger text", th.Text)
+								}),
 							)
 						},
 					})

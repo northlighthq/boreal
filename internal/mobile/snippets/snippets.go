@@ -38,7 +38,7 @@ func (list *List) Actions() []ui.Action {
 		return nil
 	}
 
-	return []ui.Action{{Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Snippet{})) }}}
+	return []ui.Action{{Name: "Add snippet", Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Snippet{})) }}}
 }
 
 func (list *List) Layout(gtx Context) Dimensions {
@@ -110,7 +110,7 @@ func (editor *Editor) Title() string {
 }
 
 func (editor *Editor) Actions() []ui.Action {
-	return []ui.Action{{Icon: icons.Check, Click: &editor.save, Do: editor.submit, Primary: true}}
+	return []ui.Action{{Name: "Save", Icon: icons.Check, Click: &editor.save, Do: editor.submit, Primary: true}}
 }
 
 func (editor *Editor) Layout(gtx Context) Dimensions {

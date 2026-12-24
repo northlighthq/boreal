@@ -52,6 +52,7 @@ const (
 	phoneHeight  = 915
 	transition   = 220 * time.Millisecond
 	slideDp      = 28
+	keyboardMin  = unit.Dp(120)
 	maxJumpDepth = 4
 	termCols     = 80
 	termRows     = 24
@@ -89,6 +90,8 @@ type App struct {
 	view     uintptr
 	asked    bool
 	focused  bool
+	typing   bool
+	full     bool
 	hiddenAt time.Time
 	now      time.Time
 }
@@ -166,7 +169,12 @@ func (app *App) loop() error {
 
 func (app *App) context(ops *op.Ops, frameEvent gioapp.FrameEvent) Context {
 	ops.Reset()
+	app.typing = frameEvent.Insets.Bottom > keyboardMin
 	paint.Fill(ops, app.kit.Th.Panel)
+
+	if app.full && frameEvent.Size.X > frameEvent.Size.Y {
+		frameEvent.Insets.Top = 0
+	}
 
 	left, top := frameEvent.Metric.Dp(frameEvent.Insets.Left), frameEvent.Metric.Dp(frameEvent.Insets.Top)
 	size := image.Pt(frameEvent.Size.X-left-frameEvent.Metric.Dp(frameEvent.Insets.Right), frameEvent.Size.Y-top-frameEvent.Metric.Dp(frameEvent.Insets.Bottom))
@@ -236,6 +244,8 @@ func (app *App) screen(gtx Context) {
 		app.refocus()
 	}
 
+	app.fillScreen(top)
+
 	if ac, ok := top.(ui.Actionable); ok {
 		app.actions = ac.Actions()
 	}
@@ -250,7 +260,7 @@ func (app *App) screen(gtx Context) {
 		}),
 		layout.Flexed(1, app.content),
 		layout.Rigid(func(gtx Context) Dimensions {
-			if stack.CanPop() {
+			if stack.CanPop() || app.typing {
 				return Dimensions{}
 			}
 
@@ -259,8 +269,26 @@ func (app *App) screen(gtx Context) {
 	)
 }
 
+func (app *App) fillScreen(top nav.Screen) {
+	immersive, ok := top.(ui.Immersive)
+	full := ok && immersive.Immersive()
+
+	if full == app.full {
+		return
+	}
+
+	app.full = full
+	mode := gioapp.Windowed
+
+	if full {
+		mode = gioapp.Fullscreen
+	}
+
+	app.win.Option(mode.Option())
+}
+
 func (app *App) overlays(gtx Context) {
-	app.toasts.Layout(gtx, app.kit, 0)
+	app.toasts.Layout(gtx, app.kit, gtx.Dp(bottomBarHeight))
 
 	if sheet := app.sheet; sheet != nil && sheet.Layout(gtx, app.kit) && app.sheet == sheet {
 		app.sheet = nil

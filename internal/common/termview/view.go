@@ -111,6 +111,8 @@ type View struct {
 	Expand    func(word string) (string, bool)
 	OnPaste   func(text string) bool
 	Transform func(text string) string
+	Padding   unit.Dp
+	spoken    string
 	extras    []Extra
 	word      []rune
 
@@ -222,6 +224,7 @@ func (view *View) Layout(gtx layout.Context) layout.Dimensions {
 	paint.PaintOp{}.Add(gtx.Ops)
 	event.Op(gtx.Ops, view)
 	key.InputHintOp{Tag: view, Hint: view.inputHint()}.Add(gtx.Ops)
+	view.describe(gtx, fresh)
 
 	cursor := pointer.CursorText
 
@@ -272,6 +275,11 @@ func (view *View) updateMetrics(gtx layout.Context) {
 
 func (view *View) updateGrid(gtx layout.Context, size image.Point) {
 	pad := gtx.Dp(view.theme.Chrome.TermPadding)
+
+	if view.Padding > 0 {
+		pad = gtx.Dp(view.Padding)
+	}
+
 	cols := max((size.X-2*pad)/view.metrics.width, 1)
 	rows := max((size.Y-2*pad)/view.metrics.height, 1)
 	view.gridOff = image.Pt(pad, pad)

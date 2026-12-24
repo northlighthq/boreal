@@ -104,7 +104,7 @@ func (list *List) row(gtx Context, toolkit *kit.Kit, entry *Session, it *item) D
 		Subtitle: label,
 		Dot:      tint,
 		Trailing: func(gtx Context) Dimensions {
-			return ui.IconButton(gtx, toolkit, &it.more, icons.LucideMore, th.TextFaint)
+			return ui.IconButton(gtx, toolkit, &it.more, icons.LucideMore, "Options", th.TextFaint)
 		},
 	})
 }

@@ -58,7 +58,7 @@ func (list *List) Actions() []ui.Action {
 		return nil
 	}
 
-	return []ui.Action{{Icon: icons.Add, Click: &list.add, Do: func() { list.app.ShowSheet(addSheet(list.app)) }}}
+	return []ui.Action{{Name: "Add key", Icon: icons.Add, Click: &list.add, Do: func() { list.app.ShowSheet(addSheet(list.app)) }}}
 }
 
 func (list *List) Layout(gtx Context) Dimensions {
@@ -158,7 +158,7 @@ func NewGenerate(app ui.Host) *Generate {
 func (generate *Generate) Title() string { return "New key" }
 
 func (generate *Generate) Actions() []ui.Action {
-	return []ui.Action{{Icon: icons.Check, Click: &generate.make, Do: generate.generate, Primary: true}}
+	return []ui.Action{{Name: "Generate", Icon: icons.Check, Click: &generate.make, Do: generate.generate, Primary: true}}
 }
 
 func (generate *Generate) generate() {
@@ -225,7 +225,7 @@ func NewImport(app ui.Host) *Import {
 func (im *Import) Title() string { return "Import key" }
 
 func (im *Import) Actions() []ui.Action {
-	return []ui.Action{{Icon: icons.Check, Click: &im.save, Do: im.submit, Primary: true}}
+	return []ui.Action{{Name: "Import", Icon: icons.Check, Click: &im.save, Do: im.submit, Primary: true}}
 }
 
 func (im *Import) Layout(gtx Context) Dimensions {

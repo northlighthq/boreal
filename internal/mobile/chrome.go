@@ -90,7 +90,7 @@ func (app *App) pushBar(gtx Context) Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Inset{Left: 4}.Layout(gtx, func(gtx Context) Dimensions {
-				return ui.IconButton(gtx, toolkit, &app.back, icons.LucideArrowLeft, th.Text)
+				return ui.IconButton(gtx, toolkit, &app.back, icons.LucideArrowLeft, "Back", th.Text)
 			})
 		}),
 		layout.Flexed(1, func(gtx Context) Dimensions {
@@ -118,7 +118,7 @@ func (app *App) actionButtons(gtx Context) Dimensions {
 			fg = th.Accent
 		}
 
-		children[index] = layout.Rigid(func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, ac.Click, ac.Icon, fg) })
+		children[index] = layout.Rigid(func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, ac.Click, ac.Icon, ac.Name, fg) })
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -151,6 +151,7 @@ func (app *App) tabButton(gtx Context, tab tab) Dimensions {
 	badge := tab == tabSessions && len(app.sessions) > 0
 
 	return app.tabBtns[tab].Layout(gtx, func(gtx Context) Dimensions {
+		ui.Choice(gtx, "", tab == app.tab)
 		gtx.Constraints.Min = gtx.Constraints.Max
 		return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,

@@ -31,6 +31,8 @@ type (
 const (
 	topHeight   = unit.Dp(56)
 	compactMax  = unit.Dp(320)
+	compactExit = unit.Dp(360)
+	compactPad  = unit.Dp(4)
 	mimeText    = "application/text"
 	minFontSize = 9
 	maxFontSize = 24
@@ -49,6 +51,8 @@ type Screen struct {
 	cancel widget.Clickable
 	paste  bool
 	copy   bool
+
+	compact bool
 }
 
 func NewScreen(app Host, entry *Session) *Screen {
@@ -104,7 +108,13 @@ func (screen *Screen) Layout(gtx Context) Dimensions {
 
 	size := gtx.Constraints.Max
 	kit.Rect(gtx, image.Rectangle{Max: size}, th.Background)
-	compact := size.Y < gtx.Dp(compactMax) && st == session.Connected
+	compact := screen.fits(gtx, size.Y) && st == session.Connected
+	screen.compact = compact
+	screen.entry.View.Padding = 0
+
+	if compact {
+		screen.entry.View.Padding = compactPad
+	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx Context) Dimensions {
@@ -138,6 +148,16 @@ func (screen *Screen) Layout(gtx Context) Dimensions {
 	)
 }
 
+func (screen *Screen) Immersive() bool { return screen.compact }
+
+func (screen *Screen) fits(gtx Context, height int) bool {
+	if screen.compact {
+		return height < gtx.Dp(compactExit)
+	}
+
+	return height < gtx.Dp(compactMax)
+}
+
 func (screen *Screen) top(gtx Context, st session.State) Dimensions {
 	toolkit := screen.app.Kit()
 	th := toolkit.Th
@@ -149,11 +169,13 @@ func (screen *Screen) top(gtx Context, st session.State) Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Inset{Left: 4}.Layout(gtx, func(gtx Context) Dimensions {
-				return ui.IconButton(gtx, toolkit, &screen.back, icons.LucideArrowLeft, th.Text)
+				return ui.IconButton(gtx, toolkit, &screen.back, icons.LucideArrowLeft, "Back", th.Text)
 			})
 		}),
 		layout.Rigid(ui.Gap(4)),
 		layout.Flexed(1, func(gtx Context) Dimensions {
+			gtx.Constraints.Min.Y = 0
+
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx Context) Dimensions {
 					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBody + 1, Weight: font.SemiBold, MaxLines: 1}, screen.entry.Host.Title())
@@ -176,11 +198,11 @@ func (screen *Screen) top(gtx Context, st session.State) Dimensions {
 				return Dimensions{}
 			}
 
-			return ui.IconButton(gtx, toolkit, &screen.kbd, icons.Keyboard, th.Text)
+			return ui.IconButton(gtx, toolkit, &screen.kbd, icons.Keyboard, "Show the keyboard", th.Text)
 		}),
 		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Inset{Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
-				return ui.IconButton(gtx, toolkit, &screen.more, icons.LucideMore, th.Text)
+				return ui.IconButton(gtx, toolkit, &screen.more, icons.LucideMore, "Session menu", th.Text)
 			})
 		}),
 	)

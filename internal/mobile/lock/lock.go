@@ -120,10 +120,12 @@ func (screen *Screen) Layout(gtx Context) Dimensions {
 					}
 
 					return ui.Field(gtx, toolkit, &screen.pass, ui.FieldOpts{
-						Hint:     "Master password",
-						Invalid:  screen.err != "",
-						Help:     screen.err,
-						Trailing: func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, &screen.reveal, ic, th.TextMuted) },
+						Hint:    "Master password",
+						Invalid: screen.err != "",
+						Help:    screen.err,
+						Trailing: func(gtx Context) Dimensions {
+							return ui.IconButton(gtx, toolkit, &screen.reveal, ic, "Show or hide the password", th.TextMuted)
+						},
 					})
 				}),
 				layout.Rigid(ui.Gap(14)),

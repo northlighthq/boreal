@@ -92,6 +92,7 @@ func ActionRow(gtx Context, ui *kit.Kit, clk *widget.Clickable, ic *icons.Icon, 
 	}
 
 	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		Named(gtx, "")
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(FormRowHeight))
 		rec := op.Record(gtx.Ops)
 		gtx.Constraints = layout.Exact(size)

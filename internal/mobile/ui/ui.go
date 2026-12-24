@@ -52,6 +52,7 @@ type Host interface {
 }
 
 type Action struct {
+	Name    string
 	Icon    *icons.Icon
 	Click   *widget.Clickable
 	Do      func()
@@ -64,6 +65,10 @@ type Actionable interface {
 
 type FullScreen interface {
 	FullScreen() bool
+}
+
+type Immersive interface {
+	Immersive() bool
 }
 
 type Focusable interface {

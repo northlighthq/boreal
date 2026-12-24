@@ -105,7 +105,7 @@ func (editor *Editor) Title() string {
 }
 
 func (editor *Editor) Actions() []ui.Action {
-	return []ui.Action{{Icon: icons.Check, Click: &editor.save, Do: editor.submit, Primary: true}}
+	return []ui.Action{{Name: "Save", Icon: icons.Check, Click: &editor.save, Do: editor.submit, Primary: true}}
 }
 
 func (editor *Editor) Layout(gtx Context) Dimensions {
@@ -176,8 +176,10 @@ func (editor *Editor) Layout(gtx Context) Dimensions {
 			return ui.Section(gtx, toolkit, "",
 				func(gtx Context) Dimensions {
 					return ui.FormRow(gtx, toolkit, "Password", &editor.password, ui.FormOpts{
-						Hint:     "Ask each time",
-						Trailing: func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, &editor.reveal, ic, th.TextMuted) },
+						Hint: "Ask each time",
+						Trailing: func(gtx Context) Dimensions {
+							return ui.IconButton(gtx, toolkit, &editor.reveal, ic, "Show or hide the password", th.TextMuted)
+						},
 					})
 				},
 			)

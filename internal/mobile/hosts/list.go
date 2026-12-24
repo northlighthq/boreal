@@ -64,7 +64,7 @@ func (list *List) Actions() []ui.Action {
 		return nil
 	}
 
-	return []ui.Action{{Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Host{})) }}}
+	return []ui.Action{{Name: "Add host", Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Host{})) }}}
 }
 
 func (list *List) Layout(gtx Context) Dimensions {
@@ -143,7 +143,7 @@ func (list *List) row(gtx Context, host vault.Host) Dimensions {
 		Mono:     true,
 		Value:    ui.Ago(host.LastUsed, time.Now()),
 		Trailing: func(gtx Context) Dimensions {
-			return ui.IconButton(gtx, toolkit, &row.more, icons.LucideMore, toolkit.Th.TextFaint)
+			return ui.IconButton(gtx, toolkit, &row.more, icons.LucideMore, "Options", toolkit.Th.TextFaint)
 		},
 	})
 }
