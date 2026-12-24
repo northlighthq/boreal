@@ -153,7 +153,7 @@ func (app *App) loop() error {
 				app.lock.Refocus()
 				app.Invalidate()
 			case !value.Config.Focused && app.focused:
-				app.hiddenAt = time.Now()
+				app.hiddenAt = time.Now().Round(0)
 			}
 
 			app.focused = value.Config.Focused
