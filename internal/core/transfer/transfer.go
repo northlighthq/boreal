@@ -40,14 +40,16 @@ var (
 )
 
 type Job struct {
-	ID     int
-	Kind   Kind
-	Name   string
-	Local  string
-	Remote string
-	HostID string
-	Resume bool
-	Writer io.WriteCloser
+	ID        int
+	Kind      Kind
+	Name      string
+	Local     string
+	Remote    string
+	HostID    string
+	Resume    bool
+	Replace   bool
+	Transient bool
+	Writer    io.WriteCloser
 
 	client *sftp.Client
 	total  atomic.Int64
@@ -370,7 +372,7 @@ func (j *Job) uploadFile(src, dst string) error {
 }
 
 func (j *Job) openRemote(in *os.File, dst string) (int64, *sftp.File, error) {
-	if j.Resume {
+	if j.Resume && !j.Replace {
 		if offset := remoteResume(j.client, in, dst); offset > 0 {
 			out, err := j.client.OpenFile(dst, os.O_WRONLY)
 

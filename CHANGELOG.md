@@ -24,6 +24,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Changes made right before closing settings are no longer lost.
 - After unlocking, the keyboard goes back to the terminal.
 - Deleting a link to a folder over SFTP removes only the link. It used to delete the contents of the folder it points to.
+- Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
 
 ### Security
 - Windgate is built with golang.org/x/crypto v0.62.0 and golang.org/x/net v0.65.0.

@@ -10,19 +10,20 @@ import (
 )
 
 type Saved struct {
-	Kind   Kind   `json:"kind"`
-	Name   string `json:"name"`
-	Local  string `json:"local"`
-	Remote string `json:"remote"`
-	HostID string `json:"hostId"`
+	Kind    Kind   `json:"kind"`
+	Name    string `json:"name"`
+	Local   string `json:"local"`
+	Remote  string `json:"remote"`
+	HostID  string `json:"hostId"`
+	Replace bool   `json:"replace,omitempty"`
 }
 
 func (s Saved) Job() *Job {
-	return &Job{Kind: s.Kind, Name: s.Name, Local: s.Local, Remote: s.Remote, HostID: s.HostID, Resume: true}
+	return &Job{Kind: s.Kind, Name: s.Name, Local: s.Local, Remote: s.Remote, HostID: s.HostID, Resume: true, Replace: s.Replace}
 }
 
 func (j *Job) saved() Saved {
-	return Saved{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, HostID: j.HostID}
+	return Saved{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, HostID: j.HostID, Replace: j.Replace}
 }
 
 func (s Saved) discard() {
@@ -142,7 +143,7 @@ func (q *Queue) save() {
 }
 
 func resumable(j *Job) bool {
-	if j.Writer != nil || j.Local == "" || j.HostID == "" {
+	if j.Transient || j.Writer != nil || j.Local == "" || j.HostID == "" {
 		return false
 	}
 
