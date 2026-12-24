@@ -1,6 +1,7 @@
 package sftp
 
 import (
+	"fmt"
 	"path"
 	"strings"
 
@@ -13,18 +14,26 @@ import (
 )
 
 func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry) {
-	names := []key.Name{key.NameF2, key.NameDeleteForward, key.NameReturn, key.NameEnter, key.NameDeleteBackward, key.NameUpArrow, key.NameDownArrow}
+	names := []key.Name{key.NameF2, key.NameDeleteForward, key.NameReturn, key.NameEnter, key.NameDeleteBackward, key.NameUpArrow, key.NameDownArrow, key.NameEscape, key.NameF5}
 	filters := make([]event.Filter, len(names))
 
 	for i, n := range names {
 		f := key.Filter{Focus: p, Name: n}
 
-		if n == key.NameReturn || n == key.NameEnter {
+		switch n {
+		case key.NameReturn, key.NameEnter:
 			f.Optional = key.ModAlt
+		case key.NameUpArrow, key.NameDownArrow:
+			f.Optional = key.ModShift
 		}
 
 		filters[i] = f
 	}
+
+	filters = append(filters,
+		key.Filter{Focus: p, Name: "A", Required: key.ModShortcut},
+		key.Filter{Focus: p, Name: "F", Required: key.ModShortcut},
+	)
 
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -42,7 +51,7 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 		sel := -1
 
 		for i, en := range entries {
-			if en.Name == p.selected {
+			if en.Name == p.sel.lead {
 				sel = i
 			}
 		}
@@ -65,8 +74,24 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 				next = 0
 			}
 
-			p.selected = entries[next].Name
+			name := entries[next].Name
+
+			if e.Modifiers.Contain(key.ModShift) {
+				p.sel.extend(entries, name)
+			} else {
+				p.sel.only(name)
+			}
+
 			p.list.ScrollTo(next)
+		case "A":
+			p.sel.all(entries)
+		case "F":
+			p.openFilter(gtx)
+		case key.NameEscape:
+			p.sel = selection{}
+			p.closeFilter()
+		case key.NameF5:
+			p.load(a, c, cwd)
 		case key.NameDeleteBackward:
 			p.load(a, c, path.Dir(cwd))
 		}
@@ -81,14 +106,14 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 		case key.NameF2:
 			p.rename(a, c, cwd, en)
 		case key.NameDeleteForward:
-			p.remove(a, c, cwd, en)
+			p.remove(a, c, cwd, p.sel.of(entries))
 		case key.NameReturn, key.NameEnter:
 			if e.Modifiers.Contain(key.ModAlt) {
 				p.properties(a, c, cwd, en)
 				continue
 			}
 
-			if en.IsDir {
+			if en.Folder() {
 				p.load(a, c, path.Join(cwd, en.Name))
 			} else {
 				go p.downloadFile(a, c, path.Join(cwd, en.Name))
@@ -116,22 +141,33 @@ func (p *Panel) rename(a base.Host, c *sftpConn, cwd string, e sshx.Entry) {
 				return
 			}
 
-			p.load(a, c, cwd)
+			p.refresh(a, c, cwd)
 		}()
 		return true
 	}
 	a.OpenIn(p, f)
 }
 
-func (p *Panel) remove(a base.Host, c *sftpConn, cwd string, e sshx.Entry) {
-	full := path.Join(cwd, e.Name)
-	a.Open(dialogs.NewConfirm(a.Kit(), "Delete from the server?", "“"+e.Name+"” will be permanently deleted. This can't be undone.", "Delete", func() {
+func (p *Panel) remove(a base.Host, c *sftpConn, cwd string, picked []sshx.Entry) {
+	if len(picked) == 0 {
+		return
+	}
+
+	what := "“" + picked[0].Name + "”"
+
+	if len(picked) > 1 {
+		what = fmt.Sprintf("These %d items", len(picked))
+	}
+
+	a.Open(dialogs.NewConfirm(a.Kit(), "Delete from the server?", what+" will be permanently deleted. This can't be undone.", "Delete", func() {
 		go func() {
-			if err := c.sftp().RemoveAll(full); err != nil {
-				a.Toasts().Error("Couldn't delete", err.Error())
+			for _, e := range picked {
+				if err := c.sftp().RemoveAll(path.Join(cwd, e.Name)); err != nil {
+					a.Toasts().Error("Couldn't delete "+e.Name, err.Error())
+				}
 			}
 
-			p.load(a, c, cwd)
+			p.refresh(a, c, cwd)
 		}()
 	}))
 }

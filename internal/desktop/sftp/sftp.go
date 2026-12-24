@@ -43,9 +43,14 @@ type sftpConn struct {
 	client  *sshx.SFTP
 	owner   *sshx.Client
 	cwd     string
+	home    string
+	target  string
 	entries []sshx.Entry
 	loading bool
+	seq     int
 	err     error
+
+	followed string
 }
 
 func (c *sftpConn) sftp() *sshx.SFTP {
@@ -53,6 +58,13 @@ func (c *sftpConn) sftp() *sshx.SFTP {
 	defer c.mu.Unlock()
 
 	return c.client
+}
+
+func (c *sftpConn) homeDir() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.home
 }
 
 func (c *sftpConn) snapshot() (string, []sshx.Entry, bool, error) {
@@ -70,12 +82,18 @@ type Panel struct {
 	wants   map[string]string
 
 	up, reload, mkdir, upload, download, follow widget.Clickable
+	find, view                                  widget.Clickable
+	filter                                      widget.Editor
+	filtering                                   bool
+	viewMenu                                    kit.Menu
+	shown                                       arranged
 	path                                        widget.Editor
 	list                                        kit.ScrollList
 	menu                                        kit.Menu
 	rows                                        map[string]*kit.Row
-	selected                                    string
-	pick                                        sshx.Entry
+	sel                                         selection
+	picks                                       []sshx.Entry
+	menuRow                                     string
 	lastCwd                                     string
 	jobRows                                     map[int]*jobRow
 	clear                                       widget.Clickable
@@ -115,6 +133,12 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 		return c, s
 	}
 
+	previous := ""
+
+	if c != nil {
+		previous, _, _, _ = c.snapshot()
+	}
+
 	c = &sftpConn{owner: client, loading: true, hostID: s.HostID}
 	p.conns[s.ID] = c
 	p.connsMu.Unlock()
@@ -128,21 +152,7 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 		c.mu.Unlock()
 
 		if err == nil {
-			wd, werr := sc.Getwd()
-
-			if werr != nil || wd == "" {
-				wd = "/"
-			}
-
-			if _, cwd := s.Terminal().Cwd(); cwd != "" {
-				wd = cwd
-			}
-
-			if dir := p.wanted(s.ID); dir != "" {
-				wd = dir
-			}
-
-			p.load(a, c, wd)
+			p.load(a, c, p.start(a, c, sc, s, previous))
 			p.resumePending(a, c)
 		}
 
@@ -150,6 +160,34 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 	}()
 
 	return c, s
+}
+
+func (p *Panel) start(a base.Host, c *sftpConn, client *sshx.SFTP, s *session.Session, previous string) string {
+	home, err := client.Getwd()
+
+	if err != nil || home == "" {
+		home = "/"
+	}
+
+	c.mu.Lock()
+	c.home = home
+	c.mu.Unlock()
+
+	_, terminal := s.Terminal().Cwd()
+	chosen := firstSet(p.wanted(s.ID), previous)
+
+	if chosen == "" {
+		return firstSet(terminal, home)
+	}
+
+	dir := resolvePath(chosen, home, home)
+
+	if info, err := client.Stat(dir); err != nil || !info.IsDir() {
+		a.Toasts().Error("Couldn't open "+chosen, "Showing your home folder instead.")
+		return home
+	}
+
+	return dir
 }
 
 func (p *Panel) Want(sessID, dir string) {
@@ -182,21 +220,28 @@ func (p *Panel) connFor(sessID string) *sftpConn {
 func (p *Panel) load(a base.Host, c *sftpConn, dir string) {
 	c.mu.Lock()
 	c.loading = true
-	client := c.client
+	c.target = dir
+	c.seq++
+	seq, client := c.seq, c.client
 	c.mu.Unlock()
 
 	go func() {
 		entries, err := client.List(dir)
 
 		c.mu.Lock()
-		c.loading = false
 
-		if err == nil {
-			c.cwd, c.entries, c.err = dir, entries, nil
-		} else {
-			c.err = err
+		if c.seq != seq {
+			c.mu.Unlock()
+			return
 		}
 
+		c.loading, c.err = false, err
+
+		if err == nil {
+			c.cwd, c.entries = dir, entries
+		}
+
+		c.target = c.cwd
 		c.mu.Unlock()
 
 		if err != nil {
@@ -205,6 +250,16 @@ func (p *Panel) load(a base.Host, c *sftpConn, dir string) {
 
 		a.Invalidate()
 	}()
+}
+
+func (p *Panel) refresh(a base.Host, c *sftpConn, dir string) {
+	c.mu.Lock()
+	here := c.target == dir
+	c.mu.Unlock()
+
+	if here {
+		p.load(a, c, dir)
+	}
 }
 
 func (p *Panel) Actions(gtx C) D {
@@ -246,10 +301,14 @@ func (p *Panel) Body(gtx C) D {
 	if cwd != p.lastCwd {
 		p.lastCwd = cwd
 		p.path.SetText(cwd)
-		p.selected = ""
+		p.sel = selection{}
+		p.closeFilter()
 	}
 
-	p.handle(a, gtx, c, cwd)
+	p.followTerminal(a, c, s)
+	all := len(entries)
+	entries = p.shown.of(entries, options(a.Settings(), p.query()))
+	p.handle(a, gtx, c, cwd, entries)
 	p.keys(a, gtx, c, cwd, entries)
 
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -276,11 +335,12 @@ func (p *Panel) Body(gtx C) D {
 					}),
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(func(gtx C) D {
-						if loading {
-							return k.Small(gtx, "Loading…")
-						}
-
-						return k.Small(gtx, fmt.Sprintf("%d items", len(entries)))
+						return k.IconButtonSized(gtx, &p.find, icons.Search, p.filtering, 26, 18, th.TextMuted)
+					}),
+					layout.Rigid(func(gtx C) D {
+						dims := k.IconButtonSized(gtx, &p.view, icons.Tune, p.viewMenu.IsOpen(), 26, 18, th.TextMuted)
+						k.Menu(gtx, &p.viewMenu)
+						return dims
 					}),
 				)
 			})
@@ -291,27 +351,39 @@ func (p *Panel) Body(gtx C) D {
 				return k.Field(gtx, &p.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen, Display: func(path string) string { return pathTail(path, fit) }})
 			})
 		}),
+		layout.Rigid(func(gtx C) D { return p.filterField(a, gtx) }),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: 14, Right: 14, Bottom: 6}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, MaxLines: 1}, summary(p.sel.of(entries), len(entries), all, loading))
+			})
+		}),
 		layout.Flexed(1, func(gtx C) D {
 			area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 			event.Op(gtx.Ops, p)
 			area.Pop()
+
+			if len(entries) == 0 && all > 0 {
+				return k.EmptyState(gtx, icons.Search, "Nothing to show", "Hidden files or the filter leave out everything in this folder.")
+			}
 
 			if len(entries) == 0 && !loading {
 				return k.EmptyState(gtx, icons.FolderOpen, "This folder is empty", "Drag files onto the window or use Upload to add some.")
 			}
 
 			return k.List(gtx, &p.list, len(entries), func(gtx C, i int) D {
-				return p.entryRow(a, gtx, c, cwd, entries[i])
+				return p.entryRow(a, gtx, c, cwd, entries, entries[i])
 			})
 		}),
 		layout.Rigid(func(gtx C) D { return p.transfers(a, gtx) }),
 	)
 
-	k.Menu(gtx, &p.menu)
 	return dims
 }
 
-func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string) {
+func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry) {
+	p.handleView(a, gtx)
+
 	if p.follow.Clicked(gtx) {
 		if _, dir := a.ActiveSession().Terminal().Cwd(); dir != "" {
 			p.load(a, c, dir)
@@ -327,11 +399,11 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string) {
 	}
 
 	if p.upload.Clicked(gtx) {
-		go p.uploadFile(a, c, cwd)
+		go p.uploadFiles(a, c, cwd)
 	}
 
-	if p.download.Clicked(gtx) && p.selected != "" {
-		p.downloadEntry(a, c, cwd, p.selected)
+	if p.download.Clicked(gtx) {
+		p.downloadEntries(a, c, cwd, p.sel.of(entries))
 	}
 
 	if p.mkdir.Clicked(gtx) {
@@ -349,7 +421,7 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string) {
 					return
 				}
 
-				p.load(a, c, cwd)
+				p.refresh(a, c, cwd)
 			}()
 			return true
 		}
@@ -364,17 +436,17 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string) {
 		}
 
 		if sub, ok := ev.(widget.SubmitEvent); ok {
-			p.load(a, c, strings.TrimSpace(sub.Text))
+			p.load(a, c, resolvePath(strings.TrimSpace(sub.Text), cwd, c.homeDir()))
 		}
 	}
 
-	if i, ok := p.menu.Chosen(); ok {
-		e := p.pick
+	if i, ok := p.menu.Chosen(); ok && len(p.picks) > 0 {
+		e := p.picks[0]
 		full := path.Join(cwd, e.Name)
 
 		switch i {
 		case sftpMenuOpen:
-			if e.IsDir {
+			if e.Folder() {
 				p.load(a, c, full)
 			} else {
 				go p.downloadFile(a, c, full)
@@ -382,20 +454,20 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string) {
 		case sftpMenuEdit:
 			p.edit(a, c, full, cwd)
 		case sftpMenuDownload:
-			p.downloadEntry(a, c, cwd, e.Name)
+			p.downloadEntries(a, c, cwd, p.picks)
 		case sftpMenuCopyPath:
-			gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(full))})
+			gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(paths(cwd, p.picks)))})
 		case sftpMenuRename:
 			p.rename(a, c, cwd, e)
 		case sftpMenuProps:
 			p.properties(a, c, cwd, e)
 		case sftpMenuDelete:
-			p.remove(a, c, cwd, e)
+			p.remove(a, c, cwd, p.picks)
 		}
 	}
 }
 
-func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Entry) D {
+func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry, e sshx.Entry) D {
 	k := a.Kit()
 	th := a.Kit().Th
 
@@ -409,12 +481,12 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Ent
 	ev := r.Update(gtx)
 
 	if ev.Click {
-		p.selected = e.Name
+		p.sel.click(entries, e.Name, ev.Modifiers)
 		gtx.Execute(key.FocusCmd{Tag: p})
 	}
 
-	if ev.DoubleClick {
-		if e.IsDir {
+	if ev.DoubleClick && ev.Modifiers == 0 {
+		if e.Folder() {
 			p.load(a, c, path.Join(cwd, e.Name))
 		} else {
 			go p.downloadFile(a, c, path.Join(cwd, e.Name))
@@ -422,36 +494,45 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Ent
 	}
 
 	if ev.Context {
-		p.selected = e.Name
-		p.pick = e
-		open := "Download"
+		if !p.sel.has(e.Name) {
+			p.sel.only(e.Name)
+		}
 
-		if e.IsDir {
+		p.picks = p.sel.of(entries)
+		many := len(p.picks) > 1
+		open, download, copyPath := "Download", "Download…", "Copy path"
+
+		if e.Folder() {
 			open = "Open"
 		}
 
+		if many {
+			download, copyPath = fmt.Sprintf("Download %d items", len(p.picks)), "Copy paths"
+		}
+
 		p.menu.Open([]kit.MenuItem{
-			sftpMenuOpen:     {Label: open, Icon: icons.FolderOpen},
-			sftpMenuEdit:     {Label: "Edit", Icon: icons.Edit, Disabled: e.IsDir},
-			sftpMenuDownload: {Label: "Download…", Icon: icons.Download},
-			sftpMenuCopyPath: {Label: "Copy path", Icon: icons.Copy},
-			sftpMenuRename:   {Label: "Rename", Icon: icons.Edit, Shortcut: "F2"},
-			sftpMenuProps:    {Label: "Properties", Icon: icons.Settings, Shortcut: "Alt+Enter"},
+			sftpMenuOpen:     {Label: open, Icon: icons.FolderOpen, Disabled: many},
+			sftpMenuEdit:     {Label: "Edit", Icon: icons.Edit, Disabled: many || e.Folder()},
+			sftpMenuDownload: {Label: download, Icon: icons.Download},
+			sftpMenuCopyPath: {Label: copyPath, Icon: icons.Copy},
+			sftpMenuRename:   {Label: "Rename", Icon: icons.Edit, Shortcut: "F2", Disabled: many},
+			sftpMenuProps:    {Label: "Properties", Icon: icons.Settings, Shortcut: "Alt+Enter", Disabled: many},
 			sftpMenuSep:      kit.Separator(),
 			sftpMenuDelete:   {Label: "Delete", Icon: icons.Delete, Danger: true, Shortcut: "Del"},
-		}, ev.At.Add(image.Pt(-gtx.Dp(120), gtx.Dp(4))))
+		}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+		p.menuRow = e.Name
 	}
 
 	ic, col := entryStyle(th, e)
 
-	dims := k.Row(gtx, r, kit.RowOpts{Selected: p.selected == e.Name, Focused: true, Height: 46}, func(gtx C) D {
+	dims := k.Row(gtx, r, kit.RowOpts{Selected: p.sel.has(e.Name), Focused: true, Height: 46}, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, col) }),
 			layout.Rigid(kit.Gap(10)),
 			layout.Flexed(1, func(gtx C) D {
 				w := font.Normal
 
-				if e.IsDir {
+				if e.Folder() {
 					w = font.Medium
 				}
 
@@ -460,7 +541,7 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Ent
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: w, MaxLines: 1}, e.Name) }),
 							layout.Rigid(func(gtx C) D {
-								if e.IsDir {
+								if e.Folder() {
 									return D{}
 								}
 
@@ -485,6 +566,11 @@ func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, e sshx.Ent
 	})
 
 	p.trackDrag(a, gtx, c, cwd, e, dims.Size)
+
+	if p.menuRow == e.Name {
+		k.Menu(gtx, &p.menu)
+	}
+
 	return dims
 }
 

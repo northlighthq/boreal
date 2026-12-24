@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -32,6 +33,7 @@ type RowEvents struct {
 	DoubleClick bool
 	Context     bool
 	At          image.Point
+	Modifiers   key.Modifiers
 }
 
 func (r *Row) Update(gtx C) RowEvents {
@@ -45,6 +47,7 @@ func (r *Row) Update(gtx C) RowEvents {
 		}
 
 		ev.Click = true
+		ev.Modifiers = c.Modifiers
 
 		if c.NumClicks >= 2 || time.Since(r.lastClick) < doubleClick {
 			ev.DoubleClick = true

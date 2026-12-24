@@ -191,7 +191,8 @@ func New(a base.Host) *Dialog {
 }
 
 func (d *Dialog) collect(a base.Host) config.Settings {
-	s := d.s
+	s, live := d.s, a.Settings()
+	s.SFTPSort, s.SFTPReverse, s.SFTPHideHidden, s.SFTPFollow = live.SFTPSort, live.SFTPReverse, live.SFTPHideHidden, live.SFTPFollow
 	s.Theme = theme.Names[d.theme.Value]
 	s.CursorStyle = cursorStyles[d.cur.Value]
 	s.Clipboard = clipboardModes[d.clip.Value]

@@ -6,6 +6,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -17,6 +18,13 @@ type Entry struct {
 	Mode    os.FileMode
 	ModTime time.Time
 	IsDir   bool
+	LinkDir bool
+}
+
+const linkLookups = 8
+
+func (e Entry) Folder() bool {
+	return e.IsDir || e.LinkDir
 }
 
 type SFTP struct {
@@ -52,14 +60,45 @@ func (s *SFTP) List(dir string) ([]Entry, error) {
 		})
 	}
 
+	s.followLinks(dir, out)
+
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].IsDir != out[j].IsDir {
-			return out[i].IsDir
+		if out[i].Folder() != out[j].Folder() {
+			return out[i].Folder()
 		}
 
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
 	return out, nil
+}
+
+func (s *SFTP) followLinks(dir string, entries []Entry) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, linkLookups)
+
+	for i := range entries {
+		e := &entries[i]
+
+		if e.Mode&os.ModeSymlink == 0 {
+			continue
+		}
+
+		wg.Add(1)
+		slots <- struct{}{}
+
+		go func() {
+			defer func() {
+				<-slots
+				wg.Done()
+			}()
+
+			if fi, err := s.Stat(path.Join(dir, e.Name)); err == nil {
+				e.LinkDir = fi.IsDir()
+			}
+		}()
+	}
+
+	wg.Wait()
 }
 
 func (s *SFTP) Upload(r io.Reader, dst string) (int64, error) {

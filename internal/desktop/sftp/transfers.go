@@ -17,6 +17,7 @@ import (
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/core/format"
+	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/core/transfer"
 	"github.com/northlighthq/windgate/internal/desktop/base"
 	"github.com/northlighthq/windgate/internal/platform/open"
@@ -29,6 +30,7 @@ const (
 
 type jobRow struct {
 	cancel widget.Clickable
+	speed  meter
 }
 
 func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string, after func(*transfer.Job)) {
@@ -70,7 +72,7 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 		}
 
 		if reload != "" && j.State() == transfer.Done {
-			p.load(a, c, reload)
+			p.refresh(a, c, reload)
 		}
 
 		if after != nil && j.State() == transfer.Done {
@@ -121,22 +123,24 @@ func (p *Panel) UploadDropped(sessID string, paths []string) {
 	}
 }
 
-func (p *Panel) uploadFile(a base.Host, c *sftpConn, cwd string) {
-	f, err := a.Explorer().ChooseFile()
+func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
+	files, err := a.Explorer().ChooseFiles()
 
 	if err != nil {
 		return
 	}
 
-	named, ok := f.(*os.File)
-	f.Close()
+	for _, f := range files {
+		named, ok := f.(*os.File)
+		f.Close()
 
-	if !ok {
-		a.Toasts().Error("Couldn't upload", "The file picker didn't return a file on disk.")
-		return
+		if !ok {
+			a.Toasts().Error("Couldn't upload", "The file picker didn't return a file on disk.")
+			continue
+		}
+
+		p.uploadPath(a, c, named.Name(), cwd)
 	}
-
-	p.uploadPath(a, c, named.Name(), cwd)
 }
 
 func (p *Panel) downloadFile(a base.Host, c *sftpConn, src string) {
@@ -170,7 +174,7 @@ func (p *Panel) resumePending(a base.Host, c *sftpConn) {
 	a.Toasts().Info("Resuming transfers", fmt.Sprintf("%d interrupted transfers continue where they stopped.", len(saved)))
 }
 
-func (p *Panel) downloadFolder(a base.Host, c *sftpConn, src string) {
+func (p *Panel) saveToDownloads(a base.Host, c *sftpConn, name, src string) {
 	home, err := os.UserHomeDir()
 
 	if err != nil {
@@ -178,7 +182,7 @@ func (p *Panel) downloadFolder(a base.Host, c *sftpConn, src string) {
 		return
 	}
 
-	name := transfer.SafeName(path.Base(src))
+	name = transfer.SafeName(name)
 	dst := unique(filepath.Join(home, "Downloads", name))
 
 	p.enqueue(a, c, &transfer.Job{Kind: transfer.Download, Name: name, Remote: src, Local: dst}, "", func(j *transfer.Job) {
@@ -366,6 +370,8 @@ func (p *Panel) jobRow(a base.Host, gtx C, j *transfer.Job, r *jobRow) D {
 	color := th.TextMuted
 
 	switch j.State() {
+	case transfer.Running:
+		status += r.speed.label(gtx.Now, done, total)
 	case transfer.Queued:
 		status = "Waiting…"
 	case transfer.Done:
@@ -465,19 +471,30 @@ func bar(gtx C, th *theme.Theme, frac float32) D {
 	return D{Size: image.Pt(w, h)}
 }
 
-func (p *Panel) downloadEntry(a base.Host, c *sftpConn, cwd, name string) {
-	full := path.Join(cwd, name)
-
-	_, entries, _, _ := c.snapshot()
-
-	for _, e := range entries {
-		if e.Name == name && e.IsDir {
-			p.downloadFolder(a, c, full)
-			return
-		}
+func (p *Panel) downloadEntries(a base.Host, c *sftpConn, cwd string, picked []sshx.Entry) {
+	if len(picked) == 1 && !picked[0].Folder() {
+		go p.downloadFile(a, c, path.Join(cwd, picked[0].Name))
+		return
 	}
 
-	go p.downloadFile(a, c, full)
+	go func() {
+		for _, e := range picked {
+			full := path.Join(cwd, e.Name)
+
+			if e.LinkDir {
+				real, err := c.sftp().RealPath(full)
+
+				if err != nil {
+					a.Toasts().Error("Couldn't download "+e.Name, err.Error())
+					continue
+				}
+
+				full = real
+			}
+
+			p.saveToDownloads(a, c, e.Name, full)
+		}
+	}()
 }
 
 func (p *Panel) Ready(sessID string) bool {

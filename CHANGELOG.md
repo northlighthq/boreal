@@ -9,6 +9,14 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Closing settings fades the page out and shrinks its tab.
 - Panes slide in when you split and slide out when you close them, and inactive panes dim gradually.
 
+### SFTP
+- Select several files with Ctrl, Shift or Ctrl+A to download, delete or copy their paths together, and upload several at once.
+- Filter a folder with Ctrl+F, sort by name, size or date, and hide hidden files.
+- The panel can follow the terminal's folder, for shells that report it.
+- Transfers show their speed and the time left.
+- Links to folders open like folders, and the path field accepts ~ and relative paths.
+- Reconnecting returns to the folder you were in.
+
 ### Fixes
 - Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
 - Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.

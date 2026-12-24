@@ -43,9 +43,9 @@ func init() {
 
 func entryStyle(th *theme.Theme, e sshx.Entry) (*icons.Icon, color.NRGBA) {
 	switch {
-	case e.IsDir && !th.Colorful():
+	case e.Folder() && !th.Colorful():
 		return icons.Folder, th.TextMuted
-	case e.IsDir:
+	case e.Folder():
 		return icons.Folder, th.Accent
 	}
 
