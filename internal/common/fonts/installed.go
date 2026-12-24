@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	gotext "github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/font/opentype"
 )
 
 const (
@@ -78,6 +79,10 @@ func ScanInstalled() {
 	})
 }
 
+func Scanned() bool {
+	return scanned.Load()
+}
+
 func TerminalFamilies() []string {
 	families := append([]string{}, TerminalFonts...)
 
@@ -96,6 +101,12 @@ func addInstalled(path string) {
 	}
 
 	defer file.Close()
+
+	loader, err := opentype.NewLoader(file)
+
+	if err != nil || !maybeMonospace(loader) {
+		return
+	}
 
 	face, err := gotext.ParseTTF(file)
 

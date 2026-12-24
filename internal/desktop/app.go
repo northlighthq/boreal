@@ -146,7 +146,6 @@ func Run(args []string) error {
 	a.shaper, a.face = fonts.Load()
 	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
 	settings.ReloadSchemes()
-	go fonts.ScanInstalled()
 	a.kit = kit.New(a.buildTheme(), a.shaper)
 	a.explorer = explorer.NewExplorer(a.win)
 	a.tunnels = a.newTunnels()

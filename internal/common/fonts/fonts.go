@@ -63,6 +63,11 @@ var (
 func Glyphs(family string) (*glyphs.Set, error) {
 	var source fs.FS = data
 	var paths [4]string
+
+	if family == "" {
+		family = TerminalFonts[0]
+	}
+
 	files, ok := terminalFiles[family]
 
 	for slot, file := range files {
