@@ -3,9 +3,11 @@ package transfer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/pkg/sftp"
@@ -75,33 +77,198 @@ func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
 	}
 }
 
-func TestCancelledUploadOnlyRemovesWhatItCreated(t *testing.T) {
-	client := memoryServer(t)
-	existing, err := client.Create("/existing.bin")
+type meteredReader struct {
+	io.Reader
+	left   int
+	onZero func()
+}
+
+func (m *meteredReader) Read(b []byte) (int, error) {
+	n, err := m.Reader.Read(b)
+
+	if m.left > 0 {
+		m.left -= n
+
+		if m.left <= 0 {
+			m.onZero()
+		}
+	}
+
+	return n, err
+}
+
+func diskServer(t *testing.T, after int, onReceived func()) (*sftp.Client, string) {
+	t.Helper()
+	clientIn, serverOut := io.Pipe()
+	serverIn, clientOut := io.Pipe()
+
+	server, err := sftp.NewServer(struct {
+		io.Reader
+		io.WriteCloser
+	}{&meteredReader{Reader: serverIn, left: after, onZero: onReceived}, serverOut})
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	existing.Close()
-	local := filepath.Join(t.TempDir(), "a.bin")
+	go server.Serve()
 
-	if err := os.WriteFile(local, []byte("text"), 0o600); err != nil {
+	client, err := sftp.NewClientPipe(clientIn, clientOut)
+
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	t.Cleanup(func() {
+		server.Close()
+		clientIn.Close()
+		client.Close()
+	})
 
-	for remote, kept := range map[string]bool{"/new.bin": false, "/existing.bin": true} {
-		j := &Job{Kind: Upload, Local: local, Remote: remote, client: client, ctx: ctx}
+	return client, t.TempDir()
+}
 
-		if err := j.upload(); err == nil {
-			t.Fatalf("%s: got no error from a cancelled upload", remote)
-		}
+func write(t *testing.T, name string, data []byte, mode os.FileMode) string {
+	t.Helper()
 
-		if _, err := client.Lstat(remote); (err == nil) != kept {
-			t.Errorf("%s: got %v, want it kept: %v", remote, err, kept)
-		}
+	if err := os.WriteFile(name, data, mode); err != nil {
+		t.Fatal(err)
 	}
+
+	return name
+}
+
+func holds(t *testing.T, name string, want []byte) {
+	t.Helper()
+	got, err := os.ReadFile(name)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s: got %d bytes that don't match the %d wanted", filepath.Base(name), len(got), len(want))
+	}
+}
+
+func onlyFiles(t *testing.T, dir string, want ...string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("got files %v, want %v", got, want)
+	}
+}
+
+func replacing(ctx context.Context, client *sftp.Client, local, remote string) *Job {
+	return &Job{Kind: Upload, Local: local, Remote: filepath.ToSlash(remote), Replace: true, client: client, ctx: ctx}
+}
+
+func TestReplacingKeepsTheModeAndLeavesNothingBehind(t *testing.T) {
+	client, dir := diskServer(t, 0, nil)
+	remote := write(t, filepath.Join(dir, "run.sh"), []byte("old"), 0o750)
+	local := write(t, filepath.Join(t.TempDir(), "run.sh"), []byte("the new one"), 0o600)
+	before, _ := os.Stat(remote)
+	j := replacing(context.Background(), client, local, remote)
+
+	if err := j.upload(); err != nil {
+		t.Fatal(err)
+	}
+
+	holds(t, remote, []byte("the new one"))
+	onlyFiles(t, dir, "run.sh")
+
+	if after, _ := os.Stat(remote); after.Mode() != before.Mode() {
+		t.Errorf("got mode %v, want %v", after.Mode(), before.Mode())
+	}
+
+	if done, total := j.Progress(); done != total || j.Files() != 1 {
+		t.Errorf("got %d of %d bytes in %d files", done, total, j.Files())
+	}
+}
+
+func TestCancellingAReplacementKeepsTheOriginal(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	client, dir := diskServer(t, 1<<20, cancel)
+	remote := write(t, filepath.Join(dir, "a.bin"), []byte("the original"), 0o600)
+	local := write(t, filepath.Join(t.TempDir(), "a.bin"), make([]byte, 16<<20), 0o600)
+	j := replacing(ctx, client, local, remote)
+
+	if err := j.upload(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want it cancelled", err)
+	}
+
+	if done, _ := j.Progress(); done == 0 {
+		t.Fatal("it was cancelled before sending anything")
+	}
+
+	holds(t, remote, []byte("the original"))
+	onlyFiles(t, dir, "a.bin")
+}
+
+func TestReplacingALinkChangesTheFileItPointsTo(t *testing.T) {
+	client, dir := diskServer(t, 0, nil)
+	target := write(t, filepath.Join(dir, "target.txt"), []byte("old"), 0o600)
+	link := filepath.Join(dir, "link.txt")
+
+	if err := os.Symlink("target.txt", link); err != nil {
+		t.Skip("links need a permission here:", err)
+	}
+
+	local := write(t, filepath.Join(t.TempDir(), "link.txt"), []byte("new"), 0o600)
+
+	if err := replacing(context.Background(), client, local, link).upload(); err != nil {
+		t.Fatal(err)
+	}
+
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("got %v, %v, want the link kept", info, err)
+	}
+
+	holds(t, target, []byte("new"))
+	onlyFiles(t, dir, "link.txt", "target.txt")
+}
+
+func TestReplacingWithoutAtomicRenameWritesInPlace(t *testing.T) {
+	if err := sftp.SetSFTPExtensions(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		sftp.SetSFTPExtensions("hardlink@openssh.com", posixRename, "statvfs@openssh.com")
+	})
+
+	client, dir := diskServer(t, 0, nil)
+	remote := write(t, filepath.Join(dir, "a.txt"), []byte("a longer original"), 0o600)
+	local := write(t, filepath.Join(t.TempDir(), "a.txt"), []byte("new"), 0o600)
+
+	if err := replacing(context.Background(), client, local, remote).upload(); err != nil {
+		t.Fatal(err)
+	}
+
+	holds(t, remote, []byte("new"))
+	onlyFiles(t, dir, "a.txt")
+}
+
+func TestCancelledUploadRemovesTheFileItCreated(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	client, dir := diskServer(t, 1<<20, cancel)
+	local := write(t, filepath.Join(t.TempDir(), "new.bin"), make([]byte, 16<<20), 0o600)
+	j := &Job{Kind: Upload, Local: local, Remote: filepath.ToSlash(filepath.Join(dir, "new.bin")), client: client, ctx: ctx}
+
+	if err := j.upload(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want it cancelled", err)
+	}
+
+	onlyFiles(t, dir)
 }
