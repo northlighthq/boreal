@@ -27,6 +27,13 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Buttons in the panel show their name and shortcut on hover, and folders have a filled icon to tell them from files.
 - A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
 
+### Performance
+- The scrollback takes about a tenth of the memory it used to.
+- Heavy output uses about half the processor time, and nothing is redrawn more often than the screen can show.
+- Tabs you aren't looking at release their drawn text, and their output no longer redraws the window each time.
+- Fonts for unusual characters load only the one that is needed and are released after a while. They used to stay in memory.
+- Windgate no longer reads every installed font on startup. The list loads in the background when you open settings.
+
 ### Fixes
 - Replacing a file on the server keeps the original until the new one is complete, so cancelling or losing the connection no longer leaves it half written.
 - Cancelling an upload removes the unfinished file it left on the server.
