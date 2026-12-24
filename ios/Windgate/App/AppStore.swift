@@ -99,8 +99,8 @@ final class AppStore {
     @ObservationIgnored private var listeners: [String: () -> Void] = [:]
 
     init() {
-        Core.start { event in
-            Task { @MainActor [weak self] in self?.receive(event) }
+        Core.start { [weak self] event in
+            Task { @MainActor in self?.receive(event) }
         }
         themes = (try? Core.get("themes")) ?? []
         applyTheme()

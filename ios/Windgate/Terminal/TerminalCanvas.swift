@@ -10,7 +10,7 @@ final class TerminalCanvas: UIView {
     var selection: ClosedRange<GridPoint>?
     var cursorShape = CursorShape.block
     var cursorHidden = false
-    var focused = false
+    var hasFocus = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -130,7 +130,7 @@ final class TerminalCanvas: UIView {
         let box = area(frame.cursorRow, frame.cursorColumn..<frame.cursorColumn + width, cache)
         let tint = UIColor(packed: frame.cursor)
 
-        guard focused else {
+        guard hasFocus else {
             context.setStrokeColor(tint.cgColor)
             context.stroke(box.insetBy(dx: 0.5, dy: 0.5), width: 1)
             return

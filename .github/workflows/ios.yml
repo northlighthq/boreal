@@ -60,7 +60,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project ios/Windgate.xcodeproj -scheme Windgate \
             -destination "id=$DEVICE" -derivedDataPath build \
-            CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+            CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD (FAILED|SUCCEEDED)|Undefined|ld:' | sort -u
 
       - name: Take the screenshots
         run: |
@@ -103,7 +103,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project ios/Windgate.xcodeproj -scheme Windgate -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD (FAILED|SUCCEEDED)|Undefined|ld:' | sort -u
 
       - name: Pack the unsigned app
         run: |

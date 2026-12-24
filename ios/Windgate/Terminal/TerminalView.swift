@@ -212,7 +212,7 @@ final class TerminalView: UIScrollView, UIKeyInput {
     }
 
     private func focusChanged() {
-        canvas.focused = isFirstResponder
+        canvas.hasFocus = isFirstResponder
         controller.keyboardShown = isFirstResponder
         restartBlink()
     }
@@ -334,7 +334,7 @@ extension TerminalView: UIScrollViewDelegate {
     }
 }
 
-extension TerminalView: UIEditMenuInteractionDelegate {
+extension TerminalView: @MainActor UIEditMenuInteractionDelegate {
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
         UIMenu(children: [
             UIAction(title: "Copy") { [weak self] _ in self?.copy(nil) },
