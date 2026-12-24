@@ -11,10 +11,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/northlighthq/windgate/internal/core/access"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/core/version"
+	"github.com/windgatesh/windgate/internal/core/access"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/version"
 )
 
 const (

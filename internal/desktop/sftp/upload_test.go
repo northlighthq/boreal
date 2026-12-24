@@ -9,11 +9,11 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/northlighthq/windgate/internal/common/toast"
-	"github.com/northlighthq/windgate/internal/core/edits"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/transfer"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/common/toast"
+	"github.com/windgatesh/windgate/internal/core/edits"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 type fakeHost struct {

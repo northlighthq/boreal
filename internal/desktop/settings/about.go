@@ -4,11 +4,11 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/mark"
-	"github.com/northlighthq/windgate/internal/core/version"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/mark"
+	"github.com/windgatesh/windgate/internal/core/version"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const heroMarkSize = 40

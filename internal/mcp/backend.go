@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/access"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/remotefs"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/access"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/remotefs"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 const (

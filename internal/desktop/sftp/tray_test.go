@@ -3,7 +3,7 @@ package sftp
 import (
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/core/transfer"
 )
 
 func TestHeadlineSaysWhatMatters(t *testing.T) {

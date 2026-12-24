@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/mark"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/platform/appicon"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/mark"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/platform/appicon"
 )
 
 var appIconSides = []int{16, 20, 24, 32, 40, 48, 64, 256}

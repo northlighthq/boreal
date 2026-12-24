@@ -7,7 +7,7 @@ import (
 
 	"gioui.org/io/key"
 
-	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/keys"
 )
 
 var (

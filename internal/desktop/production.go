@@ -5,9 +5,9 @@ import (
 	"image"
 	"strings"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/dialogs"
 )
 
 const pasteSample = 3

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 func TestGenerateKeyParsesBackForEveryKind(t *testing.T) {

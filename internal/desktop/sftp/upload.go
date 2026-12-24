@@ -11,8 +11,8 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/northlighthq/windgate/internal/core/transfer"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const (

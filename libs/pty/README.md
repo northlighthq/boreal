@@ -2,10 +2,10 @@
 
 Start processes inside a pseudo terminal, with resize and clean shutdown. It uses ConPTY on Windows and `/dev/ptmx` on Linux and macOS, with no cgo. On other platforms `Start` returns `ErrUnsupported`.
 
-It runs the local shells in [Windgate](https://github.com/northlighthq/windgate).
+It runs the local shells in [Windgate](https://github.com/windgatesh/windgate).
 
 ```sh
-go get github.com/northlighthq/pty
+go get github.com/windgatesh/pty
 ```
 
 ```go

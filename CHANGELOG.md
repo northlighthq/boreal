@@ -35,6 +35,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Windgate no longer reads every installed font on startup. The list loads in the background when you open settings.
 
 ### Fixes
+- The website link in Settings › About works again, now that Windgate has moved to github.com/windgatesh.
 - Replacing a file on the server keeps the original until the new one is complete, so cancelling or losing the connection no longer leaves it half written.
 - Cancelling an upload removes the unfinished file it left on the server.
 - Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/common/effect"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/transfer"
+	"github.com/windgatesh/windgate/internal/common/effect"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/transfer"
 )
 
 const (

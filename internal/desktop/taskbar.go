@@ -9,13 +9,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/launch"
-	"github.com/northlighthq/windgate/internal/core/privacy"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/platform/jumplist"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/launch"
+	"github.com/windgatesh/windgate/internal/core/privacy"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/platform/jumplist"
 )
 
 const (

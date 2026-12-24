@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 var referencePattern = regexp.MustCompile(strings.Join([]string{

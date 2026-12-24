@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/format"
+	"github.com/windgatesh/windgate/internal/core/format"
 )
 
 const (

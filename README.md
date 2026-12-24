@@ -4,16 +4,16 @@
   <p><b>A native SSH client and terminal for Windows, macOS and Linux.</b></p>
   <p>Hosts, keys, tunnels, file transfers and snippets in one fast window, drawn on the GPU, with everything you save kept in an encrypted vault that only you can open.</p>
   <p>
-    <a href="https://github.com/northlighthq/windgate/releases"><img src="https://img.shields.io/github/v/release/northlighthq/windgate?include_prereleases&amp;label=Release&amp;labelColor=161616&amp;color=303030" alt="Release" /></a>
-    <a href="https://github.com/northlighthq/windgate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/northlighthq/windgate/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;labelColor=161616&amp;logoColor=white" alt="CI" /></a>
+    <a href="https://github.com/windgatesh/windgate/releases"><img src="https://img.shields.io/github/v/release/windgatesh/windgate?include_prereleases&amp;label=Release&amp;labelColor=161616&amp;color=303030" alt="Release" /></a>
+    <a href="https://github.com/windgatesh/windgate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/windgatesh/windgate/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;labelColor=161616&amp;logoColor=white" alt="CI" /></a>
     <img src="https://img.shields.io/badge/Go-1.26%2B-303030?logo=go&amp;labelColor=161616&amp;logoColor=white" alt="Go 1.26+" />
     <img src="https://img.shields.io/badge/Gio-0.10-303030?labelColor=161616" alt="Gio 0.10" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-303030?labelColor=161616" alt="MIT license" /></a>
   </p>
   <p>
-    <a href="https://github.com/northlighthq/windgate/releases"><b>Download</b></a> ·
+    <a href="https://github.com/windgatesh/windgate/releases"><b>Download</b></a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
-    <a href="https://github.com/northlighthq/windgate/issues">Issues</a>
+    <a href="https://github.com/windgatesh/windgate/issues">Issues</a>
   </p>
   <img src=".github/screens/terminal.jpg" alt="Windgate with the host list beside a terminal" />
 </div>
@@ -80,8 +80,8 @@ Thirteen themes built on the same layout: Midnight, the default, plus Northlight
 |---|---|---|
 | Windows 10 (1809+) and 11, x64 | Supported | Installer or portable `.zip` |
 | Windows 11 on ARM64 | Native builds, not yet tested on hardware | `arm64` installer or `.zip` |
-| macOS 12+ (Apple Silicon and Intel) | Experimental, see [#1](https://github.com/northlighthq/windgate/issues/1) | `.dmg` |
-| Linux x86_64 (X11 and Wayland) | Experimental, see [#2](https://github.com/northlighthq/windgate/issues/2) | `.AppImage` |
+| macOS 12+ (Apple Silicon and Intel) | Experimental, see [#1](https://github.com/windgatesh/windgate/issues/1) | `.dmg` |
+| Linux x86_64 (X11 and Wayland) | Experimental, see [#2](https://github.com/windgatesh/windgate/issues/2) | `.AppImage` |
 
 | Feature | Windows | macOS | Linux |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Thirteen themes built on the same layout: Midnight, the default, plus Northlight
 
 ### Download
 
-Grab your build from [Releases](https://github.com/northlighthq/windgate/releases). Builds aren't code-signed yet, so your system may ask you to confirm before running them. Boreal installs update to Windgate on their own, keeping your settings and vault.
+Grab your build from [Releases](https://github.com/windgatesh/windgate/releases). Builds aren't code-signed yet, so your system may ask you to confirm before running them. Boreal installs update to Windgate on their own, keeping your settings and vault.
 
 ### Build from source
 

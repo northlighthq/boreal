@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	windgate "github.com/northlighthq/windgate/internal/desktop"
+	"github.com/windgatesh/windgate/internal/core/config"
+	windgate "github.com/windgatesh/windgate/internal/desktop"
 )
 
 const (

@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"io"
 
-	"github.com/northlighthq/vt/parser"
+	"github.com/windgatesh/vt/parser"
 )
 
 type textLog struct {

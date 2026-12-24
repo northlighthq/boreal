@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/northlighthq/vt/parser"
+	"github.com/windgatesh/vt/parser"
 )
 
 type plainHandler struct{ terminal *Terminal }

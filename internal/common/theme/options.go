@@ -3,7 +3,7 @@ package theme
 import (
 	"sync"
 
-	"github.com/northlighthq/windgate/internal/core/termscheme"
+	"github.com/windgatesh/windgate/internal/core/termscheme"
 )
 
 type Options struct {

@@ -3,8 +3,8 @@ package desktop
 import (
 	gioapp "gioui.org/app"
 
-	"github.com/northlighthq/windgate/internal/platform/dragdrop"
-	"github.com/northlighthq/windgate/internal/platform/extkeys"
+	"github.com/windgatesh/windgate/internal/platform/dragdrop"
+	"github.com/windgatesh/windgate/internal/platform/extkeys"
 )
 
 func (app *App) attachView(ev gioapp.ViewEvent) {

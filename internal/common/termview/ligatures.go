@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/go-text/typesetting/font"
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 const ligatureChars = `-=<>!&|:/*.+~#%?^$@_[]{};w`

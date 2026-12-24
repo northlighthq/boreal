@@ -1,4 +1,4 @@
-module github.com/northlighthq/glyphs
+module github.com/windgatesh/glyphs
 
 go 1.26.12
 

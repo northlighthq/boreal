@@ -5,12 +5,12 @@ import (
 	"slices"
 	"time"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 
-	"github.com/northlighthq/windgate/internal/common/termview"
-	"github.com/northlighthq/windgate/internal/core/session"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/platform/sound"
+	"github.com/windgatesh/windgate/internal/common/termview"
+	"github.com/windgatesh/windgate/internal/core/session"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/platform/sound"
 )
 
 const (

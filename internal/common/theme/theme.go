@@ -4,7 +4,7 @@ import (
 	"image/color"
 
 	"gioui.org/unit"
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 const (

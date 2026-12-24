@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 func TestCrumbsLeadToEachFolder(t *testing.T) {

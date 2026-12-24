@@ -1,4 +1,4 @@
-module github.com/northlighthq/pty
+module github.com/windgatesh/pty
 
 go 1.26.12
 

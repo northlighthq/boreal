@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/edits"
+	"github.com/windgatesh/windgate/internal/core/edits"
 )
 
 func editedDraft(t *testing.T, panel *Panel, conn *sftpConn, text string) (edits.Draft, edits.Stamp) {

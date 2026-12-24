@@ -9,12 +9,12 @@ import (
 
 	"gioui.org/app"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/launch"
-	windgate "github.com/northlighthq/windgate/internal/desktop"
-	windgatemcp "github.com/northlighthq/windgate/internal/mcp"
-	"github.com/northlighthq/windgate/internal/platform/alert"
-	"github.com/northlighthq/windgate/internal/platform/instance"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/launch"
+	windgate "github.com/windgatesh/windgate/internal/desktop"
+	windgatemcp "github.com/windgatesh/windgate/internal/mcp"
+	"github.com/windgatesh/windgate/internal/platform/alert"
+	"github.com/windgatesh/windgate/internal/platform/instance"
 )
 
 func main() {
