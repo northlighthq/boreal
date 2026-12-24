@@ -24,6 +24,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Changes made right before closing settings are no longer lost.
 - After unlocking, the keyboard goes back to the terminal.
 - Deleting a link to a folder over SFTP removes only the link. It used to delete the contents of the folder it points to.
+- Uploading a file that already exists asks whether to replace it, keep both or skip it. It used to replace it without asking.
 - Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
 
 ### Security

@@ -64,7 +64,7 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 				break
 			}
 
-			retry := &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, Resume: true}
+			retry := &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, Resume: true, Replace: j.Replace}
 			a.Toasts().ErrorAction("Transfer failed: "+j.Name, j.Err().Error(), "Retry", func() {
 				p.enqueue(a, c, retry, reload, after)
 				a.Invalidate()
@@ -87,11 +87,6 @@ func size(n, files int64) string {
 	}
 
 	return format.Size(n)
-}
-
-func (p *Panel) uploadPath(a base.Host, c *sftpConn, local, cwd string) {
-	name := filepath.Base(local)
-	p.enqueue(a, c, &transfer.Job{Kind: transfer.Upload, Name: name, Local: local, Remote: path.Join(cwd, name)}, cwd, nil)
 }
 
 func (p *Panel) UploadDropped(sessID string, paths []string) {
@@ -118,9 +113,7 @@ func (p *Panel) UploadDropped(sessID string, paths []string) {
 
 	cwd, _, _, _ := c.snapshot()
 
-	for _, local := range paths {
-		p.uploadPath(a, c, local, cwd)
-	}
+	p.uploadPaths(a, c, paths, cwd)
 }
 
 func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
@@ -129,6 +122,8 @@ func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
 	if err != nil {
 		return
 	}
+
+	var locals []string
 
 	for _, f := range files {
 		named, ok := f.(*os.File)
@@ -139,8 +134,10 @@ func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
 			continue
 		}
 
-		p.uploadPath(a, c, named.Name(), cwd)
+		locals = append(locals, named.Name())
 	}
+
+	p.uploadPaths(a, c, locals, cwd)
 }
 
 func (p *Panel) downloadFile(a base.Host, c *sftpConn, src string) {
