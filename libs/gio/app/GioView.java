@@ -172,7 +172,16 @@ public final class GioView extends SurfaceView implements Choreographer.FrameCal
 		((Activity) this.getContext()).setRequestedOrientation(id);
 	}
 
-	private void setFullscreen(boolean enabled) {
+	private void setFullscreen(final boolean enabled) {
+		// Called from the event loop; views only accept changes on the UI thread.
+		post(new Runnable() {
+			@Override public void run() {
+				applyFullscreen(enabled);
+			}
+		});
+	}
+
+	private void applyFullscreen(boolean enabled) {
 		int flags = this.getSystemUiVisibility();
 		if (enabled) {
 		   flags |= SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
@@ -193,7 +202,15 @@ public final class GioView extends SurfaceView implements Choreographer.FrameCal
 		STATUS,
 	}
 
-	private void setBarColor(Bar t, int color, int luminance) {
+	private void setBarColor(final Bar t, final int color, final int luminance) {
+		post(new Runnable() {
+			@Override public void run() {
+				applyBarColor(t, color, luminance);
+			}
+		});
+	}
+
+	private void applyBarColor(Bar t, int color, int luminance) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
 			return;
 		}
