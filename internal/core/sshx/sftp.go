@@ -87,7 +87,7 @@ func (s *SFTP) Download(src string, w io.Writer) (int64, error) {
 }
 
 func (s *SFTP) RemoveAll(p string) error {
-	fi, err := s.Stat(p)
+	fi, err := s.Lstat(p)
 
 	if err != nil {
 		return err

@@ -14,6 +14,7 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
 - Changes made right before closing settings are no longer lost.
 - After unlocking, the keyboard goes back to the terminal.
+- Deleting a link to a folder over SFTP removes only the link. It used to delete the contents of the folder it points to.
 
 ### Security
 - Windgate is built with golang.org/x/crypto v0.62.0 and golang.org/x/net v0.65.0.
