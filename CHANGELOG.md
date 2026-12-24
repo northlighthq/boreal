@@ -2,6 +2,22 @@
 
 All notable changes to Windgate (formerly Boreal) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Interface
+- Locking and unlocking Windgate fade between screens. The vault still locks at once, and there is no fade when Windows locks.
+- Closing settings fades the page out and shrinks its tab.
+- Panes slide in when you split and slide out when you close them, and inactive panes dim gradually.
+
+### Fixes
+- Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
+- Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
+- Changes made right before closing settings are no longer lost.
+- After unlocking, the keyboard goes back to the terminal.
+
+### Security
+- Windgate is built with golang.org/x/crypto v0.62.0 and golang.org/x/net v0.65.0.
+
 ## 1.0.0 (2026-12-23)
 
 The first stable release, out of beta. Boreal is now Windgate, with new branding and the Midnight design as the default.
