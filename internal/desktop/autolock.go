@@ -4,8 +4,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/platform/hello"
-	"github.com/northlighthq/windgate/internal/platform/sessionlock"
+	"github.com/windgatesh/windgate/internal/platform/hello"
+	"github.com/windgatesh/windgate/internal/platform/sessionlock"
 )
 
 const (

@@ -11,9 +11,9 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 
-	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/keys"
 )
 
 type selectMode uint8

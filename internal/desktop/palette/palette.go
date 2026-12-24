@@ -18,9 +18,9 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
 )
 
 const (

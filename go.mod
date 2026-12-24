@@ -1,4 +1,4 @@
-module github.com/northlighthq/windgate
+module github.com/windgatesh/windgate
 
 go 1.26.12
 
@@ -33,17 +33,17 @@ require (
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/northlighthq/glyphs v0.0.0
-	github.com/northlighthq/pty v0.0.0
-	github.com/northlighthq/tlpconv v0.1.0
-	github.com/northlighthq/vt v0.0.0
+	github.com/windgatesh/glyphs v0.0.0
+	github.com/windgatesh/pty v0.0.0
+	github.com/windgatesh/tlpconv v0.1.1-0.20261224084049-3236634b2fdf
+	github.com/windgatesh/vt v0.0.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-// The libraries live in libs/ until they are published under github.com/northlighthq.
+// The libraries live in libs/ until they are published under github.com/windgatesh.
 replace (
 	gioui.org => ./libs/gio
-	github.com/northlighthq/glyphs => ./libs/glyphs
-	github.com/northlighthq/pty => ./libs/pty
-	github.com/northlighthq/vt => ./libs/vt
+	github.com/windgatesh/glyphs => ./libs/glyphs
+	github.com/windgatesh/pty => ./libs/pty
+	github.com/windgatesh/vt => ./libs/vt
 )

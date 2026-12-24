@@ -15,10 +15,10 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/format"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/format"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const (

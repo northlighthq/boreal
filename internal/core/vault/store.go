@@ -8,8 +8,8 @@ import (
 	"os"
 	"runtime/debug"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/secure"
 )
 
 const (

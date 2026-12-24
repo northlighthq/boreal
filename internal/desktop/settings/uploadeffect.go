@@ -1,8 +1,8 @@
 package settings
 
 import (
-	"github.com/northlighthq/windgate/internal/common/effect"
-	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/effect"
+	"github.com/windgatesh/windgate/internal/common/kit"
 )
 
 func effectLabels() []string {

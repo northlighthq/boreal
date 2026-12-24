@@ -9,10 +9,10 @@ import (
 
 	"gioui.org/io/system"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/update"
-	"github.com/northlighthq/windgate/internal/core/version"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/update"
+	"github.com/windgatesh/windgate/internal/core/version"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const (

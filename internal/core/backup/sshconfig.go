@@ -3,8 +3,8 @@ package backup
 import (
 	"strconv"
 
-	"github.com/northlighthq/windgate/internal/core/sshconfig"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/sshconfig"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 func SSHConfig(hosts []vault.Host) []byte {

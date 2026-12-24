@@ -3,7 +3,7 @@ package vt
 import (
 	"fmt"
 
-	"github.com/northlighthq/vt/parser"
+	"github.com/windgatesh/vt/parser"
 )
 
 const (

@@ -6,11 +6,11 @@ import (
 
 	gioapp "gioui.org/app"
 
-	"github.com/northlighthq/windgate/internal/common/fonts"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/termview"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/settings"
+	"github.com/windgatesh/windgate/internal/common/fonts"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/termview"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/settings"
 )
 
 func settingsOverTabs(t *testing.T) *App {

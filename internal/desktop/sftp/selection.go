@@ -5,7 +5,7 @@ import (
 
 	"gioui.org/io/key"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 type selection struct {

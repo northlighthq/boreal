@@ -3,8 +3,8 @@ package desktop
 import (
 	"fmt"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/dialogs"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/dialogs"
 )
 
 const protectHint = "Windgate can't reach a system keyring on this computer, so it can't keep your hosts and keys safe on its own. Choose a master password: Windgate asks for it every time it opens."

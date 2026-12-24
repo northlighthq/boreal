@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 type KeyKind int

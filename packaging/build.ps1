@@ -30,7 +30,7 @@ try {
         }
     }
 
-    $ldflags = "-H windowsgui -s -w -X github.com/northlighthq/windgate/internal/core/version.Version=$Version"
+    $ldflags = "-H windowsgui -s -w -X github.com/windgatesh/windgate/internal/core/version.Version=$Version"
 
     foreach ($a in $Arch) {
         $stage = Join-Path $dist "windgate-$a"

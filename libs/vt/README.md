@@ -2,10 +2,10 @@
 
 A VT terminal emulator for Go with no GUI attached: an escape sequence parser, screen and scrollback state, reflow on resize, text search and input encoding.
 
-It powers the terminal in [Windgate](https://github.com/northlighthq/windgate).
+It powers the terminal in [Windgate](https://github.com/windgatesh/windgate).
 
 ```sh
-go get github.com/northlighthq/vt
+go get github.com/windgatesh/vt
 ```
 
 ```go

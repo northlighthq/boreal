@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/windgatesh/windgate/internal/core/secure"
 )
 
 const testPassword = "correct horse battery"

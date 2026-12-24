@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/config"
 )
 
 type Saved struct {

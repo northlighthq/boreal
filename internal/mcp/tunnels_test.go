@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 var withTunnels = vault.MCPPolicy{Enabled: true, Read: true, Tunnels: true, Folders: []string{"Production"}}

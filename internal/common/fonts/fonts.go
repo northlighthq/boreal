@@ -10,7 +10,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/font/opentype"
 	"gioui.org/text"
-	"github.com/northlighthq/glyphs"
+	"github.com/windgatesh/glyphs"
 )
 
 const (

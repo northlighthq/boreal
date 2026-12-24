@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"sync"
 
-	"github.com/northlighthq/vt/parser"
+	"github.com/windgatesh/vt/parser"
 )
 
 const maxTriggerLine = 4096
