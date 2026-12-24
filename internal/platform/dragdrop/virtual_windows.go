@@ -95,36 +95,36 @@ type streamVtbl struct {
 }
 
 type stream struct {
-	vtbl *streamVtbl
-	refs int32
-	file VirtualFile
-	r    io.ReadSeekCloser
+	vtbl   *streamVtbl
+	refs   int32
+	file   VirtualFile
+	source io.ReadSeekCloser
 }
 
-func keep(p uintptr, v any) {
+func keep(pointer uintptr, value any) {
 	liveMu.Lock()
-	live[p] = v
+	live[pointer] = value
 	liveMu.Unlock()
 }
 
-func lookup(p uintptr) any {
+func lookup(pointer uintptr) any {
 	liveMu.Lock()
 	defer liveMu.Unlock()
 
-	return live[p]
+	return live[pointer]
 }
 
-func forget(p uintptr) {
+func forget(pointer uintptr) {
 	liveMu.Lock()
-	delete(live, p)
+	delete(live, pointer)
 	liveMu.Unlock()
 }
 
 func registerFormats() {
 	formatsOnce.Do(func() {
 		for name, dst := range map[string]*uint16{"FileGroupDescriptorW": &cfDescriptor, "FileContents": &cfContents} {
-			p, _ := windows.UTF16PtrFromString(name)
-			id, _, _ := procRegisterFormat.Call(uintptr(unsafe.Pointer(p)))
+			encoded, _ := windows.UTF16PtrFromString(name)
+			id, _, _ := procRegisterFormat.Call(uintptr(unsafe.Pointer(encoded)))
 			*dst = uint16(id)
 		}
 	})
@@ -143,24 +143,24 @@ var dataTable = &dataVtbl{
 	}),
 	addRef:  syscall.NewCallback(addRef),
 	release: syscall.NewCallback(release),
-	getData: syscall.NewCallback(func(this uintptr, f *formatEtc, m *stgMedium) uintptr {
-		d, ok := lookup(this).(*dataObject)
+	getData: syscall.NewCallback(func(this uintptr, formatEtc *formatEtc, stgMedium *stgMedium) uintptr {
+		object, ok := lookup(this).(*dataObject)
 
-		if !ok || f == nil || m == nil {
+		if !ok || formatEtc == nil || stgMedium == nil {
 			return eInvalidArg
 		}
 
-		return d.getData(f, m)
+		return object.getData(formatEtc, stgMedium)
 	}),
-	getDataHere: syscall.NewCallback(func(this, f, m uintptr) uintptr { return eNotImpl }),
-	queryGetData: syscall.NewCallback(func(this uintptr, f *formatEtc) uintptr {
-		d, ok := lookup(this).(*dataObject)
+	getDataHere: syscall.NewCallback(func(this, flags, memory uintptr) uintptr { return eNotImpl }),
+	queryGetData: syscall.NewCallback(func(this uintptr, formatEtc *formatEtc) uintptr {
+		object, ok := lookup(this).(*dataObject)
 
-		if !ok || f == nil {
+		if !ok || formatEtc == nil {
 			return eInvalidArg
 		}
 
-		return d.supports(f)
+		return object.supports(formatEtc)
 	}),
 	getCanonical: syscall.NewCallback(func(this, in uintptr, out *formatEtc) uintptr {
 		if out != nil {
@@ -169,7 +169,7 @@ var dataTable = &dataVtbl{
 
 		return eNotImpl
 	}),
-	setData: syscall.NewCallback(func(this, f, m, release uintptr) uintptr { return eNotImpl }),
+	setData: syscall.NewCallback(func(this, flags, memory, release uintptr) uintptr { return eNotImpl }),
 	enumFormatEtc: syscall.NewCallback(func(this, dir uintptr, out *uintptr) uintptr {
 		if dir != dataDirGet {
 			return eNotImpl
@@ -182,7 +182,7 @@ var dataTable = &dataVtbl{
 		hr, _, _ := procSHCreateStdEnumFmtEt.Call(uintptr(len(fmts)), uintptr(unsafe.Pointer(&fmts[0])), uintptr(unsafe.Pointer(out)))
 		return hr
 	}),
-	dAdvise:   syscall.NewCallback(func(this, f, flags, sink, conn uintptr) uintptr { return oleENoAdvise }),
+	dAdvise:   syscall.NewCallback(func(this, format, flags, sink, conn uintptr) uintptr { return oleENoAdvise }),
 	dUnadvise: syscall.NewCallback(func(this, conn uintptr) uintptr { return oleENoAdvise }),
 	enumDA:    syscall.NewCallback(func(this, out uintptr) uintptr { return oleENoAdvise }),
 }
@@ -201,23 +201,23 @@ var streamTable = &streamVtbl{
 	addRef:  syscall.NewCallback(addRef),
 	release: syscall.NewCallback(release),
 	read: syscall.NewCallback(func(this uintptr, buf *byte, size uintptr, done *uint32) uintptr {
-		s, ok := lookup(this).(*stream)
+		source, ok := lookup(this).(*stream)
 
 		if !ok || buf == nil {
 			return eInvalidArg
 		}
 
-		return s.read(unsafe.Slice(buf, uint32(size)), done)
+		return source.read(unsafe.Slice(buf, uint32(size)), done)
 	}),
 	write: syscall.NewCallback(func(this, buf, size, done uintptr) uintptr { return stgEDenied }),
 	seek: syscall.NewCallback(func(this, move, origin uintptr, pos *uint64) uintptr {
-		s, ok := lookup(this).(*stream)
+		source, ok := lookup(this).(*stream)
 
 		if !ok {
 			return eInvalidArg
 		}
 
-		return s.seek(int64(move), int(uint32(origin)), pos)
+		return source.seek(int64(move), int(uint32(origin)), pos)
 	}),
 	setSize: syscall.NewCallback(func(this, size uintptr) uintptr { return stgEDenied }),
 	copyTo:  syscall.NewCallback(func(this, dst, size, read, written uintptr) uintptr { return eNotImpl }),
@@ -230,122 +230,122 @@ var streamTable = &streamVtbl{
 		return eNotImpl
 	}),
 	stat: syscall.NewCallback(func(this uintptr, st *statStg, flags uintptr) uintptr {
-		s, ok := lookup(this).(*stream)
+		source, ok := lookup(this).(*stream)
 
 		if !ok || st == nil {
 			return eInvalidArg
 		}
 
-		*st = statStg{kind: stgTyStream, size: uint64(s.file.Size), mtime: filetime(s.file)}
+		*st = statStg{kind: stgTyStream, size: uint64(source.file.Size), mtime: filetime(source.file)}
 		return sOK
 	}),
 	cloneFunc: syscall.NewCallback(func(this, out uintptr) uintptr { return eNotImpl }),
 }
 
 func addRef(this uintptr) uintptr {
-	switch o := lookup(this).(type) {
+	switch value := lookup(this).(type) {
 	case *dataObject:
-		o.refs++
-		return uintptr(o.refs)
+		value.refs++
+		return uintptr(value.refs)
 	case *stream:
-		o.refs++
-		return uintptr(o.refs)
+		value.refs++
+		return uintptr(value.refs)
 	}
 
 	return 0
 }
 
 func release(this uintptr) uintptr {
-	switch o := lookup(this).(type) {
+	switch value := lookup(this).(type) {
 	case *dataObject:
-		o.refs--
+		value.refs--
 
-		if o.refs <= 0 {
+		if value.refs <= 0 {
 			forget(this)
 		}
 
-		return uintptr(max(o.refs, 0))
+		return uintptr(max(value.refs, 0))
 	case *stream:
-		o.refs--
+		value.refs--
 
-		if o.refs <= 0 {
+		if value.refs <= 0 {
 			forget(this)
 
-			if o.r != nil {
-				go o.r.Close()
+			if value.source != nil {
+				go value.source.Close()
 			}
 		}
 
-		return uintptr(max(o.refs, 0))
+		return uintptr(max(value.refs, 0))
 	}
 
 	return 0
 }
 
-func (d *dataObject) supports(f *formatEtc) uintptr {
+func (object *dataObject) supports(formatEtc *formatEtc) uintptr {
 	switch {
-	case f.format == cfDescriptor && f.tymed&tymedHGlobal != 0:
+	case formatEtc.format == cfDescriptor && formatEtc.tymed&tymedHGlobal != 0:
 		return sOK
-	case f.format == cfContents && f.tymed&tymedIStream != 0:
+	case formatEtc.format == cfContents && formatEtc.tymed&tymedIStream != 0:
 		return sOK
 	}
 
 	return dvEFormatEtc
 }
 
-func (d *dataObject) getData(f *formatEtc, m *stgMedium) uintptr {
-	if hr := d.supports(f); hr != sOK {
+func (object *dataObject) getData(formatEtc *formatEtc, medium *stgMedium) uintptr {
+	if hr := object.supports(formatEtc); hr != sOK {
 		return hr
 	}
 
-	if f.format == cfDescriptor {
-		h, ok := descriptorGlobal(d.files)
+	if formatEtc.format == cfDescriptor {
+		global, ok := descriptorGlobal(object.files)
 
 		if !ok {
 			return eOutOfMemory
 		}
 
-		*m = stgMedium{tymed: tymedHGlobal, hGlobal: h}
+		*medium = stgMedium{tymed: tymedHGlobal, hGlobal: global}
 		return sOK
 	}
 
-	i := int(f.index)
+	index := int(formatEtc.index)
 
-	if i < 0 || i >= len(d.files) || d.files[i].Dir {
+	if index < 0 || index >= len(object.files) || object.files[index].Dir {
 		return dvELIndex
 	}
 
-	s := &stream{vtbl: streamTable, refs: 1, file: d.files[i]}
-	p := uintptr(unsafe.Pointer(s))
-	keep(p, s)
-	*m = stgMedium{tymed: tymedIStream, hGlobal: p}
+	source := &stream{vtbl: streamTable, refs: 1, file: object.files[index]}
+	pointer := uintptr(unsafe.Pointer(source))
+	keep(pointer, source)
+	*medium = stgMedium{tymed: tymedIStream, hGlobal: pointer}
 	return sOK
 }
 
-func (s *stream) open() bool {
-	if s.r != nil {
+func (stream *stream) open() bool {
+	if stream.source != nil {
 		return true
 	}
 
-	r, err := s.file.Open()
+	closer, err := stream.file.Open()
 
 	if err != nil {
 		return false
 	}
 
-	s.r = r
+	stream.source = closer
 	return true
 }
 
-func (s *stream) read(buf []byte, done *uint32) uintptr {
-	if !s.open() {
+func (stream *stream) read(buf []byte, done *uint32) uintptr {
+	if !stream.open() {
 		return stgERead
 	}
 
-	n, err := io.ReadFull(s.r, buf)
+	count, err := io.ReadFull(stream.source, buf)
 
 	if done != nil {
-		*done = uint32(n)
+		*done = uint32(count)
 	}
 
 	switch err {
@@ -358,60 +358,60 @@ func (s *stream) read(buf []byte, done *uint32) uintptr {
 	return stgERead
 }
 
-func (s *stream) seek(move int64, origin int, pos *uint64) uintptr {
-	if !s.open() {
+func (stream *stream) seek(move int64, origin int, pos *uint64) uintptr {
+	if !stream.open() {
 		return stgERead
 	}
 
-	n, err := s.r.Seek(move, origin)
+	count, err := stream.source.Seek(move, origin)
 
 	if err != nil {
 		return eInvalidArg
 	}
 
 	if pos != nil {
-		*pos = uint64(n)
+		*pos = uint64(count)
 	}
 
 	return sOK
 }
 
-func filetime(f VirtualFile) windows.Filetime {
-	if f.ModTime.IsZero() {
+func filetime(virtualFile VirtualFile) windows.Filetime {
+	if virtualFile.ModTime.IsZero() {
 		return windows.Filetime{}
 	}
 
-	return windows.NsecToFiletime(f.ModTime.UnixNano())
+	return windows.NsecToFiletime(virtualFile.ModTime.UnixNano())
 }
 
 func descriptors(files []VirtualFile) []byte {
 	buf := make([]byte, 4+len(files)*descriptorLen)
 	binary.LittleEndian.PutUint32(buf, uint32(len(files)))
 
-	for i, f := range files {
-		d := buf[4+i*descriptorLen : 4+(i+1)*descriptorLen]
+	for index, virtualFile := range files {
+		data := buf[4+index*descriptorLen : 4+(index+1)*descriptorLen]
 		attrs := uint32(attrNormal)
 
-		if f.Dir {
+		if virtualFile.Dir {
 			attrs = attrDirectory
 		}
 
-		ft := filetime(f)
-		binary.LittleEndian.PutUint32(d[0:], fdAttributes|fdWritesTime|fdFileSize|fdProgressUI|fdUnicode)
-		binary.LittleEndian.PutUint32(d[36:], attrs)
-		binary.LittleEndian.PutUint32(d[56:], ft.LowDateTime)
-		binary.LittleEndian.PutUint32(d[60:], ft.HighDateTime)
-		binary.LittleEndian.PutUint32(d[64:], uint32(uint64(f.Size)>>32))
-		binary.LittleEndian.PutUint32(d[68:], uint32(f.Size))
+		ft := filetime(virtualFile)
+		binary.LittleEndian.PutUint32(data[0:], fdAttributes|fdWritesTime|fdFileSize|fdProgressUI|fdUnicode)
+		binary.LittleEndian.PutUint32(data[36:], attrs)
+		binary.LittleEndian.PutUint32(data[56:], ft.LowDateTime)
+		binary.LittleEndian.PutUint32(data[60:], ft.HighDateTime)
+		binary.LittleEndian.PutUint32(data[64:], uint32(uint64(virtualFile.Size)>>32))
+		binary.LittleEndian.PutUint32(data[68:], uint32(virtualFile.Size))
 
-		name := utf16.Encode([]rune(f.Name))
+		name := utf16.Encode([]rune(virtualFile.Name))
 
 		if len(name) >= maxPath {
 			name = name[:maxPath-1]
 		}
 
-		for j, c := range name {
-			binary.LittleEndian.PutUint16(d[nameOffset+2*j:], c)
+		for next, column := range name {
+			binary.LittleEndian.PutUint16(data[nameOffset+2*next:], column)
 		}
 	}
 
@@ -420,21 +420,21 @@ func descriptors(files []VirtualFile) []byte {
 
 func descriptorGlobal(files []VirtualFile) (uintptr, bool) {
 	raw := descriptors(files)
-	h, _, _ := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(len(raw)))
+	handle, _, _ := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(len(raw)))
 
-	if h == 0 {
+	if handle == 0 {
 		return 0, false
 	}
 
-	p, _, _ := procGlobalLock.Call(h)
+	pointer, _, _ := procGlobalLock.Call(handle)
 
-	if p == 0 {
+	if pointer == 0 {
 		return 0, false
 	}
 
-	copy(unsafe.Slice((*byte)(unsafe.Add(nil, p)), len(raw)), raw)
-	procGlobalUnlock.Call(h)
-	return h, true
+	copy(unsafe.Slice((*byte)(unsafe.Add(nil, pointer)), len(raw)), raw)
+	procGlobalUnlock.Call(handle)
+	return handle, true
 }
 
 func DragVirtual(files []VirtualFile) error {
@@ -449,13 +449,13 @@ func DragVirtual(files []VirtualFile) error {
 	procOleInitialize.Call(0)
 	registerFormats()
 
-	d := &dataObject{vtbl: dataTable, refs: 1, files: files}
-	p := uintptr(unsafe.Pointer(d))
-	keep(p, d)
-	defer release(p)
+	object := &dataObject{vtbl: dataTable, refs: 1, files: files}
+	pointer := uintptr(unsafe.Pointer(object))
+	keep(pointer, object)
+	defer release(pointer)
 
 	var effect uint32
-	hr, _, _ := procDoDragDrop.Call(p, uintptr(unsafe.Pointer(source)), dropEffectCopy, uintptr(unsafe.Pointer(&effect)))
+	hr, _, _ := procDoDragDrop.Call(pointer, uintptr(unsafe.Pointer(source)), dropEffectCopy, uintptr(unsafe.Pointer(&effect)))
 
 	if hr != dragDropSDrop && hr != dragDropSCancel {
 		return windows.Errno(hr)

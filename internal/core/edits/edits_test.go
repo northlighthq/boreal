@@ -9,33 +9,33 @@ import (
 
 func opened(t *testing.T, root string) *Store {
 	t.Helper()
-	s := Open(root)
-	t.Cleanup(s.Close)
-	return s
+	store := Open(root)
+	t.Cleanup(store.Close)
+	return store
 }
 
-func draft(t *testing.T, s *Store, name string) Draft {
+func draft(t *testing.T, store *Store, name string) Draft {
 	t.Helper()
-	d, err := s.New("host", "/srv/"+name, name)
+	edited, err := store.New("host", "/srv/"+name, name)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	write(t, s.Path(d), "original")
-	info, err := os.Stat(s.Path(d))
+	write(t, store.Path(edited), "original")
+	info, err := os.Stat(store.Path(edited))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	d.Synced = StampOf(info)
+	edited.Synced = StampOf(info)
 
-	if err := s.Save(d); err != nil {
+	if err := store.Save(edited); err != nil {
 		t.Fatal(err)
 	}
 
-	return d
+	return edited
 }
 
 func write(t *testing.T, path, text string) {
@@ -71,17 +71,17 @@ func TestUnsavedChangesSurviveClosing(t *testing.T) {
 }
 
 func TestInterruptedUploadCountsAsUnsaved(t *testing.T) {
-	s := opened(t, t.TempDir())
-	d := draft(t, s, "a.conf")
+	store := opened(t, t.TempDir())
+	edited := draft(t, store, "a.conf")
 
-	if got := s.Unsaved(); len(got) != 0 {
+	if got := store.Unsaved(); len(got) != 0 {
 		t.Fatalf("got %+v, want nothing before editing", got)
 	}
 
-	d.Sending = true
-	s.Save(d)
+	edited.Sending = true
+	store.Save(edited)
 
-	if got := s.Unsaved(); len(got) != 1 {
+	if got := store.Unsaved(); len(got) != 1 {
 		t.Fatalf("got %+v, want the draft whose upload didn't finish", got)
 	}
 }
@@ -89,8 +89,8 @@ func TestInterruptedUploadCountsAsUnsaved(t *testing.T) {
 func TestAdoptLeavesDraftsOfAnotherWindow(t *testing.T) {
 	root := t.TempDir()
 	owner := opened(t, root)
-	d := draft(t, owner, "a.conf")
-	write(t, owner.Path(d), "still typing here")
+	edited := draft(t, owner, "a.conf")
+	write(t, owner.Path(edited), "still typing here")
 
 	other := opened(t, root)
 
@@ -100,7 +100,7 @@ func TestAdoptLeavesDraftsOfAnotherWindow(t *testing.T) {
 
 	old := time.Now().Add(-2 * abandoned)
 
-	if err := os.Chtimes(filepath.Join(root, d.ID, aliveFile), old, old); err != nil {
+	if err := os.Chtimes(filepath.Join(root, edited.ID, aliveFile), old, old); err != nil {
 		t.Fatal(err)
 	}
 

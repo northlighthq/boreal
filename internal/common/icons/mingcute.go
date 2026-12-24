@@ -9,55 +9,55 @@ import (
 const curveSamples = 8
 
 func mingcute(name string) *Icon {
-	d, ok := mingcutePaths[name]
+	folder, ok := mingcutePaths[name]
 
 	if !ok {
 		panic("icons: no such icon " + name)
 	}
 
-	return outlined(evenOdd(parsePath(d)))
+	return outlined(evenOdd(parsePath(folder)))
 }
 
-func build(ops *op.Ops, segs []segment, k float32) clip.PathSpec {
-	var p clip.Path
-	p.Begin(ops)
+func build(ops *op.Ops, segs []segment, factor float32) clip.PathSpec {
+	var outline clip.Path
+	outline.Begin(ops)
 
 	for _, sg := range segs {
 		switch sg.kind {
 		case 'M':
-			p.MoveTo(sg.pts[0].Mul(k))
+			outline.MoveTo(sg.pts[0].Mul(factor))
 		case 'L':
-			p.LineTo(sg.pts[0].Mul(k))
+			outline.LineTo(sg.pts[0].Mul(factor))
 		case 'C':
-			p.CubeTo(sg.pts[0].Mul(k), sg.pts[1].Mul(k), sg.pts[2].Mul(k))
+			outline.CubeTo(sg.pts[0].Mul(factor), sg.pts[1].Mul(factor), sg.pts[2].Mul(factor))
 		case 'Z':
-			p.Close()
+			outline.Close()
 		}
 	}
 
-	return p.End()
+	return outline.End()
 }
 
 func evenOdd(segs []segment) []segment {
 	contours := splitContours(segs)
 	polygons := make([][]f32.Point, len(contours))
 
-	for i, contour := range contours {
-		polygons[i] = flatten(contour)
+	for index, contour := range contours {
+		polygons[index] = flatten(contour)
 	}
 
 	var out []segment
 
-	for i, contour := range contours {
+	for index, contour := range contours {
 		depth := 0
 
-		for j, other := range polygons {
-			if j != i && len(polygons[i]) > 0 && inside(polygons[i][0], other) {
+		for next, other := range polygons {
+			if next != index && len(polygons[index]) > 0 && inside(polygons[index][0], other) {
 				depth++
 			}
 		}
 
-		clockwise := signedArea(polygons[i]) > 0
+		clockwise := signedArea(polygons[index]) > 0
 
 		if clockwise != (depth%2 == 0) {
 			contour = reverse(contour)
@@ -94,9 +94,9 @@ func flatten(contour []segment) []f32.Point {
 			points = append(points, cur)
 		case 'C':
 			for step := 1; step <= curveSamples; step++ {
-				t := float32(step) / curveSamples
-				u := 1 - t
-				points = append(points, cur.Mul(u*u*u).Add(sg.pts[0].Mul(3*u*u*t)).Add(sg.pts[1].Mul(3*u*t*t)).Add(sg.pts[2].Mul(t*t*t)))
+				progress := float32(step) / curveSamples
+				along := 1 - progress
+				points = append(points, cur.Mul(along*along*along).Add(sg.pts[0].Mul(3*along*along*progress)).Add(sg.pts[1].Mul(3*along*progress*progress)).Add(sg.pts[2].Mul(progress*progress*progress)))
 			}
 
 			cur = sg.pts[2]
@@ -109,8 +109,8 @@ func flatten(contour []segment) []f32.Point {
 func signedArea(polygon []f32.Point) float32 {
 	area := float32(0)
 
-	for i, point := range polygon {
-		next := polygon[(i+1)%len(polygon)]
+	for index, point := range polygon {
+		next := polygon[(index+1)%len(polygon)]
 		area += point.X*next.Y - next.X*point.Y
 	}
 
@@ -120,8 +120,8 @@ func signedArea(polygon []f32.Point) float32 {
 func inside(point f32.Point, polygon []f32.Point) bool {
 	in := false
 
-	for i, current := range polygon {
-		previous := polygon[(i+len(polygon)-1)%len(polygon)]
+	for index, current := range polygon {
+		previous := polygon[(index+len(polygon)-1)%len(polygon)]
 
 		if (current.Y > point.Y) == (previous.Y > point.Y) {
 			continue
@@ -161,8 +161,8 @@ func reverse(contour []segment) []segment {
 	out := []segment{{kind: 'M', pts: [3]f32.Point{points[len(points)-1]}}}
 	drawn := 0
 
-	for i := len(contour) - 1; i >= 0; i-- {
-		sg := contour[i]
+	for index := len(contour) - 1; index >= 0; index-- {
+		sg := contour[index]
 
 		if sg.kind == 'M' || sg.kind == 'Z' {
 			continue

@@ -30,8 +30,8 @@ import (
 )
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )
 
 const (
@@ -82,7 +82,7 @@ var shortcuts = [][2]string{
 }
 
 type Intro struct {
-	h    base.Host
+	app  base.Host
 	step int
 
 	stepAt  time.Time
@@ -110,67 +110,67 @@ type Intro struct {
 	back, next, skip widget.Clickable
 }
 
-func New(h base.Host) *Intro {
-	s := h.Settings()
-	d := &Intro{h: h, themes: make([]widget.Clickable, len(theme.Names))}
-	d.osUnlock.Value = true
+func New(app base.Host) *Intro {
+	settings := app.Settings()
+	intro := &Intro{app: app, themes: make([]widget.Clickable, len(theme.Names))}
+	intro.osUnlock.Value = true
 
-	for _, e := range []*widget.Editor{&d.password, &d.confirm} {
-		e.SingleLine, e.Mask = true, '•'
+	for _, editor := range []*widget.Editor{&intro.password, &intro.confirm} {
+		editor.SingleLine, editor.Mask = true, '•'
 	}
 
-	for i, f := range fonts.TerminalFonts {
-		if f == s.TerminalFont {
-			d.termFont.Value = i
+	for index, terminalFont := range fonts.TerminalFonts {
+		if terminalFont == settings.TerminalFont {
+			intro.termFont.Value = index
 		}
 	}
 
-	for i, p := range h.Profiles() {
-		if p.ID == s.Shell {
-			d.shell.Value = i
+	for index, profile := range app.Profiles() {
+		if profile.ID == settings.Shell {
+			intro.shell.Value = index
 		}
 	}
 
-	for i, c := range cursorStyles {
-		if c == s.CursorStyle {
-			d.cursor.Value = i
+	for index, cursorStyle := range cursorStyles {
+		if cursorStyle == settings.CursorStyle {
+			intro.cursor.Value = index
 		}
 	}
 
 	if home, err := os.UserHomeDir(); err == nil {
 		res, _ := sshconfig.Parse(filepath.Join(home, ".ssh", "config"))
-		d.sshHosts = len(res.Entries)
+		intro.sshHosts = len(res.Entries)
 	}
 
-	return d
+	return intro
 }
 
-func (d *Intro) apply(fn func(s *config.Settings)) {
-	s := d.h.Settings()
-	fn(&s)
-	d.h.UpdateSettings(s)
+func (intro *Intro) apply(fn func(settings *config.Settings)) {
+	settings := intro.app.Settings()
+	fn(&settings)
+	intro.app.UpdateSettings(settings)
 }
 
-func (d *Intro) leave(now time.Time) {
-	if !d.leaveAt.IsZero() {
+func (intro *Intro) leave(now time.Time) {
+	if !intro.leaveAt.IsZero() {
 		return
 	}
 
-	d.leaveAt = now
-	d.apply(func(s *config.Settings) { s.Onboarded = true })
+	intro.leaveAt = now
+	intro.apply(func(settings *config.Settings) { settings.Onboarded = true })
 }
 
-func (d *Intro) finish() bool {
-	if d.openEditor {
-		d.h.OpenDocked(base.Right, hosts.NewEditor(d.h, hosts.Defaults()))
+func (intro *Intro) finish() bool {
+	if intro.openEditor {
+		intro.app.OpenDocked(base.Right, hosts.NewEditor(intro.app, hosts.Defaults()))
 	}
 
 	return true
 }
 
-func (d *Intro) savePassword() bool {
-	pass := d.password.Text()
-	keyless := !d.h.Vault().OSUnlock()
+func (intro *Intro) savePassword() bool {
+	pass := intro.password.Text()
+	keyless := !intro.app.Vault().OSUnlock()
 
 	if pass == "" && !keyless {
 		return true
@@ -178,81 +178,81 @@ func (d *Intro) savePassword() bool {
 
 	switch {
 	case keyless && len([]rune(pass)) < minPassword:
-		d.passErr = fmt.Sprintf("Windgate can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
+		intro.passErr = fmt.Sprintf("Windgate can't reach a system keyring here, so it needs a master password of at least %d characters.", minPassword)
 		return false
 	case len([]rune(pass)) < minPassword:
-		d.passErr = fmt.Sprintf("Use at least %d characters, or leave it empty to skip.", minPassword)
+		intro.passErr = fmt.Sprintf("Use at least %d characters, or leave it empty to skip.", minPassword)
 		return false
-	case pass != d.confirm.Text():
-		d.passErr = "The passwords don't match."
-		return false
-	}
-
-	v := d.h.Vault()
-
-	if err := v.SetPassword("", pass); err != nil {
-		d.passErr = err.Error()
+	case pass != intro.confirm.Text():
+		intro.passErr = "The passwords don't match."
 		return false
 	}
 
-	if !keyless && !d.osUnlock.Value {
-		v.SetOSUnlock(false)
+	store := intro.app.Vault()
+
+	if err := store.SetPassword("", pass); err != nil {
+		intro.passErr = err.Error()
+		return false
 	}
 
-	d.password.SetText("")
-	d.confirm.SetText("")
+	if !keyless && !intro.osUnlock.Value {
+		store.SetOSUnlock(false)
+	}
+
+	intro.password.SetText("")
+	intro.confirm.SetText("")
 	return true
 }
 
-func (d *Intro) goTo(step int, now time.Time) {
-	if step == d.step {
+func (intro *Intro) goTo(step int, now time.Time) {
+	if step == intro.step {
 		return
 	}
 
-	d.step, d.stepAt, d.passErr = step, now, ""
-	d.body.Position = layout.Position{}
+	intro.step, intro.stepAt, intro.passErr = step, now, ""
+	intro.body.Position = layout.Position{}
 }
 
-func (d *Intro) update(gtx C) bool {
+func (intro *Intro) update(gtx Context) bool {
 	now := gtx.Now
-	s := d.h.Settings()
+	settings := intro.app.Settings()
 
-	for i := range d.themes {
-		if d.themes[i].Clicked(gtx) && theme.Names[i] != s.Theme {
-			name := theme.Names[i]
-			d.apply(func(s *config.Settings) { s.Theme = name })
+	for index := range intro.themes {
+		if intro.themes[index].Clicked(gtx) && theme.Names[index] != settings.Theme {
+			name := theme.Names[index]
+			intro.apply(func(settings *config.Settings) { settings.Theme = name })
 		}
 	}
 
-	if d.iconDark.Clicked(gtx) {
-		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconDark })
+	if intro.iconDark.Clicked(gtx) {
+		intro.apply(func(settings *config.Settings) { settings.AppIcon = config.AppIconDark })
 	}
 
-	if d.iconLight.Clicked(gtx) {
-		d.apply(func(s *config.Settings) { s.AppIcon = config.AppIconLight })
+	if intro.iconLight.Clicked(gtx) {
+		intro.apply(func(settings *config.Settings) { settings.AppIcon = config.AppIconLight })
 	}
 
-	if f := fonts.TerminalFonts[d.termFont.Value]; f != s.TerminalFont {
-		d.apply(func(s *config.Settings) { s.TerminalFont = f })
+	if file := fonts.TerminalFonts[intro.termFont.Value]; file != settings.TerminalFont {
+		intro.apply(func(settings *config.Settings) { settings.TerminalFont = file })
 	}
 
-	if ps := d.h.Profiles(); d.shell.Value < len(ps) && ps[d.shell.Value].ID != s.Shell {
-		id := ps[d.shell.Value].ID
-		d.apply(func(s *config.Settings) { s.Shell = id })
+	if ps := intro.app.Profiles(); intro.shell.Value < len(ps) && ps[intro.shell.Value].ID != settings.Shell {
+		id := ps[intro.shell.Value].ID
+		intro.apply(func(settings *config.Settings) { settings.Shell = id })
 	}
 
-	if c := cursorStyles[d.cursor.Value]; c != s.CursorStyle {
-		d.apply(func(s *config.Settings) { s.CursorStyle = c })
+	if command := cursorStyles[intro.cursor.Value]; command != settings.CursorStyle {
+		intro.apply(func(settings *config.Settings) { settings.CursorStyle = command })
 	}
 
-	if d.importSSH.Clicked(gtx) && !d.imported {
-		d.imported = true
-		d.h.ImportSSHConfig()
+	if intro.importSSH.Clicked(gtx) && !intro.imported {
+		intro.imported = true
+		intro.app.ImportSSHConfig()
 	}
 
-	if d.addHost.Clicked(gtx) {
-		d.openEditor = true
-		d.goTo(stepDone, now)
+	if intro.addHost.Clicked(gtx) {
+		intro.openEditor = true
+		intro.goTo(stepDone, now)
 	}
 
 	for {
@@ -262,146 +262,146 @@ func (d *Intro) update(gtx C) bool {
 			break
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			d.leave(now)
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
+			intro.leave(now)
 			return false
 		}
 	}
 
-	if d.skip.Clicked(gtx) {
-		d.leave(now)
+	if intro.skip.Clicked(gtx) {
+		intro.leave(now)
 		return false
 	}
 
-	if d.back.Clicked(gtx) && d.step > 0 {
-		d.goTo(d.step-1, now)
+	if intro.back.Clicked(gtx) && intro.step > 0 {
+		intro.goTo(intro.step-1, now)
 	}
 
-	if d.next.Clicked(gtx) {
+	if intro.next.Clicked(gtx) {
 		switch {
-		case d.step == stepDone:
-			d.leave(now)
-		case d.step == stepSecurity && !d.savePassword():
+		case intro.step == stepDone:
+			intro.leave(now)
+		case intro.step == stepSecurity && !intro.savePassword():
 		default:
-			d.goTo(d.step+1, now)
+			intro.goTo(intro.step+1, now)
 		}
 	}
 
 	return false
 }
 
-func (d *Intro) Layout(gtx C) bool {
-	th := d.h.Kit().Th
+func (intro *Intro) Layout(gtx Context) bool {
+	th := intro.app.Kit().Th
 	size := gtx.Constraints.Max
 
-	if d.stepAt.IsZero() {
-		d.stepAt = gtx.Now
+	if intro.stepAt.IsZero() {
+		intro.stepAt = gtx.Now
 	}
 
-	if !d.leaveAt.IsZero() {
-		return d.farewell(gtx)
+	if !intro.leaveAt.IsZero() {
+		return intro.farewell(gtx)
 	}
 
-	if d.update(gtx) {
+	if intro.update(gtx) {
 		return true
 	}
 
 	kit.Rect(gtx, image.Rectangle{Max: size}, th.Window)
 	block := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, &d.blocker)
+	event.Op(gtx.Ops, &intro.blocker)
 	block.Pop()
 
 	for {
-		if _, ok := gtx.Event(pointer.Filter{Target: &d.blocker, Kinds: pointer.Press | pointer.Release | pointer.Scroll}); !ok {
+		if _, ok := gtx.Event(pointer.Filter{Target: &intro.blocker, Kinds: pointer.Press | pointer.Release | pointer.Scroll}); !ok {
 			break
 		}
 	}
 
-	d.content(gtx)
-	d.h.TitleBar(gtx)
+	intro.content(gtx)
+	intro.app.TitleBar(gtx)
 	return false
 }
 
-func (d *Intro) content(gtx C) {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) content(gtx Context) {
+	ui := intro.app.Kit()
+	th := ui.Th
 	size := gtx.Constraints.Max
 	width := min(gtx.Dp(columnWidth), size.X-gtx.Dp(48))
 
 	rec := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
-	dims := layout.Flex{Axis: layout.Vertical}.Layout(g,
-		layout.Rigid(func(gtx C) D { return mark.Layout(gtx, th.Name, 28) }),
+	nested := gtx
+	nested.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(size.Y-gtx.Dp(topMargin+bottomMargin), 0))}
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(nested,
+		layout.Rigid(func(gtx Context) Dimensions { return mark.Layout(gtx, th.Name, 28) }),
 		layout.Rigid(kit.Gap(28)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, fmt.Sprintf("Step %d of %d", d.step+1, steps))
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, fmt.Sprintf("Step %d of %d", intro.step+1, steps))
 		}),
 		layout.Rigid(kit.Gap(6)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, titles[d.step])
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, titles[intro.step])
 		}),
 		layout.Rigid(kit.Gap(6)),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 3}, says[d.step])
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 3}, says[intro.step])
 		}),
 		layout.Rigid(kit.Gap(24)),
-		layout.Flexed(1, d.scrollBody),
+		layout.Flexed(1, intro.scrollBody),
 		layout.Rigid(kit.Gap(28)),
-		layout.Rigid(d.footer),
+		layout.Rigid(intro.footer),
 	)
 	call := rec.Stop()
 
 	x := (size.X - width) / 2
 	y := max((size.Y-dims.Size.Y)/2, gtx.Dp(topMargin))
 
-	e := float32(ease(clamp01(gtx.Now.Sub(d.stepAt).Seconds() / contentFade.Seconds())))
-	y += int((1 - e) * float32(gtx.Dp(12)))
+	eased := float32(ease(clamp01(gtx.Now.Sub(intro.stepAt).Seconds() / contentFade.Seconds())))
+	y += int((1 - eased) * float32(gtx.Dp(12)))
 
-	if e < 1 {
+	if eased < 1 {
 		gtx.Execute(op.InvalidateCmd{})
-		defer paint.PushOpacity(gtx.Ops, max(e, 0.01)).Pop()
+		defer paint.PushOpacity(gtx.Ops, max(eased, 0.01)).Pop()
 	}
 	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 }
 
-func (d *Intro) scrollBody(gtx C) D {
+func (intro *Intro) scrollBody(gtx Context) Dimensions {
 	gutter := gtx.Dp(bodyGutter)
 	width := gtx.Constraints.Max.X
 	gtx.Constraints.Min = image.Point{}
 	gtx.Constraints.Max.X += 2 * gutter
 
 	defer op.Offset(image.Pt(-gutter, 0)).Push(gtx.Ops).Pop()
-	dims := d.h.Kit().List(gtx, &d.body, 1, func(gtx C, _ int) D {
-		return layout.Inset{Left: bodyGutter, Right: bodyGutter}.Layout(gtx, d.stepBody)
+	dims := intro.app.Kit().List(gtx, &intro.body, 1, func(gtx Context, _ int) Dimensions {
+		return layout.Inset{Left: bodyGutter, Right: bodyGutter}.Layout(gtx, intro.stepBody)
 	})
 
-	return D{Size: image.Pt(width, dims.Size.Y)}
+	return Dimensions{Size: image.Pt(width, dims.Size.Y)}
 }
 
-func (d *Intro) stepBody(gtx C) D {
-	switch d.step {
+func (intro *Intro) stepBody(gtx Context) Dimensions {
+	switch intro.step {
 	case stepLook:
-		return d.look(gtx)
+		return intro.look(gtx)
 	case stepTerminal:
-		return d.terminal(gtx)
+		return intro.terminal(gtx)
 	case stepSecurity:
-		return d.security(gtx)
+		return intro.security(gtx)
 	case stepHosts:
-		return d.servers(gtx)
+		return intro.servers(gtx)
 	case stepDone:
-		return d.done(gtx)
+		return intro.done(gtx)
 	}
 
-	return d.welcome(gtx)
+	return intro.welcome(gtx)
 }
 
-func (d *Intro) footer(gtx C) D {
-	k := d.h.Kit()
+func (intro *Intro) footer(gtx Context) Dimensions {
+	ui := intro.app.Kit()
 	next := "Next"
 
-	switch d.step {
+	switch intro.step {
 	case stepWelcome:
 		next = "Let's go"
 	case stepDone:
@@ -409,41 +409,41 @@ func (d *Intro) footer(gtx C) D {
 	}
 
 	children := []layout.FlexChild{
-		layout.Rigid(d.dots),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} }),
+		layout.Rigid(intro.dots),
+		layout.Flexed(1, func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)} }),
 	}
 
-	if d.step < stepDone {
-		children = append(children, layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.skip, kit.Ghost, nil, "Skip intro") }), layout.Rigid(kit.Gap(8)))
+	if intro.step < stepDone {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &intro.skip, kit.Ghost, nil, "Skip intro") }), layout.Rigid(kit.Gap(8)))
 	}
 
-	if d.step > stepWelcome {
-		children = append(children, layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.back, kit.Secondary, nil, "Back") }), layout.Rigid(kit.Gap(8)))
+	if intro.step > stepWelcome {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &intro.back, kit.Secondary, nil, "Back") }), layout.Rigid(kit.Gap(8)))
 	}
 
-	children = append(children, layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.next, kit.Primary, nil, next) }))
+	children = append(children, layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &intro.next, kit.Primary, nil, next) }))
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-func (d *Intro) dots(gtx C) D {
-	th := d.h.Kit().Th
+func (intro *Intro) dots(gtx Context) Dimensions {
+	th := intro.app.Kit().Th
 	children := make([]layout.FlexChild, 0, steps)
 
-	for i := range steps {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			c, w := kit.Fade(th.TextFaint, 0.5), gtx.Dp(6)
+	for index := range steps {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			tint, width := kit.Fade(th.TextFaint, 0.5), gtx.Dp(6)
 
 			switch {
-			case i == d.step:
-				c, w = th.Accent, gtx.Dp(18)
-			case i < d.step:
-				c = th.TextMuted
+			case index == intro.step:
+				tint, width = th.Accent, gtx.Dp(18)
+			case index < intro.step:
+				tint = th.TextMuted
 			}
 
-			r := image.Rect(0, 0, w, gtx.Dp(6))
-			kit.RRect(gtx, r, gtx.Dp(3), c)
-			return layout.Inset{Right: 6}.Layout(gtx, func(gtx C) D { return D{Size: r.Max} })
+			area := image.Rect(0, 0, width, gtx.Dp(6))
+			kit.RRect(gtx, area, gtx.Dp(3), tint)
+			return layout.Inset{Right: 6}.Layout(gtx, func(gtx Context) Dimensions { return Dimensions{Size: area.Max} })
 		}))
 	}
 

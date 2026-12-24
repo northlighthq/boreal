@@ -18,17 +18,17 @@ var known = []Profile{
 func Detect() []Profile {
 	var out []Profile
 
-	for _, p := range known {
-		if path, err := exec.LookPath(p.Command[0]); err == nil {
-			out = append(out, Profile{ID: p.ID, Name: p.Name, Command: []string{path, "-l"}})
+	for _, profile := range known {
+		if path, err := exec.LookPath(profile.Command[0]); err == nil {
+			out = append(out, Profile{ID: profile.ID, Name: profile.Name, Command: []string{path, "-l"}})
 		}
 	}
 
 	login := filepath.Base(os.Getenv("SHELL"))
 
-	if i := slices.IndexFunc(out, func(p Profile) bool { return p.ID == login }); i > 0 {
-		p := out[i]
-		out = append([]Profile{p}, slices.Delete(out, i, i+1)...)
+	if index := slices.IndexFunc(out, func(profile Profile) bool { return profile.ID == login }); index > 0 {
+		profile := out[index]
+		out = append([]Profile{profile}, slices.Delete(out, index, index+1)...)
 	}
 
 	if len(out) == 0 {

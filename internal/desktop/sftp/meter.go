@@ -18,48 +18,48 @@ type meter struct {
 	rate  float64
 }
 
-func (m *meter) sample(now time.Time, done int64) {
-	if m.bytes == 0 || done < m.bytes {
-		m.at, m.bytes, m.rate = now, done, 0
+func (meter *meter) sample(now time.Time, done int64) {
+	if meter.bytes == 0 || done < meter.bytes {
+		meter.at, meter.bytes, meter.rate = now, done, 0
 		return
 	}
 
-	elapsed := now.Sub(m.at)
+	elapsed := now.Sub(meter.at)
 
 	if elapsed < meterStep {
 		return
 	}
 
-	latest := float64(done-m.bytes) / elapsed.Seconds()
+	latest := float64(done-meter.bytes) / elapsed.Seconds()
 
-	if m.rate == 0 {
-		m.rate = latest
+	if meter.rate == 0 {
+		meter.rate = latest
 	}
 
-	m.rate += (latest - m.rate) * meterRecent
-	m.at, m.bytes = now, done
+	meter.rate += (latest - meter.rate) * meterRecent
+	meter.at, meter.bytes = now, done
 }
 
-func (m *meter) parts(now time.Time, done, total int64) (string, string) {
-	m.sample(now, done)
+func (meter *meter) parts(now time.Time, done, total int64) (string, string) {
+	meter.sample(now, done)
 
-	if m.rate < 1 {
+	if meter.rate < 1 {
 		return "", ""
 	}
 
-	speed := format.Size(int64(m.rate)) + "/s"
+	speed := format.Size(int64(meter.rate)) + "/s"
 
 	if total <= done {
 		return speed, ""
 	}
 
-	return speed, remaining(time.Duration(float64(total-done) / m.rate * float64(time.Second)))
+	return speed, remaining(time.Duration(float64(total-done) / meter.rate * float64(time.Second)))
 }
 
-func remaining(d time.Duration) string {
-	if d < time.Minute {
-		return fmt.Sprintf("%ds", max(int(d.Seconds()), 1))
+func remaining(wait time.Duration) string {
+	if wait < time.Minute {
+		return fmt.Sprintf("%ds", max(int(wait.Seconds()), 1))
 	}
 
-	return format.Uptime(d)
+	return format.Uptime(wait)
 }

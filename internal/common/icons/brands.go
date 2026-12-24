@@ -17,10 +17,10 @@ var brands = loadBrands()
 func loadBrands() map[string]Brand {
 	out := make(map[string]Brand, len(brandData))
 
-	for id, b := range brandData {
+	for id, brandEntry := range brandData {
 		out[id] = Brand{
-			Icon:  outlined(parsePath(b.path)),
-			Color: color.NRGBA{R: uint8(b.color >> 16), G: uint8(b.color >> 8), B: uint8(b.color), A: 0xff},
+			Icon:  outlined(parsePath(brandEntry.path)),
+			Color: color.NRGBA{R: uint8(brandEntry.color >> 16), G: uint8(brandEntry.color >> 8), B: uint8(brandEntry.color), A: 0xff},
 		}
 	}
 
@@ -28,6 +28,6 @@ func loadBrands() map[string]Brand {
 }
 
 func OS(id string) (Brand, bool) {
-	b, ok := brands[id]
-	return b, ok
+	brand, ok := brands[id]
+	return brand, ok
 }

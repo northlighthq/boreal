@@ -49,13 +49,13 @@ func path() (string, error) {
 }
 
 func Send(args []string) bool {
-	p, err := path()
+	location, err := path()
 
 	if err != nil {
 		return false
 	}
 
-	raw, err := os.ReadFile(p)
+	raw, err := os.ReadFile(location)
 
 	if err != nil {
 		return false
@@ -87,42 +87,42 @@ func Send(args []string) bool {
 
 func Listen(handle func(args []string)) (func(), error) {
 	setLocal(handle)
-	p, err := path()
+	location, err := path()
 
 	if err != nil {
 		return nil, err
 	}
 
-	l, err := net.Listen("tcp", net.JoinHostPort(loopback, "0"))
+	listener, err := net.Listen("tcp", net.JoinHostPort(loopback, "0"))
 
 	if err != nil {
 		return nil, err
 	}
 
-	var b [16]byte
-	rand.Read(b[:])
-	st := state{Port: l.Addr().(*net.TCPAddr).Port, Token: hex.EncodeToString(b[:])}
+	var data [16]byte
+	rand.Read(data[:])
+	st := state{Port: listener.Addr().(*net.TCPAddr).Port, Token: hex.EncodeToString(data[:])}
 	raw, _ := json.Marshal(st)
 
-	if err := config.WriteAtomic(p, raw); err != nil {
-		l.Close()
+	if err := config.WriteAtomic(location, raw); err != nil {
+		listener.Close()
 		return nil, err
 	}
 
-	go serve(l, st.Token, handle)
+	go serve(listener, st.Token, handle)
 
 	return func() {
-		l.Close()
+		listener.Close()
 
-		if cur, err := os.ReadFile(p); err == nil && string(cur) == string(raw) {
-			os.Remove(p)
+		if cur, err := os.ReadFile(location); err == nil && string(cur) == string(raw) {
+			os.Remove(location)
 		}
 	}, nil
 }
 
-func serve(l net.Listener, token string, handle func([]string)) {
+func serve(listener net.Listener, token string, handle func([]string)) {
 	for {
-		conn, err := l.Accept()
+		conn, err := listener.Accept()
 
 		if err != nil {
 			return
@@ -146,15 +146,15 @@ func serve(l net.Listener, token string, handle func([]string)) {
 func receive(conn net.Conn, token string) ([]string, error) {
 	conn.SetDeadline(time.Now().Add(readTimeout))
 
-	var m message
+	var incoming message
 
-	if err := json.NewDecoder(io.LimitReader(conn, maxMessage)).Decode(&m); err != nil {
+	if err := json.NewDecoder(io.LimitReader(conn, maxMessage)).Decode(&incoming); err != nil {
 		return nil, err
 	}
 
-	if subtle.ConstantTimeCompare([]byte(m.Token), []byte(token)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(incoming.Token), []byte(token)) != 1 {
 		return nil, errBadToken
 	}
 
-	return m.Args, nil
+	return incoming.Args, nil
 }

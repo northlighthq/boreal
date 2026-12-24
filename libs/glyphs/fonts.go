@@ -37,9 +37,9 @@ type Set struct {
 }
 
 type runeKey struct {
-	r     rune
-	style Style
-	emoji bool
+	letter rune
+	style  Style
+	emoji  bool
 }
 
 type lookupResult struct {
@@ -49,35 +49,35 @@ type lookupResult struct {
 }
 
 func NewSet(fsys fs.FS, files [4]string) (*Set, error) {
-	s := &Set{lookup: map[runeKey]lookupResult{}}
+	set := &Set{lookup: map[runeKey]lookupResult{}}
 
-	for i, name := range files {
-		b, err := fs.ReadFile(fsys, name)
-
-		if err != nil {
-			return nil, err
-		}
-
-		f, err := parse(b)
+	for index, name := range files {
+		data, err := fs.ReadFile(fsys, name)
 
 		if err != nil {
 			return nil, err
 		}
 
-		s.styles[i] = f
+		face, err := parse(data)
+
+		if err != nil {
+			return nil, err
+		}
+
+		set.styles[index] = face
 	}
 
-	return s, nil
+	return set, nil
 }
 
-func parse(b []byte) (*face, error) {
-	f, err := font.ParseTTF(bytes.NewReader(b))
+func parse(data []byte) (*face, error) {
+	ttf, err := font.ParseTTF(bytes.NewReader(data))
 
 	if err != nil {
 		return nil, err
 	}
 
-	return &face{Face: f, upem: float32(f.Upem())}, nil
+	return &face{Face: ttf, upem: float32(ttf.Upem())}, nil
 }
 
 var (
@@ -90,12 +90,12 @@ func locate(name string) string {
 		index = map[string]string{}
 
 		for _, dir := range fontDirs() {
-			filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-				if err != nil || d.IsDir() {
+			filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+				if err != nil || entry.IsDir() {
 					return nil
 				}
 
-				key := strings.ToLower(d.Name())
+				key := strings.ToLower(entry.Name())
 
 				if _, ok := index[key]; !ok {
 					index[key] = path
@@ -109,59 +109,59 @@ func locate(name string) string {
 	return index[strings.ToLower(name)]
 }
 
-func (s *Set) Primary() *font.Face {
-	return s.styles[Regular].Face
+func (set *Set) Primary() *font.Face {
+	return set.styles[Regular].Face
 }
 
-func (s *Set) find(letter rune, style Style, preferEmoji bool) (*face, font.GID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (set *Set) find(letter rune, style Style, preferEmoji bool) (*face, font.GID) {
+	set.mu.Lock()
+	defer set.mu.Unlock()
 
 	key := runeKey{letter, style, preferEmoji}
-	result, known := s.lookup[key]
+	result, known := set.lookup[key]
 
 	if !known {
-		result = s.resolve(letter, style, preferEmoji)
-		s.lookup[key] = result
+		result = set.resolve(letter, style, preferEmoji)
+		set.lookup[key] = result
 	}
 
 	if result.fallback == nil {
 		return result.face, result.gid
 	}
 
-	s.releaseWhenIdle()
+	set.releaseWhenIdle()
 
 	if loaded := result.fallback.load(); loaded != nil {
 		return loaded, result.gid
 	}
 
-	return s.styles[Regular], 0
+	return set.styles[Regular], 0
 }
 
-func (s *Set) resolve(letter rune, style Style, preferEmoji bool) lookupResult {
+func (set *Set) resolve(letter rune, style Style, preferEmoji bool) lookupResult {
 	if preferEmoji {
-		s.listFallbacks()
+		set.listFallbacks()
 
-		if result, ok := search(s.emoji, letter); ok {
+		if result, ok := search(set.emoji, letter); ok {
 			return result
 		}
 	}
 
-	for _, candidate := range []*face{s.styles[style], s.styles[Regular]} {
+	for _, candidate := range []*face{set.styles[style], set.styles[Regular]} {
 		if gid, ok := candidate.NominalGlyph(letter); ok && gid != 0 {
 			return lookupResult{face: candidate, gid: gid}
 		}
 	}
 
-	s.listFallbacks()
+	set.listFallbacks()
 
-	if result, ok := search(s.fallbacks, letter); ok {
+	if result, ok := search(set.fallbacks, letter); ok {
 		return result
 	}
 
-	if result, ok := search(s.emoji, letter); ok {
+	if result, ok := search(set.emoji, letter); ok {
 		return result
 	}
 
-	return lookupResult{face: s.styles[Regular]}
+	return lookupResult{face: set.styles[Regular]}
 }

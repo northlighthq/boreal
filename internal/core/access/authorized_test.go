@@ -21,24 +21,24 @@ func newKey(t *testing.T) ssh.PublicKey {
 		t.Fatal(err)
 	}
 
-	k, err := ssh.NewPublicKey(pub)
+	key, err := ssh.NewPublicKey(pub)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return k
+	return key
 }
 
-func authorized(k ssh.PublicKey, rest string) string {
-	return rest + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k)))
+func authorized(key ssh.PublicKey, rest string) string {
+	return rest + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 }
 
 func TestParse(t *testing.T) {
-	a, b := newKey(t), newKey(t)
+	first, second := newKey(t), newKey(t)
 	content := "# managed by hand\n\n" +
-		authorized(a, "") + " laptop\n" +
-		authorized(b, `from="10.0.0.0/8",no-pty `) + " ci\n" +
+		authorized(first, "") + " laptop\n" +
+		authorized(second, `from="10.0.0.0/8",no-pty `) + " ci\n" +
 		"this line is broken\n"
 
 	got := Parse([]byte(content))
@@ -47,7 +47,7 @@ func TestParse(t *testing.T) {
 		t.Fatalf("entries = %+v", got)
 	}
 
-	if got[0].Fingerprint != ssh.FingerprintSHA256(a) || got[0].Comment != "laptop" || got[0].Line != 3 {
+	if got[0].Fingerprint != ssh.FingerprintSHA256(first) || got[0].Comment != "laptop" || got[0].Line != 3 {
 		t.Fatalf("first = %+v", got[0])
 	}
 
@@ -57,10 +57,10 @@ func TestParse(t *testing.T) {
 }
 
 func TestGrantAppendsOnceAndKeepsTheRest(t *testing.T) {
-	a, b := newKey(t), newKey(t)
-	content := []byte("# keep me\n" + authorized(a, "") + " laptop\n")
+	first, second := newKey(t), newKey(t)
+	content := []byte("# keep me\n" + authorized(first, "") + " laptop\n")
 
-	next, changed, err := Grant(content, b, "ci runner", Restrictions{}, now)
+	next, changed, err := Grant(content, second, "ci runner", Restrictions{}, now)
 
 	if err != nil || !changed {
 		t.Fatalf("grant: changed=%v err=%v", changed, err)
@@ -68,11 +68,11 @@ func TestGrantAppendsOnceAndKeepsTheRest(t *testing.T) {
 
 	text := string(next)
 
-	if !strings.HasPrefix(text, "# keep me\n"+authorized(a, "")+" laptop\n") || !strings.HasSuffix(text, "ci runner (windgate)\n") {
+	if !strings.HasPrefix(text, "# keep me\n"+authorized(first, "")+" laptop\n") || !strings.HasSuffix(text, "ci runner (windgate)\n") {
 		t.Fatalf("content = %q", text)
 	}
 
-	again, changed, err := Grant(next, b, "ci runner", Restrictions{}, now)
+	again, changed, err := Grant(next, second, "ci runner", Restrictions{}, now)
 
 	if err != nil || changed || string(again) != text {
 		t.Fatalf("granting twice must change nothing: changed=%v err=%v", changed, err)
@@ -80,10 +80,10 @@ func TestGrantAppendsOnceAndKeepsTheRest(t *testing.T) {
 }
 
 func TestGrantUpdatesRestrictionsInPlace(t *testing.T) {
-	a, b := newKey(t), newKey(t)
-	content := []byte(authorized(b, "") + " old\n" + authorized(a, "") + " laptop\n")
+	first, second := newKey(t), newKey(t)
+	content := []byte(authorized(second, "") + " old\n" + authorized(first, "") + " laptop\n")
 
-	next, changed, err := Grant(content, b, "ci", Restrictions{From: []string{"10.1.2.0/24"}, NoPTY: true}, now)
+	next, changed, err := Grant(content, second, "ci", Restrictions{From: []string{"10.1.2.0/24"}, NoPTY: true}, now)
 
 	if err != nil || !changed {
 		t.Fatalf("grant: changed=%v err=%v", changed, err)
@@ -91,16 +91,16 @@ func TestGrantUpdatesRestrictionsInPlace(t *testing.T) {
 
 	entries := Parse(next)
 
-	if len(entries) != 2 || entries[0].Fingerprint != ssh.FingerprintSHA256(b) || len(entries[0].Options) != 2 || entries[0].Line != 1 {
+	if len(entries) != 2 || entries[0].Fingerprint != ssh.FingerprintSHA256(second) || len(entries[0].Options) != 2 || entries[0].Line != 1 {
 		t.Fatalf("the line must be updated where it was: %+v", entries)
 	}
 }
 
 func TestGrantRefusesWhenTheKeyIsOnSeveralLines(t *testing.T) {
-	b := newKey(t)
-	content := []byte(authorized(b, `from="10.0.0.0/8" `) + " ci\n" + authorized(b, "") + " copy\n")
+	key := newKey(t)
+	content := []byte(authorized(key, `from="10.0.0.0/8" `) + " ci\n" + authorized(key, "") + " copy\n")
 
-	if _, _, err := Grant(content, b, "ci", Restrictions{}, now); !errors.Is(err, ErrSeveral) {
+	if _, _, err := Grant(content, key, "ci", Restrictions{}, now); !errors.Is(err, ErrSeveral) {
 		t.Fatalf("err = %v, want ErrSeveral", err)
 	}
 }
@@ -128,20 +128,20 @@ func TestCertificateAuthorityLinesAreLeftAlone(t *testing.T) {
 }
 
 func TestRevokeRemovesEveryCopy(t *testing.T) {
-	a, b := newKey(t), newKey(t)
-	content := []byte("# hi\n" + authorized(b, "") + " x\n" + authorized(a, "") + " keep\n" + authorized(b, "no-pty ") + " y\n")
+	first, second := newKey(t), newKey(t)
+	content := []byte("# hi\n" + authorized(second, "") + " x\n" + authorized(first, "") + " keep\n" + authorized(second, "no-pty ") + " y\n")
 
-	next, removed := Revoke(content, ssh.FingerprintSHA256(b))
+	next, removed := Revoke(content, ssh.FingerprintSHA256(second))
 
 	if removed != 2 {
 		t.Fatalf("removed = %d", removed)
 	}
 
-	if want := "# hi\n" + authorized(a, "") + " keep\n"; string(next) != want {
+	if want := "# hi\n" + authorized(first, "") + " keep\n"; string(next) != want {
 		t.Fatalf("content = %q, want %q", next, want)
 	}
 
-	if _, removed := Revoke(next, ssh.FingerprintSHA256(b)); removed != 0 {
+	if _, removed := Revoke(next, ssh.FingerprintSHA256(second)); removed != 0 {
 		t.Fatalf("second revoke removed %d", removed)
 	}
 }
@@ -165,9 +165,9 @@ func TestRestrictionsRejectInjection(t *testing.T) {
 		{"expiry with letters", Restrictions{Expiry: "tomorrow"}, ErrExpiry},
 	}
 
-	for _, c := range cases {
-		if err := c.r.Validate(now); !errors.Is(err, c.want) {
-			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
+	for _, test := range cases {
+		if err := test.r.Validate(now); !errors.Is(err, test.want) {
+			t.Errorf("%s: err = %v, want %v", test.name, err, test.want)
 		}
 	}
 
@@ -179,8 +179,8 @@ func TestRestrictionsRejectInjection(t *testing.T) {
 }
 
 func TestLineFormat(t *testing.T) {
-	k := newKey(t)
-	line := Line(k, "deploy\nkey", Restrictions{From: []string{"10.0.0.0/8"}, Expiry: "20270101", NoForwarding: true})
+	key := newKey(t)
+	line := Line(key, "deploy\nkey", Restrictions{From: []string{"10.0.0.0/8"}, Expiry: "20270101", NoForwarding: true})
 
 	if strings.ContainsAny(line, "\n\r") {
 		t.Fatalf("line breaks leaked into %q", line)
@@ -194,15 +194,15 @@ func TestLineFormat(t *testing.T) {
 
 	parsed := Parse([]byte(line))
 
-	if len(parsed) != 1 || parsed[0].Fingerprint != ssh.FingerprintSHA256(k) || len(parsed[0].Options) != 5 {
+	if len(parsed) != 1 || parsed[0].Fingerprint != ssh.FingerprintSHA256(key) || len(parsed[0].Options) != 5 {
 		t.Fatalf("the line Windgate writes must parse back: %+v", parsed)
 	}
 }
 
 func TestGrantRejectsInvalidRestrictions(t *testing.T) {
-	k := newKey(t)
+	key := newKey(t)
 
-	if _, _, err := Grant(nil, k, "x", Restrictions{Command: "a\"b"}, now); !errors.Is(err, ErrCommand) {
+	if _, _, err := Grant(nil, key, "x", Restrictions{Command: "a\"b"}, now); !errors.Is(err, ErrCommand) {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -11,8 +11,8 @@ import (
 	"github.com/pkg/sftp"
 )
 
-func Changed(client *sftp.Client, d Draft, local string) (bool, error) {
-	info, err := client.Stat(d.Remote)
+func Changed(client *sftp.Client, draft Draft, local string) (bool, error) {
+	info, err := client.Stat(draft.Remote)
 
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -22,15 +22,15 @@ func Changed(client *sftp.Client, d Draft, local string) (bool, error) {
 		return false, err
 	}
 
-	if d.Base.Same(StampOf(info)) {
+	if draft.Base.Same(StampOf(info)) {
 		return false, nil
 	}
 
-	if !d.Sending {
+	if !draft.Sending {
 		return true, nil
 	}
 
-	ours, err := unfinished(client, d.Remote, local)
+	ours, err := unfinished(client, draft.Remote, local)
 	return !ours, err
 }
 

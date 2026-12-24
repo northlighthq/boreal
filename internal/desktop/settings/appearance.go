@@ -17,56 +17,56 @@ var tabStyles = []string{"classic", "pill", "underline"}
 
 var backdropKinds = []string{config.BackdropNone, config.BackdropMica, config.BackdropAcrylic}
 
-func index(list []string, v string) int {
-	for i, s := range list {
-		if strings.EqualFold(s, v) {
-			return i
+func index(list []string, value string) int {
+	for index, text := range list {
+		if strings.EqualFold(text, value) {
+			return index
 		}
 	}
 
 	return 0
 }
 
-func (d *Dialog) swatches(a base.Host, gtx C) D {
-	k := a.Kit()
-	th := k.Th
-	base := theme.New(theme.Names[d.theme.Value]).Accent
+func (dialog *Dialog) swatches(app base.Host, gtx Context) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	base := theme.New(theme.Names[dialog.theme.Value]).Accent
 	children := make([]layout.FlexChild, 0, len(theme.Accents)*2)
 
-	for i, sw := range theme.Accents {
-		if d.accents[i].Clicked(gtx) {
-			d.accent = sw.Value
+	for index, sw := range theme.Accents {
+		if dialog.accents[index].Clicked(gtx) {
+			dialog.accent = sw.Value
 		}
 
-		c := base
+		tint := base
 
 		if sw.Value != "" {
-			c = theme.Build(theme.Names[d.theme.Value], theme.Options{Accent: sw.Value}).Accent
+			tint = theme.Build(theme.Names[dialog.theme.Value], theme.Options{Accent: sw.Value}).Accent
 		}
 
-		on := d.accent == sw.Value
+		on := dialog.accent == sw.Value
 
-		if i > 0 {
+		if index > 0 {
 			children = append(children, layout.Rigid(kit.Gap(6)))
 		}
 
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return d.accents[i].Layout(gtx, func(gtx C) D {
-				s := gtx.Dp(24)
-				size := image.Pt(s, s)
-				hv := k.Hover(gtx, kit.Key(&d.accents[i], 0), d.accents[i].Hovered())
-				sel := k.Animated(gtx, kit.Key(&d.accents[i], 1), kit.B2F(on), kit.Normal)
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return dialog.accents[index].Layout(gtx, func(gtx Context) Dimensions {
+				points := gtx.Dp(24)
+				size := image.Pt(points, points)
+				hv := ui.Hover(gtx, kit.Key(&dialog.accents[index], 0), dialog.accents[index].Hovered())
+				sel := ui.Animated(gtx, kit.Key(&dialog.accents[index], 1), kit.B2F(on), kit.Normal)
 
 				if sel > 0 {
-					kit.RRect(gtx, image.Rectangle{Max: size}, s/2, kit.Fade(th.Text, sel))
+					kit.RRect(gtx, image.Rectangle{Max: size}, points/2, kit.Fade(th.Text, sel))
 					in := gtx.Dp(2)
-					kit.RRect(gtx, image.Rect(in, in, s-in, s-in), s/2-in, th.Popup)
+					kit.RRect(gtx, image.Rect(in, in, points-in, points-in), points/2-in, th.Popup)
 				}
 
 				in := int(float32(gtx.Dp(4))*sel + float32(gtx.Dp(2))*(1-sel) - float32(gtx.Dp(1))*hv)
-				kit.RRect(gtx, image.Rect(in, in, s-in, s-in), s/2-in, c)
+				kit.RRect(gtx, image.Rect(in, in, points-in, points-in), points/2-in, tint)
 				kit.Cursor(gtx, size, pointer.CursorPointer)
-				return D{Size: size}
+				return Dimensions{Size: size}
 			})
 		}))
 	}

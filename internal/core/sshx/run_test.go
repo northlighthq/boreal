@@ -15,9 +15,9 @@ import (
 )
 
 func exitStatus(code uint32) []byte {
-	b := make([]byte, 4)
-	binary.BigEndian.PutUint32(b, code)
-	return b
+	data := make([]byte, 4)
+	binary.BigEndian.PutUint32(data, code)
+	return data
 }
 
 func serveExec(ch ssh.Channel, reqs <-chan *ssh.Request) {
@@ -64,17 +64,17 @@ func testClient(t *testing.T) *Client {
 
 	cfg := &ssh.ServerConfig{NoClientAuth: true}
 	cfg.AddHostKey(hostKey)
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { l.Close() })
+	t.Cleanup(func() { listener.Close() })
 
 	go func() {
 		for {
-			conn, err := l.Accept()
+			conn, err := listener.Accept()
 
 			if err != nil {
 				return
@@ -100,45 +100,45 @@ func testClient(t *testing.T) *Client {
 		}
 	}()
 
-	conn, err := net.Dial("tcp", l.Addr().String())
+	conn, err := net.Dial("tcp", listener.Addr().String())
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	c, chans, reqs, err := ssh.NewClientConn(conn, l.Addr().String(), &ssh.ClientConfig{User: "x", HostKeyCallback: ssh.InsecureIgnoreHostKey()})
+	clientConn, chans, reqs, err := ssh.NewClientConn(conn, listener.Addr().String(), &ssh.ClientConfig{User: "x", HostKeyCallback: ssh.InsecureIgnoreHostKey()})
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	client := &Client{Client: ssh.NewClient(c, chans, reqs), stop: make(chan struct{})}
+	client := &Client{Client: ssh.NewClient(clientConn, chans, reqs), stop: make(chan struct{})}
 	t.Cleanup(func() { client.Close() })
 	return client
 }
 
 func TestRunReturnsOutputAndExitCode(t *testing.T) {
-	c := testClient(t)
+	client := testClient(t)
 	ctx := context.Background()
 
-	r, err := c.Run(ctx, "echo hi", 0)
+	runResult, err := client.Run(ctx, "echo hi", 0)
 
-	if err != nil || r.ExitCode != 0 || r.Stdout != "hi\n" || r.Truncated {
-		t.Fatalf("echo = %+v, %v", r, err)
+	if err != nil || runResult.ExitCode != 0 || runResult.Stdout != "hi\n" || runResult.Truncated {
+		t.Fatalf("echo = %+v, %v", runResult, err)
 	}
 
-	r, err = c.Run(ctx, "fail", 0)
+	runResult, err = client.Run(ctx, "fail", 0)
 
-	if err != nil || r.ExitCode != 3 || r.Stderr != "boom\n" {
-		t.Fatalf("fail = %+v, %v", r, err)
+	if err != nil || runResult.ExitCode != 3 || runResult.Stderr != "boom\n" {
+		t.Fatalf("fail = %+v, %v", runResult, err)
 	}
 }
 
 func TestRunCapsTheOutput(t *testing.T) {
-	r, err := testClient(t).Run(context.Background(), "big", 1000)
+	runResult, err := testClient(t).Run(context.Background(), "big", 1000)
 
-	if err != nil || len(r.Stdout) != 1000 || !r.Truncated {
-		t.Fatalf("big = %d bytes, truncated=%v, %v", len(r.Stdout), r.Truncated, err)
+	if err != nil || len(runResult.Stdout) != 1000 || !runResult.Truncated {
+		t.Fatalf("big = %d bytes, truncated=%v, %v", len(runResult.Stdout), runResult.Truncated, err)
 	}
 }
 

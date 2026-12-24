@@ -19,24 +19,24 @@ type gidKey struct {
 
 var english = language.NewLanguage("en")
 
-func (c *Cache) styleFace(style Style) *face {
-	if f := c.set.styles[style]; f != nil {
-		return f
+func (cache *Cache) styleFace(style Style) *face {
+	if face := cache.set.styles[style]; face != nil {
+		return face
 	}
 
-	return c.set.styles[Regular]
+	return cache.set.styles[Regular]
 }
 
-func (c *Cache) Ligatures(text []rune, style Style) []font.GID {
-	c.ligMu.Lock()
-	defer c.ligMu.Unlock()
+func (cache *Cache) Ligatures(text []rune, style Style) []font.GID {
+	cache.ligMu.Lock()
+	defer cache.ligMu.Unlock()
 
-	c.pattern = appendPattern(c.pattern[:0], text)
-	gids := c.shaped(c.pattern, style)
+	cache.pattern = appendPattern(cache.pattern[:0], text)
+	gids := cache.shaped(cache.pattern, style)
 
 	for index, gid := range gids {
-		if gid != 0 && c.pattern[index] != text[index] {
-			return c.shaped(text, style)
+		if gid != 0 && cache.pattern[index] != text[index] {
+			return cache.shaped(text, style)
 		}
 	}
 
@@ -55,35 +55,35 @@ func appendPattern(pattern, text []rune) []rune {
 	return pattern
 }
 
-func (c *Cache) shaped(text []rune, style Style) []font.GID {
-	c.ligText = c.ligText[:0]
+func (cache *Cache) shaped(text []rune, style Style) []font.GID {
+	cache.ligText = cache.ligText[:0]
 
 	for _, letter := range text {
-		c.ligText = utf8.AppendRune(c.ligText, letter)
+		cache.ligText = utf8.AppendRune(cache.ligText, letter)
 	}
 
-	if gids, ok := c.ligs[style][string(c.ligText)]; ok {
+	if gids, ok := cache.ligs[style][string(cache.ligText)]; ok {
 		return gids
 	}
 
-	gids := c.shape(text, style)
+	gids := cache.shape(text, style)
 
-	if c.ligs[style] == nil || len(c.ligs[style]) >= maxLigatures {
-		c.ligs[style] = map[string][]font.GID{}
+	if cache.ligs[style] == nil || len(cache.ligs[style]) >= maxLigatures {
+		cache.ligs[style] = map[string][]font.GID{}
 	}
 
-	c.ligs[style][string(c.ligText)] = gids
+	cache.ligs[style][string(cache.ligText)] = gids
 	return gids
 }
 
-func (c *Cache) shape(text []rune, style Style) []font.GID {
-	f := c.styleFace(style)
-	out := c.shaper.Shape(shaping.Input{
+func (cache *Cache) shape(text []rune, style Style) []font.GID {
+	face := cache.styleFace(style)
+	out := cache.shaper.Shape(shaping.Input{
 		Text:      text,
 		RunEnd:    len(text),
 		Direction: di.DirectionLTR,
-		Face:      f.Face,
-		Size:      fixed.I(int(c.px)),
+		Face:      face.Face,
+		Size:      fixed.I(int(cache.px)),
 		Script:    language.Latin,
 		Language:  english,
 	})
@@ -95,15 +95,15 @@ func (c *Cache) shape(text []rune, style Style) []font.GID {
 	gids := make([]font.GID, len(text))
 	changed := false
 
-	for _, g := range out.Glyphs {
-		if g.RuneCount != 1 || g.GlyphCount != 1 || g.ClusterIndex >= len(text) {
+	for _, glyph := range out.Glyphs {
+		if glyph.RuneCount != 1 || glyph.GlyphCount != 1 || glyph.ClusterIndex >= len(text) {
 			return nil
 		}
 
-		nominal, _ := f.NominalGlyph(text[g.ClusterIndex])
+		nominal, _ := face.NominalGlyph(text[glyph.ClusterIndex])
 
-		if g.GlyphID != nominal {
-			gids[g.ClusterIndex] = g.GlyphID
+		if glyph.GlyphID != nominal {
+			gids[glyph.ClusterIndex] = glyph.GlyphID
 			changed = true
 		}
 	}
@@ -115,26 +115,26 @@ func (c *Cache) shape(text []rune, style Style) []font.GID {
 	return gids
 }
 
-func (c *Cache) GetGlyph(gid font.GID, style Style) *Glyph {
-	k := gidKey{gid, style}
+func (cache *Cache) GetGlyph(gid font.GID, style Style) *Glyph {
+	key := gidKey{gid, style}
 
-	c.mu.Lock()
-	g, ok := c.byGID[k]
-	c.mu.Unlock()
+	cache.mu.Lock()
+	glyph, ok := cache.byGID[key]
+	cache.mu.Unlock()
 
 	if ok {
-		return g
+		return glyph
 	}
 
-	g = c.renderFace(c.styleFace(style), gid, style, 1)
+	glyph = cache.renderFace(cache.styleFace(style), gid, style, 1)
 
-	c.mu.Lock()
+	cache.mu.Lock()
 
-	if len(c.byGID) >= maxGlyphs {
-		clear(c.byGID)
+	if len(cache.byGID) >= maxGlyphs {
+		clear(cache.byGID)
 	}
 
-	c.byGID[k] = g
-	c.mu.Unlock()
-	return g
+	cache.byGID[key] = glyph
+	cache.mu.Unlock()
+	return glyph
 }

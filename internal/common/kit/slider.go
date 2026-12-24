@@ -28,20 +28,20 @@ type SliderOpts struct {
 	Width          unit.Dp
 }
 
-func (s *Slider) Changed() bool {
-	changed := s.changed
-	s.changed = false
+func (slider *Slider) Changed() bool {
+	changed := slider.changed
+	slider.changed = false
 	return changed
 }
 
-func (k *Kit) Slider(gtx C, s *Slider, opts SliderOpts) D {
-	th := k.Th
+func (ui *Kit) Slider(gtx Context, slider *Slider, opts SliderOpts) Dimensions {
+	th := ui.Th
 	size := image.Pt(gtx.Dp(opts.Width), gtx.Dp(sliderHeight))
 	knobRadius := gtx.Dp(sliderKnob)
 	span := max(size.X-2*knobRadius, 1)
 
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Drag})
+		ev, ok := gtx.Event(pointer.Filter{Target: slider, Kinds: pointer.Press | pointer.Drag})
 
 		if !ok {
 			break
@@ -60,15 +60,15 @@ func (k *Kit) Slider(gtx C, s *Slider, opts SliderOpts) D {
 			value = opts.Min + float32(math.Round(float64((value-opts.Min)/opts.Step)))*opts.Step
 		}
 
-		if value != s.Value {
-			s.Value, s.changed = value, true
+		if value != slider.Value {
+			slider.Value, slider.changed = value, true
 		}
 	}
 
 	share := float32(0)
 
 	if opts.Max > opts.Min {
-		share = min(max((s.Value-opts.Min)/(opts.Max-opts.Min), 0), 1)
+		share = min(max((slider.Value-opts.Min)/(opts.Max-opts.Min), 0), 1)
 	}
 
 	track := gtx.Dp(sliderTrack)
@@ -81,9 +81,9 @@ func (k *Kit) Slider(gtx C, s *Slider, opts SliderOpts) D {
 	paint.FillShape(gtx.Ops, th.Text, circle.Op(gtx.Ops))
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, s)
+	event.Op(gtx.Ops, slider)
 	pointer.CursorPointer.Add(gtx.Ops)
 	area.Pop()
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }

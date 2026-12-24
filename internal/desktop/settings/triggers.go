@@ -46,63 +46,63 @@ type triggers struct {
 	saved  []vault.Trigger
 }
 
-func (tr *triggers) load(a base.Host) {
-	d := a.Vault().Snapshot()
-	tr.saved = d.Triggers
+func (tr *triggers) load(app base.Host) {
+	data := app.Vault().Snapshot()
+	tr.saved = data.Triggers
 	tr.scopes = []string{"", vault.TriggerLocal}
 	tr.labels = []string{scopeAll, scopeLocal}
 
-	for _, h := range d.Hosts {
-		tr.scopes = append(tr.scopes, h.ID)
-		tr.labels = append(tr.labels, h.Title())
+	for _, host := range data.Hosts {
+		tr.scopes = append(tr.scopes, host.ID)
+		tr.labels = append(tr.labels, host.Title())
 	}
 
-	for _, t := range d.Triggers {
-		if !slices.Contains(tr.scopes, t.HostID) {
-			tr.scopes = append(tr.scopes, t.HostID)
+	for _, trigger := range data.Triggers {
+		if !slices.Contains(tr.scopes, trigger.HostID) {
+			tr.scopes = append(tr.scopes, trigger.HostID)
 			tr.labels = append(tr.labels, scopeRemoved)
 		}
 	}
 
 	tr.rows = tr.rows[:0]
 
-	for _, t := range d.Triggers {
-		tr.rows = append(tr.rows, tr.newRow(t))
+	for _, trigger := range data.Triggers {
+		tr.rows = append(tr.rows, tr.newRow(trigger))
 	}
 }
 
-func (tr *triggers) newRow(t vault.Trigger) *triggerRow {
-	r := &triggerRow{id: t.ID}
-	dialogs.SingleLine(&r.pattern)
-	r.pattern.SetText(t.Pattern)
-	r.scope.Value = max(slices.Index(tr.scopes, t.HostID), 0)
-	r.color.Value = slices.Index(vault.TriggerColors, t.Color) + 1
-	r.notify.Value = t.Notify
-	r.sound.Value = t.Sound
-	return r
+func (tr *triggers) newRow(trigger vault.Trigger) *triggerRow {
+	row := &triggerRow{id: trigger.ID}
+	dialogs.SingleLine(&row.pattern)
+	row.pattern.SetText(trigger.Pattern)
+	row.scope.Value = max(slices.Index(tr.scopes, trigger.HostID), 0)
+	row.color.Value = slices.Index(vault.TriggerColors, trigger.Color) + 1
+	row.notify.Value = trigger.Notify
+	row.sound.Value = trigger.Sound
+	return row
 }
 
 func (tr *triggers) collect() []vault.Trigger {
 	out := make([]vault.Trigger, 0, len(tr.rows))
 
-	for _, r := range tr.rows {
-		t := vault.Trigger{
-			ID:      r.id,
-			Pattern: strings.TrimSpace(r.pattern.Text()),
-			HostID:  tr.scopes[r.scope.Value],
-			Notify:  r.notify.Value,
-			Sound:   r.sound.Value,
+	for _, triggerRow := range tr.rows {
+		trigger := vault.Trigger{
+			ID:      triggerRow.id,
+			Pattern: strings.TrimSpace(triggerRow.pattern.Text()),
+			HostID:  tr.scopes[triggerRow.scope.Value],
+			Notify:  triggerRow.notify.Value,
+			Sound:   triggerRow.sound.Value,
 		}
 
-		if r.color.Value > 0 {
-			t.Color = vault.TriggerColors[r.color.Value-1]
+		if triggerRow.color.Value > 0 {
+			trigger.Color = vault.TriggerColors[triggerRow.color.Value-1]
 		}
 
-		if t.Pattern == "" {
+		if trigger.Pattern == "" {
 			continue
 		}
 
-		out = append(out, t)
+		out = append(out, trigger)
 	}
 
 	return out
@@ -112,113 +112,113 @@ func (tr *triggers) changed() bool {
 	return !slices.Equal(tr.collect(), tr.saved)
 }
 
-func (tr *triggers) update(gtx C) {
+func (tr *triggers) update(gtx Context) {
 	if tr.add.Clicked(gtx) {
-		r := tr.newRow(vault.Trigger{ID: vault.NewID(), Color: vault.TriggerRed, Notify: true})
-		tr.rows = append(tr.rows, r)
-		gtx.Execute(key.FocusCmd{Tag: &r.pattern})
+		triggerRow := tr.newRow(vault.Trigger{ID: vault.NewID(), Color: vault.TriggerRed, Notify: true})
+		tr.rows = append(tr.rows, triggerRow)
+		gtx.Execute(key.FocusCmd{Tag: &triggerRow.pattern})
 	}
 
-	tr.rows = slices.DeleteFunc(tr.rows, func(r *triggerRow) bool { return r.remove.Clicked(gtx) })
+	tr.rows = slices.DeleteFunc(tr.rows, func(triggerRow *triggerRow) bool { return triggerRow.remove.Clicked(gtx) })
 }
 
-func (d *Dialog) triggersPage(a base.Host, gtx C) []layout.FlexChild {
-	k := a.Kit()
-	th := k.Th
-	tr := &d.trig
+func (dialog *Dialog) triggersPage(app base.Host, gtx Context) []layout.FlexChild {
+	ui := app.Kit()
+	th := ui.Th
+	tr := &dialog.trig
 	tr.update(gtx)
 
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 18}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3},
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 18}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3},
 					"Highlight, notify or play a sound when a line of terminal output matches. Patterns are regular expressions and ignore case.")
 			})
 		}),
 	}
 
-	for _, r := range tr.rows {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D { return tr.row(a, gtx, r) })
+	for _, triggerRow := range tr.rows {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions { return tr.row(app, gtx, triggerRow) })
 		}))
 	}
 
-	add := func(gtx C) D { return k.Button(gtx, &tr.add, kit.Secondary, icons.Add, "Add trigger") }
+	add := func(gtx Context) Dimensions { return ui.Button(gtx, &tr.add, kit.Secondary, icons.Add, "Add trigger") }
 
 	if len(tr.rows) == 0 {
-		p := page{k: k}
-		return append(children, layout.Rigid(func(gtx C) D {
-			return p.card(gtx, []layout.Widget{p.item("No triggers yet", "For example, highlight every line with ERROR, or play a sound when a build finishes.", add)})
+		section := page{ui: ui}
+		return append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return section.card(gtx, []layout.Widget{section.item("No triggers yet", "For example, highlight every line with ERROR, or play a sound when a build finishes.", add)})
 		}))
 	}
 
-	return append(children, layout.Rigid(func(gtx C) D {
+	return append(children, layout.Rigid(func(gtx Context) Dimensions {
 		return layout.W.Layout(gtx, add)
 	}))
 }
 
-func (tr *triggers) row(a base.Host, gtx C, r *triggerRow) D {
-	th := a.Kit().Th
-	m := op.Record(gtx.Ops)
-	dims := layout.UniformInset(12).Layout(gtx, func(gtx C) D {
+func (tr *triggers) row(app base.Host, gtx Context, triggerRow *triggerRow) Dimensions {
+	th := app.Kit().Th
+	macro := op.Record(gtx.Ops)
+	dims := layout.UniformInset(12).Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return tr.rowContent(a, gtx, r)
+		return tr.rowContent(app, gtx, triggerRow)
 	})
-	call := m.Stop()
+	call := macro.Stop()
 	kit.Border(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(th.Radius), 1, th.FieldLine)
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func (tr *triggers) rowContent(a base.Host, gtx C, r *triggerRow) D {
-	k := a.Kit()
-	th := k.Th
-	text := strings.TrimSpace(r.pattern.Text())
+func (tr *triggers) rowContent(app base.Host, gtx Context, triggerRow *triggerRow) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	text := strings.TrimSpace(triggerRow.pattern.Text())
 	_, err := vault.Trigger{Pattern: text}.Compile()
 	invalid := err != nil && text != ""
 
-	sel := func(s *kit.Select, labels []string) layout.Widget {
-		return func(gtx C) D {
+	sel := func(choices *kit.Select, labels []string) layout.Widget {
+		return func(gtx Context) Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return k.Select(gtx, s, labels)
+			return ui.Select(gtx, choices, labels)
 		}
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					return k.Field(gtx, &r.pattern, kit.FieldOpts{Hint: "error|failed|password:", Mono: true, Invalid: invalid})
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Field(gtx, &triggerRow.pattern, kit.FieldOpts{Hint: "error|failed|password:", Mono: true, Invalid: invalid})
 				}),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(func(gtx C) D {
-					return k.IconButtonSized(gtx, &r.remove, icons.Delete, false, 30, 16, th.TextMuted)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.IconButtonSized(gtx, &triggerRow.remove, icons.Delete, false, 30, 16, th.TextMuted)
 				}),
 			)
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if !invalid {
-				return D{}
+				return Dimensions{}
 			}
 
-			return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 2}, "This isn't a valid regular expression.")
+			return layout.Inset{Top: 6}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 2}, "This isn't a valid regular expression.")
 			})
 		}),
 		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(triggerScopeWeight, sel(&r.scope, tr.labels)),
+				layout.Flexed(triggerScopeWeight, sel(&triggerRow.scope, tr.labels)),
 				layout.Rigid(kit.Gap(8)),
-				layout.Flexed(1, sel(&r.color, triggerColorLabels)),
+				layout.Flexed(1, sel(&triggerRow.color, triggerColorLabels)),
 				layout.Rigid(kit.Gap(16)),
-				layout.Rigid(func(gtx C) D { return k.Checkbox(gtx, &r.notify, "Notify") }),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Checkbox(gtx, &triggerRow.notify, "Notify") }),
+				layout.Rigid(func(gtx Context) Dimensions {
 					if !sound.Available {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Left: 16}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, &r.sound, "Sound") })
+					return layout.Inset{Left: 16}.Layout(gtx, func(gtx Context) Dimensions { return ui.Checkbox(gtx, &triggerRow.sound, "Sound") })
 				}),
 			)
 		}),

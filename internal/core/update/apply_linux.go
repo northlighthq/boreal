@@ -25,7 +25,7 @@ func SelfUpdate() bool {
 	return appImage() != "" && appImageArch[runtime.GOARCH] != ""
 }
 
-func assetFor(version string, k Kind) string {
+func assetFor(version string, kind Kind) string {
 	arch := appImageArch[runtime.GOARCH]
 
 	if appImage() == "" || arch == "" {
@@ -39,7 +39,7 @@ func Detect() Kind {
 	return Portable
 }
 
-func Prepare(path string, k Kind) error {
+func Prepare(path string, kind Kind) error {
 	target := appImage()
 
 	if target == "" {
@@ -75,7 +75,7 @@ func Prepare(path string, k Kind) error {
 	return nil
 }
 
-func Launch(path string, k Kind) error {
+func Launch(path string, kind Kind) error {
 	target := appImage()
 
 	if target == "" {

@@ -11,37 +11,37 @@ func SSHConfig(hosts []vault.Host) []byte {
 	aliases := map[string]string{}
 	used := map[string]bool{}
 
-	for _, h := range hosts {
-		base := sshconfig.Alias(h.Title())
+	for _, host := range hosts {
+		base := sshconfig.Alias(host.Title())
 		alias := base
 
-		for n := 2; used[alias]; n++ {
-			alias = base + "-" + strconv.Itoa(n)
+		for count := 2; used[alias]; count++ {
+			alias = base + "-" + strconv.Itoa(count)
 		}
 
 		used[alias] = true
-		aliases[h.ID] = alias
+		aliases[host.ID] = alias
 	}
 
 	entries := make([]sshconfig.Entry, 0, len(hosts))
 
-	for _, h := range hosts {
-		e := sshconfig.Entry{
-			Alias:          aliases[h.ID],
-			HostName:       h.Address,
-			User:           h.Username,
-			Port:           h.Port,
-			IdentitiesOnly: h.IdentitiesOnly,
-			ForwardAgent:   h.ForwardAgent,
-			Agent:          h.Agent,
-			ProxyCommand:   h.ProxyCommand,
+	for _, host := range hosts {
+		entry := sshconfig.Entry{
+			Alias:          aliases[host.ID],
+			HostName:       host.Address,
+			User:           host.Username,
+			Port:           host.Port,
+			IdentitiesOnly: host.IdentitiesOnly,
+			ForwardAgent:   host.ForwardAgent,
+			Agent:          host.Agent,
+			ProxyCommand:   host.ProxyCommand,
 		}
 
-		if j, ok := aliases[h.JumpID]; ok {
-			e.Jump = []string{j}
+		if alias, ok := aliases[host.JumpID]; ok {
+			entry.Jump = []string{alias}
 		}
 
-		entries = append(entries, e)
+		entries = append(entries, entry)
 	}
 
 	return []byte(sshconfig.Format(entries))

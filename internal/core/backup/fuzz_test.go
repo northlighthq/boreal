@@ -39,23 +39,23 @@ func FuzzDecodeAndMerge(f *testing.F) {
 	f.Add([]byte(`{"knownHosts":[{"host":""},{"host":""}]}`))
 
 	f.Fuzz(func(t *testing.T, plain []byte) {
-		d, err := decode(plain)
+		data, err := decode(plain)
 
 		if err != nil {
 			return
 		}
 
-		v, err := vault.OpenAt(filepath.Join(t.TempDir(), "vault.dat"))
+		store, err := vault.OpenAt(filepath.Join(t.TempDir(), "vault.dat"))
 
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		if _, err := v.Merge(d); err != nil {
+		if _, err := store.Merge(data); err != nil {
 			t.Fatal(err)
 		}
 
-		snap := v.Snapshot()
+		snap := store.Snapshot()
 		snap.Groups()
 		SSHConfig(snap.Hosts)
 		Filter(snap, Selection{Hosts: true, Keys: true, Forwards: true, Snippets: true, KnownHosts: true})

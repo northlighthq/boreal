@@ -19,12 +19,12 @@ type MigrateError struct {
 	Err  error
 }
 
-func (e *MigrateError) Error() string {
-	return fmt.Sprintf("config: move %s to %s: %v", e.From, e.To, e.Err)
+func (failure *MigrateError) Error() string {
+	return fmt.Sprintf("config: move %s to %s: %v", failure.From, failure.To, failure.Err)
 }
 
-func (e *MigrateError) Unwrap() error {
-	return e.Err
+func (failure *MigrateError) Unwrap() error {
+	return failure.Err
 }
 
 func Migrate() error {

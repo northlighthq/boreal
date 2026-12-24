@@ -24,55 +24,55 @@ const (
 )
 
 type Handler interface {
-	Print(r rune)
-	Execute(b byte)
-	CSI(p *Params, intermediates []byte, final byte)
+	Print(letter rune)
+	Execute(value byte)
+	CSI(params *Params, intermediates []byte, final byte)
 	ESC(intermediates []byte, final byte)
 	OSC(data []byte)
 }
 
 type ASCIIPrinter interface {
-	PrintASCII(s []byte)
+	PrintASCII(secret []byte)
 }
 
 type Params struct {
-	vals [maxParams]int
-	sub  [maxParams]bool
-	n    int
+	vals  [maxParams]int
+	sub   [maxParams]bool
+	count int
 }
 
-func (p *Params) Len() int {
-	return p.n
+func (params *Params) Len() int {
+	return params.count
 }
 
-func (p *Params) Get(i, def int) int {
-	if i >= p.n || p.vals[i] == 0 {
+func (params *Params) Get(index, def int) int {
+	if index >= params.count || params.vals[index] == 0 {
 		return def
 	}
 
-	return p.vals[i]
+	return params.vals[index]
 }
 
-func (p *Params) Raw(i int) int {
-	if i >= p.n {
+func (params *Params) Raw(index int) int {
+	if index >= params.count {
 		return 0
 	}
 
-	return p.vals[i]
+	return params.vals[index]
 }
 
-func (p *Params) IsSub(i int) bool {
-	return i < p.n && p.sub[i]
+func (params *Params) IsSub(index int) bool {
+	return index < params.count && params.sub[index]
 }
 
-func (p *Params) reset() {
-	p.n = 0
+func (params *Params) reset() {
+	params.count = 0
 }
 
 type Parser struct {
-	h     Handler
-	ascii ASCIIPrinter
-	state parserState
+	handler Handler
+	ascii   ASCIIPrinter
+	state   parserState
 
 	params   Params
 	hasDigit bool
@@ -85,49 +85,49 @@ type Parser struct {
 	utf8Need int
 }
 
-func New(h Handler) *Parser {
-	ps := &Parser{h: h}
-	ps.ascii, _ = h.(ASCIIPrinter)
+func New(handler Handler) *Parser {
+	ps := &Parser{handler: handler}
+	ps.ascii, _ = handler.(ASCIIPrinter)
 	return ps
 }
 
-func (ps *Parser) Feed(p []byte) {
-	for i := 0; i < len(p); i++ {
-		b := p[i]
+func (ps *Parser) Feed(data []byte) {
+	for index := 0; index < len(data); index++ {
+		value := data[index]
 
-		if ps.state != stateGround || ps.utf8Need != 0 || b < 0x20 || b >= 0x7f {
-			ps.step(b)
+		if ps.state != stateGround || ps.utf8Need != 0 || value < 0x20 || value >= 0x7f {
+			ps.step(value)
 			continue
 		}
 
 		if ps.ascii == nil {
-			ps.h.Print(rune(b))
+			ps.handler.Print(rune(value))
 			continue
 		}
 
-		end := i + 1
+		end := index + 1
 
-		for end < len(p) && p[end] >= 0x20 && p[end] < 0x7f {
+		for end < len(data) && data[end] >= 0x20 && data[end] < 0x7f {
 			end++
 		}
 
-		ps.ascii.PrintASCII(p[i:end])
-		i = end - 1
+		ps.ascii.PrintASCII(data[index:end])
+		index = end - 1
 	}
 }
 
-func (ps *Parser) step(b byte) {
-	switch b {
+func (ps *Parser) step(value byte) {
+	switch value {
 	case 0x18, 0x1a:
 		ps.abortUTF8()
-		ps.h.Execute(b)
+		ps.handler.Execute(value)
 		ps.state = stateGround
 		return
 	case 0x1b:
 		ps.abortUTF8()
 
 		if ps.state == stateOSC {
-			ps.h.OSC(ps.osc)
+			ps.handler.OSC(ps.osc)
 		}
 
 		ps.clear()
@@ -137,78 +137,78 @@ func (ps *Parser) step(b byte) {
 
 	switch ps.state {
 	case stateGround:
-		ps.ground(b)
+		ps.ground(value)
 	case stateEscape:
-		ps.escape(b)
+		ps.escape(value)
 	case stateEscapeIntermediate:
-		ps.escapeIntermediate(b)
+		ps.escapeIntermediate(value)
 	case stateCSIEntry, stateCSIParam:
-		ps.csiParam(b)
+		ps.csiParam(value)
 	case stateCSIIntermediate:
-		ps.csiIntermediate(b)
+		ps.csiIntermediate(value)
 	case stateCSIIgnore:
-		ps.csiIgnore(b)
+		ps.csiIgnore(value)
 	case stateOSC:
-		ps.oscString(b)
+		ps.oscString(value)
 	case stateStringIgnore:
 	}
 }
 
-func (ps *Parser) ground(b byte) {
-	if b < 0x20 {
+func (ps *Parser) ground(value byte) {
+	if value < 0x20 {
 		ps.abortUTF8()
-		ps.h.Execute(b)
+		ps.handler.Execute(value)
 		return
 	}
 
-	if b == 0x7f {
+	if value == 0x7f {
 		return
 	}
 
-	if b < 0x80 {
+	if value < 0x80 {
 		ps.abortUTF8()
-		ps.h.Print(rune(b))
+		ps.handler.Print(rune(value))
 		return
 	}
 
-	ps.feedUTF8(b)
+	ps.feedUTF8(value)
 }
 
-func (ps *Parser) feedUTF8(b byte) {
+func (ps *Parser) feedUTF8(value byte) {
 	if ps.utf8Need == 0 {
 		switch {
-		case b&0xe0 == 0xc0:
+		case value&0xe0 == 0xc0:
 			ps.utf8Need = 2
-		case b&0xf0 == 0xe0:
+		case value&0xf0 == 0xe0:
 			ps.utf8Need = 3
-		case b&0xf8 == 0xf0:
+		case value&0xf8 == 0xf0:
 			ps.utf8Need = 4
 		default:
-			ps.h.Print(utf8.RuneError)
+			ps.handler.Print(utf8.RuneError)
 			return
 		}
 
-		ps.utf8Buf[0] = b
+		ps.utf8Buf[0] = value
 		ps.utf8Len = 1
 		return
 	}
 
-	if b&0xc0 != 0x80 {
+	if value&0xc0 != 0x80 {
 		ps.abortUTF8()
-		ps.ground(b)
+		ps.ground(value)
 		return
 	}
 
-	ps.utf8Buf[ps.utf8Len] = b
+	ps.utf8Buf[ps.utf8Len] = value
 	ps.utf8Len++
 
 	if ps.utf8Len < ps.utf8Need {
 		return
 	}
 
-	r, _ := utf8.DecodeRune(ps.utf8Buf[:ps.utf8Len])
+	letter, _ := utf8.DecodeRune(ps.utf8Buf[:ps.utf8Len])
 	ps.utf8Len, ps.utf8Need = 0, 0
-	ps.h.Print(r)
+	ps.handler.Print(letter)
 }
 
 func (ps *Parser) abortUTF8() {
@@ -217,128 +217,128 @@ func (ps *Parser) abortUTF8() {
 	}
 
 	ps.utf8Len, ps.utf8Need = 0, 0
-	ps.h.Print(utf8.RuneError)
+	ps.handler.Print(utf8.RuneError)
 }
 
-func (ps *Parser) escape(b byte) {
+func (ps *Parser) escape(value byte) {
 	switch {
-	case b < 0x20:
-		ps.h.Execute(b)
-	case b <= 0x2f:
-		ps.collect(b)
+	case value < 0x20:
+		ps.handler.Execute(value)
+	case value <= 0x2f:
+		ps.collect(value)
 		ps.state = stateEscapeIntermediate
-	case b == '[':
+	case value == '[':
 		ps.state = stateCSIEntry
-	case b == ']':
+	case value == ']':
 		ps.osc = ps.osc[:0]
 		ps.state = stateOSC
-	case b == 'P', b == 'X', b == '^', b == '_':
+	case value == 'P', value == 'X', value == '^', value == '_':
 		ps.state = stateStringIgnore
-	case b < 0x7f:
-		ps.h.ESC(ps.inter[:ps.interLen], b)
+	case value < 0x7f:
+		ps.handler.ESC(ps.inter[:ps.interLen], value)
 		ps.state = stateGround
 	}
 }
 
-func (ps *Parser) escapeIntermediate(b byte) {
+func (ps *Parser) escapeIntermediate(value byte) {
 	switch {
-	case b < 0x20:
-		ps.h.Execute(b)
-	case b <= 0x2f:
-		ps.collect(b)
-	case b < 0x7f:
-		ps.h.ESC(ps.inter[:ps.interLen], b)
+	case value < 0x20:
+		ps.handler.Execute(value)
+	case value <= 0x2f:
+		ps.collect(value)
+	case value < 0x7f:
+		ps.handler.ESC(ps.inter[:ps.interLen], value)
 		ps.state = stateGround
 	}
 }
 
-func (ps *Parser) csiParam(b byte) {
+func (ps *Parser) csiParam(value byte) {
 	switch {
-	case b < 0x20:
-		ps.h.Execute(b)
-	case b >= '0' && b <= '9':
-		ps.digit(b)
+	case value < 0x20:
+		ps.handler.Execute(value)
+	case value >= '0' && value <= '9':
+		ps.digit(value)
 		ps.state = stateCSIParam
-	case b == ';' || b == ':':
-		ps.separator(b == ':')
+	case value == ';' || value == ':':
+		ps.separator(value == ':')
 		ps.state = stateCSIParam
-	case b >= 0x3c && b <= 0x3f:
+	case value >= 0x3c && value <= 0x3f:
 		if ps.state != stateCSIEntry {
 			ps.state = stateCSIIgnore
 			return
 		}
 
-		ps.collect(b)
+		ps.collect(value)
 		ps.state = stateCSIParam
-	case b <= 0x2f:
-		ps.collect(b)
+	case value <= 0x2f:
+		ps.collect(value)
 		ps.state = stateCSIIntermediate
-	case b >= 0x40 && b < 0x7f:
-		ps.dispatchCSI(b)
+	case value >= 0x40 && value < 0x7f:
+		ps.dispatchCSI(value)
 	}
 }
 
-func (ps *Parser) csiIntermediate(b byte) {
+func (ps *Parser) csiIntermediate(value byte) {
 	switch {
-	case b < 0x20:
-		ps.h.Execute(b)
-	case b <= 0x2f:
-		ps.collect(b)
-	case b <= 0x3f:
+	case value < 0x20:
+		ps.handler.Execute(value)
+	case value <= 0x2f:
+		ps.collect(value)
+	case value <= 0x3f:
 		ps.state = stateCSIIgnore
-	case b < 0x7f:
-		ps.dispatchCSI(b)
+	case value < 0x7f:
+		ps.dispatchCSI(value)
 	}
 }
 
-func (ps *Parser) csiIgnore(b byte) {
+func (ps *Parser) csiIgnore(value byte) {
 	switch {
-	case b < 0x20:
-		ps.h.Execute(b)
-	case b >= 0x40 && b < 0x7f:
+	case value < 0x20:
+		ps.handler.Execute(value)
+	case value >= 0x40 && value < 0x7f:
 		ps.state = stateGround
 	}
 }
 
-func (ps *Parser) oscString(b byte) {
-	if b == 0x07 {
-		ps.h.OSC(ps.osc)
+func (ps *Parser) oscString(value byte) {
+	if value == 0x07 {
+		ps.handler.OSC(ps.osc)
 		ps.state = stateGround
 		return
 	}
 
-	if b < 0x20 || len(ps.osc) >= maxOSCLen {
+	if value < 0x20 || len(ps.osc) >= maxOSCLen {
 		return
 	}
 
-	ps.osc = append(ps.osc, b)
+	ps.osc = append(ps.osc, value)
 }
 
-func (ps *Parser) digit(b byte) {
-	p := &ps.params
+func (ps *Parser) digit(value byte) {
+	params := &ps.params
 
 	if !ps.hasDigit {
-		if p.n >= maxParams {
+		if params.count >= maxParams {
 			return
 		}
 
-		p.vals[p.n] = 0
-		p.sub[p.n] = ps.nextSub
-		p.n++
+		params.vals[params.count] = 0
+		params.sub[params.count] = ps.nextSub
+		params.count++
 		ps.hasDigit = true
 	}
 
-	v := &p.vals[p.n-1]
-	*v = min(*v*10+int(b-'0'), maxParamValue)
+	val := &params.vals[params.count-1]
+	*val = min(*val*10+int(value-'0'), maxParamValue)
 }
 
 func (ps *Parser) separator(sub bool) {
-	p := &ps.params
+	params := &ps.params
 
-	if !ps.hasDigit && p.n < maxParams {
-		p.vals[p.n] = 0
-		p.sub[p.n] = ps.nextSub
-		p.n++
+	if !ps.hasDigit && params.count < maxParams {
+		params.vals[params.count] = 0
+		params.sub[params.count] = ps.nextSub
+		params.count++
 	}
 
 	ps.hasDigit = false
@@ -346,13 +346,13 @@ func (ps *Parser) separator(sub bool) {
 }
 
 func (ps *Parser) dispatchCSI(final byte) {
-	ps.h.CSI(&ps.params, ps.inter[:ps.interLen], final)
+	ps.handler.CSI(&ps.params, ps.inter[:ps.interLen], final)
 	ps.state = stateGround
 }
 
-func (ps *Parser) collect(b byte) {
+func (ps *Parser) collect(value byte) {
 	if ps.interLen < maxIntermediates {
-		ps.inter[ps.interLen] = b
+		ps.inter[ps.interLen] = value
 		ps.interLen++
 	}
 }

@@ -65,30 +65,30 @@ var tildeKeys = map[Key]int{
 	KeyF5: 15, KeyF6: 17, KeyF7: 18, KeyF8: 19, KeyF9: 20, KeyF10: 21, KeyF11: 23, KeyF12: 24,
 }
 
-func modParam(m Mod) int {
-	return 1 + int(m&(ModShift|ModAlt|ModCtrl))
+func modParam(mod Mod) int {
+	return 1 + int(mod&(ModShift|ModAlt|ModCtrl))
 }
 
-func EncodeKey(k Key, m Mod, md vt.Modes) []byte {
-	if final, ok := cursorKeys[k]; ok {
-		return encodeCursorKey(k, final, m, md)
+func EncodeKey(key Key, mod Mod, md vt.Modes) []byte {
+	if final, ok := cursorKeys[key]; ok {
+		return encodeCursorKey(key, final, mod, md)
 	}
 
-	if n, ok := tildeKeys[k]; ok {
-		if m == 0 {
-			return fmt.Appendf(nil, "%s%d~", csi, n)
+	if count, ok := tildeKeys[key]; ok {
+		if mod == 0 {
+			return fmt.Appendf(nil, "%s%d~", csi, count)
 		}
 
-		return fmt.Appendf(nil, "%s%d;%d~", csi, n, modParam(m))
+		return fmt.Appendf(nil, "%s%d;%d~", csi, count, modParam(mod))
 	}
 
 	var out string
 
-	switch k {
+	switch key {
 	case KeyEnter:
 		out = "\r"
 	case KeyTab:
-		if m&ModShift != 0 {
+		if mod&ModShift != 0 {
 			return []byte(csi + "Z")
 		}
 
@@ -96,7 +96,7 @@ func EncodeKey(k Key, m Mod, md vt.Modes) []byte {
 	case KeyBackspace:
 		out = "\x7f"
 
-		if m&ModCtrl != 0 {
+		if mod&ModCtrl != 0 {
 			out = "\x08"
 		}
 	case KeyEscape:
@@ -105,19 +105,19 @@ func EncodeKey(k Key, m Mod, md vt.Modes) []byte {
 		return nil
 	}
 
-	if m&ModAlt != 0 {
+	if mod&ModAlt != 0 {
 		out = esc + out
 	}
 
 	return []byte(out)
 }
 
-func encodeCursorKey(k Key, final byte, m Mod, md vt.Modes) []byte {
-	if m != 0 {
-		return fmt.Appendf(nil, "%s1;%d%c", csi, modParam(m), final)
+func encodeCursorKey(key Key, final byte, mod Mod, md vt.Modes) []byte {
+	if mod != 0 {
+		return fmt.Appendf(nil, "%s1;%d%c", csi, modParam(mod), final)
 	}
 
-	isFn := k >= KeyF1 && k <= KeyF4
+	isFn := key >= KeyF1 && key <= KeyF4
 
 	if isFn || md.CursorKeysApp {
 		return []byte(ss3 + string(final))
@@ -126,58 +126,58 @@ func encodeCursorKey(k Key, final byte, m Mod, md vt.Modes) []byte {
 	return []byte(csi + string(final))
 }
 
-func EncodeRune(r rune, m Mod) []byte {
-	s := string(r)
+func EncodeRune(letter rune, mod Mod) []byte {
+	text := string(letter)
 
-	if m&ModCtrl != 0 {
-		if c, ok := ctrlByte(r); ok {
-			s = string(c)
+	if mod&ModCtrl != 0 {
+		if char, ok := ctrlByte(letter); ok {
+			text = string(char)
 		}
 	}
 
-	if m&ModAlt != 0 {
-		s = esc + s
+	if mod&ModAlt != 0 {
+		text = esc + text
 	}
 
-	return []byte(s)
+	return []byte(text)
 }
 
-func ctrlByte(r rune) (byte, bool) {
+func ctrlByte(letter rune) (byte, bool) {
 	switch {
-	case r >= 'a' && r <= 'z':
-		return byte(r - 'a' + 1), true
-	case r >= '@' && r <= '_':
-		return byte(r - '@'), true
-	case r == ' ' || r == '2':
+	case letter >= 'a' && letter <= 'z':
+		return byte(letter - 'a' + 1), true
+	case letter >= '@' && letter <= '_':
+		return byte(letter - '@'), true
+	case letter == ' ' || letter == '2':
 		return 0, true
-	case r >= '3' && r <= '7':
-		return byte(r - '3' + 0x1b), true
-	case r == '8' || r == '?':
+	case letter >= '3' && letter <= '7':
+		return byte(letter - '3' + 0x1b), true
+	case letter == '8' || letter == '?':
 		return 0x7f, true
-	case r == '/':
+	case letter == '/':
 		return 0x1f, true
 	}
 
 	return 0, false
 }
 
-func EncodePaste(s string, md vt.Modes) []byte {
-	s = strings.ReplaceAll(s, "\r\n", "\r")
-	s = strings.ReplaceAll(s, "\n", "\r")
+func EncodePaste(text string, md vt.Modes) []byte {
+	text = strings.ReplaceAll(text, "\r\n", "\r")
+	text = strings.ReplaceAll(text, "\n", "\r")
 
 	if !md.BracketedPaste {
-		return []byte(s)
+		return []byte(text)
 	}
 
-	s = strings.Map(func(r rune) rune {
-		if r == 0x1b || (r >= 0x80 && r <= 0x9f) {
+	text = strings.Map(func(letter rune) rune {
+		if letter == 0x1b || (letter >= 0x80 && letter <= 0x9f) {
 			return -1
 		}
 
-		return r
-	}, s)
+		return letter
+	}, text)
 
-	return []byte(pasteStart + s + pasteEnd)
+	return []byte(pasteStart + text + pasteEnd)
 }
 
 func EncodeFocus(focused bool, md vt.Modes) []byte {
@@ -213,7 +213,7 @@ const (
 
 const mouseMotionFlag = 32
 
-func EncodeMouse(b MouseButton, action MouseAction, x, y int, m Mod, md vt.Modes) []byte {
+func EncodeMouse(mouseButton MouseButton, action MouseAction, x, y int, mod Mod, md vt.Modes) []byte {
 	switch md.Mouse {
 	case vt.MouseNone:
 		return nil
@@ -222,26 +222,26 @@ func EncodeMouse(b MouseButton, action MouseAction, x, y int, m Mod, md vt.Modes
 			return nil
 		}
 	case vt.MouseDrag:
-		if action == MouseMove && b == MouseRelease {
+		if action == MouseMove && mouseButton == MouseRelease {
 			return nil
 		}
 	}
 
-	code := int(b)
+	code := int(mouseButton)
 
 	if action == MouseMove {
 		code += mouseMotionFlag
 	}
 
-	if m&ModShift != 0 {
+	if mod&ModShift != 0 {
 		code += 4
 	}
 
-	if m&ModAlt != 0 {
+	if mod&ModAlt != 0 {
 		code += 8
 	}
 
-	if m&ModCtrl != 0 {
+	if mod&ModCtrl != 0 {
 		code += 16
 	}
 

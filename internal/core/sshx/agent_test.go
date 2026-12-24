@@ -28,9 +28,9 @@ func TestLocalAgentPath(t *testing.T) {
 		`  \\server\share\agent.sock`:     false,
 	}
 
-	for p, want := range cases {
-		if got := LocalAgentPath(p); got != want {
-			t.Errorf("LocalAgentPath(%q) = %v, want %v", p, got, want)
+	for path, want := range cases {
+		if got := LocalAgentPath(path); got != want {
+			t.Errorf("LocalAgentPath(%q) = %v, want %v", path, got, want)
 		}
 	}
 }
@@ -83,12 +83,12 @@ func TestAgentSigners(t *testing.T) {
 	kr := agent.NewKeyring()
 	var keys []ssh.PublicKey
 
-	for _, c := range []string{"a", "b", "c", "d", "e", "f"} {
-		keys = append(keys, newAgentKey(t, kr, c))
+	for _, command := range []string{"a", "b", "c", "d", "e", "f"} {
+		keys = append(keys, newAgentKey(t, kr, command))
 	}
 
 	var said []string
-	progress := func(m string) { said = append(said, m) }
+	progress := func(message string) { said = append(said, message) }
 
 	all, err := agentSigners(kr, "", progress)()
 
@@ -129,15 +129,15 @@ func TestInspectAgentOverSocket(t *testing.T) {
 
 	go func() {
 		for {
-			c, err := ln.Accept()
+			conn, err := ln.Accept()
 
 			if err != nil {
 				return
 			}
 
 			go func() {
-				defer c.Close()
-				agent.ServeAgent(kr, c)
+				defer conn.Close()
+				agent.ServeAgent(kr, conn)
 			}()
 		}
 	}()
@@ -152,13 +152,13 @@ func TestInspectAgentOverSocket(t *testing.T) {
 		t.Fatalf("info = %+v", info)
 	}
 
-	k := info.Keys[0]
+	agentKey := info.Keys[0]
 
-	if k.Comment != "work laptop" || k.Fingerprint != ssh.FingerprintSHA256(key) || k.Type != ssh.KeyAlgoED25519 {
-		t.Fatalf("key = %+v", k)
+	if agentKey.Comment != "work laptop" || agentKey.Fingerprint != ssh.FingerprintSHA256(key) || agentKey.Type != ssh.KeyAlgoED25519 {
+		t.Fatalf("key = %+v", agentKey)
 	}
 
-	if p, ok := AgentPath(sock); !ok || p != sock {
-		t.Fatalf("AgentPath = %q, %v", p, ok)
+	if agentPath, ok := AgentPath(sock); !ok || agentPath != sock {
+		t.Fatalf("AgentPath = %q, %v", agentPath, ok)
 	}
 }

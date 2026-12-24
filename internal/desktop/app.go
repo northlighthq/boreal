@@ -46,8 +46,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -127,283 +127,283 @@ type App struct {
 }
 
 func Run(args []string) error {
-	v, err := vault.Open()
+	store, err := vault.Open()
 
 	if err != nil {
 		return err
 	}
 
-	a := &App{
+	app := &App{
 		win:      new(gioapp.Window),
 		settings: config.Load(),
-		vault:    v,
+		vault:    store,
 		profiles: shell.Detect(),
 		drops:    make(chan []string, 8),
 		extKeys:  make(chan string, 8),
 		clips:    make(chan serverClip, 4),
 		launches: make(chan launch.Request, 8),
 	}
-	a.syncLive()
-	a.shaper, a.face = fonts.Load()
-	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
+	app.syncLive()
+	app.shaper, app.face = fonts.Load()
+	app.glyphs, _ = fonts.Glyphs(app.settings.TerminalFont)
 	settings.ReloadSchemes()
-	a.kit = kit.New(a.buildTheme(), a.shaper)
-	a.explorer = explorer.NewExplorer(a.win)
-	a.tunnels = a.newTunnels()
-	a.transfers = transfer.New(a.Invalidate)
+	app.kit = kit.New(app.buildTheme(), app.shaper)
+	app.explorer = explorer.NewExplorer(app.win)
+	app.tunnels = app.newTunnels()
+	app.transfers = transfer.New(app.Invalidate)
 
 	if dir, err := config.Dir(); err == nil {
-		a.transfers.Persist(filepath.Join(dir, transferFile))
+		app.transfers.Persist(filepath.Join(dir, transferFile))
 	}
 
-	a.tools.init(a)
+	app.tools.init(app)
 
 	if dir, err := config.Dir(); err == nil {
-		a.tools.sftp.RestoreEdits(filepath.Join(dir, editsDir))
+		app.tools.sftp.RestoreEdits(filepath.Join(dir, editsDir))
 	}
 
-	a.ws.onShow = a.hideSettings
-	a.started = time.Now()
-	a.welcome = welcome.New(a)
-	a.palette = palette.New(a.kit, a.paletteEntries, a.paletteQuick, a.ws.focusActive)
+	app.ws.onShow = app.hideSettings
+	app.started = time.Now()
+	app.welcome = welcome.New(app)
+	app.palette = palette.New(app.kit, app.paletteEntries, app.paletteQuick, app.ws.focusActive)
 
-	if !a.settings.Onboarded {
-		a.Open(onboarding.New(a))
+	if !app.settings.Onboarded {
+		app.Open(onboarding.New(app))
 	}
 
-	a.toasts.OnChange(a.Invalidate)
-	a.loadTermImage()
+	app.toasts.OnChange(app.Invalidate)
+	app.loadTermImage()
 
-	a.win.Option(
+	app.win.Option(
 		gioapp.Title(appName),
 		gioapp.Size(unit.Dp(windowWidth), unit.Dp(windowHeight)),
 		gioapp.MinSize(unit.Dp(minWidth), unit.Dp(minHeight)),
 		gioapp.Decorated(false),
 	)
 
-	a.startUpdates()
-	a.startAutoLock()
-	a.startTaskbar()
-	a.startLaunches(args)
-	return a.loop()
+	app.startUpdates()
+	app.startAutoLock()
+	app.startTaskbar()
+	app.startLaunches(args)
+	return app.loop()
 }
 
-func (a *App) loop() error {
+func (app *App) loop() error {
 	for {
-		ev := a.win.Event()
-		a.explorer.ListenEvents(ev)
+		ev := app.win.Event()
+		app.explorer.ListenEvents(ev)
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case gioapp.DestroyEvent:
-			a.shutdown()
-			a.applyUpdate()
-			return e.Err
+			app.shutdown()
+			app.applyUpdate()
+			return value.Err
 		case *gioapp.ClosingEvent:
-			if a.confirmClose() {
-				e.Abort()
+			if app.confirmClose() {
+				value.Abort()
 			}
 		case gioapp.ConfigEvent:
-			a.maximized = e.Config.Mode == gioapp.Maximized
-			a.fullscreen = e.Config.Mode == gioapp.Fullscreen
-			a.configured()
+			app.maximized = value.Config.Mode == gioapp.Maximized
+			app.fullscreen = value.Config.Mode == gioapp.Fullscreen
+			app.configured()
 		case gioapp.ViewEvent:
-			a.attachView(e)
+			app.attachView(value)
 		case gioapp.FrameEvent:
-			gtx := gioapp.NewContext(a.dissolve.begin(), e)
+			gtx := gioapp.NewContext(app.dissolve.begin(), value)
 			scene := op.Record(gtx.Ops)
-			locked := a.frame(gtx)
-			a.dissolve.finish(gtx, scene.Stop(), locked)
-			e.Frame(gtx.Ops)
+			locked := app.frame(gtx)
+			app.dissolve.finish(gtx, scene.Stop(), locked)
+			value.Frame(gtx.Ops)
 		}
 	}
 }
 
-func (a *App) confirmClose() bool {
-	if a.closing || !a.settings.ConfirmClose || a.vault.Locked() {
+func (app *App) confirmClose() bool {
+	if app.closing || !app.settings.ConfirmClose || app.vault.Locked() {
 		return false
 	}
 
 	ssh := 0
 
-	for _, t := range a.ws.tabs {
-		for _, p := range t.root.panes(nil) {
-			if st, _ := p.sess.State(); p.sess.Kind == session.SSH && st == session.Connected {
+	for _, tab := range app.ws.tabs {
+		for _, pane := range tab.root.panes(nil) {
+			if st, _ := pane.sess.State(); pane.sess.Kind == session.SSH && st == session.Connected {
 				ssh++
 			}
 		}
 	}
 
-	tunnels := a.tunnels.Active()
+	tunnels := app.tunnels.Active()
 
 	if ssh == 0 && tunnels == 0 {
 		return false
 	}
 
 	msg := fmt.Sprintf("There are %d SSH sessions and %d active tunnels. All of them will be closed.", ssh, tunnels)
-	a.Open(dialogs.NewConfirm(a.kit, "Quit Windgate?", msg, "Quit", func() {
-		a.closing = true
-		a.win.Perform(system.ActionClose)
+	app.Open(dialogs.NewConfirm(app.kit, "Quit Windgate?", msg, "Quit", func() {
+		app.closing = true
+		app.win.Perform(system.ActionClose)
 	}))
-	a.Invalidate()
+	app.Invalidate()
 	return true
 }
 
-func (a *App) shutdown() {
-	if a.stopListen != nil {
-		a.stopListen()
+func (app *App) shutdown() {
+	if app.stopListen != nil {
+		app.stopListen()
 	}
 
-	a.stopTaskbar()
-	a.saveTabs()
-	a.tools.sftp.Close()
-	a.ws.closeAll()
-	a.tunnels.StopAll()
-	config.Save(a.settings)
+	app.stopTaskbar()
+	app.saveTabs()
+	app.tools.sftp.Close()
+	app.ws.closeAll()
+	app.tunnels.StopAll()
+	config.Save(app.settings)
 }
 
-func (a *App) Invalidate() {
-	a.win.Invalidate()
+func (app *App) Invalidate() {
+	app.win.Invalidate()
 }
 
-func (a *App) th() *theme.Theme {
-	return a.kit.Th
+func (app *App) th() *theme.Theme {
+	return app.kit.Th
 }
 
 var Frames atomic.Int64
 
-func (a *App) frame(gtx C) bool {
+func (app *App) frame(gtx Context) bool {
 	Frames.Add(1)
-	a.frames.begin(time.Now())
-	a.syncTaskbar()
+	app.frames.begin(time.Now())
+	app.syncTaskbar()
 
-	if a.vault.Locked() {
-		a.lockedFrame(gtx)
+	if app.vault.Locked() {
+		app.lockedFrame(gtx)
 		return true
 	}
 
-	if a.dissolve.locked {
-		a.unlocked()
+	if app.dissolve.locked {
+		app.unlocked()
 	}
 
 	select {
-	case paths := <-a.drops:
-		a.handleDrop(paths)
-	case name := <-a.extKeys:
-		if a.modal == nil {
-			a.runSnippetKey(name)
+	case paths := <-app.drops:
+		app.handleDrop(paths)
+	case name := <-app.extKeys:
+		if app.modal == nil {
+			app.runSnippetKey(name)
 		}
 	default:
 	}
 
-	if _, intro := a.modal.(*onboarding.Intro); !intro && (a.modal == nil || a.modal == a.protecting) {
-		if a.modal == nil {
-			a.protecting = nil
+	if _, intro := app.modal.(*onboarding.Intro); !intro && (app.modal == nil || app.modal == app.protecting) {
+		if app.modal == nil {
+			app.protecting = nil
 		}
 
-		a.requireProtection()
+		app.requireProtection()
 	}
 
-	a.handleShortcuts(gtx)
-	a.ws.reap(a)
-	a.applyServerCopies(gtx)
-	a.restoreTabs()
-	a.handleLaunches()
-	a.revealPending()
+	app.handleShortcuts(gtx)
+	app.ws.reap(app)
+	app.applyServerCopies(gtx)
+	app.restoreTabs()
+	app.handleLaunches()
+	app.revealPending()
 
-	if a.vault.Locked() {
-		a.lockedFrame(gtx)
+	if app.vault.Locked() {
+		app.lockedFrame(gtx)
 		return true
 	}
 
-	a.syncVault()
+	app.syncVault()
 
 	gtx.Constraints.Min = gtx.Constraints.Max
-	a.kit.ReadPointer(gtx)
-	a.kit.Redact = a.redactor()
-	a.bannerLift = 0
+	app.kit.ReadPointer(gtx)
+	app.kit.Redact = app.redactor()
+	app.bannerLift = 0
 
-	if _, intro := a.modal.(*onboarding.Intro); !intro {
-		a.chrome.shell(a, gtx)
-		a.dropOverlay(gtx)
+	if _, intro := app.modal.(*onboarding.Intro); !intro {
+		app.chrome.shell(app, gtx)
+		app.dropOverlay(gtx)
 	}
 
-	a.toasts.Layout(gtx, a.kit, a.bannerLift)
+	app.toasts.Layout(gtx, app.kit, app.bannerLift)
 
-	a.palette.Layout(gtx)
+	app.palette.Layout(gtx)
 
-	a.layoutModal(gtx)
-	a.systemLock()
-	a.idleLock(gtx)
-	a.kit.TrackPointer(gtx)
+	app.layoutModal(gtx)
+	app.systemLock()
+	app.idleLock(gtx)
+	app.kit.TrackPointer(gtx)
 
-	if a.vault.Revision() != a.vaultRev {
+	if app.vault.Revision() != app.vaultRev {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 
 	return false
 }
 
-func (a *App) lockedFrame(gtx C) {
-	a.syncVault()
-	a.ws.reap(a)
+func (app *App) lockedFrame(gtx Context) {
+	app.syncVault()
+	app.ws.reap(app)
 	gtx.Constraints.Min = gtx.Constraints.Max
-	a.kit.ReadPointer(gtx)
-	a.lockLayout(gtx)
-	a.toasts.Layout(gtx, a.kit, 0)
-	a.kit.TrackPointer(gtx)
+	app.kit.ReadPointer(gtx)
+	app.lockLayout(gtx)
+	app.toasts.Layout(gtx, app.kit, 0)
+	app.kit.TrackPointer(gtx)
 }
 
-func (a *App) syncVault() {
-	rev := a.vault.Revision()
+func (app *App) syncVault() {
+	rev := app.vault.Revision()
 
-	if rev == a.vaultRev {
+	if rev == app.vaultRev {
 		return
 	}
 
-	a.vaultRev = rev
-	a.tools.refresh(a)
-	a.applyTriggers()
+	app.vaultRev = rev
+	app.tools.refresh(app)
+	app.applyTriggers()
 }
 
-func (a *App) layoutModal(gtx C) {
-	if a.modal == nil {
-		if p := a.prompts.peek(); p != nil {
-			a.modal = p
+func (app *App) layoutModal(gtx Context) {
+	if app.modal == nil {
+		if prompt := app.prompts.peek(); prompt != nil {
+			app.modal = prompt
 		}
 	}
 
-	if m := a.leaving; m != nil {
-		if p := float32(gtx.Now.Sub(a.leaveAt)) / float32(dialogExit); p < 1 && m != a.modal {
-			a.kit.Exit = max(1-p, 0.001)
-			m.Layout(gtx.Disabled())
-			a.kit.Exit = 0
+	if modal := app.leaving; modal != nil {
+		if progress := float32(gtx.Now.Sub(app.leaveAt)) / float32(dialogExit); progress < 1 && modal != app.modal {
+			app.kit.Exit = max(1-progress, 0.001)
+			modal.Layout(gtx.Disabled())
+			app.kit.Exit = 0
 			gtx.Execute(op.InvalidateCmd{})
 		} else {
-			a.leaving = nil
+			app.leaving = nil
 		}
 	}
 
-	if a.modal == nil {
+	if app.modal == nil {
 		return
 	}
 
-	m := a.modal
+	modal := app.modal
 
-	if !m.Layout(gtx) {
+	if !modal.Layout(gtx) {
 		return
 	}
 
-	a.leaving, a.leaveAt = m, gtx.Now
+	app.leaving, app.leaveAt = modal, gtx.Now
 
-	if a.modal == m {
-		a.modal = nil
-		a.ws.focusActive()
+	if app.modal == modal {
+		app.modal = nil
+		app.ws.focusActive()
 	}
 }
 
-func (a *App) Open(m base.Modal) {
-	a.palette.Close()
-	a.modal = m
+func (app *App) Open(modal base.Modal) {
+	app.palette.Close()
+	app.modal = modal
 }
 
 const dialogExit = 220 * time.Millisecond
@@ -446,8 +446,8 @@ func shortcutFilters() []event.Filter {
 	return filters
 }
 
-func (a *App) handleShortcuts(gtx C) {
-	filters := a.snippetKeys().filters
+func (app *App) handleShortcuts(gtx Context) {
+	filters := app.snippetKeys().filters
 
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -456,130 +456,130 @@ func (a *App) handleShortcuts(gtx C) {
 			return
 		}
 
-		e, ok := ev.(key.Event)
+		keyEvent, ok := ev.(key.Event)
 
 		if !ok {
 			continue
 		}
 
-		if e.State != key.Press || a.modal != nil {
+		if keyEvent.State != key.Press || app.modal != nil {
 			continue
 		}
 
-		if a.runSnippetKey(snippets.Binding{Name: e.Name, Mods: e.Modifiers}.String()) {
+		if app.runSnippetKey(snippets.Binding{Name: keyEvent.Name, Mods: keyEvent.Modifiers}.String()) {
 			continue
 		}
 
-		a.shortcut(e)
+		app.shortcut(keyEvent)
 	}
 }
 
-func (a *App) shortcut(e key.Event) {
-	shift := e.Modifiers.Contain(key.ModShift)
+func (app *App) shortcut(keyEvent key.Event) {
+	shift := keyEvent.Modifiers.Contain(key.ModShift)
 
-	switch e.Name {
+	switch keyEvent.Name {
 	case "P":
-		a.palette.Show()
+		app.palette.Show()
 	case "T":
-		a.NewLocalTab(a.DefaultProfile())
+		app.NewLocalTab(app.DefaultProfile())
 	case "W":
-		a.closeCurrent()
+		app.closeCurrent()
 	case "D":
-		a.ws.split(a, true)
+		app.ws.split(app, true)
 	case "E":
-		a.ws.split(a, false)
+		app.ws.split(app, false)
 	case "N":
-		a.OpenDocked(base.Right, hosts.NewEditor(a, vault.Host{}))
+		app.OpenDocked(base.Right, hosts.NewEditor(app, vault.Host{}))
 	case "L":
-		a.LockVault()
+		app.LockVault()
 	case "B":
-		a.toggleActiveBroadcast()
+		app.toggleActiveBroadcast()
 	case key.NameTab:
 		if shift {
-			a.ws.cycle(-1)
+			app.ws.cycle(-1)
 		} else {
-			a.ws.cycle(1)
+			app.ws.cycle(1)
 		}
 	case key.NamePageDown:
-		a.ws.cycle(1)
+		app.ws.cycle(1)
 	case key.NamePageUp:
-		a.ws.cycle(-1)
+		app.ws.cycle(-1)
 	case "1", "2", "3", "4", "5", "6":
-		a.tools.toggleIndex(a, int(e.Name[0]-'1'))
+		app.tools.toggleIndex(app, int(keyEvent.Name[0]-'1'))
 	case key.NameLeftArrow:
-		a.ws.moveFocus(-1, 0)
+		app.ws.moveFocus(-1, 0)
 	case key.NameRightArrow:
-		a.ws.moveFocus(1, 0)
+		app.ws.moveFocus(1, 0)
 	case key.NameUpArrow:
-		a.ws.moveFocus(0, -1)
+		app.ws.moveFocus(0, -1)
 	case key.NameDownArrow:
-		a.ws.moveFocus(0, 1)
+		app.ws.moveFocus(0, 1)
 	case ",", "S":
-		a.OpenSettings()
+		app.OpenSettings()
 	}
 }
 
-func (a *App) SetTheme(name string) {
-	a.settings.Theme = name
-	a.kit.SetTheme(a.buildTheme())
-	a.ws.applyTheme(a)
-	config.Save(a.settings)
+func (app *App) SetTheme(name string) {
+	app.settings.Theme = name
+	app.kit.SetTheme(app.buildTheme())
+	app.ws.applyTheme(app)
+	config.Save(app.settings)
 }
 
-func (a *App) buildTheme() *theme.Theme {
-	return a.PreviewTheme(a.settings)
+func (app *App) buildTheme() *theme.Theme {
+	return app.PreviewTheme(app.settings)
 }
 
-func (a *App) PreviewTheme(s config.Settings) *theme.Theme {
-	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+func (app *App) PreviewTheme(preferences config.Settings) *theme.Theme {
+	built := theme.Build(preferences.Theme, theme.Options{Accent: preferences.Accent, Density: preferences.Density, Corners: preferences.Corners, Terminal: preferences.TermScheme})
 
-	if s.Backdrop != config.BackdropNone && backdrop.Supported() {
-		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
+	if preferences.Backdrop != config.BackdropNone && backdrop.Supported() {
+		built.Translucent(percent(preferences.FrameOpacity), percent(preferences.TermOpacity))
 	}
 
-	if s.TermImage != "" {
-		built.TerminalVeil(percent(s.TermImageDim))
+	if preferences.TermImage != "" {
+		built.TerminalVeil(percent(preferences.TermImageDim))
 	}
 
 	return built
 }
 
-func (a *App) applyBackdrop() {
-	view, kind := a.view, a.settings.Backdrop
+func (app *App) applyBackdrop() {
+	view, kind := app.view, app.settings.Backdrop
 
 	if view == 0 || !backdrop.Supported() {
 		return
 	}
 
-	go a.win.Run(func() { backdrop.Apply(view, kind) })
+	go app.win.Run(func() { backdrop.Apply(view, kind) })
 }
 
 func percent(value int) float32 {
 	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
 }
 
-func (a *App) applySettings() {
-	a.loadTermImage()
+func (app *App) applySettings() {
+	app.loadTermImage()
 
-	if g, err := fonts.Glyphs(a.settings.TerminalFont); err == nil {
-		a.glyphs = g
+	if set, err := fonts.Glyphs(app.settings.TerminalFont); err == nil {
+		app.glyphs = set
 	}
 
-	a.ws.applySettings(a)
-	config.Save(a.settings)
+	app.ws.applySettings(app)
+	config.Save(app.settings)
 }
 
 func openURL(raw string) bool {
-	u, err := url.Parse(raw)
+	link, err := url.Parse(raw)
 
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if err != nil || (link.Scheme != "http" && link.Scheme != "https") || link.Host == "" {
 		return false
 	}
 
-	return open.URL(u.String()) == nil
+	return open.URL(link.String()) == nil
 }
 
-func moveArea(gtx C, size image.Point) {
+func moveArea(gtx Context, size image.Point) {
 	defer clipRect(gtx, size).Pop()
 	system.ActionInputOp(system.ActionMove).Add(gtx.Ops)
 }

@@ -16,26 +16,26 @@ func TestStoppingWhileConnectingStaysStopped(t *testing.T) {
 	returned := make(chan struct{})
 	var failed atomic.Int32
 
-	m := New(func(ctx context.Context, r vault.Forward) (*sshx.Client, error) {
+	manager := New(func(ctx context.Context, forward vault.Forward) (*sshx.Client, error) {
 		<-release
 		defer close(returned)
 		return nil, errors.New("too slow")
 	})
-	m.OnNotify(func(string, string) {}, func(string, string) {}, func(string, string) { failed.Add(1) })
+	manager.OnNotify(func(string, string) {}, func(string, string) {}, func(string, string) { failed.Add(1) })
 
-	r := vault.Forward{ID: "db", Label: "db"}
-	m.Start(r)
+	forward := vault.Forward{ID: "db", Label: "db"}
+	manager.Start(forward)
 
-	if st, ok := m.State(r.ID); !ok || !st.Starting {
+	if st, ok := manager.State(forward.ID); !ok || !st.Starting {
 		t.Fatalf("state after Start = %+v, %v", st, ok)
 	}
 
-	m.Stop(r.ID)
+	manager.Stop(forward.ID)
 	close(release)
 	<-returned
 	time.Sleep(50 * time.Millisecond)
 
-	if st, ok := m.State(r.ID); ok {
+	if st, ok := manager.State(forward.ID); ok {
 		t.Fatalf("a stopped tunnel came back: %+v", st)
 	}
 

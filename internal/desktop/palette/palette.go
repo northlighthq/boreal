@@ -47,9 +47,9 @@ type Entry struct {
 
 type Palette struct {
 	Area    image.Rectangle
-	k       *kit.Kit
+	ui      *kit.Kit
 	entries func() []Entry
-	quick   func(q string) (Entry, bool)
+	quick   func(query string) (Entry, bool)
 	onClose func()
 	open    bool
 	focus   bool
@@ -64,319 +64,319 @@ type Palette struct {
 	appear  kit.Anim
 }
 
-func (p *Palette) Show() {
-	p.open = true
-	p.focus = true
-	p.editor.SingleLine = true
-	p.editor.Submit = true
-	p.editor.SetText("")
-	p.query = "\x00"
-	p.sel = 0
-	p.hover = -1
+func (palette *Palette) Show() {
+	palette.open = true
+	palette.focus = true
+	palette.editor.SingleLine = true
+	palette.editor.Submit = true
+	palette.editor.SetText("")
+	palette.query = "\x00"
+	palette.sel = 0
+	palette.hover = -1
 }
 
-func (p *Palette) Close() {
-	p.open = false
+func (palette *Palette) Close() {
+	palette.open = false
 }
 
-func (p *Palette) search(q string) {
-	p.list.Position = layout.Position{}
-	all := p.entries()
-	p.results = p.results[:0]
+func (palette *Palette) search(query string) {
+	palette.list.Position = layout.Position{}
+	all := palette.entries()
+	palette.results = palette.results[:0]
 
-	if e, ok := p.quick(q); ok {
-		p.results = append(p.results, e)
+	if entry, ok := palette.quick(query); ok {
+		palette.results = append(palette.results, entry)
 	}
 
-	for _, e := range all {
-		s := max(fuzzy(e.Title, q), fuzzy(e.Detail, q)/2)
+	for _, entry := range all {
+		size := max(fuzzy(entry.Title, query), fuzzy(entry.Detail, query)/2)
 
-		if s <= 0 {
+		if size <= 0 {
 			continue
 		}
 
-		e.Score = s
-		p.results = append(p.results, e)
+		entry.Score = size
+		palette.results = append(palette.results, entry)
 	}
 
 	order := map[string]int{"Quick connect": 0, "Hosts": 1, "Snippets": 2, "Actions": 3}
-	sort.SliceStable(p.results, func(i, j int) bool {
-		a, b := p.results[i], p.results[j]
+	sort.SliceStable(palette.results, func(index, next int) bool {
+		first, second := palette.results[index], palette.results[next]
 
-		if q == "" || order[a.Section] != order[b.Section] {
-			return order[a.Section] < order[b.Section]
+		if query == "" || order[first.Section] != order[second.Section] {
+			return order[first.Section] < order[second.Section]
 		}
 
-		return a.Score > b.Score
+		return first.Score > second.Score
 	})
 
-	if len(p.results) > 60 {
-		p.results = p.results[:60]
+	if len(palette.results) > 60 {
+		palette.results = palette.results[:60]
 	}
 
-	p.sel = 0
+	palette.sel = 0
 }
 
-func (p *Palette) runSelected() {
-	if p.sel < 0 || p.sel >= len(p.results) {
+func (palette *Palette) runSelected() {
+	if palette.sel < 0 || palette.sel >= len(palette.results) {
 		return
 	}
 
-	run := p.results[p.sel].Run
-	p.open = false
+	run := palette.results[palette.sel].Run
+	palette.open = false
 	run()
 }
 
-func (p *Palette) Layout(gtx C) {
-	k := p.k
-	th := k.Th
-	if !p.open {
-		if p.appear.Leave(gtx, 0, kit.Normal) <= 0 {
+func (palette *Palette) Layout(gtx Context) {
+	ui := palette.ui
+	th := ui.Th
+	if !palette.open {
+		if palette.appear.Leave(gtx, 0, kit.Normal) <= 0 {
 			return
 		}
 
 		gtx = gtx.Disabled()
 	}
 
-	ap := p.appear.Animate(gtx, kit.B2F(p.open), kit.Slow)
+	ap := palette.appear.Animate(gtx, kit.B2F(palette.open), kit.Slow)
 
-	if q := p.editor.Text(); q != p.query {
-		p.query = q
-		p.search(q)
+	if text := palette.editor.Text(); text != palette.query {
+		palette.query = text
+		palette.search(text)
 	}
 
 	for {
 		ev, ok := gtx.Event(
-			key.Filter{Focus: &p.editor, Name: key.NameEscape},
-			key.Filter{Focus: &p.editor, Name: key.NameUpArrow},
-			key.Filter{Focus: &p.editor, Name: key.NameDownArrow},
-			pointer.Filter{Target: &p.scrim, Kinds: pointer.Press},
+			key.Filter{Focus: &palette.editor, Name: key.NameEscape},
+			key.Filter{Focus: &palette.editor, Name: key.NameUpArrow},
+			key.Filter{Focus: &palette.editor, Name: key.NameDownArrow},
+			pointer.Filter{Target: &palette.scrim, Kinds: pointer.Press},
 		)
 
 		if !ok {
 			break
 		}
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case pointer.Event:
-			p.open = false
-			p.onClose()
+			palette.open = false
+			palette.onClose()
 			return
 		case key.Event:
-			if e.State != key.Press {
+			if value.State != key.Press {
 				continue
 			}
 
-			switch e.Name {
+			switch value.Name {
 			case key.NameEscape:
-				p.open = false
-				p.onClose()
+				palette.open = false
+				palette.onClose()
 				return
 			case key.NameUpArrow:
-				p.sel = max(p.sel-1, 0)
-				p.reveal()
+				palette.sel = max(palette.sel-1, 0)
+				palette.reveal()
 			case key.NameDownArrow:
-				p.sel = min(p.sel+1, len(p.results)-1)
-				p.reveal()
+				palette.sel = min(palette.sel+1, len(palette.results)-1)
+				palette.reveal()
 			}
 		}
 	}
 
 	for {
-		ev, ok := p.editor.Update(gtx)
+		ev, ok := palette.editor.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			p.runSelected()
-			p.onClose()
+			palette.runSelected()
+			palette.onClose()
 			return
 		}
 	}
 
-	if len(p.rows) < len(p.results) {
-		p.rows = make([]widget.Clickable, len(p.results)+16)
+	if len(palette.rows) < len(palette.results) {
+		palette.rows = make([]widget.Clickable, len(palette.results)+16)
 	}
 
-	for i := range p.results {
-		if p.rows[i].Clicked(gtx) {
-			p.sel = i
-			p.runSelected()
+	for index := range palette.results {
+		if palette.rows[index].Clicked(gtx) {
+			palette.sel = index
+			palette.runSelected()
 			return
 		}
 	}
 
-	if p.focus {
-		gtx.Execute(key.FocusCmd{Tag: &p.editor})
-		p.focus = false
+	if palette.focus {
+		gtx.Execute(key.FocusCmd{Tag: &palette.editor})
+		palette.focus = false
 	}
 
 	size := gtx.Constraints.Max
 	kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(th.Scrim, ap*0.8))
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, &p.scrim)
+	event.Op(gtx.Ops, &palette.scrim)
 	area.Pop()
 
-	box := p.Area
+	box := palette.Area
 
 	if box.Empty() {
 		box = image.Rectangle{Max: size}
 	}
 
-	w := min(gtx.Dp(paletteWidth), box.Dx()-gtx.Dp(32))
-	x := box.Min.X + (box.Dx()-w)/2
+	width := min(gtx.Dp(paletteWidth), box.Dx()-gtx.Dp(32))
+	x := box.Min.X + (box.Dx()-width)/2
 	y := box.Min.Y + box.Dy()/6 - int(float32(gtx.Dp(8))*(1-ap))
 	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
 	defer paint.PushOpacity(gtx.Ops, ap).Pop()
 
-	gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y-y-gtx.Dp(40))}
+	gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y-y-gtx.Dp(40))}
 
 	spotlight := th.Chrome.Spotlight
 	rec := op.Record(gtx.Ops)
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if spotlight {
-				return p.spotlightSearch(gtx)
+				return palette.spotlightSearch(gtx)
 			}
 
-			return layout.UniformInset(10).Layout(gtx, func(gtx C) D {
-				return k.Field(gtx, &p.editor, kit.FieldOpts{Hint: paletteHint, Icon: icons.Search})
+			return layout.UniformInset(10).Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Field(gtx, &palette.editor, kit.FieldOpts{Hint: paletteHint, Icon: icons.Search})
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			if len(p.results) == 0 {
-				return layout.UniformInset(16).Layout(gtx, func(gtx C) D { return k.Muted(gtx, "No results") })
+		layout.Rigid(func(gtx Context) Dimensions {
+			if len(palette.results) == 0 {
+				return layout.UniformInset(16).Layout(gtx, func(gtx Context) Dimensions { return ui.Muted(gtx, "No results") })
 			}
 
-			rowH := gtx.Dp(p.rowHeight())
+			rowH := gtx.Dp(palette.rowHeight())
 			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, rowH*paletteMaxRows+gtx.Dp(40))
-			p.list.Axis = layout.Vertical
-			return layout.Inset{Top: 4, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return p.list.Layout(gtx, len(p.results), func(gtx C, i int) D {
-					return p.row(gtx, i)
+			palette.list.Axis = layout.Vertical
+			return layout.Inset{Top: 4, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+				return palette.list.Layout(gtx, len(palette.results), func(gtx Context, index int) Dimensions {
+					return palette.row(gtx, index)
 				})
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if !spotlight {
-				return D{}
+				return Dimensions{}
 			}
 
-			return p.spotlightFooter(gtx)
+			return palette.spotlightFooter(gtx)
 		}),
 	)
 	call := rec.Stop()
 
-	r := image.Rectangle{Max: dims.Size}
+	bounds := image.Rectangle{Max: dims.Size}
 	radius := gtx.Dp(th.RadiusLarge)
-	kit.RRect(gtx, r.Add(image.Pt(0, gtx.Dp(6))), radius, theme.WithAlpha(th.Scrim, 0x50))
-	kit.RRect(gtx, r, radius, th.Popup)
-	kit.Border(gtx, r, radius, 1, th.Divider)
-	cardArea := clip.Rect(r).Push(gtx.Ops)
-	event.Op(gtx.Ops, &p.list)
+	kit.RRect(gtx, bounds.Add(image.Pt(0, gtx.Dp(6))), radius, theme.WithAlpha(th.Scrim, 0x50))
+	kit.RRect(gtx, bounds, radius, th.Popup)
+	kit.Border(gtx, bounds, radius, 1, th.Divider)
+	cardArea := clip.Rect(bounds).Push(gtx.Ops)
+	event.Op(gtx.Ops, &palette.list)
 	cardArea.Pop()
 	call.Add(gtx.Ops)
 }
 
-func (p *Palette) row(gtx C, i int) D {
-	k := p.k
-	th := k.Th
-	e := p.results[i]
+func (palette *Palette) row(gtx Context, index int) Dimensions {
+	ui := palette.ui
+	th := ui.Th
+	entry := palette.results[index]
 
-	header := i == 0 || p.results[i-1].Section != e.Section
+	header := index == 0 || palette.results[index-1].Section != entry.Section
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if !header {
-				return D{}
+				return Dimensions{}
 			}
 
-			return layout.Inset{Left: 16, Top: 8, Bottom: 4}.Layout(gtx, func(gtx C) D {
-				return k.SectionTitle(gtx, e.Section)
+			return layout.Inset{Left: 16, Top: 8, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.SectionTitle(gtx, entry.Section)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			if hv := p.rows[i].Hovered(); hv && p.hover != i {
-				p.hover, p.sel = i, i
-			} else if !hv && p.hover == i {
-				p.hover = -1
+		layout.Rigid(func(gtx Context) Dimensions {
+			if hv := palette.rows[index].Hovered(); hv && palette.hover != index {
+				palette.hover, palette.sel = index, index
+			} else if !hv && palette.hover == index {
+				palette.hover = -1
 			}
 
-			return p.rows[i].Layout(gtx, func(gtx C) D {
-				h := gtx.Dp(p.rowHeight())
-				size := image.Pt(gtx.Constraints.Max.X, h)
+			return palette.rows[index].Layout(gtx, func(gtx Context) Dimensions {
+				height := gtx.Dp(palette.rowHeight())
+				size := image.Pt(gtx.Constraints.Max.X, height)
 
-				if i == p.sel {
-					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), h), gtx.Dp(th.RadiusSmall), kit.Lerp(th.Popup, th.Text, selectedRowLift))
+				if index == palette.sel {
+					kit.RRect(gtx, image.Rect(gtx.Dp(6), 0, size.X-gtx.Dp(6), height), gtx.Dp(th.RadiusSmall), kit.Lerp(th.Popup, th.Text, selectedRowLift))
 				}
 
 				gtx.Constraints = layout.Exact(size)
-				layout.Inset{Left: 16, Right: 16}.Layout(gtx, func(gtx C) D {
+				layout.Inset{Left: 16, Right: 16}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, 16, th.TextMuted) }),
+						layout.Rigid(func(gtx Context) Dimensions { return entry.Icon.Layout(gtx, 16, th.TextMuted) }),
 						layout.Rigid(kit.Gap(10)),
-						layout.Rigid(func(gtx C) D {
+						layout.Rigid(func(gtx Context) Dimensions {
 							gtx.Constraints.Max.X = gtx.Constraints.Max.X * 6 / 10
-							return k.Text(gtx, e.Title)
+							return ui.Text(gtx, entry.Title)
 						}),
 						layout.Rigid(kit.Gap(10)),
-						layout.Flexed(1, func(gtx C) D {
-							if e.Section == "Actions" {
-								return D{Size: gtx.Constraints.Min}
+						layout.Flexed(1, func(gtx Context) Dimensions {
+							if entry.Section == "Actions" {
+								return Dimensions{Size: gtx.Constraints.Min}
 							}
 
-							return k.Label(gtx, kit.TextStyle{Color: th.TextFaint, Size: th.TextSizeSmall, Mono: e.Section == "Snippets"}, e.Detail)
+							return ui.Label(gtx, kit.TextStyle{Color: th.TextFaint, Size: th.TextSizeSmall, Mono: entry.Section == "Snippets"}, entry.Detail)
 						}),
-						layout.Rigid(func(gtx C) D {
-							if e.Section != "Actions" || e.Detail == "" {
-								return D{}
+						layout.Rigid(func(gtx Context) Dimensions {
+							if entry.Section != "Actions" || entry.Detail == "" {
+								return Dimensions{}
 							}
 
 							if th.Chrome.Spotlight {
-								return k.Shortcut(gtx, e.Detail)
+								return ui.Shortcut(gtx, entry.Detail)
 							}
 
-							return k.Label(gtx, kit.TextStyle{Color: th.TextFaint, Size: th.TextSizeSmall}, e.Detail)
+							return ui.Label(gtx, kit.TextStyle{Color: th.TextFaint, Size: th.TextSizeSmall}, entry.Detail)
 						}),
 					)
 				})
 				kit.Cursor(gtx, size, pointer.CursorPointer)
-				return D{Size: size}
+				return Dimensions{Size: size}
 			})
 		}),
 	)
 }
 
-func (p *Palette) rowHeight() unit.Dp {
-	if p.k.Th.Chrome.Spotlight {
+func (palette *Palette) rowHeight() unit.Dp {
+	if palette.ui.Th.Chrome.Spotlight {
 		return spotlightRow
 	}
 
 	return rowHeight
 }
 
-func (p *Palette) spotlightSearch(gtx C) D {
-	k := p.k
-	th := k.Th
+func (palette *Palette) spotlightSearch(gtx Context) Dimensions {
+	ui := palette.ui
+	th := ui.Th
 	height := gtx.Dp(spotlightSearch)
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, height)
 			gtx.Constraints.Max.Y = height
 
-			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icons.Search.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(func(gtx Context) Dimensions { return icons.Search.Layout(gtx, 18, th.TextMuted) }),
 					layout.Rigid(kit.Gap(12)),
-					layout.Flexed(1, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
 						gtx.Constraints.Min.Y = height
-						return layout.W.Layout(gtx, func(gtx C) D {
+						return layout.W.Layout(gtx, func(gtx Context) Dimensions {
 							gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-							editor := material.Editor(k.Mat, &p.editor, paletteHint)
-							editor.Font = k.Font(font.Normal)
+							editor := material.Editor(ui.Mat, &palette.editor, paletteHint)
+							editor.Font = ui.Font(font.Normal)
 							editor.TextSize = th.TextSizeLarge
 							editor.Color = th.Text
 							editor.HintColor = th.TextFaint
@@ -387,21 +387,21 @@ func (p *Palette) spotlightSearch(gtx C) D {
 				)
 			})
 		}),
-		layout.Rigid(func(gtx C) D { return divider(gtx, th.Divider) }),
+		layout.Rigid(func(gtx Context) Dimensions { return divider(gtx, th.Divider) }),
 	)
 }
 
-func (p *Palette) spotlightFooter(gtx C) D {
-	k := p.k
-	th := k.Th
+func (palette *Palette) spotlightFooter(gtx Context) Dimensions {
+	ui := palette.ui
+	th := ui.Th
 	hint := func(label string, keys ...string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Right: spotlightHintGap}.Layout(gtx, func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Right: spotlightHintGap}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.Keycaps(gtx, keys...) }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Keycaps(gtx, keys...) }),
 					layout.Rigid(kit.Gap(8)),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, label)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, label)
 					}),
 				)
 			})
@@ -409,13 +409,13 @@ func (p *Palette) spotlightFooter(gtx C) D {
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return divider(gtx, th.Divider) }),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions { return divider(gtx, th.Divider) }),
+		layout.Rigid(func(gtx Context) Dimensions {
 			height := gtx.Dp(spotlightFooter)
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, height)
 			gtx.Constraints.Max.Y = height
 
-			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: spotlightPadX, Right: spotlightPadX}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					hint("Navigate", "↑", "↓"),
 					hint("Open", "↵"),
@@ -426,17 +426,17 @@ func (p *Palette) spotlightFooter(gtx C) D {
 	)
 }
 
-func divider(gtx C, c color.NRGBA) D {
+func divider(gtx Context, tint color.NRGBA) Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, max(gtx.Dp(1), 1))
-	kit.Rect(gtx, image.Rectangle{Max: size}, c)
-	return D{Size: size}
+	kit.Rect(gtx, image.Rectangle{Max: size}, tint)
+	return Dimensions{Size: size}
 }
 
-func (p *Palette) reveal() {
-	pos := p.list.Position
+func (palette *Palette) reveal() {
+	pos := palette.list.Position
 
-	if p.sel < pos.First || p.sel == pos.First && pos.Offset > 0 {
-		p.list.ScrollTo(p.sel)
+	if palette.sel < pos.First || palette.sel == pos.First && pos.Offset > 0 {
+		palette.list.ScrollTo(palette.sel)
 		return
 	}
 
@@ -446,63 +446,63 @@ func (p *Palette) reveal() {
 		last--
 	}
 
-	if p.sel > last {
-		p.list.ScrollBy(float32(p.sel - last))
+	if palette.sel > last {
+		palette.list.ScrollBy(float32(palette.sel - last))
 	}
 }
 
-func fuzzy(s, q string) int {
-	s, q = strings.ToLower(s), strings.ToLower(q)
+func fuzzy(text, query string) int {
+	text, query = strings.ToLower(text), strings.ToLower(query)
 
-	if q == "" {
+	if query == "" {
 		return 1
 	}
 
-	if strings.HasPrefix(s, q) {
-		return 1000 - len(s)
+	if strings.HasPrefix(text, query) {
+		return 1000 - len(text)
 	}
 
-	if i := strings.Index(s, q); i >= 0 {
-		return 500 - i
+	if index := strings.Index(text, query); index >= 0 {
+		return 500 - index
 	}
 
 	score, si := 100, 0
 
-	for _, r := range q {
-		j := strings.IndexRune(s[si:], r)
+	for _, letter := range query {
+		next := strings.IndexRune(text[si:], letter)
 
-		if j < 0 {
+		if next < 0 {
 			return 0
 		}
 
-		score -= j
-		si += j + len(string(r))
+		score -= next
+		si += next + len(string(letter))
 	}
 
 	return max(score, 1)
 }
 
-func New(k *kit.Kit, entries func() []Entry, quick func(q string) (Entry, bool), onClose func()) *Palette {
-	return &Palette{k: k, entries: entries, quick: quick, onClose: onClose}
+func New(ui *kit.Kit, entries func() []Entry, quick func(query string) (Entry, bool), onClose func()) *Palette {
+	return &Palette{ui: ui, entries: entries, quick: quick, onClose: onClose}
 }
 
-func (p *Palette) IsOpen() bool {
-	return p.open
+func (palette *Palette) IsOpen() bool {
+	return palette.open
 }
 
-func (p *Palette) Selected() int {
-	return p.sel
+func (palette *Palette) Selected() int {
+	return palette.sel
 }
 
-func (p *Palette) Scroll() layout.Position {
-	return p.list.Position
+func (palette *Palette) Scroll() layout.Position {
+	return palette.list.Position
 }
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
-func (p *Palette) SetQuery(q string) {
-	p.editor.SetText(q)
+func (palette *Palette) SetQuery(query string) {
+	palette.editor.SetText(query)
 }

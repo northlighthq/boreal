@@ -20,82 +20,82 @@ const (
 )
 
 type sshImport struct {
-	a       *App
+	app     *App
 	byLabel map[string]string
 	keys    map[string]string
 	skipped map[string]int
 	added   int
 }
 
-func (a *App) ImportSSHConfig() {
+func (app *App) ImportSSHConfig() {
 	home, _ := os.UserHomeDir()
 	res, err := sshconfig.Parse(filepath.Join(home, ".ssh", "config"))
 
 	if err != nil {
-		a.toasts.Error("Couldn't read ~/.ssh/config", err.Error())
+		app.toasts.Error("Couldn't read ~/.ssh/config", err.Error())
 		return
 	}
 
-	imp := &sshImport{a: a, byLabel: map[string]string{}, keys: map[string]string{}, skipped: map[string]int{}}
+	imp := &sshImport{app: app, byLabel: map[string]string{}, keys: map[string]string{}, skipped: map[string]int{}}
 
-	for _, s := range res.Skipped {
-		imp.skipped[s.Name] += s.Count
+	for _, skipped := range res.Skipped {
+		imp.skipped[skipped.Name] += skipped.Count
 	}
 
-	for _, h := range a.vault.Snapshot().Hosts {
-		imp.byLabel[h.Label] = h.ID
+	for _, host := range app.vault.Snapshot().Hosts {
+		imp.byLabel[host.Label] = host.ID
 	}
 
-	for _, e := range res.Entries {
-		imp.host(e)
+	for _, entry := range res.Entries {
+		imp.host(entry)
 	}
 
-	for _, e := range res.Entries {
-		imp.chain(e)
+	for _, entry := range res.Entries {
+		imp.chain(entry)
 	}
 
-	a.toasts.Success("Import complete", imp.summary())
+	app.toasts.Success("Import complete", imp.summary())
 }
 
-func (imp *sshImport) host(e sshconfig.Entry) {
-	if _, ok := imp.byLabel[e.Alias]; ok {
+func (imp *sshImport) host(entry sshconfig.Entry) {
+	if _, ok := imp.byLabel[entry.Alias]; ok {
 		return
 	}
 
-	h := vault.Host{
-		Label:          e.Alias,
-		Address:        e.HostName,
-		Username:       e.User,
-		Port:           e.Port,
+	host := vault.Host{
+		Label:          entry.Alias,
+		Address:        entry.HostName,
+		Username:       entry.User,
+		Port:           entry.Port,
 		Auth:           vault.AuthAgent,
 		Group:          sshImportFolder,
-		ForwardAgent:   e.ForwardAgent,
-		IdentitiesOnly: e.IdentitiesOnly,
+		ForwardAgent:   entry.ForwardAgent,
+		IdentitiesOnly: entry.IdentitiesOnly,
 	}
 
-	if len(e.Jump) == 0 {
-		h.ProxyCommand = e.ProxyCommand
+	if len(entry.Jump) == 0 {
+		host.ProxyCommand = entry.ProxyCommand
 	}
 
-	if sshx.LocalAgentPath(e.Agent) {
-		h.Agent = e.Agent
+	if sshx.LocalAgentPath(entry.Agent) {
+		host.Agent = entry.Agent
 	}
 
-	if h.Address == "" {
-		h.Address = e.Alias
+	if host.Address == "" {
+		host.Address = entry.Alias
 	}
 
-	if id := imp.key(e.Identity, e.Certificate); id != "" {
-		h.Auth, h.KeyID = vault.AuthKey, id
+	if id := imp.key(entry.Identity, entry.Certificate); id != "" {
+		host.Auth, host.KeyID = vault.AuthKey, id
 	}
 
-	saved, err := imp.a.vault.SaveHost(h)
+	saved, err := imp.app.vault.SaveHost(host)
 
 	if err != nil {
 		return
 	}
 
-	imp.byLabel[e.Alias] = saved.ID
+	imp.byLabel[entry.Alias] = saved.ID
 	imp.added++
 }
 
@@ -123,7 +123,7 @@ func (imp *sshImport) importKey(path, certPath string) string {
 		return ""
 	}
 
-	k, err := sshx.ImportKey(filepath.Base(path), data, "")
+	key, err := sshx.ImportKey(filepath.Base(path), data, "")
 
 	if err != nil {
 		imp.skipped["IdentityFile (unsupported key)"]++
@@ -135,10 +135,10 @@ func (imp *sshImport) importKey(path, certPath string) string {
 	}
 
 	if certPath != "" {
-		imp.certificate(&k, certPath)
+		imp.certificate(&key, certPath)
 	}
 
-	saved, err := imp.a.vault.SaveKey(k)
+	saved, err := imp.app.vault.SaveKey(key)
 
 	if err != nil {
 		return ""
@@ -147,7 +147,7 @@ func (imp *sshImport) importKey(path, certPath string) string {
 	return saved.ID
 }
 
-func (imp *sshImport) certificate(k *vault.Key, path string) {
+func (imp *sshImport) certificate(key *vault.Key, path string) {
 	raw, err := os.ReadFile(path)
 
 	if err != nil {
@@ -157,30 +157,30 @@ func (imp *sshImport) certificate(k *vault.Key, path string) {
 
 	text := strings.TrimSpace(string(raw))
 
-	if err := sshx.CheckCertificate(*k, text); err != nil {
+	if err := sshx.CheckCertificate(*key, text); err != nil {
 		imp.skipped["CertificateFile (doesn't match the key)"]++
 		return
 	}
 
-	k.Certificate = text
+	key.Certificate = text
 }
 
-func (imp *sshImport) chain(e sshconfig.Entry) {
-	if len(e.Jump) == 0 {
+func (imp *sshImport) chain(entry sshconfig.Entry) {
+	if len(entry.Jump) == 0 {
 		return
 	}
 
-	next, ok := imp.byLabel[e.Alias]
+	next, ok := imp.byLabel[entry.Alias]
 
 	if !ok {
 		return
 	}
 
-	for i := len(e.Jump) - 1; i >= 0; i-- {
-		hop := imp.hop(e.Jump[i])
+	for index := len(entry.Jump) - 1; index >= 0; index-- {
+		hop := imp.hop(entry.Jump[index])
 
 		if hop == "" || hop == next {
-			imp.skipped["ProxyJump "+e.Jump[i]]++
+			imp.skipped["ProxyJump "+entry.Jump[index]]++
 			return
 		}
 
@@ -193,24 +193,24 @@ func (imp *sshImport) chain(e sshconfig.Entry) {
 }
 
 func (imp *sshImport) link(id, jumpID string) bool {
-	h, ok := imp.a.vault.Host(id)
+	host, ok := imp.app.vault.Host(id)
 
 	if !ok {
 		return false
 	}
 
-	if h.JumpID == jumpID {
+	if host.JumpID == jumpID {
 		return true
 	}
 
-	if h.JumpID != "" {
+	if host.JumpID != "" {
 		imp.skipped["ProxyJump (host already uses another jump host)"]++
 		return false
 	}
 
-	h.JumpID = jumpID
-	h.ProxyCommand = ""
-	_, err := imp.a.vault.SaveHost(h)
+	host.JumpID = jumpID
+	host.ProxyCommand = ""
+	_, err := imp.app.vault.SaveHost(host)
 	return err == nil
 }
 
@@ -244,7 +244,7 @@ func (imp *sshImport) hop(spec string) string {
 		return ""
 	}
 
-	saved, err := imp.a.vault.SaveHost(vault.Host{
+	saved, err := imp.app.vault.SaveHost(vault.Host{
 		Label:    spec,
 		Address:  host,
 		Port:     port,
@@ -271,9 +271,9 @@ func (imp *sshImport) summary() string {
 
 	names := make([]string, 0, len(imp.skipped))
 
-	for name, n := range imp.skipped {
-		if n > 1 {
-			name += " ×" + strconv.Itoa(n)
+	for name, count := range imp.skipped {
+		if count > 1 {
+			name += " ×" + strconv.Itoa(count)
 		}
 
 		names = append(names, name)

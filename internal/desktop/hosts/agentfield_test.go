@@ -22,43 +22,43 @@ func TestAgentStatus(t *testing.T) {
 		{sshx.AgentInfo{}, sshx.ErrNoAgent, "No agent found."},
 	}
 
-	for _, c := range cases {
-		if got := agentStatus(c.info, c.err); got != c.want {
-			t.Errorf("agentStatus(%+v, %v) = %q, want %q", c.info, c.err, got, c.want)
+	for _, test := range cases {
+		if got := agentStatus(test.info, test.err); got != test.want {
+			t.Errorf("agentStatus(%+v, %v) = %q, want %q", test.info, test.err, got, test.want)
 		}
 	}
 }
 
 func TestAgentKeyLabel(t *testing.T) {
-	k := sshx.AgentKey{Type: "ssh-ed25519", Comment: "GitHub", Fingerprint: "SHA256:abcdefghijklmnopqrstuvwxyz"}
+	agentKey := sshx.AgentKey{Type: "ssh-ed25519", Comment: "GitHub", Fingerprint: "SHA256:abcdefghijklmnopqrstuvwxyz"}
 
-	if got := agentKeyLabel(k); got != "GitHub  ·  ED25519  ·  abcdefghijklmnop…" {
+	if got := agentKeyLabel(agentKey); got != "GitHub  ·  ED25519  ·  abcdefghijklmnop…" {
 		t.Fatalf("label = %q", got)
 	}
 
-	k.Comment = ""
+	agentKey.Comment = ""
 
-	if got := agentKeyLabel(k); got != "Unnamed key  ·  ED25519  ·  abcdefghijklmnop…" {
+	if got := agentKeyLabel(agentKey); got != "Unnamed key  ·  ED25519  ·  abcdefghijklmnop…" {
 		t.Fatalf("label = %q", got)
 	}
 }
 
 func TestAgentFieldKeepsMissingKey(t *testing.T) {
-	var f agentField
-	f.path.SetText("none")
-	f.load("SHA256:gone")
+	var field agentField
+	field.path.SetText("none")
+	field.load("SHA256:gone")
 
-	if f.chosen() != "SHA256:gone" {
-		t.Fatalf("a saved key should stay selected while the agent is away, got %q", f.chosen())
+	if field.chosen() != "SHA256:gone" {
+		t.Fatalf("a saved key should stay selected while the agent is away, got %q", field.chosen())
 	}
 
-	if len(f.opts) != 2 || f.opts[0].Label != anyAgentKey {
-		t.Fatalf("opts = %+v", f.opts)
+	if len(field.opts) != 2 || field.opts[0].Label != anyAgentKey {
+		t.Fatalf("opts = %+v", field.opts)
 	}
 
-	f.key.Value = 0
+	field.key.Value = 0
 
-	if f.chosen() != "" {
-		t.Fatalf("picking any key should clear the choice, got %q", f.chosen())
+	if field.chosen() != "" {
+		t.Fatalf("picking any key should clear the choice, got %q", field.chosen())
 	}
 }

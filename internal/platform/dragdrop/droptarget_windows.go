@@ -121,23 +121,23 @@ func hdropFormat() formatEtc {
 
 func hasFiles(data unsafe.Pointer) bool {
 	vtbl := *(**[16]uintptr)(data)
-	f := hdropFormat()
-	hr, _, _ := syscall.SyscallN(vtbl[5], uintptr(data), uintptr(unsafe.Pointer(&f)))
+	formatEtc := hdropFormat()
+	hr, _, _ := syscall.SyscallN(vtbl[5], uintptr(data), uintptr(unsafe.Pointer(&formatEtc)))
 	return hr == sOK
 }
 
 func filesOf(data unsafe.Pointer) []string {
 	vtbl := *(**[16]uintptr)(data)
-	f := hdropFormat()
-	var m stgMedium
-	hr, _, _ := syscall.SyscallN(vtbl[3], uintptr(data), uintptr(unsafe.Pointer(&f)), uintptr(unsafe.Pointer(&m)))
+	formatEtc := hdropFormat()
+	var medium stgMedium
+	hr, _, _ := syscall.SyscallN(vtbl[3], uintptr(data), uintptr(unsafe.Pointer(&formatEtc)), uintptr(unsafe.Pointer(&medium)))
 
 	if hr != sOK {
 		return nil
 	}
 
-	defer procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&m)))
-	return queryFiles(m.hGlobal)
+	defer procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&medium)))
+	return queryFiles(medium.hGlobal)
 }
 
 func registerTarget(hwnd uintptr) bool {

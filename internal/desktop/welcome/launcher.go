@@ -30,50 +30,50 @@ const (
 	paletteShortcut  = "Ctrl+Shift+P"
 )
 
-func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
-	k := a.Kit()
-	th := k.Th
+func (screen *Screen) launcher(app base.Host, gtx Context, recent []vault.Host) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
 
-	if w.shownAt.IsZero() && a.Settings().Onboarded {
-		w.shownAt = gtx.Now
+	if screen.shownAt.IsZero() && app.Settings().Onboarded {
+		screen.shownAt = gtx.Now
 	}
 
-	return layout.Center.Layout(gtx, func(gtx C) D {
+	return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 		width := min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(launcherWidth))
 		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
 
 		step := 0
 		rise := func(widget layout.Widget) layout.FlexChild {
 			step++
-			return layout.Rigid(w.rise(widget, step-1))
+			return layout.Rigid(screen.rise(widget, step-1))
 		}
 
 		children := []layout.FlexChild{
-			rise(func(gtx C) D {
-				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Layout(gtx, th.Name, th.LogoSize) })
+			rise(func(gtx Context) Dimensions {
+				return layout.Center.Layout(gtx, func(gtx Context) Dimensions { return mark.Layout(gtx, th.Name, th.LogoSize) })
 			}),
 			layout.Rigid(kit.Gap(20)),
-			rise(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold, Align: text.Middle}, launcherTitle)
+			rise(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold, Align: text.Middle}, launcherTitle)
 			}),
 			layout.Rigid(kit.Gap(6)),
-			rise(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, Align: text.Middle}, launcherSubtitle)
+			rise(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, Align: text.Middle}, launcherSubtitle)
 			}),
 			layout.Rigid(kit.Gap(28)),
-			rise(func(gtx C) D {
-				return w.card(gtx,
-					func(gtx C) D {
-						return w.launcherAction(a, gtx, &w.newTerm, icons.Terminal, "New terminal", newTermShortcut)
+			rise(func(gtx Context) Dimensions {
+				return screen.card(gtx,
+					func(gtx Context) Dimensions {
+						return screen.launcherAction(app, gtx, &screen.newTerm, icons.Terminal, "New terminal", newTermShortcut)
 					},
-					func(gtx C) D {
-						return w.launcherAction(a, gtx, &w.newHost, icons.PlusOutline, "New host", newHostShortcut)
+					func(gtx Context) Dimensions {
+						return screen.launcherAction(app, gtx, &screen.newHost, icons.PlusOutline, "New host", newHostShortcut)
 					},
-					func(gtx C) D {
-						return w.launcherAction(a, gtx, &w.import_, icons.Download, "Import from ~/.ssh/config", "")
+					func(gtx Context) Dimensions {
+						return screen.launcherAction(app, gtx, &screen.import_, icons.Download, "Import from ~/.ssh/config", "")
 					},
-					func(gtx C) D {
-						return w.launcherAction(a, gtx, &w.commands, icons.Search, "Show all commands", paletteShortcut)
+					func(gtx Context) Dimensions {
+						return screen.launcherAction(app, gtx, &screen.commands, icons.Search, "Show all commands", paletteShortcut)
 					},
 				)
 			}),
@@ -83,19 +83,19 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 			rows := make([]layout.Widget, 0, len(recent))
 
 			for _, host := range recent {
-				rows = append(rows, func(gtx C) D {
-					return layout.Inset{Left: launcherRowInset, Right: launcherRowInset}.Layout(gtx, func(gtx C) D {
-						return w.recentRow(a, gtx, host)
+				rows = append(rows, func(gtx Context) Dimensions {
+					return layout.Inset{Left: launcherRowInset, Right: launcherRowInset}.Layout(gtx, func(gtx Context) Dimensions {
+						return screen.recentRow(app, gtx, host)
 					})
 				})
 			}
 
 			children = append(children,
 				layout.Rigid(kit.Gap(24)),
-				rise(func(gtx C) D {
-					return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx C) D { return k.PanelTitle(gtx, "Recent") })
+				rise(func(gtx Context) Dimensions {
+					return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.PanelTitle(gtx, "Recent") })
 				}),
-				rise(func(gtx C) D { return w.card(gtx, rows...) }),
+				rise(func(gtx Context) Dimensions { return screen.card(gtx, rows...) }),
 			)
 		}
 
@@ -103,13 +103,13 @@ func (w *Screen) launcher(a base.Host, gtx C, recent []vault.Host) D {
 	})
 }
 
-func (w *Screen) rise(widget layout.Widget, step int) layout.Widget {
-	return func(gtx C) D {
-		if w.shownAt.IsZero() {
+func (screen *Screen) rise(widget layout.Widget, step int) layout.Widget {
+	return func(gtx Context) Dimensions {
+		if screen.shownAt.IsZero() {
 			return widget(gtx)
 		}
 
-		elapsed := gtx.Now.Sub(w.shownAt) - time.Duration(step)*riseStagger
+		elapsed := gtx.Now.Sub(screen.shownAt) - time.Duration(step)*riseStagger
 		progress := min(max(float32(elapsed.Seconds()/riseDuration.Seconds()), 0), 1)
 
 		if progress >= 1 {
@@ -130,7 +130,7 @@ const (
 	riseDistance = unit.Dp(10)
 )
 
-func (w *Screen) card(gtx C, rows ...layout.Widget) D {
+func (screen *Screen) card(gtx Context, rows ...layout.Widget) Dimensions {
 	padding := gtx.Dp(launcherPadding)
 
 	macro := op.Record(gtx.Ops)
@@ -151,28 +151,28 @@ func (w *Screen) card(gtx C, rows ...layout.Widget) D {
 	size := image.Pt(gtx.Constraints.Max.X, content.Size.Y+2*padding)
 	call.Add(gtx.Ops)
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (w *Screen) launcherAction(a base.Host, gtx C, row *kit.Row, icon *icons.Icon, label, shortcut string) D {
-	k := a.Kit()
-	th := k.Th
-	hover := k.Hover(gtx, kit.Key(row, 9), row.Hovered())
+func (screen *Screen) launcherAction(app base.Host, gtx Context, row *kit.Row, icon *icons.Icon, label, shortcut string) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	hover := ui.Hover(gtx, kit.Key(row, 9), row.Hovered())
 
-	return k.Row(gtx, row, kit.RowOpts{Height: launcherRow}, func(gtx C) D {
-		return layout.Inset{Left: launcherRowInset, Right: launcherRowInset}.Layout(gtx, func(gtx C) D {
+	return ui.Row(gtx, row, kit.RowOpts{Height: launcherRow}, func(gtx Context) Dimensions {
+		return layout.Inset{Left: launcherRowInset, Right: launcherRowInset}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icon.Layout(gtx, 16, kit.Lerp(th.TextMuted, th.Text, hover)) }),
+				layout.Rigid(func(gtx Context) Dimensions { return icon.Layout(gtx, 16, kit.Lerp(th.TextMuted, th.Text, hover)) }),
 				layout.Rigid(kit.Gap(12)),
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Color: kit.Lerp(th.TextMuted, th.Text, 0.5+hover/2), MaxLines: 1}, label)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Color: kit.Lerp(th.TextMuted, th.Text, 0.5+hover/2), MaxLines: 1}, label)
 				}),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if shortcut == "" {
-						return D{}
+						return Dimensions{}
 					}
 
-					return k.Shortcut(gtx, shortcut)
+					return ui.Shortcut(gtx, shortcut)
 				}),
 			)
 		})

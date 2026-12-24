@@ -29,19 +29,19 @@ var (
 	scrollbackSlider = sliderSpec{low: 1000, high: 100000, step: 1000, suffix: " lines"}
 )
 
-func (d *Dialog) slider(p page, ed *widget.Editor, spec sliderSpec) layout.Widget {
-	if d.sliders == nil {
-		d.sliders = map[*widget.Editor]*kit.Slider{}
+func (dialog *Dialog) slider(page page, ed *widget.Editor, spec sliderSpec) layout.Widget {
+	if dialog.sliders == nil {
+		dialog.sliders = map[*widget.Editor]*kit.Slider{}
 	}
 
-	state, ok := d.sliders[ed]
+	state, ok := dialog.sliders[ed]
 
 	if !ok {
 		state = &kit.Slider{}
-		d.sliders[ed] = state
+		dialog.sliders[ed] = state
 	}
 
-	return func(gtx C) D {
+	return func(gtx Context) Dimensions {
 		if state.Changed() {
 			ed.SetText(strconv.FormatFloat(float64(state.Value), 'f', spec.decimals, 32))
 		}
@@ -50,16 +50,16 @@ func (d *Dialog) slider(p page, ed *widget.Editor, spec sliderSpec) layout.Widge
 			state.Value = float32(value)
 		}
 
-		k := p.k
+		ui := page.ui
 
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return k.Slider(gtx, state, kit.SliderOpts{Min: spec.low, Max: spec.high, Step: spec.step, Width: sliderWidth})
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Slider(gtx, state, kit.SliderOpts{Min: spec.low, Max: spec.high, Step: spec.step, Width: sliderWidth})
 			}),
 			layout.Rigid(kit.Gap(sliderValueGap)),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Dp(sliderValueWidth)
-				return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 1}, strconv.FormatFloat(float64(state.Value), 'f', spec.decimals, 32)+spec.suffix)
+				return ui.Label(gtx, kit.TextStyle{Color: ui.Th.TextMuted, MaxLines: 1}, strconv.FormatFloat(float64(state.Value), 'f', spec.decimals, 32)+spec.suffix)
 			}),
 		)
 	}

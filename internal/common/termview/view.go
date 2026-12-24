@@ -28,7 +28,7 @@ const (
 
 type Backend interface {
 	Terminal() *vt.Terminal
-	Send(p []byte)
+	Send(data []byte)
 	Resize(cols, rows int)
 }
 
@@ -54,10 +54,10 @@ type Settings struct {
 }
 
 type metrics struct {
-	px       int
-	line     float32
-	w, h     int
-	baseline int
+	px            int
+	line          float32
+	width, height int
+	baseline      int
 }
 
 type View struct {
@@ -74,7 +74,7 @@ type View struct {
 	text    []byte
 	found   []finding
 	hlAlt   bool
-	m       metrics
+	metrics metrics
 	cols    int
 	rows    int
 	gridOff image.Point
@@ -114,184 +114,184 @@ type View struct {
 	lastFrame time.Duration
 }
 
-func New(b Backend, k *kit.Kit, fonts *glyphs.Set, s Settings) *View {
-	v := &View{
-		backend:   b,
-		kit:       k,
-		theme:     k.Th,
+func New(backend Backend, ui *kit.Kit, fonts *glyphs.Set, settings Settings) *View {
+	view := &View{
+		backend:   backend,
+		kit:       ui,
+		theme:     ui.Th,
 		fonts:     fonts,
 		wantFocus: true,
 	}
-	v.SetSettings(s)
-	return v
+	view.SetSettings(settings)
+	return view
 }
 
-func (v *View) SetSettings(s Settings) {
-	if s.Highlight != v.set.Highlight {
-		v.cache.invalidate()
+func (view *View) SetSettings(settings Settings) {
+	if settings.Highlight != view.set.Highlight {
+		view.cache.invalidate()
 	}
 
-	if s.TextSize == 0 {
-		s.TextSize = 13
+	if settings.TextSize == 0 {
+		settings.TextSize = 13
 	}
 
-	if s.LineHeight == 0 {
-		s.LineHeight = 1.2
+	if settings.LineHeight == 0 {
+		settings.LineHeight = 1.2
 	}
 
-	v.set = s
-	v.m.px = 0
+	view.set = settings
+	view.metrics.px = 0
 }
 
-func (v *View) SetTheme(th *theme.Theme) {
-	v.theme = th
-	v.cache.invalidate()
-	v.cursorImg.img = nil
+func (view *View) SetTheme(th *theme.Theme) {
+	view.theme = th
+	view.cache.invalidate()
+	view.cursorImg.img = nil
 }
 
-func (v *View) Release() {
-	v.cache = rowCache{}
-	v.cursorImg = cursorImage{}
+func (view *View) Release() {
+	view.cache = rowCache{}
+	view.cursorImg = cursorImage{}
 }
 
-func (v *View) Focus() {
-	v.wantFocus = true
+func (view *View) Focus() {
+	view.wantFocus = true
 }
 
-func (v *View) Focused() bool {
-	return v.focused
+func (view *View) Focused() bool {
+	return view.focused
 }
 
-func (v *View) Title() string {
-	return v.frame.Title
+func (view *View) Title() string {
+	return view.frame.Title
 }
 
-func (v *View) Size() (int, int) {
-	return v.cols, v.rows
+func (view *View) Size() (int, int) {
+	return view.cols, view.rows
 }
 
-func (v *View) SendText(s string) {
-	v.send([]byte(s))
+func (view *View) SendText(text string) {
+	view.send([]byte(text))
 }
 
-func (v *View) OpenSearch() {
-	v.search.show()
+func (view *View) OpenSearch() {
+	view.search.show()
 }
 
-func (v *View) Layout(gtx layout.Context) layout.Dimensions {
+func (view *View) Layout(gtx layout.Context) layout.Dimensions {
 	start := time.Now()
 	size := gtx.Constraints.Max
 
-	term := v.backend.Terminal()
-	v.updateMetrics(gtx)
-	v.updateGrid(gtx, size)
+	term := view.backend.Terminal()
+	view.updateMetrics(gtx)
+	view.updateGrid(gtx, size)
 	gen := term.Generation()
 
-	if !v.snapped || gen != v.snapGen {
-		v.modes = term.Modes()
+	if !view.snapped || gen != view.snapGen {
+		view.modes = term.Modes()
 	}
 
-	v.handleEvents(gtx)
-	v.handleMenu(gtx)
+	view.handleEvents(gtx)
+	view.handleMenu(gtx)
 
-	if v.wantFocus {
-		gtx.Execute(key.FocusCmd{Tag: v})
-		v.wantFocus = false
+	if view.wantFocus {
+		gtx.Execute(key.FocusCmd{Tag: view})
+		view.wantFocus = false
 	}
 
-	fresh := !v.snapped || gen != v.snapGen || v.offset != v.frame.Offset
+	fresh := !view.snapped || gen != view.snapGen || view.offset != view.frame.Offset
 
 	if fresh {
-		term.Snapshot(&v.frame, v.offset)
-		v.offset = v.frame.Offset
-		v.snapGen, v.snapped = gen, true
+		term.Snapshot(&view.frame, view.offset)
+		view.offset = view.frame.Offset
+		view.snapGen, view.snapped = gen, true
 	}
 
-	v.search.refresh(v)
+	view.search.refresh(view)
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
-	paint.ColorOp{Color: v.theme.Background}.Add(gtx.Ops)
+	paint.ColorOp{Color: view.theme.Background}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
-	event.Op(gtx.Ops, v)
-	key.InputHintOp{Tag: v, Hint: key.HintAny}.Add(gtx.Ops)
+	event.Op(gtx.Ops, view)
+	key.InputHintOp{Tag: view, Hint: key.HintAny}.Add(gtx.Ops)
 
 	cursor := pointer.CursorText
 
-	if v.hover.active {
+	if view.hover.active {
 		cursor = pointer.CursorPointer
 	}
 
 	cursor.Add(gtx.Ops)
 
-	grid := op.Offset(v.gridOff).Push(gtx.Ops)
-	v.paintSelection(gtx)
-	v.paintSearch(gtx)
-	v.paintRows(gtx, fresh)
-	v.paintLink(gtx)
-	v.paintCursor(gtx)
+	grid := op.Offset(view.gridOff).Push(gtx.Ops)
+	view.paintSelection(gtx)
+	view.paintSearch(gtx)
+	view.paintRows(gtx, fresh)
+	view.paintLink(gtx)
+	view.paintCursor(gtx)
 	grid.Pop()
-	v.paintScrollbar(gtx, size)
+	view.paintScrollbar(gtx, size)
 
-	if v.search.open {
-		v.layoutSearchBar(gtx, size)
+	if view.search.open {
+		view.layoutSearchBar(gtx, size)
 	}
 
-	if v.Debug {
-		v.paintDebug(gtx, size)
+	if view.Debug {
+		view.paintDebug(gtx, size)
 	}
 
-	v.kit.Menu(gtx, &v.menu)
+	view.kit.Menu(gtx, &view.menu)
 	area.Pop()
 
-	v.scheduleBlink(gtx)
-	v.lastFrame = time.Since(start)
+	view.scheduleBlink(gtx)
+	view.lastFrame = time.Since(start)
 	return layout.Dimensions{Size: size}
 }
 
-func (v *View) updateMetrics(gtx layout.Context) {
-	px := gtx.Sp(v.set.TextSize)
+func (view *View) updateMetrics(gtx layout.Context) {
+	px := gtx.Sp(view.set.TextSize)
 
-	if px == v.m.px && v.set.LineHeight == v.m.line && v.glyphs != nil {
+	if px == view.metrics.px && view.set.LineHeight == view.metrics.line && view.glyphs != nil {
 		return
 	}
 
-	v.glyphs = sharedCache(v.fonts, px, v.set.LineHeight)
-	gm := v.glyphs.Metrics()
-	v.m = metrics{px: px, line: v.set.LineHeight, w: gm.CellW, h: gm.CellH, baseline: gm.Baseline}
-	v.cache.invalidate()
-	v.cursorImg.img = nil
+	view.glyphs = sharedCache(view.fonts, px, view.set.LineHeight)
+	gm := view.glyphs.Metrics()
+	view.metrics = metrics{px: px, line: view.set.LineHeight, width: gm.CellW, height: gm.CellH, baseline: gm.Baseline}
+	view.cache.invalidate()
+	view.cursorImg.img = nil
 }
 
-func (v *View) updateGrid(gtx layout.Context, size image.Point) {
-	pad := gtx.Dp(v.theme.Chrome.TermPadding)
-	cols := max((size.X-2*pad)/v.m.w, 1)
-	rows := max((size.Y-2*pad)/v.m.h, 1)
-	v.gridOff = image.Pt(pad, pad)
+func (view *View) updateGrid(gtx layout.Context, size image.Point) {
+	pad := gtx.Dp(view.theme.Chrome.TermPadding)
+	cols := max((size.X-2*pad)/view.metrics.width, 1)
+	rows := max((size.Y-2*pad)/view.metrics.height, 1)
+	view.gridOff = image.Pt(pad, pad)
 
-	if cols == v.cols && rows == v.rows {
-		v.pendingAt = time.Time{}
+	if cols == view.cols && rows == view.rows {
+		view.pendingAt = time.Time{}
 		return
 	}
 
-	if v.cols != 0 {
-		if want := image.Pt(cols, rows); want != v.pending || v.pendingAt.IsZero() {
-			v.pending, v.pendingAt = want, gtx.Now
+	if view.cols != 0 {
+		if want := image.Pt(cols, rows); want != view.pending || view.pendingAt.IsZero() {
+			view.pending, view.pendingAt = want, gtx.Now
 		}
 
-		if due := v.pendingAt.Add(resizeDelay); gtx.Now.Before(due) {
+		if due := view.pendingAt.Add(resizeDelay); gtx.Now.Before(due) {
 			gtx.Execute(op.InvalidateCmd{At: due})
 			return
 		}
 	}
 
-	v.pendingAt = time.Time{}
-	v.cols, v.rows = cols, rows
-	v.backend.Resize(cols, rows)
+	view.pendingAt = time.Time{}
+	view.cols, view.rows = cols, rows
+	view.backend.Resize(cols, rows)
 }
 
-func (v *View) zoom(delta unit.Sp) {
-	v.set.TextSize = min(max(v.set.TextSize+delta, minTextSize), maxTextSize)
-	v.m.px = 0
+func (view *View) zoom(delta unit.Sp) {
+	view.set.TextSize = min(max(view.set.TextSize+delta, minTextSize), maxTextSize)
+	view.metrics.px = 0
 }
 
 const (
@@ -303,54 +303,54 @@ const (
 	fadeFrame    = 33 * time.Millisecond
 )
 
-func (v *View) cursorAlpha() float32 {
-	if !v.blinking() {
+func (view *View) cursorAlpha() float32 {
+	if !view.blinking() {
 		return 1
 	}
 
-	p := time.Since(v.blinkStart) % blinkCycle
+	wait := time.Since(view.blinkStart) % blinkCycle
 
 	switch {
-	case p < blinkVisible:
+	case wait < blinkVisible:
 		return 1
-	case p < blinkVisible+blinkFadeOut:
-		return 1 - smooth(float32(p-blinkVisible)/float32(blinkFadeOut))
-	case p < blinkVisible+blinkFadeOut+blinkHidden:
+	case wait < blinkVisible+blinkFadeOut:
+		return 1 - smooth(float32(wait-blinkVisible)/float32(blinkFadeOut))
+	case wait < blinkVisible+blinkFadeOut+blinkHidden:
 		return 0
 	default:
-		return smooth(float32(p-blinkVisible-blinkFadeOut-blinkHidden) / float32(blinkFadeIn))
+		return smooth(float32(wait-blinkVisible-blinkFadeOut-blinkHidden) / float32(blinkFadeIn))
 	}
 }
 
-func smooth(t float32) float32 {
-	return t * t * (3 - 2*t)
+func smooth(progress float32) float32 {
+	return progress * progress * (3 - 2*progress)
 }
 
-func (v *View) blinking() bool {
-	blink := v.set.CursorBlink
+func (view *View) blinking() bool {
+	blink := view.set.CursorBlink
 
-	if v.frame.Cursor.Custom {
-		blink = v.frame.Cursor.Blink
+	if view.frame.Cursor.Custom {
+		blink = view.frame.Cursor.Blink
 	}
 
-	return blink && v.focused && time.Since(v.lastInput) < blinkTimeout
+	return blink && view.focused && time.Since(view.lastInput) < blinkTimeout
 }
 
-func (v *View) scheduleBlink(gtx layout.Context) {
-	if !v.blinking() {
+func (view *View) scheduleBlink(gtx layout.Context) {
+	if !view.blinking() {
 		return
 	}
 
-	p := time.Since(v.blinkStart) % blinkCycle
+	position := time.Since(view.blinkStart) % blinkCycle
 	var wait time.Duration
 
 	switch {
-	case p < blinkVisible:
-		wait = blinkVisible - p
-	case p < blinkVisible+blinkFadeOut:
+	case position < blinkVisible:
+		wait = blinkVisible - position
+	case position < blinkVisible+blinkFadeOut:
 		wait = fadeFrame
-	case p < blinkVisible+blinkFadeOut+blinkHidden:
-		wait = blinkVisible + blinkFadeOut + blinkHidden - p
+	case position < blinkVisible+blinkFadeOut+blinkHidden:
+		wait = blinkVisible + blinkFadeOut + blinkHidden - position
 	default:
 		wait = fadeFrame
 	}
@@ -358,20 +358,20 @@ func (v *View) scheduleBlink(gtx layout.Context) {
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(wait)})
 }
 
-func (v *View) touchInput() {
-	v.lastInput = time.Now()
-	v.blinkStart = v.lastInput
+func (view *View) touchInput() {
+	view.lastInput = time.Now()
+	view.blinkStart = view.lastInput
 }
 
-func (v *View) SetFonts(f *glyphs.Set) {
-	if f == nil || f == v.fonts {
+func (view *View) SetFonts(set *glyphs.Set) {
+	if set == nil || set == view.fonts {
 		return
 	}
 
-	v.fonts = f
-	v.glyphs = nil
+	view.fonts = set
+	view.glyphs = nil
 }
 
-func (v *View) LastInput() time.Time {
-	return v.lastInput
+func (view *View) LastInput() time.Time {
+	return view.lastInput
 }

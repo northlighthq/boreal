@@ -6,28 +6,28 @@ type async struct {
 	done chan error
 }
 
-func (x *async) busy() bool {
-	return x.done != nil
+func (work *async) busy() bool {
+	return work.done != nil
 }
 
-func (x *async) run(a base.Host, f func() error) {
+func (work *async) run(app base.Host, run func() error) {
 	done := make(chan error, 1)
-	x.done = done
+	work.done = done
 
 	go func() {
-		done <- f()
-		a.Invalidate()
+		done <- run()
+		app.Invalidate()
 	}()
 }
 
-func (x *async) poll() (error, bool) {
-	if x.done == nil {
+func (work *async) poll() (error, bool) {
+	if work.done == nil {
 		return nil, false
 	}
 
 	select {
-	case err := <-x.done:
-		x.done = nil
+	case err := <-work.done:
+		work.done = nil
 		return err, true
 	default:
 		return nil, false

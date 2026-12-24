@@ -30,33 +30,33 @@ func TestMCPPolicyAllows(t *testing.T) {
 		{"empty folder name is ignored", MCPPolicy{Enabled: true, Folders: []string{""}}, root, false},
 	}
 
-	for _, c := range cases {
-		if got := c.p.Allows(c.h); got != c.want {
-			t.Errorf("%s: Allows = %v, want %v", c.name, got, c.want)
+	for _, test := range cases {
+		if got := test.p.Allows(test.h); got != test.want {
+			t.Errorf("%s: Allows = %v, want %v", test.name, got, test.want)
 		}
 	}
 }
 
 func TestMCPPolicyStaysOutOfSnapshotsAndImports(t *testing.T) {
-	v, err := OpenAt(filepath.Join(t.TempDir(), FileName))
+	vault, err := OpenAt(filepath.Join(t.TempDir(), FileName))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if v.MCP().Enabled {
+	if vault.MCP().Enabled {
 		t.Fatal("a new vault must start with MCP off")
 	}
 
-	if err := v.SetMCP(MCPPolicy{Enabled: true, Read: true, Folders: []string{"B", "A", "A"}}); err != nil {
+	if err := vault.SetMCP(MCPPolicy{Enabled: true, Read: true, Folders: []string{"B", "A", "A"}}); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := v.MCP(); !got.Enabled || len(got.Folders) != 2 || got.Folders[0] != "A" {
+	if got := vault.MCP(); !got.Enabled || len(got.Folders) != 2 || got.Folders[0] != "A" {
 		t.Fatalf("policy = %+v", got)
 	}
 
-	if v.Snapshot().MCP.Enabled {
+	if vault.Snapshot().MCP.Enabled {
 		t.Fatal("snapshots are what exports are built from, so they must leave the MCP policy out")
 	}
 
@@ -77,13 +77,13 @@ func TestMCPPolicyStaysOutOfSnapshotsAndImports(t *testing.T) {
 
 func TestMCPPolicySurvivesReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetMCP(MCPPolicy{Enabled: true, Read: true, AllHosts: true}); err != nil {
+	if err := vault.SetMCP(MCPPolicy{Enabled: true, Read: true, AllHosts: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,7 +93,7 @@ func TestMCPPolicySurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if p := again.MCP(); !p.Enabled || !p.Read || !p.AllHosts || p.Access {
-		t.Fatalf("policy after reopen = %+v", p)
+	if policy := again.MCP(); !policy.Enabled || !policy.Read || !policy.AllHosts || policy.Access {
+		t.Fatalf("policy after reopen = %+v", policy)
 	}
 }

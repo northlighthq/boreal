@@ -17,7 +17,7 @@ import (
 const pickerListHeight = 320
 
 type HostPicker struct {
-	h       base.Host
+	app     base.Host
 	snippet vault.Snippet
 	hosts   []vault.Host
 	checks  []widget.Bool
@@ -27,49 +27,49 @@ type HostPicker struct {
 	cancel  widget.Clickable
 }
 
-func NewHostPicker(h base.Host, s vault.Snippet) *HostPicker {
-	hosts := h.Vault().Snapshot().Hosts
+func NewHostPicker(app base.Host, snippet vault.Snippet) *HostPicker {
+	hosts := app.Vault().Snapshot().Hosts
 
-	sort.SliceStable(hosts, func(i, j int) bool {
-		if hosts[i].Group != hosts[j].Group {
-			return strings.ToLower(hosts[i].Group) < strings.ToLower(hosts[j].Group)
+	sort.SliceStable(hosts, func(index, next int) bool {
+		if hosts[index].Group != hosts[next].Group {
+			return strings.ToLower(hosts[index].Group) < strings.ToLower(hosts[next].Group)
 		}
 
-		return strings.ToLower(hosts[i].Title()) < strings.ToLower(hosts[j].Title())
+		return strings.ToLower(hosts[index].Title()) < strings.ToLower(hosts[next].Title())
 	})
 
-	p := &HostPicker{h: h, snippet: s, hosts: hosts, checks: make([]widget.Bool, len(hosts))}
-	p.list.Axis = layout.Vertical
-	return p
+	picker := &HostPicker{app: app, snippet: snippet, hosts: hosts, checks: make([]widget.Bool, len(hosts))}
+	picker.list.Axis = layout.Vertical
+	return picker
 }
 
-func (p *HostPicker) Dialog() *kit.Dialog {
-	return &p.dlg
+func (picker *HostPicker) Dialog() *kit.Dialog {
+	return &picker.dlg
 }
 
-func (p *HostPicker) selected() []string {
+func (picker *HostPicker) selected() []string {
 	var ids []string
 
-	for i, c := range p.checks {
-		if c.Value {
-			ids = append(ids, p.hosts[i].ID)
+	for index, toggle := range picker.checks {
+		if toggle.Value {
+			ids = append(ids, picker.hosts[index].ID)
 		}
 	}
 
 	return ids
 }
 
-func (p *HostPicker) Layout(gtx C) bool {
-	k := p.h.Kit()
-	th := k.Th
-	ids := p.selected()
+func (picker *HostPicker) Layout(gtx Context) bool {
+	ui := picker.app.Kit()
+	th := ui.Th
+	ids := picker.selected()
 
-	if p.cancel.Clicked(gtx) {
+	if picker.cancel.Clicked(gtx) {
 		return true
 	}
 
-	if p.run.Clicked(gtx) && len(ids) > 0 {
-		p.h.RunSnippetOn(p.snippet, ids)
+	if picker.run.Clicked(gtx) && len(ids) > 0 {
+		picker.app.RunSnippetOn(picker.snippet, ids)
 		return true
 	}
 
@@ -79,32 +79,32 @@ func (p *HostPicker) Layout(gtx C) bool {
 		label = "Run on " + strconv.Itoa(len(ids)) + " hosts"
 	}
 
-	return k.Dialog(gtx, &p.dlg, kit.DialogOpts{
-		Title:    "Run “" + p.snippet.Label + "” on…",
+	return ui.Dialog(gtx, &picker.dlg, kit.DialogOpts{
+		Title:    "Run “" + picker.snippet.Label + "” on…",
 		Subtitle: "Each host opens in its own pane of a new tab.",
 		Width:    440,
-		Body: func(gtx C) D {
-			if len(p.hosts) == 0 {
-				return k.Label(gtx, kit.TextStyle{Color: th.TextMuted}, "There are no hosts yet.")
+		Body: func(gtx Context) Dimensions {
+			if len(picker.hosts) == 0 {
+				return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted}, "There are no hosts yet.")
 			}
 
 			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(pickerListHeight))
-			return p.list.Layout(gtx, len(p.hosts), func(gtx C, i int) D {
-				h := p.hosts[i]
-				text := h.Title()
+			return picker.list.Layout(gtx, len(picker.hosts), func(gtx Context, index int) Dimensions {
+				host := picker.hosts[index]
+				text := host.Title()
 
-				if h.Group != "" {
-					text = h.Group + " / " + text
+				if host.Group != "" {
+					text = host.Group + " / " + text
 				}
 
-				return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-					return k.Checkbox(gtx, &p.checks[i], text)
+				return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Checkbox(gtx, &picker.checks[index], text)
 				})
 			})
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &p.run, kit.Primary, icons.Play, label) },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &picker.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &picker.run, kit.Primary, icons.Play, label) },
 		),
 	})
 }

@@ -26,18 +26,18 @@ type taskbarIcons struct {
 	light bool
 }
 
-func (t taskbarIcons) glyph(name string, icon *icons.Icon) string {
-	return t.file(name, icon, color.NRGBA{}, 0)
+func (set taskbarIcons) glyph(name string, icon *icons.Icon) string {
+	return set.file(name, icon, color.NRGBA{}, 0)
 }
 
-func (t taskbarIcons) brand(name string, icon *icons.Icon, tint color.NRGBA) string {
-	return t.file("os-"+name, icon, tint, brandInset)
+func (set taskbarIcons) brand(name string, icon *icons.Icon, tint color.NRGBA) string {
+	return set.file("os-"+name, icon, tint, brandInset)
 }
 
-func (t taskbarIcons) file(name string, icon *icons.Icon, tint color.NRGBA, inset float32) string {
+func (set taskbarIcons) file(name string, icon *icons.Icon, tint color.NRGBA, inset float32) string {
 	text := taskbarLightGlyph
 
-	if t.light {
+	if set.light {
 		text = taskbarDarkGlyph
 	}
 
@@ -45,7 +45,7 @@ func (t taskbarIcons) file(name string, icon *icons.Icon, tint color.NRGBA, inse
 		tint = text
 	}
 
-	tint = kit.LegibleTint(tint, text, !t.light)
+	tint = kit.LegibleTint(tint, text, !set.light)
 	dir, err := config.Dir()
 
 	if err != nil {

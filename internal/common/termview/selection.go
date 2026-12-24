@@ -36,123 +36,123 @@ type selection struct {
 	clicks    int
 }
 
-func (s *selection) clear() {
-	s.active = false
-	s.dragging = false
+func (selection *selection) clear() {
+	selection.active = false
+	selection.dragging = false
 }
 
-func (s *selection) bounds() (vt.Pos, vt.Pos) {
-	a, b := s.anchor, s.head
+func (selection *selection) bounds() (vt.Pos, vt.Pos) {
+	first, second := selection.anchor, selection.head
 
-	if s.mode != selectChar {
-		if s.head.Before(s.anchor) {
-			return s.head, s.anchorEnd
+	if selection.mode != selectChar {
+		if selection.head.Before(selection.anchor) {
+			return selection.head, selection.anchorEnd
 		}
 
-		return s.anchor, s.head
+		return selection.anchor, selection.head
 	}
 
-	if b.Before(a) {
-		a, b = b, a
+	if second.Before(first) {
+		first, second = second, first
 	}
 
-	return a, b
+	return first, second
 }
 
-func (v *View) pressSelection(e pointer.Event) {
+func (view *View) pressSelection(pointerEvent pointer.Event) {
 	now := time.Now()
-	p := e.Position.Round()
+	point := pointerEvent.Position.Round()
 
-	s := &v.sel
+	selected := &view.sel
 
-	if now.Sub(s.lastPress) < multiClick && near(p, s.lastPos) {
-		s.clicks = s.clicks%3 + 1
+	if now.Sub(selected.lastPress) < multiClick && near(point, selected.lastPos) {
+		selected.clicks = selected.clicks%3 + 1
 	} else {
-		s.clicks = 1
+		selected.clicks = 1
 	}
 
-	s.lastPress, s.lastPos = now, p
+	selected.lastPress, selected.lastPos = now, point
 
-	pos := v.posAt(e.Position)
+	pos := view.posAt(pointerEvent.Position)
 
-	if e.Modifiers.Contain(key.ModShift) && s.active {
-		s.head = pos
-		s.dragging = true
+	if pointerEvent.Modifiers.Contain(key.ModShift) && selected.active {
+		selected.head = pos
+		selected.dragging = true
 		return
 	}
 
-	switch s.clicks {
+	switch selected.clicks {
 	case 2:
-		start, end := v.wordAt(pos)
-		*s = selection{active: true, dragging: true, mode: selectWord, anchor: start, anchorEnd: end, head: end,
-			lastPress: now, lastPos: p, clicks: 2}
+		start, end := view.wordAt(pos)
+		*selected = selection{active: true, dragging: true, mode: selectWord, anchor: start, anchorEnd: end, head: end,
+			lastPress: now, lastPos: point, clicks: 2}
 	case 3:
 		start := vt.Pos{Line: pos.Line, Col: 0}
-		end := vt.Pos{Line: pos.Line, Col: v.frame.Cols - 1}
-		*s = selection{active: true, dragging: true, mode: selectLine, anchor: start, anchorEnd: end, head: end,
-			lastPress: now, lastPos: p, clicks: 3}
+		end := vt.Pos{Line: pos.Line, Col: view.frame.Cols - 1}
+		*selected = selection{active: true, dragging: true, mode: selectLine, anchor: start, anchorEnd: end, head: end,
+			lastPress: now, lastPos: point, clicks: 3}
 	default:
-		*s = selection{dragging: true, mode: selectChar, anchor: pos, head: pos, lastPress: now, lastPos: p, clicks: 1}
+		*selected = selection{dragging: true, mode: selectChar, anchor: pos, head: pos, lastPress: now, lastPos: point, clicks: 1}
 	}
 }
 
-func (v *View) dragSelection(e pointer.Event) {
-	s := &v.sel
+func (view *View) dragSelection(pointerEvent pointer.Event) {
+	selection := &view.sel
 
-	if !s.dragging {
+	if !selection.dragging {
 		return
 	}
 
-	_, y := v.cellAt(e.Position)
+	_, y := view.cellAt(pointerEvent.Position)
 
 	switch {
 	case y < 0:
-		v.offset++
-	case y >= v.frame.Rows:
-		v.offset = max(v.offset-1, 0)
+		view.offset++
+	case y >= view.frame.Rows:
+		view.offset = max(view.offset-1, 0)
 	}
 
-	pos := v.posAt(e.Position)
+	pos := view.posAt(pointerEvent.Position)
 
-	switch s.mode {
+	switch selection.mode {
 	case selectWord:
-		start, end := v.wordAt(pos)
+		start, end := view.wordAt(pos)
 
-		if pos.Before(s.anchor) {
-			s.head = start
+		if pos.Before(selection.anchor) {
+			selection.head = start
 		} else {
-			s.head = end
+			selection.head = end
 		}
 	case selectLine:
-		if pos.Before(s.anchor) {
-			s.head = vt.Pos{Line: pos.Line, Col: 0}
+		if pos.Before(selection.anchor) {
+			selection.head = vt.Pos{Line: pos.Line, Col: 0}
 		} else {
-			s.head = vt.Pos{Line: pos.Line, Col: v.frame.Cols - 1}
+			selection.head = vt.Pos{Line: pos.Line, Col: view.frame.Cols - 1}
 		}
 	default:
-		s.head = pos
+		selection.head = pos
 	}
 
-	s.active = s.anchor != s.head || s.mode != selectChar
+	selection.active = selection.anchor != selection.head || selection.mode != selectChar
 }
 
-func near(a, b image.Point) bool {
-	d := a.Sub(b)
-	return d.X*d.X+d.Y*d.Y < 25
+func near(first, second image.Point) bool {
+	point := first.Sub(second)
+	return point.X*point.X+point.Y*point.Y < 25
 }
 
-func isWordRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("-_./~:@%+=#?&", r)
+func isWordRune(letter rune) bool {
+	return unicode.IsLetter(letter) || unicode.IsDigit(letter) || strings.ContainsRune("-_./~:@%+=#?&", letter)
 }
 
-func (v *View) wordAt(pos vt.Pos) (vt.Pos, vt.Pos) {
-	y := pos.Line - v.frame.TopLine
+func (view *View) wordAt(pos vt.Pos) (vt.Pos, vt.Pos) {
+	y := pos.Line - view.frame.TopLine
 
-	if y < 0 || y >= v.frame.Rows {
+	if y < 0 || y >= view.frame.Rows {
 		return pos, pos
 	}
 
-	row := v.frame.Row(y)
+	row := view.frame.Row(y)
 
 	if !isWordRune(row[pos.Col].Rune) {
 		return pos, pos
@@ -173,7 +173,7 @@ func (v *View) wordAt(pos vt.Pos) (vt.Pos, vt.Pos) {
 
 type hoverLink struct {
 	active bool
-	y      int
+	row    int
 	x0, x1 int
 	url    string
 	pos    f32.Point
@@ -181,25 +181,25 @@ type hoverLink struct {
 
 var urlRe = regexp.MustCompile(`https?://[^\s"'<>\x60]+`)
 
-func (v *View) updateHover(p f32.Point, m key.Modifiers) {
-	v.hover.pos = p
-	v.updateHoverMods(m)
+func (view *View) updateHover(point f32.Point, modifiers key.Modifiers) {
+	view.hover.pos = point
+	view.updateHoverMods(modifiers)
 }
 
-func (v *View) updateHoverMods(m key.Modifiers) {
-	if !m.Contain(keys.Link) {
-		v.hover.active = false
+func (view *View) updateHoverMods(modifiers key.Modifiers) {
+	if !modifiers.Contain(keys.Link) {
+		view.hover.active = false
 		return
 	}
 
-	x, y := v.cellAt(v.hover.pos)
+	x, y := view.cellAt(view.hover.pos)
 
-	if y < 0 || y >= v.frame.Rows {
-		v.hover.active = false
+	if y < 0 || y >= view.frame.Rows {
+		view.hover.active = false
 		return
 	}
 
-	row := v.frame.Row(y)
+	row := view.frame.Row(y)
 
 	if x >= 0 && x < len(row) && row[x].Link != 0 {
 		id := row[x].Link
@@ -213,8 +213,8 @@ func (v *View) updateHoverMods(m key.Modifiers) {
 			x1++
 		}
 
-		if url := v.backend.Terminal().Link(id); url != "" {
-			v.hover = hoverLink{active: true, y: y, x0: x0, x1: x1 + 1, url: url, pos: v.hover.pos}
+		if url := view.backend.Terminal().Link(id); url != "" {
+			view.hover = hoverLink{active: true, row: y, x0: x0, x1: x1 + 1, url: url, pos: view.hover.pos}
 			return
 		}
 	}
@@ -222,19 +222,19 @@ func (v *View) updateHoverMods(m key.Modifiers) {
 	runes := make([]rune, 0, len(row))
 	cols := make([]int, 0, len(row))
 
-	for i, c := range row {
-		if c.Width() == 0 {
+	for index, cell := range row {
+		if cell.Width() == 0 {
 			continue
 		}
 
-		r := c.Rune
+		letter := cell.Rune
 
-		if r == 0 {
-			r = ' '
+		if letter == 0 {
+			letter = ' '
 		}
 
-		runes = append(runes, r)
-		cols = append(cols, i)
+		runes = append(runes, letter)
+		cols = append(cols, index)
 	}
 
 	line := string(runes)
@@ -249,18 +249,18 @@ func (v *View) updateHoverMods(m key.Modifiers) {
 
 		url := strings.TrimRight(line[loc[0]:loc[1]], ".,;:)]}")
 		end = start + len([]rune(url)) - 1
-		v.hover = hoverLink{active: true, y: y, x0: cols[start], x1: cols[end] + 1, url: url, pos: v.hover.pos}
+		view.hover = hoverLink{active: true, row: y, x0: cols[start], x1: cols[end] + 1, url: url, pos: view.hover.pos}
 		return
 	}
 
-	v.hover.active = false
+	view.hover.active = false
 }
 
-func (v *View) paintLink(gtx layout.Context) {
-	if !v.hover.active {
+func (view *View) paintLink(gtx layout.Context) {
+	if !view.hover.active {
 		return
 	}
 
-	y := (v.hover.y+1)*v.m.h - max(v.m.h/8, 2)
-	fillRect(gtx, image.Rect(v.hover.x0*v.m.w, y, v.hover.x1*v.m.w, y+1), v.theme.Accent)
+	y := (view.hover.row+1)*view.metrics.height - max(view.metrics.height/8, 2)
+	fillRect(gtx, image.Rect(view.hover.x0*view.metrics.width, y, view.hover.x1*view.metrics.width, y+1), view.theme.Accent)
 }

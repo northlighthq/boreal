@@ -29,445 +29,445 @@ const (
 	ansiLNM = 20
 )
 
-func (t *Terminal) CSI(p *parser.Params, inter []byte, final byte) {
+func (terminal *Terminal) CSI(params *parser.Params, inter []byte, final byte) {
 	if len(inter) > 0 {
-		t.csiPrefixed(p, inter, final)
+		terminal.csiPrefixed(params, inter, final)
 		return
 	}
 
 	if final != 'b' {
-		defer func() { t.lastRune = 0 }()
+		defer func() { terminal.lastRune = 0 }()
 	}
 
 	switch final {
 	case '@':
-		t.insertChars(p.Get(0, 1))
+		terminal.insertChars(params.Get(0, 1))
 	case 'A':
-		t.cursorUp(p.Get(0, 1))
+		terminal.cursorUp(params.Get(0, 1))
 	case 'B', 'e':
-		t.cursorDown(p.Get(0, 1))
+		terminal.cursorDown(params.Get(0, 1))
 	case 'C', 'a':
-		t.moveTo(t.cur.x+p.Get(0, 1), t.cur.y)
+		terminal.moveTo(terminal.cur.x+params.Get(0, 1), terminal.cur.y)
 	case 'D':
-		t.moveTo(t.cur.x-p.Get(0, 1), t.cur.y)
+		terminal.moveTo(terminal.cur.x-params.Get(0, 1), terminal.cur.y)
 	case 'E':
-		t.cursorDown(p.Get(0, 1))
-		t.cur.x = 0
+		terminal.cursorDown(params.Get(0, 1))
+		terminal.cur.x = 0
 	case 'F':
-		t.cursorUp(p.Get(0, 1))
-		t.cur.x = 0
+		terminal.cursorUp(params.Get(0, 1))
+		terminal.cur.x = 0
 	case 'G', '`':
-		t.moveTo(p.Get(0, 1)-1, t.cur.y)
+		terminal.moveTo(params.Get(0, 1)-1, terminal.cur.y)
 	case 'H', 'f':
-		t.cursorPosition(p.Get(0, 1)-1, p.Get(1, 1)-1)
+		terminal.cursorPosition(params.Get(0, 1)-1, params.Get(1, 1)-1)
 	case 'I':
-		t.tabForward(p.Get(0, 1))
+		terminal.tabForward(params.Get(0, 1))
 	case 'J':
-		t.eraseDisplay(p.Raw(0))
+		terminal.eraseDisplay(params.Raw(0))
 	case 'K':
-		t.eraseLine(p.Raw(0))
+		terminal.eraseLine(params.Raw(0))
 	case 'L':
-		t.insertLines(p.Get(0, 1))
+		terminal.insertLines(params.Get(0, 1))
 	case 'M':
-		t.deleteLines(p.Get(0, 1))
+		terminal.deleteLines(params.Get(0, 1))
 	case 'P':
-		t.deleteChars(p.Get(0, 1))
+		terminal.deleteChars(params.Get(0, 1))
 	case 'S':
-		t.scrollUp(p.Get(0, 1))
+		terminal.scrollUp(params.Get(0, 1))
 	case 'T':
-		t.scrollDown(p.Get(0, 1))
+		terminal.scrollDown(params.Get(0, 1))
 	case 'X':
-		t.eraseChars(p.Get(0, 1))
+		terminal.eraseChars(params.Get(0, 1))
 	case 'Z':
-		t.tabBackward(p.Get(0, 1))
+		terminal.tabBackward(params.Get(0, 1))
 	case 'b':
-		t.repeat(p.Get(0, 1))
+		terminal.repeat(params.Get(0, 1))
 	case 'c':
-		t.reply([]byte("\x1b[?62;22c"))
+		terminal.reply([]byte("\x1b[?62;22c"))
 	case 'd':
-		t.cursorPosition(p.Get(0, 1)-1, t.cur.x)
+		terminal.cursorPosition(params.Get(0, 1)-1, terminal.cur.x)
 	case 'g':
-		t.clearTabs(p.Raw(0))
+		terminal.clearTabs(params.Raw(0))
 	case 'h', 'l':
-		for i := 0; i < max(p.Len(), 1); i++ {
-			t.setANSIMode(p.Raw(i), final == 'h')
+		for index := 0; index < max(params.Len(), 1); index++ {
+			terminal.setANSIMode(params.Raw(index), final == 'h')
 		}
 	case 'm':
-		t.sgr(p)
+		terminal.sgr(params)
 	case 'n':
-		t.deviceStatus(p.Raw(0))
+		terminal.deviceStatus(params.Raw(0))
 	case 'r':
-		t.setScrollRegion(p.Get(0, 1)-1, p.Get(1, t.rows)-1)
+		terminal.setScrollRegion(params.Get(0, 1)-1, params.Get(1, terminal.rows)-1)
 	case 's':
-		t.saveCursor()
+		terminal.saveCursor()
 	case 'u':
-		t.restoreCursor()
+		terminal.restoreCursor()
 	}
 }
 
-func (t *Terminal) csiPrefixed(p *parser.Params, inter []byte, final byte) {
+func (terminal *Terminal) csiPrefixed(params *parser.Params, inter []byte, final byte) {
 	switch {
 	case inter[0] == '?' && (final == 'h' || final == 'l'):
-		for i := 0; i < p.Len(); i++ {
-			t.setDECMode(p.Raw(i), final == 'h')
+		for index := 0; index < params.Len(); index++ {
+			terminal.setDECMode(params.Raw(index), final == 'h')
 		}
 	case inter[0] == '>' && final == 'c':
-		t.reply([]byte("\x1b[>0;10;1c"))
+		terminal.reply([]byte("\x1b[>0;10;1c"))
 	case inter[0] == ' ' && final == 'q':
-		t.setCursorStyle(p.Raw(0))
+		terminal.setCursorStyle(params.Raw(0))
 	case inter[0] == '!' && final == 'p':
-		t.softReset()
+		terminal.softReset()
 	}
 }
 
-func (t *Terminal) moveTo(x, y int) {
-	t.cur.pendingWrap = false
-	t.cur.x = min(max(x, 0), t.cols-1)
-	t.cur.y = min(max(y, 0), t.rows-1)
+func (terminal *Terminal) moveTo(x, y int) {
+	terminal.cur.pendingWrap = false
+	terminal.cur.x = min(max(x, 0), terminal.cols-1)
+	terminal.cur.y = min(max(y, 0), terminal.rows-1)
 }
 
-func (t *Terminal) cursorUp(n int) {
+func (terminal *Terminal) cursorUp(count int) {
 	limit := 0
 
-	if t.cur.y >= t.top {
-		limit = t.top
+	if terminal.cur.y >= terminal.top {
+		limit = terminal.top
 	}
 
-	t.moveTo(t.cur.x, max(t.cur.y-n, limit))
+	terminal.moveTo(terminal.cur.x, max(terminal.cur.y-count, limit))
 }
 
-func (t *Terminal) cursorDown(n int) {
-	limit := t.rows - 1
+func (terminal *Terminal) cursorDown(count int) {
+	limit := terminal.rows - 1
 
-	if t.cur.y <= t.bot {
-		limit = t.bot
+	if terminal.cur.y <= terminal.bot {
+		limit = terminal.bot
 	}
 
-	t.moveTo(t.cur.x, min(t.cur.y+n, limit))
+	terminal.moveTo(terminal.cur.x, min(terminal.cur.y+count, limit))
 }
 
-func (t *Terminal) cursorPosition(row, col int) {
-	if !t.modes.origin {
-		t.moveTo(col, row)
+func (terminal *Terminal) cursorPosition(row, col int) {
+	if !terminal.modes.origin {
+		terminal.moveTo(col, row)
 		return
 	}
 
-	t.moveTo(col, min(row+t.top, t.bot))
+	terminal.moveTo(col, min(row+terminal.top, terminal.bot))
 }
 
-func (t *Terminal) eraseDisplay(mode int) {
-	bg := t.cur.pen.Bg
-	lines := t.screen.lines
+func (terminal *Terminal) eraseDisplay(mode int) {
+	bg := terminal.cur.pen.Bg
+	lines := terminal.screen.lines
 
 	switch mode {
 	case 0:
-		t.eraseLine(0)
+		terminal.eraseLine(0)
 
-		for y := t.cur.y + 1; y < t.rows; y++ {
-			lines[y].reset(t.cols, bg)
+		for y := terminal.cur.y + 1; y < terminal.rows; y++ {
+			lines[y].reset(terminal.cols, bg)
 		}
 	case 1:
-		t.eraseLine(1)
+		terminal.eraseLine(1)
 
-		for y := 0; y < t.cur.y; y++ {
-			lines[y].reset(t.cols, bg)
+		for y := 0; y < terminal.cur.y; y++ {
+			lines[y].reset(terminal.cols, bg)
 		}
 	case 2:
 		for y := range lines {
-			lines[y].reset(t.cols, bg)
+			lines[y].reset(terminal.cols, bg)
 		}
 	case 3:
-		t.sb.clear()
+		terminal.sb.clear()
 	}
 }
 
-func (t *Terminal) eraseLine(mode int) {
-	t.cur.pendingWrap = false
-	l := &t.screen.lines[t.cur.y]
-	bg := t.cur.pen.Bg
+func (terminal *Terminal) eraseLine(mode int) {
+	terminal.cur.pendingWrap = false
+	row := &terminal.screen.lines[terminal.cur.y]
+	bg := terminal.cur.pen.Bg
 
 	switch mode {
 	case 0:
-		l.clear(t.cur.x, t.cols, bg)
-		l.wrapped = false
+		row.clear(terminal.cur.x, terminal.cols, bg)
+		row.wrapped = false
 	case 1:
-		l.clear(0, t.cur.x+1, bg)
+		row.clear(0, terminal.cur.x+1, bg)
 	case 2:
-		l.clear(0, t.cols, bg)
-		l.wrapped = false
+		row.clear(0, terminal.cols, bg)
+		row.wrapped = false
 	}
 }
 
-func (t *Terminal) eraseChars(n int) {
-	t.cur.pendingWrap = false
-	t.screen.lines[t.cur.y].clear(t.cur.x, t.cur.x+n, t.cur.pen.Bg)
+func (terminal *Terminal) eraseChars(count int) {
+	terminal.cur.pendingWrap = false
+	terminal.screen.lines[terminal.cur.y].clear(terminal.cur.x, terminal.cur.x+count, terminal.cur.pen.Bg)
 }
 
-func (t *Terminal) insertChars(n int) {
-	t.cur.pendingWrap = false
-	cells := t.screen.lines[t.cur.y].cells
-	n = min(n, t.cols-t.cur.x)
+func (terminal *Terminal) insertChars(count int) {
+	terminal.cur.pendingWrap = false
+	cells := terminal.screen.lines[terminal.cur.y].cells
+	count = min(count, terminal.cols-terminal.cur.x)
 
-	copy(cells[t.cur.x+n:], cells[t.cur.x:])
-	t.screen.lines[t.cur.y].clear(t.cur.x, t.cur.x+n, t.cur.pen.Bg)
+	copy(cells[terminal.cur.x+count:], cells[terminal.cur.x:])
+	terminal.screen.lines[terminal.cur.y].clear(terminal.cur.x, terminal.cur.x+count, terminal.cur.pen.Bg)
 }
 
-func (t *Terminal) deleteChars(n int) {
-	t.cur.pendingWrap = false
-	cells := t.screen.lines[t.cur.y].cells
-	n = min(n, t.cols-t.cur.x)
+func (terminal *Terminal) deleteChars(count int) {
+	terminal.cur.pendingWrap = false
+	cells := terminal.screen.lines[terminal.cur.y].cells
+	count = min(count, terminal.cols-terminal.cur.x)
 
-	copy(cells[t.cur.x:], cells[t.cur.x+n:])
-	t.screen.lines[t.cur.y].clear(t.cols-n, t.cols, t.cur.pen.Bg)
+	copy(cells[terminal.cur.x:], cells[terminal.cur.x+count:])
+	terminal.screen.lines[terminal.cur.y].clear(terminal.cols-count, terminal.cols, terminal.cur.pen.Bg)
 }
 
-func (t *Terminal) insertLines(n int) {
-	if t.cur.y < t.top || t.cur.y > t.bot {
+func (terminal *Terminal) insertLines(count int) {
+	if terminal.cur.y < terminal.top || terminal.cur.y > terminal.bot {
 		return
 	}
 
-	t.scrollRegionDown(t.cur.y, n)
-	t.cur.x = 0
-	t.cur.pendingWrap = false
+	terminal.scrollRegionDown(terminal.cur.y, count)
+	terminal.cur.x = 0
+	terminal.cur.pendingWrap = false
 }
 
-func (t *Terminal) deleteLines(n int) {
-	if t.cur.y < t.top || t.cur.y > t.bot {
+func (terminal *Terminal) deleteLines(count int) {
+	if terminal.cur.y < terminal.top || terminal.cur.y > terminal.bot {
 		return
 	}
 
-	t.scrollRegionUp(t.cur.y, n, false)
-	t.cur.x = 0
-	t.cur.pendingWrap = false
+	terminal.scrollRegionUp(terminal.cur.y, count, false)
+	terminal.cur.x = 0
+	terminal.cur.pendingWrap = false
 }
 
-func (t *Terminal) repeat(n int) {
-	if t.lastRune == 0 {
+func (terminal *Terminal) repeat(count int) {
+	if terminal.lastRune == 0 {
 		return
 	}
 
-	r := t.lastRune
+	letter := terminal.lastRune
 
-	for range min(n, t.cols*t.rows) {
-		t.Print(r)
+	for range min(count, terminal.cols*terminal.rows) {
+		terminal.Print(letter)
 	}
 }
 
-func (t *Terminal) clearTabs(mode int) {
+func (terminal *Terminal) clearTabs(mode int) {
 	switch mode {
 	case 0:
-		t.tabs[t.cur.x] = false
+		terminal.tabs[terminal.cur.x] = false
 	case 3:
-		clear(t.tabs)
+		clear(terminal.tabs)
 	}
 }
 
-func (t *Terminal) setScrollRegion(top, bot int) {
-	bot = min(bot, t.rows-1)
+func (terminal *Terminal) setScrollRegion(top, bot int) {
+	bot = min(bot, terminal.rows-1)
 
 	if top >= bot {
 		return
 	}
 
-	t.top, t.bot = top, bot
-	t.cursorPosition(0, 0)
+	terminal.top, terminal.bot = top, bot
+	terminal.cursorPosition(0, 0)
 }
 
-func (t *Terminal) deviceStatus(mode int) {
+func (terminal *Terminal) deviceStatus(mode int) {
 	switch mode {
 	case 5:
-		t.reply([]byte("\x1b[0n"))
+		terminal.reply([]byte("\x1b[0n"))
 	case 6:
-		y := t.cur.y
+		y := terminal.cur.y
 
-		if t.modes.origin {
-			y -= t.top
+		if terminal.modes.origin {
+			y -= terminal.top
 		}
 
-		t.reply(fmt.Appendf(nil, "\x1b[%d;%dR", y+1, t.cur.x+1))
+		terminal.reply(fmt.Appendf(nil, "\x1b[%d;%dR", y+1, terminal.cur.x+1))
 	}
 }
 
-func (t *Terminal) setANSIMode(mode int, on bool) {
+func (terminal *Terminal) setANSIMode(mode int, on bool) {
 	switch mode {
 	case ansiIRM:
-		t.modes.insert = on
+		terminal.modes.insert = on
 	case ansiLNM:
-		t.modes.newline = on
+		terminal.modes.newline = on
 	}
 }
 
-func (t *Terminal) setDECMode(mode int, on bool) {
+func (terminal *Terminal) setDECMode(mode int, on bool) {
 	switch mode {
 	case decCKM:
-		t.modes.cursorKeysApp = on
+		terminal.modes.cursorKeysApp = on
 	case decOM:
-		t.modes.origin = on
-		t.cursorPosition(0, 0)
+		terminal.modes.origin = on
+		terminal.cursorPosition(0, 0)
 	case decAWM:
-		t.modes.autowrap = on
+		terminal.modes.autowrap = on
 	case decTCEM:
-		t.cursorShow = on
+		terminal.cursorShow = on
 	case decAltScreen, decAltScreen2:
-		t.setAltScreen(on, false, mode == decAltScreen2)
+		terminal.setAltScreen(on, false, mode == decAltScreen2)
 	case decSaveCursor:
 		if on {
-			t.saveCursor()
+			terminal.saveCursor()
 		} else {
-			t.restoreCursor()
+			terminal.restoreCursor()
 		}
 	case decAltScreenSav:
-		t.setAltScreen(on, true, true)
+		terminal.setAltScreen(on, true, true)
 	case mouseX10, mouseClick:
-		t.setMouse(MouseClick, on)
+		terminal.setMouse(MouseClick, on)
 	case mouseDrag:
-		t.setMouse(MouseDrag, on)
+		terminal.setMouse(MouseDrag, on)
 	case mouseMotion:
-		t.setMouse(MouseMotion, on)
+		terminal.setMouse(MouseMotion, on)
 	case focusEvents:
-		t.modes.focusEvents = on
+		terminal.modes.focusEvents = on
 	case mouseSGR:
-		t.modes.mouseSGR = on
+		terminal.modes.mouseSGR = on
 	case bracketedPaste:
-		t.modes.bracketedPaste = on
+		terminal.modes.bracketedPaste = on
 	}
 }
 
-func (t *Terminal) setMouse(m MouseMode, on bool) {
+func (terminal *Terminal) setMouse(mouseMode MouseMode, on bool) {
 	if on {
-		t.modes.mouse = m
+		terminal.modes.mouse = mouseMode
 		return
 	}
 
-	if t.modes.mouse == m {
-		t.modes.mouse = MouseNone
+	if terminal.modes.mouse == mouseMode {
+		terminal.modes.mouse = MouseNone
 	}
 }
 
-func (t *Terminal) setCursorStyle(n int) {
-	t.cursorSet = n != 0
+func (terminal *Terminal) setCursorStyle(count int) {
+	terminal.cursorSet = count != 0
 
-	switch n {
+	switch count {
 	case 0, 1:
-		t.cursorSty, t.cursorBlnk = CursorBlock, true
+		terminal.cursorSty, terminal.cursorBlnk = CursorBlock, true
 	case 2:
-		t.cursorSty, t.cursorBlnk = CursorBlock, false
+		terminal.cursorSty, terminal.cursorBlnk = CursorBlock, false
 	case 3:
-		t.cursorSty, t.cursorBlnk = CursorUnderline, true
+		terminal.cursorSty, terminal.cursorBlnk = CursorUnderline, true
 	case 4:
-		t.cursorSty, t.cursorBlnk = CursorUnderline, false
+		terminal.cursorSty, terminal.cursorBlnk = CursorUnderline, false
 	case 5:
-		t.cursorSty, t.cursorBlnk = CursorBar, true
+		terminal.cursorSty, terminal.cursorBlnk = CursorBar, true
 	case 6:
-		t.cursorSty, t.cursorBlnk = CursorBar, false
+		terminal.cursorSty, terminal.cursorBlnk = CursorBar, false
 	}
 }
 
-func (t *Terminal) softReset() {
-	t.cursorShow = true
-	t.modes.insert = false
-	t.modes.origin = false
-	t.modes.autowrap = true
-	t.modes.cursorKeysApp = false
-	t.modes.keypadApp = false
-	t.top, t.bot = 0, t.rows-1
-	t.cur.pen = Cell{}
-	t.cur.charsets = [2]charset{}
-	t.cur.gl = 0
-	t.saved = [2]cursor{}
+func (terminal *Terminal) softReset() {
+	terminal.cursorShow = true
+	terminal.modes.insert = false
+	terminal.modes.origin = false
+	terminal.modes.autowrap = true
+	terminal.modes.cursorKeysApp = false
+	terminal.modes.keypadApp = false
+	terminal.top, terminal.bot = 0, terminal.rows-1
+	terminal.cur.pen = Cell{}
+	terminal.cur.charsets = [2]charset{}
+	terminal.cur.gl = 0
+	terminal.saved = [2]cursor{}
 }
 
-func (t *Terminal) sgr(p *parser.Params) {
-	pen := &t.cur.pen
+func (terminal *Terminal) sgr(params *parser.Params) {
+	pen := &terminal.cur.pen
 
-	if p.Len() == 0 {
+	if params.Len() == 0 {
 		*pen = Cell{Link: pen.Link}
 		return
 	}
 
-	for i := 0; i < p.Len(); i++ {
-		switch n := p.Raw(i); {
-		case n == 0:
+	for index := 0; index < params.Len(); index++ {
+		switch count := params.Raw(index); {
+		case count == 0:
 			*pen = Cell{Link: pen.Link}
-		case n == 1:
+		case count == 1:
 			pen.Attr |= AttrBold
-		case n == 2:
+		case count == 2:
 			pen.Attr |= AttrFaint
-		case n == 3:
+		case count == 3:
 			pen.Attr |= AttrItalic
-		case n == 4:
+		case count == 4:
 			pen.Attr &^= AttrDoubleUnderline | AttrCurlyUnderline
-			pen.Attr |= underlineStyle(p, i)
-			i += countSub(p, i)
-		case n == 5 || n == 6:
+			pen.Attr |= underlineStyle(params, index)
+			index += countSub(params, index)
+		case count == 5 || count == 6:
 			pen.Attr |= AttrBlink
-		case n == 7:
+		case count == 7:
 			pen.Attr |= AttrInverse
-		case n == 8:
+		case count == 8:
 			pen.Attr |= AttrInvisible
-		case n == 9:
+		case count == 9:
 			pen.Attr |= AttrStrike
-		case n == 21:
+		case count == 21:
 			pen.Attr |= AttrDoubleUnderline
-		case n == 22:
+		case count == 22:
 			pen.Attr &^= AttrBold | AttrFaint
-		case n == 23:
+		case count == 23:
 			pen.Attr &^= AttrItalic
-		case n == 24:
+		case count == 24:
 			pen.Attr &^= AttrUnderline | AttrDoubleUnderline | AttrCurlyUnderline
-		case n == 25:
+		case count == 25:
 			pen.Attr &^= AttrBlink
-		case n == 27:
+		case count == 27:
 			pen.Attr &^= AttrInverse
-		case n == 28:
+		case count == 28:
 			pen.Attr &^= AttrInvisible
-		case n == 29:
+		case count == 29:
 			pen.Attr &^= AttrStrike
-		case n >= 30 && n <= 37:
-			pen.Fg = Indexed(uint8(n - 30))
-		case n == 38:
-			c, used := extendedColor(p, i)
-			pen.Fg = c
-			i += used
-		case n == 39:
+		case count >= 30 && count <= 37:
+			pen.Fg = Indexed(uint8(count - 30))
+		case count == 38:
+			color, used := extendedColor(params, index)
+			pen.Fg = color
+			index += used
+		case count == 39:
 			pen.Fg = DefaultColor
-		case n >= 40 && n <= 47:
-			pen.Bg = Indexed(uint8(n - 40))
-		case n == 48:
-			c, used := extendedColor(p, i)
-			pen.Bg = c
-			i += used
-		case n == 49:
+		case count >= 40 && count <= 47:
+			pen.Bg = Indexed(uint8(count - 40))
+		case count == 48:
+			color, used := extendedColor(params, index)
+			pen.Bg = color
+			index += used
+		case count == 49:
 			pen.Bg = DefaultColor
-		case n == 58, n == 59:
-			if n == 58 {
-				_, used := extendedColor(p, i)
-				i += used
+		case count == 58, count == 59:
+			if count == 58 {
+				_, used := extendedColor(params, index)
+				index += used
 			}
-		case n >= 90 && n <= 97:
-			pen.Fg = Indexed(uint8(n - 90 + 8))
-		case n >= 100 && n <= 107:
-			pen.Bg = Indexed(uint8(n - 100 + 8))
+		case count >= 90 && count <= 97:
+			pen.Fg = Indexed(uint8(count - 90 + 8))
+		case count >= 100 && count <= 107:
+			pen.Bg = Indexed(uint8(count - 100 + 8))
 		}
 	}
 }
 
-func countSub(p *parser.Params, i int) int {
-	n := 0
+func countSub(params *parser.Params, index int) int {
+	count := 0
 
-	for p.IsSub(i + n + 1) {
-		n++
+	for params.IsSub(index + count + 1) {
+		count++
 	}
 
-	return n
+	return count
 }
 
-func underlineStyle(p *parser.Params, i int) Attr {
-	if !p.IsSub(i + 1) {
+func underlineStyle(params *parser.Params, index int) Attr {
+	if !params.IsSub(index + 1) {
 		return AttrUnderline
 	}
 
-	switch p.Raw(i + 1) {
+	switch params.Raw(index + 1) {
 	case 0:
 		return 0
 	case 2:
@@ -479,31 +479,31 @@ func underlineStyle(p *parser.Params, i int) Attr {
 	}
 }
 
-func extendedColor(p *parser.Params, i int) (Color, int) {
-	if p.IsSub(i + 1) {
-		used := countSub(p, i)
+func extendedColor(params *parser.Params, index int) (Color, int) {
+	if params.IsSub(index + 1) {
+		used := countSub(params, index)
 
-		switch p.Raw(i + 1) {
+		switch params.Raw(index + 1) {
 		case 5:
-			return Indexed(uint8(p.Raw(i + 2))), used
+			return Indexed(uint8(params.Raw(index + 2))), used
 		case 2:
-			base := i + 2
+			base := index + 2
 
 			if used >= 5 {
-				base = i + 3
+				base = index + 3
 			}
 
-			return RGB(uint8(p.Raw(base)), uint8(p.Raw(base+1)), uint8(p.Raw(base+2))), used
+			return RGB(uint8(params.Raw(base)), uint8(params.Raw(base+1)), uint8(params.Raw(base+2))), used
 		}
 
 		return DefaultColor, used
 	}
 
-	switch p.Raw(i + 1) {
+	switch params.Raw(index + 1) {
 	case 5:
-		return Indexed(uint8(p.Raw(i + 2))), 2
+		return Indexed(uint8(params.Raw(index + 2))), 2
 	case 2:
-		return RGB(uint8(p.Raw(i+2)), uint8(p.Raw(i+3)), uint8(p.Raw(i+4))), 4
+		return RGB(uint8(params.Raw(index+2)), uint8(params.Raw(index+3)), uint8(params.Raw(index+4))), 4
 	}
 
 	return DefaultColor, 1

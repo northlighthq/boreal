@@ -14,8 +14,8 @@ func Passphrase() string {
 	text := rand.Text()
 	groups := make([]string, passphraseGroups)
 
-	for i := range groups {
-		groups[i] = text[i*passphraseGroupSize : (i+1)*passphraseGroupSize]
+	for index := range groups {
+		groups[index] = text[index*passphraseGroupSize : (index+1)*passphraseGroupSize]
 	}
 
 	return strings.Join(groups, "-")

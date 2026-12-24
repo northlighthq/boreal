@@ -2,22 +2,22 @@ package hosts
 
 import "github.com/northlighthq/windgate/internal/core/vault"
 
-func (p *Panel) Collapsed(folder string) bool {
-	return p.collapsed[folder]
+func (panel *Panel) Collapsed(folder string) bool {
+	return panel.collapsed[folder]
 }
 
-func (p *Panel) EditingFolder() bool {
-	return p.edit.active
+func (panel *Panel) EditingFolder() bool {
+	return panel.edit.active
 }
 
-func (p *Panel) Hosts() []vault.Host {
-	return p.hosts
+func (panel *Panel) Hosts() []vault.Host {
+	return panel.hosts
 }
 
-func (p *Panel) ItemCount() int {
-	return len(p.items())
+func (panel *Panel) ItemCount() int {
+	return len(panel.items())
 }
 
-func (p *Panel) MoreMenuOpen() bool {
-	return p.moreMenu.IsOpen()
+func (panel *Panel) MoreMenuOpen() bool {
+	return panel.moreMenu.IsOpen()
 }

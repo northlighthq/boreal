@@ -36,36 +36,36 @@ type origin struct {
 	Dir     string      `json:"dir,omitempty"`
 }
 
-func (o origin) empty() bool {
-	return o.HostID == "" && o.Host == nil && len(o.Command) == 0
+func (origin origin) empty() bool {
+	return origin.HostID == "" && origin.Host == nil && len(origin.Command) == 0
 }
 
-func (a *App) paneFrom(o origin) (*Pane, bool) {
+func (app *App) paneFrom(origin origin) (*Pane, bool) {
 	switch {
-	case o.HostID != "":
-		h, ok := a.vault.Host(o.HostID)
+	case origin.HostID != "":
+		host, ok := app.vault.Host(origin.HostID)
 
 		if !ok {
 			return nil, false
 		}
 
-		return a.newSSHPaneIn(h, o.Dir), true
-	case o.Host != nil:
-		return a.newSSHPaneIn(*o.Host, o.Dir), true
-	case len(o.Command) > 0:
-		return a.newLocalPaneIn(shell.Profile{ID: o.Profile, Name: o.Title, Command: o.Command}, o.Dir), true
+		return app.newSSHPaneIn(host, origin.Dir), true
+	case origin.Host != nil:
+		return app.newSSHPaneIn(*origin.Host, origin.Dir), true
+	case len(origin.Command) > 0:
+		return app.newLocalPaneIn(shell.Profile{ID: origin.Profile, Name: origin.Title, Command: origin.Command}, origin.Dir), true
 	}
 
 	return nil, false
 }
 
-func (a *App) duplicateTab(t *Tab) {
-	if t.active == nil {
+func (app *App) duplicateTab(tab *Tab) {
+	if tab.active == nil {
 		return
 	}
 
-	if p, ok := a.paneFrom(t.active.origin); ok {
-		a.ws.addTab(p)
+	if pane, ok := app.paneFrom(tab.active.origin); ok {
+		app.ws.addTab(pane)
 	}
 }
 
@@ -83,22 +83,22 @@ type tabTrack struct {
 	dragging bool
 }
 
-func (c *chrome) tabX(a *App, gtx C, t *Tab, target, width int) int {
-	return c.slideX(a, gtx, &t.track, target, width)
+func (chrome *chrome) tabX(app *App, gtx Context, tab *Tab, target, width int) int {
+	return chrome.slideX(app, gtx, &tab.track, target, width)
 }
 
-func (c *chrome) slideX(a *App, gtx C, tr *tabTrack, target, width int) int {
+func (chrome *chrome) slideX(app *App, gtx Context, tr *tabTrack, target, width int) int {
 	if tr.dragging {
-		held := min(max(tr.cursor-tr.start.X, 0), float32(max(c.stripSpan-width, 0)))
-		a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), held, 0)
+		held := min(max(tr.cursor-tr.start.X, 0), float32(max(chrome.stripSpan-width, 0)))
+		app.kit.Animated(gtx, kit.Key(tr, tabSlideKey), held, 0)
 		return int(held)
 	}
 
-	return int(a.kit.Animated(gtx, kit.Key(tr, tabSlideKey), float32(target), kit.Normal))
+	return int(app.kit.Animated(gtx, kit.Key(tr, tabSlideKey), float32(target), kit.Normal))
 }
 
-func (tr *tabTrack) follow(gtx C, e pointer.Event) bool {
-	tr.cursor = float32(tr.placedX) + e.Position.X
+func (tr *tabTrack) follow(gtx Context, pointerEvent pointer.Event) bool {
+	tr.cursor = float32(tr.placedX) + pointerEvent.Position.X
 	dx := tr.cursor - tr.pressAt
 
 	if !tr.dragging && (dx > float32(gtx.Dp(tabDragThreshold)) || -dx > float32(gtx.Dp(tabDragThreshold))) {
@@ -108,25 +108,25 @@ func (tr *tabTrack) follow(gtx C, e pointer.Event) bool {
 	return tr.dragging
 }
 
-func (tr *tabTrack) press(e pointer.Event) {
-	tr.start, tr.down, tr.dragging = e.Position, true, false
-	tr.pressAt, tr.cursor = float32(tr.placedX)+e.Position.X, float32(tr.placedX)+e.Position.X
+func (tr *tabTrack) press(pointerEvent pointer.Event) {
+	tr.start, tr.down, tr.dragging = pointerEvent.Position, true, false
+	tr.pressAt, tr.cursor = float32(tr.placedX)+pointerEvent.Position.X, float32(tr.placedX)+pointerEvent.Position.X
 }
 
 func (tr *tabTrack) center(width int) float32 {
 	return tr.cursor - tr.start.X + float32(width)/2
 }
 
-func (c *chrome) trackTab(gtx C, t *Tab, drawnX int, size image.Point) {
-	tr := &t.track
+func (chrome *chrome) trackTab(gtx Context, tab *Tab, drawnX int, size image.Point) {
+	tr := &tab.track
 	tr.placedX = drawnX
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, tr)
 }
 
-func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
-	tr := &t.track
+func (chrome *chrome) tabEvents(app *App, gtx Context, tab *Tab, width int) {
+	tr := &tab.track
 	x := tr.placedX
 
 	for {
@@ -136,33 +136,33 @@ func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
 			break
 		}
 
-		e, ok := ev.(pointer.Event)
+		pointerEvent, ok := ev.(pointer.Event)
 
 		if !ok {
 			continue
 		}
 
-		switch e.Kind {
+		switch pointerEvent.Kind {
 		case pointer.Press:
-			if e.Buttons.Contain(pointer.ButtonSecondary) {
-				c.openTabMenu(a, t, image.Pt(x+int(e.Position.X), int(e.Position.Y)+gtx.Dp(30)))
+			if pointerEvent.Buttons.Contain(pointer.ButtonSecondary) {
+				chrome.openTabMenu(app, tab, image.Pt(x+int(pointerEvent.Position.X), int(pointerEvent.Position.Y)+gtx.Dp(30)))
 				continue
 			}
 
-			if e.Buttons.Contain(pointer.ButtonTertiary) {
-				a.ws.closeTabOf(t)
+			if pointerEvent.Buttons.Contain(pointer.ButtonTertiary) {
+				app.ws.closeTabOf(tab)
 				continue
 			}
 
-			a.hideSettings()
-			tr.press(e)
+			app.hideSettings()
+			tr.press(pointerEvent)
 		case pointer.Drag:
 			if !tr.down {
 				continue
 			}
 
-			if tr.follow(gtx, e) {
-				c.reorder(a, t, tr.center(width))
+			if tr.follow(gtx, pointerEvent) {
+				chrome.reorder(app, tab, tr.center(width))
 				gtx.Execute(op.InvalidateCmd{})
 			}
 		case pointer.Release, pointer.Cancel:
@@ -172,12 +172,12 @@ func (c *chrome) tabEvents(a *App, gtx C, t *Tab, width int) {
 
 }
 
-func (c *chrome) reorder(a *App, t *Tab, at float32) {
+func (chrome *chrome) reorder(app *App, tab *Tab, at float32) {
 	from := -1
 
-	for i, x := range a.ws.tabs {
-		if x == t {
-			from = i
+	for index, candidate := range app.ws.tabs {
+		if candidate == tab {
+			from = index
 		}
 	}
 
@@ -185,31 +185,31 @@ func (c *chrome) reorder(a *App, t *Tab, at float32) {
 		return
 	}
 
-	if c.crossSettings(a, from, at) {
+	if chrome.crossSettings(app, from, at) {
 		return
 	}
 
-	for i, x := range a.ws.tabs {
-		p, ok := c.tabPos[x]
+	for index, candidate := range app.ws.tabs {
+		place, ok := chrome.tabPos[candidate]
 
-		if !ok || i == from || at < float32(p[0]) || at > float32(p[0]+p[1]) {
+		if !ok || index == from || at < float32(place[0]) || at > float32(place[0]+place[1]) {
 			continue
 		}
 
-		mid := float32(p[0] + p[1]/2)
+		mid := float32(place[0] + place[1]/2)
 
-		if (i > from && at < mid) || (i < from && at > mid) {
+		if (index > from && at < mid) || (index < from && at > mid) {
 			continue
 		}
 
-		active := a.ws.tabs[a.ws.active]
-		tabs := append(a.ws.tabs[:from:from], a.ws.tabs[from+1:]...)
-		tabs = append(tabs[:i], append([]*Tab{t}, tabs[i:]...)...)
-		a.ws.tabs = tabs
+		active := app.ws.tabs[app.ws.active]
+		tabs := append(app.ws.tabs[:from:from], app.ws.tabs[from+1:]...)
+		tabs = append(tabs[:index], append([]*Tab{tab}, tabs[index:]...)...)
+		app.ws.tabs = tabs
 
-		for j, x := range tabs {
-			if x == active {
-				a.ws.active = j
+		for next, tab := range tabs {
+			if tab == active {
+				app.ws.active = next
 			}
 		}
 
@@ -217,77 +217,77 @@ func (c *chrome) reorder(a *App, t *Tab, at float32) {
 	}
 }
 
-func (c *chrome) openTabMenu(a *App, t *Tab, at image.Point) {
-	c.ctxTab = t
-	c.tabCtx.Width = 220
-	c.tabCtx.Open([]kit.MenuItem{
+func (chrome *chrome) openTabMenu(app *App, tab *Tab, at image.Point) {
+	chrome.ctxTab = tab
+	chrome.tabCtx.Width = 220
+	chrome.tabCtx.Open([]kit.MenuItem{
 		tabMenuRename:      {Label: "Rename…", Icon: icons.Edit},
-		tabMenuDuplicate:   {Label: "Duplicate", Icon: icons.Copy, Disabled: t.active == nil || t.active.origin.empty()},
+		tabMenuDuplicate:   {Label: "Duplicate", Icon: icons.Copy, Disabled: tab.active == nil || tab.active.origin.empty()},
 		tabMenuSep:         kit.Separator(),
 		tabMenuClose:       {Label: "Close", Icon: icons.Close},
-		tabMenuCloseOthers: {Label: "Close other tabs", Disabled: len(a.ws.tabs) < 2},
-		tabMenuCloseRight:  {Label: "Close tabs to the right", Disabled: a.ws.tabs[len(a.ws.tabs)-1] == t},
+		tabMenuCloseOthers: {Label: "Close other tabs", Disabled: len(app.ws.tabs) < 2},
+		tabMenuCloseRight:  {Label: "Close tabs to the right", Disabled: app.ws.tabs[len(app.ws.tabs)-1] == tab},
 	}, at)
 }
 
-func (c *chrome) handleTabMenu(a *App) {
-	i, ok := c.tabCtx.Chosen()
-	t := c.ctxTab
+func (chrome *chrome) handleTabMenu(app *App) {
+	index, ok := chrome.tabCtx.Chosen()
+	tab := chrome.ctxTab
 
-	if !ok || t == nil {
+	if !ok || tab == nil {
 		return
 	}
 
-	switch i {
+	switch index {
 	case tabMenuRename:
-		c.startRename(a, t)
+		chrome.startRename(app, tab)
 	case tabMenuDuplicate:
-		a.duplicateTab(t)
+		app.duplicateTab(tab)
 	case tabMenuClose:
-		a.ws.closeTabOf(t)
+		app.ws.closeTabOf(tab)
 	case tabMenuCloseRight:
-		for j := len(a.ws.tabs) - 1; j >= 0 && a.ws.tabs[j] != t; j-- {
-			a.ws.closeTab(j)
+		for next := len(app.ws.tabs) - 1; next >= 0 && app.ws.tabs[next] != tab; next-- {
+			app.ws.closeTab(next)
 		}
 	case tabMenuCloseOthers:
-		for j := len(a.ws.tabs) - 1; j >= 0; j-- {
-			if a.ws.tabs[j] != t {
-				a.ws.closeTab(j)
+		for next := len(app.ws.tabs) - 1; next >= 0; next-- {
+			if app.ws.tabs[next] != tab {
+				app.ws.closeTab(next)
 			}
 		}
 	}
 }
 
-func (c *chrome) startRename(a *App, t *Tab) {
-	c.renaming = t
-	c.rename.Start(a.kit, t.title())
+func (chrome *chrome) startRename(app *App, tab *Tab) {
+	chrome.renaming = tab
+	chrome.rename.Start(app.kit, tab.title())
 }
 
-func (c *chrome) renameField(a *App, gtx C, t *Tab) D {
-	dims, res := c.rename.Layout(gtx, a.kit, "Tab name")
+func (chrome *chrome) renameField(app *App, gtx Context, tab *Tab) Dimensions {
+	dims, res := chrome.rename.Layout(gtx, app.kit, "Tab name")
 
 	switch res {
 	case kit.EditCommit:
-		text := strings.TrimSpace(c.rename.Text())
-		t.name = ""
+		text := strings.TrimSpace(chrome.rename.Text())
+		tab.name = ""
 
-		if text != t.title() {
-			t.name = text
+		if text != tab.title() {
+			tab.name = text
 		}
 
-		c.renaming = nil
-		a.ws.focusActive()
+		chrome.renaming = nil
+		app.ws.focusActive()
 	case kit.EditCancel:
-		c.renaming = nil
-		a.ws.focusActive()
+		chrome.renaming = nil
+		app.ws.focusActive()
 	}
 
 	return dims
 }
 
-func (c *chrome) handleNewTabMenu(a *App, gtx C) {
+func (chrome *chrome) handleNewTabMenu(app *App, gtx Context) {
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: &c.newTabTag, Kinds: pointer.Press})
+		ev, ok := gtx.Event(pointer.Filter{Target: &chrome.newTabTag, Kinds: pointer.Press})
 
 		if !ok {
 			break
@@ -299,18 +299,18 @@ func (c *chrome) handleNewTabMenu(a *App, gtx C) {
 			continue
 		}
 
-		profiles := a.Profiles()
+		profiles := app.Profiles()
 		items := make([]kit.MenuItem, len(profiles))
 
-		for i, profile := range profiles {
-			items[i] = kit.MenuItem{Label: profile.Name, Icon: icons.Terminal}
+		for index, profile := range profiles {
+			items[index] = kit.MenuItem{Label: profile.Name, Icon: icons.Terminal}
 		}
 
-		c.newTabMenu.Width = newTabMenuWidth
-		c.newTabMenu.Open(items, c.newTabAt)
+		chrome.newTabMenu.Width = newTabMenuWidth
+		chrome.newTabMenu.Open(items, chrome.newTabAt)
 	}
 
-	if i, ok := c.newTabMenu.Chosen(); ok && i < len(a.Profiles()) {
-		a.NewLocalTab(a.Profiles()[i])
+	if index, ok := chrome.newTabMenu.Chosen(); ok && index < len(app.Profiles()) {
+		app.NewLocalTab(app.Profiles()[index])
 	}
 }

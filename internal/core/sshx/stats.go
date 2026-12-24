@@ -47,8 +47,8 @@ type Sampler struct {
 	prev *raw
 }
 
-func (s *Sampler) Sample(c *Client) (Stats, error) {
-	sess, err := c.NewSession()
+func (sampler *Sampler) Sample(client *Client) (Stats, error) {
+	sess, err := client.NewSession()
 
 	if err != nil {
 		return Stats{}, err
@@ -71,34 +71,34 @@ func (s *Sampler) Sample(c *Client) (Stats, error) {
 		return Stats{}, err
 	}
 
-	r, err := parseStats(out)
+	raw, err := parseStats(out)
 
 	if err != nil {
 		return Stats{}, err
 	}
 
-	r.at = time.Now()
+	raw.at = time.Now()
 
-	st := r.stats
+	st := raw.stats
 	st.CPU, st.RxRate, st.TxRate = -1, -1, -1
 
-	if p := s.prev; p != nil {
-		if dt := r.cpuTotal - p.cpuTotal; dt > 0 && r.cpuTotal >= p.cpuTotal {
-			st.CPU = 1 - float64(r.idle-p.idle)/float64(dt)
+	if sample := sampler.prev; sample != nil {
+		if dt := raw.cpuTotal - sample.cpuTotal; dt > 0 && raw.cpuTotal >= sample.cpuTotal {
+			st.CPU = 1 - float64(raw.idle-sample.idle)/float64(dt)
 		}
 
-		if secs := r.at.Sub(p.at).Seconds(); secs > 0 && r.rx >= p.rx && r.tx >= p.tx {
-			st.RxRate = float64(r.rx-p.rx) / secs
-			st.TxRate = float64(r.tx-p.tx) / secs
+		if secs := raw.at.Sub(sample.at).Seconds(); secs > 0 && raw.rx >= sample.rx && raw.tx >= sample.tx {
+			st.RxRate = float64(raw.rx-sample.rx) / secs
+			st.TxRate = float64(raw.tx-sample.tx) / secs
 		}
 	}
 
-	s.prev = r
+	sampler.prev = raw
 	return st, nil
 }
 
 func parseStats(out []byte) (*raw, error) {
-	r := &raw{}
+	sample := &raw{}
 	var memAvail, swapFree uint64
 	sawCPU := false
 	section := ""
@@ -108,72 +108,72 @@ func parseStats(out []byte) (*raw, error) {
 
 	for sc.Scan() {
 		line := sc.Text()
-		f := strings.Fields(line)
+		fields := strings.Fields(line)
 
-		if len(f) == 0 {
+		if len(fields) == 0 {
 			continue
 		}
 
 		switch {
-		case f[0] == "@@df" || f[0] == "@@os":
-			section = f[0]
+		case fields[0] == "@@df" || fields[0] == "@@os":
+			section = fields[0]
 		case section == "@@df":
-			if len(f) >= 4 {
-				r.stats.DiskTotal = atou(f[1]) * 1024
-				r.stats.DiskUsed = atou(f[2]) * 1024
-				r.stats.DiskAvail = atou(f[3]) * 1024
+			if len(fields) >= 4 {
+				sample.stats.DiskTotal = atou(fields[1]) * 1024
+				sample.stats.DiskUsed = atou(fields[2]) * 1024
+				sample.stats.DiskAvail = atou(fields[3]) * 1024
 			}
 		case section == "@@os":
 			switch {
 			case strings.HasPrefix(line, "PRETTY_NAME="):
-				r.stats.OS = clip(strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), `"`))
+				sample.stats.OS = clip(strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), `"`))
 			case osLine == 0:
-				r.stats.Kernel = clip(line)
+				sample.stats.Kernel = clip(line)
 			case osLine == 1:
-				r.stats.Hostname = clip(line)
+				sample.stats.Hostname = clip(line)
 			}
 
 			osLine++
-		case f[0] == "cpu":
+		case fields[0] == "cpu":
 			sawCPU = true
 
-			for i, v := range f[1:] {
-				n := atou(v)
-				r.cpuTotal += n
+			for index, value := range fields[1:] {
+				count := atou(value)
+				sample.cpuTotal += count
 
-				if i == 3 || i == 4 {
-					r.idle += n
+				if index == 3 || index == 4 {
+					sample.idle += count
 				}
 			}
-		case strings.HasPrefix(f[0], "cpu"):
-			r.stats.Cores++
-		case len(f) >= 2 && f[0] == "MemTotal:":
-			r.stats.MemTotal = atou(f[1]) * 1024
-		case len(f) >= 2 && f[0] == "MemAvailable:":
-			memAvail = atou(f[1]) * 1024
-		case len(f) >= 2 && f[0] == "SwapTotal:":
-			r.stats.SwapTotal = atou(f[1]) * 1024
-		case len(f) >= 2 && f[0] == "SwapFree:":
-			swapFree = atou(f[1]) * 1024
-		case len(f) == 2 && isFloat(f[0]) && isFloat(f[1]):
-			secs, _ := strconv.ParseFloat(f[0], 64)
-			r.stats.Uptime = time.Duration(secs) * time.Second
-		case len(f) == 5 && strings.Contains(f[3], "/"):
-			r.stats.Load1, _ = strconv.ParseFloat(f[0], 64)
-			r.stats.Load5, _ = strconv.ParseFloat(f[1], 64)
-			r.stats.Load15, _ = strconv.ParseFloat(f[2], 64)
-		case strings.Contains(f[0], ":") && !strings.HasPrefix(f[0], "lo:"):
+		case strings.HasPrefix(fields[0], "cpu"):
+			sample.stats.Cores++
+		case len(fields) >= 2 && fields[0] == "MemTotal:":
+			sample.stats.MemTotal = atou(fields[1]) * 1024
+		case len(fields) >= 2 && fields[0] == "MemAvailable:":
+			memAvail = atou(fields[1]) * 1024
+		case len(fields) >= 2 && fields[0] == "SwapTotal:":
+			sample.stats.SwapTotal = atou(fields[1]) * 1024
+		case len(fields) >= 2 && fields[0] == "SwapFree:":
+			swapFree = atou(fields[1]) * 1024
+		case len(fields) == 2 && isFloat(fields[0]) && isFloat(fields[1]):
+			secs, _ := strconv.ParseFloat(fields[0], 64)
+			sample.stats.Uptime = time.Duration(secs) * time.Second
+		case len(fields) == 5 && strings.Contains(fields[3], "/"):
+			sample.stats.Load1, _ = strconv.ParseFloat(fields[0], 64)
+			sample.stats.Load5, _ = strconv.ParseFloat(fields[1], 64)
+			sample.stats.Load15, _ = strconv.ParseFloat(fields[2], 64)
+		case strings.Contains(fields[0], ":") && !strings.HasPrefix(fields[0], "lo:"):
 			name, rest, _ := strings.Cut(line, ":")
 
-			if strings.TrimSpace(name) == "" || strings.HasSuffix(f[0], "Inter-|") {
+			if strings.TrimSpace(name) == "" || strings.HasSuffix(fields[0], "Inter-|") {
 				continue
 			}
 
 			nf := strings.Fields(rest)
 
 			if len(nf) >= 9 {
-				r.rx += atou(nf[0])
-				r.tx += atou(nf[8])
+				sample.rx += atou(nf[0])
+				sample.tx += atou(nf[8])
 			}
 		}
 	}
@@ -182,32 +182,32 @@ func parseStats(out []byte) (*raw, error) {
 		return nil, ErrNoStats
 	}
 
-	if r.stats.MemTotal > memAvail {
-		r.stats.MemUsed = r.stats.MemTotal - memAvail
+	if sample.stats.MemTotal > memAvail {
+		sample.stats.MemUsed = sample.stats.MemTotal - memAvail
 	}
 
-	if r.stats.SwapTotal > swapFree {
-		r.stats.SwapUsed = r.stats.SwapTotal - swapFree
+	if sample.stats.SwapTotal > swapFree {
+		sample.stats.SwapUsed = sample.stats.SwapTotal - swapFree
 	}
 
-	r.stats.RxTotal, r.stats.TxTotal = r.rx, r.tx
-	return r, nil
+	sample.stats.RxTotal, sample.stats.TxTotal = sample.rx, sample.tx
+	return sample, nil
 }
 
-func atou(s string) uint64 {
-	n, _ := strconv.ParseUint(s, 10, 64)
-	return n
+func atou(text string) uint64 {
+	number, _ := strconv.ParseUint(text, 10, 64)
+	return number
 }
 
-func isFloat(s string) bool {
-	_, err := strconv.ParseFloat(s, 64)
-	return err == nil && strings.Contains(s, ".")
+func isFloat(text string) bool {
+	_, err := strconv.ParseFloat(text, 64)
+	return err == nil && strings.Contains(text, ".")
 }
 
-func clip(s string) string {
-	if r := []rune(s); len(r) > maxStatsText {
-		return string(r[:maxStatsText])
+func clip(text string) string {
+	if letters := []rune(text); len(letters) > maxStatsText {
+		return string(letters[:maxStatsText])
 	}
 
-	return s
+	return text
 }

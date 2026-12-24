@@ -50,28 +50,28 @@ type livePreview struct {
 	built    *theme.Theme
 }
 
-func (d *Dialog) previewTheme(a base.Host) *theme.Theme {
-	s := d.collect(a)
+func (dialog *Dialog) previewTheme(app base.Host) *theme.Theme {
+	settings := dialog.collect(app)
 
-	if d.live.built == nil || s != d.live.settings {
-		d.live.settings, d.live.built = s, a.PreviewTheme(s)
+	if dialog.live.built == nil || settings != dialog.live.settings {
+		dialog.live.settings, dialog.live.built = settings, app.PreviewTheme(settings)
 	}
 
-	return d.live.built
+	return dialog.live.built
 }
 
-func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
-	k := a.Kit()
-	preview := d.previewTheme(a)
+func (dialog *Dialog) livePreviewView(app base.Host, gtx Context) Dimensions {
+	ui := app.Kit()
+	preview := dialog.previewTheme(app)
 	background, foreground, ansi := preview.Background, preview.Foreground, preview.ANSI
 
-	if editedBackground, editedForeground, edited, ok := d.editorColors(); ok {
+	if editedBackground, editedForeground, edited, ok := dialog.editorColors(); ok {
 		background, foreground, ansi = editedBackground, editedForeground, edited
 	}
 
-	glass := d.live.settings.Backdrop != config.BackdropNone && preview.Chrome.Glass
+	glass := dialog.live.settings.Backdrop != config.BackdropNone && preview.Chrome.Glass
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(previewHeight))
-	radius := gtx.Dp(k.Th.RadiusLarge)
+	radius := gtx.Dp(ui.Th.RadiusLarge)
 	frame := clip.UniformRRect(image.Rectangle{Max: size}, radius)
 
 	area := frame.Push(gtx.Ops)
@@ -100,35 +100,35 @@ func (d *Dialog) livePreviewView(a base.Host, gtx C) D {
 	cornerRadius := gtx.Dp(preview.Radius)
 	tabShape := clip.RRect{Rect: tab, NW: cornerRadius, NE: cornerRadius}
 	imageBox := image.Rect(content.Min.X, tab.Min.Y, content.Max.X, content.Max.Y)
-	d.previewImage(gtx, tabShape, imageBox)
+	dialog.previewImage(gtx, tabShape, imageBox)
 	paint.FillShape(gtx.Ops, background, tabShape.Op(gtx.Ops))
 	bar(gtx, image.Rect(tab.Min.X+gtx.Dp(previewInset), tab.Min.Y+tab.Dy()/2-gtx.Dp(2), tab.Max.X-gtx.Dp(previewInset*3), tab.Min.Y+tab.Dy()/2+gtx.Dp(2)), preview.Text)
 
 	sheetRadius := gtx.Dp(preview.RadiusLarge)
 	sheet := clip.RRect{Rect: image.Rectangle{Min: content.Min, Max: content.Max.Add(image.Pt(sheetRadius, sheetRadius))}, NW: sheetRadius}
 
-	d.previewImage(gtx, sheet, imageBox)
+	dialog.previewImage(gtx, sheet, imageBox)
 
 	paint.FillShape(gtx.Ops, background, sheet.Op(gtx.Ops))
-	previewTerminal(k, gtx, content, foreground, ansi)
+	previewTerminal(ui, gtx, content, foreground, ansi)
 
 	area.Pop()
-	kit.Border(gtx, image.Rectangle{Max: size}, radius, 1, k.Th.Border)
+	kit.Border(gtx, image.Rectangle{Max: size}, radius, 1, ui.Th.Border)
 
-	return D{Size: image.Pt(size.X, size.Y+gtx.Dp(previewBelowGap))}
+	return Dimensions{Size: image.Pt(size.X, size.Y+gtx.Dp(previewBelowGap))}
 }
 
-func (d *Dialog) previewImage(gtx C, shape clip.RRect, box image.Rectangle) {
-	if d.live.settings.TermImage == "" || !d.image.thumb.ready {
+func (dialog *Dialog) previewImage(gtx Context, shape clip.RRect, box image.Rectangle) {
+	if dialog.live.settings.TermImage == "" || !dialog.image.thumb.ready {
 		return
 	}
 
 	defer shape.Push(gtx.Ops).Pop()
-	defer paint.PushOpacity(gtx.Ops, float32(d.live.settings.TermImageOpacity)/100).Pop()
-	d.image.thumb.paintCover(gtx, box)
+	defer paint.PushOpacity(gtx.Ops, float32(dialog.live.settings.TermImageOpacity)/100).Pop()
+	dialog.image.thumb.paintCover(gtx, box)
 }
 
-func previewRailIcons(gtx C, preview *theme.Theme, rail int) {
+func previewRailIcons(gtx Context, preview *theme.Theme, rail int) {
 	icon, gap := gtx.Dp(previewIconSize), gtx.Dp(previewIconGap)
 	left := (rail - icon) / 2
 	top := gtx.Dp(previewInset)
@@ -145,7 +145,7 @@ func previewRailIcons(gtx C, preview *theme.Theme, rail int) {
 	}
 }
 
-func previewSidebarRows(gtx C, preview *theme.Theme, box image.Rectangle) {
+func previewSidebarRows(gtx Context, preview *theme.Theme, box image.Rectangle) {
 	inset := gtx.Dp(previewInset)
 	field := image.Rect(box.Min.X+inset, box.Min.Y+inset, box.Max.X-inset, box.Min.Y+inset+gtx.Dp(previewHeader)-gtx.Dp(previewBar))
 	kit.RRect(gtx, field, gtx.Dp(preview.RadiusSmall), preview.Field)
@@ -172,7 +172,7 @@ func previewSidebarRows(gtx C, preview *theme.Theme, box image.Rectangle) {
 	}
 }
 
-func previewTerminal(k *kit.Kit, gtx C, box image.Rectangle, foreground color.NRGBA, ansi [16]color.NRGBA) {
+func previewTerminal(ui *kit.Kit, gtx Context, box image.Rectangle, foreground color.NRGBA, ansi [16]color.NRGBA) {
 	lines := [][]previewSpan{
 		{{"deploy@web-01", ansi[ansiGreen]}, {":", foreground}, {"~/app", ansi[ansiBlue]}, {"$ git status", foreground}},
 		{{"On branch ", foreground}, {"main", ansi[ansiMagenta]}},
@@ -187,8 +187,8 @@ func previewTerminal(k *kit.Kit, gtx C, box image.Rectangle, foreground color.NR
 	children := make([]layout.FlexChild, 0, len(lines))
 
 	for _, line := range lines {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: previewTermLineGap}.Layout(gtx, func(gtx C) D { return previewLine(k, gtx, line) })
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: previewTermLineGap}.Layout(gtx, func(gtx Context) Dimensions { return previewLine(ui, gtx, line) })
 		}))
 	}
 
@@ -197,6 +197,6 @@ func previewTerminal(k *kit.Kit, gtx C, box image.Rectangle, foreground color.NR
 	layout.Flex{Axis: layout.Vertical}.Layout(area, children...)
 }
 
-func bar(gtx C, box image.Rectangle, tint color.NRGBA) {
+func bar(gtx Context, box image.Rectangle, tint color.NRGBA) {
 	kit.RRect(gtx, box, box.Dy()/2, tint)
 }

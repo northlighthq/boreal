@@ -25,13 +25,13 @@ type fakeHost struct {
 	all    bool
 }
 
-func (h *fakeHost) Transfers() *transfer.Queue { return h.queue }
-func (h *fakeHost) Toasts() *toast.Stack       { return &h.toasts }
-func (h *fakeHost) Invalidate()                {}
+func (host *fakeHost) Transfers() *transfer.Queue { return host.queue }
+func (host *fakeHost) Toasts() *toast.Stack       { return &host.toasts }
+func (host *fakeHost) Invalidate()                {}
 
-func (h *fakeHost) AskChoice(c base.Choice) (int, bool, bool) {
-	h.asked = append(h.asked, c)
-	return h.answer, h.all, true
+func (host *fakeHost) AskChoice(choice base.Choice) (int, bool, bool) {
+	host.asked = append(host.asked, choice)
+	return host.answer, host.all, true
 }
 
 func remote(t *testing.T) (*Panel, *fakeHost, *sftpConn) {
@@ -58,55 +58,55 @@ func remote(t *testing.T) (*Panel, *fakeHost, *sftpConn) {
 		client.Close()
 	})
 
-	h := &fakeHost{queue: transfer.New(nil)}
+	host := &fakeHost{queue: transfer.New(nil)}
 	drafts := edits.Open(t.TempDir())
 	t.Cleanup(drafts.Close)
-	return &Panel{h: h, drafts: drafts}, h, &sftpConn{hostID: "host", client: &sshx.SFTP{Client: client}}
+	return &Panel{app: host, drafts: drafts}, host, &sftpConn{hostID: "host", client: &sshx.SFTP{Client: client}}
 }
 
-func put(t *testing.T, c *sftpConn, name, text string) {
+func put(t *testing.T, conn *sftpConn, name, text string) {
 	t.Helper()
-	f, err := c.client.Create(name)
+	file, err := conn.client.Create(name)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	io.WriteString(f, text)
-	f.Close()
+	io.WriteString(file, text)
+	file.Close()
 }
 
-func wantRemote(t *testing.T, c *sftpConn, name, want string) {
+func wantRemote(t *testing.T, conn *sftpConn, name, want string) {
 	t.Helper()
-	f, err := c.client.Open(name)
+	file, err := conn.client.Open(name)
 
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	if raw, _ := io.ReadAll(f); string(raw) != want {
+	if raw, _ := io.ReadAll(file); string(raw) != want {
 		t.Errorf("%s: got %q, want %q", name, raw, want)
 	}
 }
 
 func local(t *testing.T, name, text string) string {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), name)
+	path := filepath.Join(t.TempDir(), name)
 
-	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	return p
+	return path
 }
 
-func settle(t *testing.T, h *fakeHost) {
+func settle(t *testing.T, host *fakeHost) {
 	t.Helper()
 
 	for range 200 {
-		if h.queue.Active() == 0 {
+		if host.queue.Active() == 0 {
 			return
 		}
 
@@ -130,45 +130,45 @@ func TestUploadAsksBeforeReplacing(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p, h, c := remote(t)
-			h.answer = tc.answer
-			put(t, c, "/a.txt", "server")
-			p.uploadPaths(h, c, []string{local(t, "a.txt", "mine"), local(t, "new.txt", "new")}, "/")
-			settle(t, h)
+			panel, host, conn := remote(t)
+			host.answer = tc.answer
+			put(t, conn, "/a.txt", "server")
+			panel.uploadPaths(host, conn, []string{local(t, "a.txt", "mine"), local(t, "new.txt", "new")}, "/")
+			settle(t, host)
 
-			if len(h.asked) != 1 {
-				t.Fatalf("asked %d times, want once for the file that exists", len(h.asked))
+			if len(host.asked) != 1 {
+				t.Fatalf("asked %d times, want once for the file that exists", len(host.asked))
 			}
 
-			wantRemote(t, c, "/a.txt", tc.kept)
-			wantRemote(t, c, "/new.txt", "new")
+			wantRemote(t, conn, "/a.txt", tc.kept)
+			wantRemote(t, conn, "/new.txt", "new")
 
 			if tc.copied {
-				wantRemote(t, c, "/a (2).txt", "mine")
+				wantRemote(t, conn, "/a (2).txt", "mine")
 			}
 		})
 	}
 }
 
 func TestUploadRemembersTheAnswerForAll(t *testing.T) {
-	p, h, c := remote(t)
-	h.answer, h.all = uploadReplace, true
-	put(t, c, "/a.txt", "server")
-	put(t, c, "/b.txt", "server")
-	p.uploadPaths(h, c, []string{local(t, "a.txt", "mine"), local(t, "b.txt", "mine")}, "/")
-	settle(t, h)
+	panel, host, conn := remote(t)
+	host.answer, host.all = uploadReplace, true
+	put(t, conn, "/a.txt", "server")
+	put(t, conn, "/b.txt", "server")
+	panel.uploadPaths(host, conn, []string{local(t, "a.txt", "mine"), local(t, "b.txt", "mine")}, "/")
+	settle(t, host)
 
-	if len(h.asked) != 1 {
-		t.Fatalf("asked %d times, want 1", len(h.asked))
+	if len(host.asked) != 1 {
+		t.Fatalf("asked %d times, want 1", len(host.asked))
 	}
 
-	wantRemote(t, c, "/b.txt", "mine")
+	wantRemote(t, conn, "/b.txt", "mine")
 }
 
 func TestUploadKeepsTwoFilesWithTheSameName(t *testing.T) {
-	p, h, c := remote(t)
-	p.uploadPaths(h, c, []string{local(t, "a.txt", "one"), local(t, "a.txt", "two")}, "/")
-	settle(t, h)
-	wantRemote(t, c, "/a.txt", "one")
-	wantRemote(t, c, "/a (2).txt", "two")
+	panel, host, conn := remote(t)
+	panel.uploadPaths(host, conn, []string{local(t, "a.txt", "one"), local(t, "a.txt", "two")}, "/")
+	settle(t, host)
+	wantRemote(t, conn, "/a.txt", "one")
+	wantRemote(t, conn, "/a (2).txt", "two")
 }

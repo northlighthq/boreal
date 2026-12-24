@@ -24,8 +24,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -85,116 +85,116 @@ type Row struct {
 	Since   time.Duration
 }
 
-func (r Row) Icon(gtx C, th *theme.Theme, icon *icons.Icon, tint color.NRGBA) D {
-	if r.Style == config.UploadRing && !r.Done {
-		return ring(gtx, th, r.Shown)
+func (row Row) Icon(gtx Context, th *theme.Theme, icon *icons.Icon, tint color.NRGBA) Dimensions {
+	if row.Style == config.UploadRing && !row.Done {
+		return ring(gtx, th, row.Shown)
 	}
 
-	if r.Style == config.UploadRing && r.Since < Linger {
-		return check(gtx, th, r.Since)
+	if row.Style == config.UploadRing && row.Since < Linger {
+		return check(gtx, th, row.Since)
 	}
 
 	return icon.Layout(gtx, iconSize, tint)
 }
 
-func (r Row) Label(k *kit.Kit, gtx C) D {
-	dims := r.name(k, gtx)
+func (row Row) Label(ui *kit.Kit, gtx Context) Dimensions {
+	dims := row.name(ui, gtx)
 	dims.Size.X = max(dims.Size.X, gtx.Constraints.Max.X)
 	return dims
 }
 
-func (r Row) name(k *kit.Kit, gtx C) D {
-	th := k.Th
-	name := r.Name
+func (row Row) name(ui *kit.Kit, gtx Context) Dimensions {
+	th := ui.Th
+	name := row.Name
 
-	if k.Redact != nil {
-		name = k.Redact(name)
+	if ui.Redact != nil {
+		name = ui.Redact(name)
 	}
 
-	draw := func(gtx C, s string, c color.NRGBA) D {
+	draw := func(gtx Context, value string, tint color.NRGBA) Dimensions {
 		gtx.Constraints.Min = image.Point{}
-		return k.Label(gtx, kit.TextStyle{Weight: r.Weight, Color: c, MaxLines: 1}, s)
+		return ui.Label(gtx, kit.TextStyle{Weight: row.Weight, Color: tint, MaxLines: 1}, value)
 	}
 
-	if r.Done {
+	if row.Done {
 		return draw(gtx, name, th.Text)
 	}
 
-	switch r.Style {
+	switch row.Style {
 	case config.UploadNone:
 		return draw(gtx, name, th.Text)
 	case config.UploadRing, config.UploadLine, config.UploadBlocks:
 		return draw(gtx, name, th.TextMuted)
 	case config.UploadCount:
-		return draw(gtx, name, kit.Lerp(th.TextFaint, th.Text, r.Shown))
+		return draw(gtx, name, kit.Lerp(th.TextFaint, th.Text, row.Shown))
 	}
 
 	rec := op.Record(gtx.Ops)
 	dims := draw(gtx, name, th.TextFaint)
 	base := rec.Stop()
 
-	if _, ok := byLetter[r.Style]; ok {
+	if _, ok := byLetter[row.Style]; ok {
 		if letters, ok := split(gtx, name, dims.Size.X, draw); ok {
-			r.letters(gtx, th, name, letters, dims.Size, draw)
+			row.letters(gtx, th, name, letters, dims.Size, draw)
 			return dims
 		}
 	}
 
 	base.Add(gtx.Ops)
-	at := int(float32(dims.Size.X) * r.Shown)
+	at := int(float32(dims.Size.X) * row.Shown)
 
-	if r.Style == config.UploadScan {
-		lit(gtx, dims.Size, at, 0, func(gtx C) { draw(gtx, name, th.TextMuted) })
-		scan(gtx, dims.Size, func(gtx C) { draw(gtx, name, th.Text) })
+	if row.Style == config.UploadScan {
+		lit(gtx, dims.Size, at, 0, func(gtx Context) { draw(gtx, name, th.TextMuted) })
+		scan(gtx, dims.Size, func(gtx Context) { draw(gtx, name, th.Text) })
 		return dims
 	}
 
-	lit(gtx, dims.Size, at, gtx.Dp(softEdge), func(gtx C) { draw(gtx, name, th.Text) })
+	lit(gtx, dims.Size, at, gtx.Dp(softEdge), func(gtx Context) { draw(gtx, name, th.Text) })
 	return dims
 }
 
-func (r Row) Detail(k *kit.Kit, gtx C) D {
-	th := k.Th
-	label := fmt.Sprintf("%d%%", int(r.Shown*100))
-	c := th.TextMuted
+func (row Row) Detail(ui *kit.Kit, gtx Context) Dimensions {
+	th := ui.Th
+	label := fmt.Sprintf("%d%%", int(row.Shown*100))
+	tint := th.TextMuted
 
-	if r.Waiting {
+	if row.Waiting {
 		label = "Waiting"
 	}
 
-	if r.Style == config.UploadCount && !r.Waiting {
-		label, c = format.Size(int64(float64(r.Size)*float64(r.Shown))), th.Text
+	if row.Style == config.UploadCount && !row.Waiting {
+		label, tint = format.Size(int64(float64(row.Size)*float64(row.Shown))), th.Text
 	}
 
-	number := func(gtx C) D {
+	number := func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(columnWidth), gtx.Dp(columnWidth)
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: c, MaxLines: 1, Align: text.End}, label)
+		return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: tint, MaxLines: 1, Align: text.End}, label)
 	}
 
-	if r.Style != config.UploadBlocks || r.Waiting {
+	if row.Style != config.UploadBlocks || row.Waiting {
 		return number(gtx)
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return blocks(gtx, th, r.Shown) }),
+		layout.Rigid(func(gtx Context) Dimensions { return blocks(gtx, th, row.Shown) }),
 		layout.Rigid(number),
 	)
 }
 
-func (r Row) Under(gtx C, th *theme.Theme, size image.Point) {
-	if r.Style != config.UploadLine {
+func (row Row) Under(gtx Context, th *theme.Theme, size image.Point) {
+	if row.Style != config.UploadLine {
 		return
 	}
 
 	alpha := float32(0.9)
 
-	if r.Done {
-		alpha *= max(1-float32(r.Since)/float32(lineFade), 0)
-		keepMoving(gtx, r.Since < lineFade)
+	if row.Done {
+		alpha *= max(1-float32(row.Since)/float32(lineFade), 0)
+		keepMoving(gtx, row.Since < lineFade)
 	}
 
 	pad, height := gtx.Dp(linePad), gtx.Dp(lineHeight)
-	width := int(float32(size.X-2*pad) * r.Shown)
+	width := int(float32(size.X-2*pad) * row.Shown)
 
 	if width > 0 && alpha > 0 {
 		kit.RRect(gtx, image.Rect(pad, size.Y-height-1, pad+width, size.Y-1), height/2, kit.Fade(strong(th), alpha))
@@ -209,13 +209,13 @@ func strong(th *theme.Theme) color.NRGBA {
 	return th.Text
 }
 
-func keepMoving(gtx C, on bool) {
+func keepMoving(gtx Context, on bool) {
 	if on {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(frame)})
 	}
 }
 
-func window(gtx C, from, to, height int, alpha float32, draw func(gtx C)) {
+func window(gtx Context, from, to, height int, alpha float32, draw func(gtx Context)) {
 	if to <= from || alpha <= 0 {
 		return
 	}
@@ -225,7 +225,7 @@ func window(gtx C, from, to, height int, alpha float32, draw func(gtx C)) {
 	draw(gtx)
 }
 
-func lit(gtx C, size image.Point, at, soft int, draw func(gtx C)) {
+func lit(gtx Context, size image.Point, at, soft int, draw func(gtx Context)) {
 	if at <= 0 {
 		return
 	}
@@ -234,41 +234,41 @@ func lit(gtx C, size image.Point, at, soft int, draw func(gtx C)) {
 	start := at - soft
 	window(gtx, 0, start, size.Y, 1, draw)
 
-	for i := range softSteps {
-		from, to := start+2*soft*i/softSteps, start+2*soft*(i+1)/softSteps
-		window(gtx, from, to, size.Y, 1-(float32(i)+0.5)/softSteps, draw)
+	for index := range softSteps {
+		from, to := start+2*soft*index/softSteps, start+2*soft*(index+1)/softSteps
+		window(gtx, from, to, size.Y, 1-(float32(index)+0.5)/softSteps, draw)
 	}
 }
 
-func scan(gtx C, size image.Point, draw func(gtx C)) {
+func scan(gtx Context, size image.Point, draw func(gtx Context)) {
 	reach := gtx.Dp(scanReach)
 	turn := float32(gtx.Now.UnixNano()%int64(scanCycle)) / float32(scanCycle)
 	middle := int(float32(size.X+2*reach)*turn) - reach
 
-	for i := range 2 * softSteps {
-		from := middle - reach + reach*i/softSteps
-		to := middle - reach + reach*(i+1)/softSteps
-		away := math.Abs(float64(i)+0.5-softSteps) / softSteps
+	for index := range 2 * softSteps {
+		from := middle - reach + reach*index/softSteps
+		to := middle - reach + reach*(index+1)/softSteps
+		away := math.Abs(float64(index)+0.5-softSteps) / softSteps
 		window(gtx, max(from, 0), min(to, size.X), size.Y, float32(1-away), draw)
 	}
 
 	keepMoving(gtx, true)
 }
 
-func blocks(gtx C, th *theme.Theme, shown float32) D {
+func blocks(gtx Context, th *theme.Theme, shown float32) Dimensions {
 	width, height, gap := gtx.Dp(blockWidth), gtx.Dp(blockHeight), gtx.Dp(blockGap)
 
-	for i := range blockCount {
-		x := i * (width + gap)
-		on := min(max(shown*blockCount-float32(i), 0), 1)
+	for index := range blockCount {
+		x := index * (width + gap)
+		on := min(max(shown*blockCount-float32(index), 0), 1)
 		kit.Rect(gtx, image.Rect(x, 0, x+width, height), kit.Fade(th.Text, 0.03))
 		kit.Rect(gtx, image.Rect(x, 0, x+int(float32(width)*on), height), strong(th))
 	}
 
-	return D{Size: image.Pt(blockCount*(width+gap), height)}
+	return Dimensions{Size: image.Pt(blockCount*(width+gap), height)}
 }
 
-func ring(gtx C, th *theme.Theme, shown float32) D {
+func ring(gtx Context, th *theme.Theme, shown float32) Dimensions {
 	side := gtx.Dp(iconSize)
 	stroke := float32(gtx.Dp(ringStroke))
 	inset := int(math.Ceil(float64(stroke)/2)) + 1
@@ -284,10 +284,10 @@ func ring(gtx C, th *theme.Theme, shown float32) D {
 		paint.FillShape(gtx.Ops, strong(th), clip.Stroke{Path: arc.End(), Width: stroke}.Op())
 	}
 
-	return D{Size: image.Pt(side, side)}
+	return Dimensions{Size: image.Pt(side, side)}
 }
 
-func check(gtx C, th *theme.Theme, since time.Duration) D {
+func check(gtx Context, th *theme.Theme, since time.Duration) Dimensions {
 	at := kit.EaseOut(min(float32(since)/float32(checkPop), 1))
 	center := f32.Pt(float32(gtx.Dp(iconSize))/2, float32(gtx.Dp(iconSize))/2)
 	scale := 0.6 + 0.4*at

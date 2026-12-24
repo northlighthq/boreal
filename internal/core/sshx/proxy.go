@@ -14,8 +14,8 @@ import (
 
 type pipeAddr string
 
-func (a pipeAddr) Network() string { return "pipe" }
-func (a pipeAddr) String() string  { return string(a) }
+func (addr pipeAddr) Network() string { return "pipe" }
+func (addr pipeAddr) String() string  { return string(addr) }
 
 type cmdConn struct {
 	io.Reader
@@ -23,32 +23,32 @@ type cmdConn struct {
 	cmd *exec.Cmd
 }
 
-func (c *cmdConn) Close() error {
-	c.WriteCloser.Close()
+func (conn *cmdConn) Close() error {
+	conn.WriteCloser.Close()
 
-	if c.cmd.Process != nil {
-		c.cmd.Process.Kill()
+	if conn.cmd.Process != nil {
+		conn.cmd.Process.Kill()
 	}
 
-	c.cmd.Wait()
+	conn.cmd.Wait()
 	return nil
 }
 
-func (c *cmdConn) LocalAddr() net.Addr              { return pipeAddr("proxy") }
-func (c *cmdConn) RemoteAddr() net.Addr             { return pipeAddr(c.cmd.Path) }
-func (c *cmdConn) SetDeadline(time.Time) error      { return nil }
-func (c *cmdConn) SetReadDeadline(time.Time) error  { return nil }
-func (c *cmdConn) SetWriteDeadline(time.Time) error { return nil }
-func (c *cmdConn) Write(p []byte) (int, error)      { return c.WriteCloser.Write(p) }
-func (c *cmdConn) Read(p []byte) (int, error)       { return c.Reader.Read(p) }
+func (conn *cmdConn) LocalAddr() net.Addr              { return pipeAddr("proxy") }
+func (conn *cmdConn) RemoteAddr() net.Addr             { return pipeAddr(conn.cmd.Path) }
+func (conn *cmdConn) SetDeadline(time.Time) error      { return nil }
+func (conn *cmdConn) SetReadDeadline(time.Time) error  { return nil }
+func (conn *cmdConn) SetWriteDeadline(time.Time) error { return nil }
+func (conn *cmdConn) Write(data []byte) (int, error)   { return conn.WriteCloser.Write(data) }
+func (conn *cmdConn) Read(data []byte) (int, error)    { return conn.Reader.Read(data) }
 
 var (
 	errEmptyProxy  = errors.New("the proxy command is empty")
 	errUnsafeProxy = errors.New("the host's name, address or user has characters that aren't safe in a proxy command")
 )
 
-func proxyConn(h vault.Host) (net.Conn, error) {
-	line, err := ProxyCommandLine(h)
+func proxyConn(host vault.Host) (net.Conn, error) {
+	line, err := ProxyCommandLine(host)
 
 	if err != nil {
 		return nil, err
@@ -78,44 +78,44 @@ func proxyConn(h vault.Host) (net.Conn, error) {
 	return &cmdConn{Reader: stdout, WriteCloser: stdin, cmd: cmd}, nil
 }
 
-func ProxyCommandLine(h vault.Host) (string, error) {
+func ProxyCommandLine(host vault.Host) (string, error) {
 	vars := map[byte]string{
-		'h': h.Address,
-		'p': strconv.Itoa(port(h)),
-		'r': username(h),
-		'n': h.Title(),
+		'h': host.Address,
+		'p': strconv.Itoa(port(host)),
+		'r': username(host),
+		'n': host.Title(),
 	}
 
-	var b strings.Builder
-	s := h.ProxyCommand
+	var text strings.Builder
+	proxyCommand := host.ProxyCommand
 
-	for i := 0; i < len(s); i++ {
-		if s[i] != '%' || i+1 >= len(s) {
-			b.WriteByte(s[i])
+	for index := 0; index < len(proxyCommand); index++ {
+		if proxyCommand[index] != '%' || index+1 >= len(proxyCommand) {
+			text.WriteByte(proxyCommand[index])
 			continue
 		}
 
-		i++
+		index++
 
-		if s[i] == '%' {
-			b.WriteByte('%')
+		if proxyCommand[index] == '%' {
+			text.WriteByte('%')
 			continue
 		}
 
-		if v, ok := vars[s[i]]; ok {
-			q, ok := quoteArg(v)
+		if value, ok := vars[proxyCommand[index]]; ok {
+			query, ok := quoteArg(value)
 
 			if !ok {
 				return "", errUnsafeProxy
 			}
 
-			b.WriteString(q)
+			text.WriteString(query)
 			continue
 		}
 
-		b.WriteByte('%')
-		b.WriteByte(s[i])
+		text.WriteByte('%')
+		text.WriteByte(proxyCommand[index])
 	}
 
-	return b.String(), nil
+	return text.String(), nil
 }

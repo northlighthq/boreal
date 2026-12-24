@@ -8,44 +8,44 @@ import (
 	"gioui.org/op/clip"
 )
 
-func Ring(ops *op.Ops, r image.Rectangle, radius, width float32) clip.PathSpec {
-	x0, y0, x1, y1 := float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X), float32(r.Max.Y)
-	var p clip.Path
-	p.Begin(ops)
-	roundRect(&p, x0, y0, x1, y1, radius, false)
-	roundRect(&p, x0+width, y0+width, x1-width, y1-width, max(radius-width, 0), true)
-	return p.End()
+func Ring(ops *op.Ops, area image.Rectangle, radius, width float32) clip.PathSpec {
+	x0, y0, x1, y1 := float32(area.Min.X), float32(area.Min.Y), float32(area.Max.X), float32(area.Max.Y)
+	var outline clip.Path
+	outline.Begin(ops)
+	roundRect(&outline, x0, y0, x1, y1, radius, false)
+	roundRect(&outline, x0+width, y0+width, x1-width, y1-width, max(radius-width, 0), true)
+	return outline.End()
 }
 
-func roundRect(p *clip.Path, x0, y0, x1, y1, rad float32, reverse bool) {
+func roundRect(outline *clip.Path, x0, y0, x1, y1, rad float32, reverse bool) {
 	if x1 <= x0 || y1 <= y0 {
 		return
 	}
 
 	rad = min(rad, (x1-x0)/2, (y1-y0)/2)
-	c := rad * 0.4477
+	center := rad * 0.4477
 	pt := f32.Pt
 
 	if !reverse {
-		p.MoveTo(pt(x0+rad, y0))
-		p.LineTo(pt(x1-rad, y0))
-		p.CubeTo(pt(x1-c, y0), pt(x1, y0+c), pt(x1, y0+rad))
-		p.LineTo(pt(x1, y1-rad))
-		p.CubeTo(pt(x1, y1-c), pt(x1-c, y1), pt(x1-rad, y1))
-		p.LineTo(pt(x0+rad, y1))
-		p.CubeTo(pt(x0+c, y1), pt(x0, y1-c), pt(x0, y1-rad))
-		p.LineTo(pt(x0, y0+rad))
-		p.CubeTo(pt(x0, y0+c), pt(x0+c, y0), pt(x0+rad, y0))
+		outline.MoveTo(pt(x0+rad, y0))
+		outline.LineTo(pt(x1-rad, y0))
+		outline.CubeTo(pt(x1-center, y0), pt(x1, y0+center), pt(x1, y0+rad))
+		outline.LineTo(pt(x1, y1-rad))
+		outline.CubeTo(pt(x1, y1-center), pt(x1-center, y1), pt(x1-rad, y1))
+		outline.LineTo(pt(x0+rad, y1))
+		outline.CubeTo(pt(x0+center, y1), pt(x0, y1-center), pt(x0, y1-rad))
+		outline.LineTo(pt(x0, y0+rad))
+		outline.CubeTo(pt(x0, y0+center), pt(x0+center, y0), pt(x0+rad, y0))
 	} else {
-		p.MoveTo(pt(x0+rad, y0))
-		p.CubeTo(pt(x0+c, y0), pt(x0, y0+c), pt(x0, y0+rad))
-		p.LineTo(pt(x0, y1-rad))
-		p.CubeTo(pt(x0, y1-c), pt(x0+c, y1), pt(x0+rad, y1))
-		p.LineTo(pt(x1-rad, y1))
-		p.CubeTo(pt(x1-c, y1), pt(x1, y1-c), pt(x1, y1-rad))
-		p.LineTo(pt(x1, y0+rad))
-		p.CubeTo(pt(x1, y0+c), pt(x1-c, y0), pt(x1-rad, y0))
+		outline.MoveTo(pt(x0+rad, y0))
+		outline.CubeTo(pt(x0+center, y0), pt(x0, y0+center), pt(x0, y0+rad))
+		outline.LineTo(pt(x0, y1-rad))
+		outline.CubeTo(pt(x0, y1-center), pt(x0+center, y1), pt(x0+rad, y1))
+		outline.LineTo(pt(x1-rad, y1))
+		outline.CubeTo(pt(x1-center, y1), pt(x1, y1-center), pt(x1, y1-rad))
+		outline.LineTo(pt(x1, y0+rad))
+		outline.CubeTo(pt(x1, y0+center), pt(x1-center, y0), pt(x1-rad, y0))
 	}
 
-	p.Close()
+	outline.Close()
 }

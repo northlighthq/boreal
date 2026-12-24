@@ -40,8 +40,8 @@ type decodedThumb struct {
 	picture image.Image
 }
 
-func (d *Dialog) updateImageThumb(a base.Host) {
-	thumb := &d.image.thumb
+func (dialog *Dialog) updateImageThumb(app base.Host) {
+	thumb := &dialog.image.thumb
 
 	if thumb.decoded == nil {
 		thumb.decoded = make(chan decodedThumb, 1)
@@ -49,7 +49,7 @@ func (d *Dialog) updateImageThumb(a base.Host) {
 
 	select {
 	case result := <-thumb.decoded:
-		if result.path == d.image.path && result.picture != nil {
+		if result.path == dialog.image.path && result.picture != nil {
 			thumb.op = paint.NewImageOp(result.picture)
 			thumb.size = result.picture.Bounds().Size()
 			thumb.ready = true
@@ -58,11 +58,11 @@ func (d *Dialog) updateImageThumb(a base.Host) {
 	default:
 	}
 
-	if thumb.path == d.image.path {
+	if thumb.path == dialog.image.path {
 		return
 	}
 
-	thumb.path, thumb.ready = d.image.path, false
+	thumb.path, thumb.ready = dialog.image.path, false
 
 	if thumb.path == "" {
 		return
@@ -70,11 +70,11 @@ func (d *Dialog) updateImageThumb(a base.Host) {
 
 	go func(path string) {
 		thumb.decoded <- decodedThumb{path: path, picture: shrink(decodeFile(path), imageThumbPixels)}
-		a.Invalidate()
+		app.Invalidate()
 	}(thumb.path)
 }
 
-func (thumb *imageThumb) paintCover(gtx C, box image.Rectangle) {
+func (thumb *imageThumb) paintCover(gtx Context, box image.Rectangle) {
 	cover := max(float32(box.Dx())/float32(thumb.size.X), float32(box.Dy())/float32(thumb.size.Y))
 	offset := f32.Pt(float32(box.Min.X)+(float32(box.Dx())-float32(thumb.size.X)*cover)/2, float32(box.Min.Y)+(float32(box.Dy())-float32(thumb.size.Y)*cover)/2)
 	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(cover, cover)).Offset(offset)).Push(gtx.Ops).Pop()
@@ -118,15 +118,15 @@ func shrink(picture image.Image, longest int) image.Image {
 	return small
 }
 
-func (d *Dialog) imageThumbView(p page) func(gtx C) D {
-	return p.block(func(gtx C) D {
-		thumb := &d.image.thumb
-		k := p.k
+func (dialog *Dialog) imageThumbView(page page) func(gtx Context) Dimensions {
+	return page.block(func(gtx Context) Dimensions {
+		thumb := &dialog.image.thumb
+		ui := page.ui
 		size := image.Pt(gtx.Dp(imageThumbWidth), gtx.Dp(imageThumbHeight))
 
 		if !thumb.ready || thumb.size.X == 0 || thumb.size.Y == 0 {
-			kit.RRect(gtx, image.Rectangle{Max: size}, gtx.Dp(k.Th.Radius), k.Th.Field)
-			return D{Size: size}
+			kit.RRect(gtx, image.Rectangle{Max: size}, gtx.Dp(ui.Th.Radius), ui.Th.Field)
+			return Dimensions{Size: size}
 		}
 
 		shown := thumb.appear.Animate(gtx, 1, kit.Slow)
@@ -136,16 +136,16 @@ func (d *Dialog) imageThumbView(p page) func(gtx C) D {
 
 		motion := op.Affine(f32.AffineId().Scale(center, f32.Pt(scale, scale)).Offset(f32.Pt(0, rise))).Push(gtx.Ops)
 		fade := paint.PushOpacity(gtx.Ops, shown)
-		radius := gtx.Dp(k.Th.Radius)
+		radius := gtx.Dp(ui.Th.Radius)
 		frame := clip.UniformRRect(image.Rectangle{Max: size}, radius).Push(gtx.Ops)
 
 		thumb.paintCover(gtx, image.Rectangle{Max: size})
 
 		frame.Pop()
-		kit.Border(gtx, image.Rectangle{Max: size}, radius, float32(gtx.Dp(imageThumbBorder)), k.Th.FieldLine)
+		kit.Border(gtx, image.Rectangle{Max: size}, radius, float32(gtx.Dp(imageThumbBorder)), ui.Th.FieldLine)
 		fade.Pop()
 		motion.Pop()
 
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }

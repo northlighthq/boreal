@@ -21,29 +21,29 @@ type dissolve struct {
 	instant bool
 }
 
-func (d *dissolve) begin() *op.Ops {
-	if !d.running {
-		d.live = 1 - d.live
+func (dissolve *dissolve) begin() *op.Ops {
+	if !dissolve.running {
+		dissolve.live = 1 - dissolve.live
 	}
 
-	return &d.buffers[d.live]
+	return &dissolve.buffers[dissolve.live]
 }
 
-func (d *dissolve) finish(gtx C, scene op.CallOp, locked bool) {
-	d.track(gtx.Now, locked)
-	d.last = scene
-	shown := d.progress(gtx.Now)
+func (dissolve *dissolve) finish(gtx Context, scene op.CallOp, locked bool) {
+	dissolve.track(gtx.Now, locked)
+	dissolve.last = scene
+	shown := dissolve.progress(gtx.Now)
 
 	if shown >= 1 {
-		d.stop()
+		dissolve.stop()
 		scene.Add(gtx.Ops)
 		return
 	}
 
-	below, above, opacity := scene, d.frozen, 1-shown
+	below, above, opacity := scene, dissolve.frozen, 1-shown
 
 	if locked {
-		below, above, opacity = d.frozen, scene, shown
+		below, above, opacity = dissolve.frozen, scene, shown
 	}
 
 	below.Add(gtx.Ops)
@@ -53,37 +53,37 @@ func (d *dissolve) finish(gtx C, scene op.CallOp, locked bool) {
 	gtx.Execute(op.InvalidateCmd{})
 }
 
-func (d *dissolve) track(now time.Time, locked bool) {
-	changed := d.drawn && locked != d.locked
-	d.drawn, d.locked = true, locked
+func (dissolve *dissolve) track(now time.Time, locked bool) {
+	changed := dissolve.drawn && locked != dissolve.locked
+	dissolve.drawn, dissolve.locked = true, locked
 
 	if !changed {
 		return
 	}
 
-	animate := !d.running && !d.instant
-	d.stop()
-	d.instant = false
+	animate := !dissolve.running && !dissolve.instant
+	dissolve.stop()
+	dissolve.instant = false
 
 	if animate {
-		d.running, d.since, d.frozen = true, now, d.last
+		dissolve.running, dissolve.since, dissolve.frozen = true, now, dissolve.last
 	}
 }
 
-func (d *dissolve) progress(now time.Time) float32 {
-	if !d.running {
+func (dissolve *dissolve) progress(now time.Time) float32 {
+	if !dissolve.running {
 		return 1
 	}
 
-	t := min(max(float32(now.Sub(d.since))/float32(dissolveTime), 0), 1)
-	return t * t * (3 - 2*t)
+	progress := min(max(float32(now.Sub(dissolve.since))/float32(dissolveTime), 0), 1)
+	return progress * progress * (3 - 2*progress)
 }
 
-func (d *dissolve) stop() {
-	if !d.running {
+func (dissolve *dissolve) stop() {
+	if !dissolve.running {
 		return
 	}
 
-	d.running, d.frozen = false, op.CallOp{}
-	d.buffers[1-d.live].Reset()
+	dissolve.running, dissolve.frozen = false, op.CallOp{}
+	dissolve.buffers[1-dissolve.live].Reset()
 }

@@ -83,9 +83,9 @@ type object struct {
 }
 
 //go:uintptrescapes
-func (o *object) call(method int, args ...uintptr) error {
-	all := append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)
-	result, _, _ := syscall.SyscallN(o.methods[method], all...)
+func (object *object) call(method int, args ...uintptr) error {
+	all := append([]uintptr{uintptr(unsafe.Pointer(object))}, args...)
+	result, _, _ := syscall.SyscallN(object.methods[method], all...)
 
 	if int32(result) < 0 {
 		return windows.Errno(uint32(result))
@@ -94,8 +94,8 @@ func (o *object) call(method int, args ...uintptr) error {
 	return nil
 }
 
-func (o *object) release() {
-	o.call(release)
+func (object *object) release() {
+	object.call(release)
 }
 
 func create(class, iid *windows.GUID) (*object, error) {

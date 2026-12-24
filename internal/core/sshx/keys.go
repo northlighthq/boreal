@@ -150,9 +150,9 @@ func IsPassphraseMissing(err error) bool {
 	return errors.As(err, &pm)
 }
 
-func ParseKey(k vault.Key, hooks Hooks) (ssh.Signer, error) {
-	if IsSK(k.Type) {
-		sk, err := parseSK([]byte(k.Private))
+func ParseKey(key vault.Key, hooks Hooks) (ssh.Signer, error) {
+	if IsSK(key.Type) {
+		sk, err := parseSK([]byte(key.Private))
 
 		if err != nil {
 			return nil, err
@@ -161,37 +161,37 @@ func ParseKey(k vault.Key, hooks Hooks) (ssh.Signer, error) {
 		return &skSigner{key: sk, notify: hooks.Progress}, nil
 	}
 
-	if k.Passphrase != "" {
-		return ssh.ParsePrivateKeyWithPassphrase([]byte(k.Private), []byte(k.Passphrase))
+	if key.Passphrase != "" {
+		return ssh.ParsePrivateKeyWithPassphrase([]byte(key.Private), []byte(key.Passphrase))
 	}
 
-	signer, err := ssh.ParsePrivateKey([]byte(k.Private))
+	signer, err := ssh.ParsePrivateKey([]byte(key.Private))
 
 	if err == nil || !IsPassphraseMissing(err) {
 		return signer, err
 	}
 
 	if hooks.KeyPassphrase != nil {
-		pass, ok := hooks.KeyPassphrase(k)
+		pass, ok := hooks.KeyPassphrase(key)
 
 		if !ok {
 			return nil, errors.New("cancelled")
 		}
 
-		return ssh.ParsePrivateKeyWithPassphrase([]byte(k.Private), []byte(pass))
+		return ssh.ParsePrivateKeyWithPassphrase([]byte(key.Private), []byte(pass))
 	}
 
 	if hooks.AskPassword == nil {
 		return nil, err
 	}
 
-	pass, ok := hooks.AskPassword(fmt.Sprintf("Passphrase for key %q", k.Label))
+	pass, ok := hooks.AskPassword(fmt.Sprintf("Passphrase for key %q", key.Label))
 
 	if !ok {
 		return nil, errors.New("cancelled")
 	}
 
-	return ssh.ParsePrivateKeyWithPassphrase([]byte(k.Private), []byte(pass))
+	return ssh.ParsePrivateKeyWithPassphrase([]byte(key.Private), []byte(pass))
 }
 
 func Fingerprint(public string) string {
@@ -204,8 +204,8 @@ func Fingerprint(public string) string {
 	return ssh.FingerprintSHA256(pub)
 }
 
-func CheckPassphrase(k vault.Key, passphrase string) error {
-	_, err := ssh.ParsePrivateKeyWithPassphrase([]byte(k.Private), []byte(passphrase))
+func CheckPassphrase(key vault.Key, passphrase string) error {
+	_, err := ssh.ParsePrivateKeyWithPassphrase([]byte(key.Private), []byte(passphrase))
 	return err
 }
 
@@ -227,14 +227,14 @@ func ParseCertificate(text string) (*ssh.Certificate, error) {
 	return cert, nil
 }
 
-func CheckCertificate(k vault.Key, text string) error {
+func CheckCertificate(key vault.Key, text string) error {
 	cert, err := ParseCertificate(text)
 
 	if err != nil {
 		return err
 	}
 
-	pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k.Public))
+	pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(key.Public))
 
 	if err != nil {
 		return err
@@ -247,18 +247,18 @@ func CheckCertificate(k vault.Key, text string) error {
 	return nil
 }
 
-func Signers(k vault.Key, hooks Hooks) ([]ssh.Signer, error) {
-	signer, err := ParseKey(k, hooks)
+func Signers(key vault.Key, hooks Hooks) ([]ssh.Signer, error) {
+	signer, err := ParseKey(key, hooks)
 
 	if err != nil {
 		return nil, err
 	}
 
-	if k.Certificate == "" {
+	if key.Certificate == "" {
 		return []ssh.Signer{signer}, nil
 	}
 
-	cert, err := ParseCertificate(k.Certificate)
+	cert, err := ParseCertificate(key.Certificate)
 
 	if err != nil {
 		return []ssh.Signer{signer}, nil

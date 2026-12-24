@@ -54,62 +54,62 @@ type file struct {
 	Data    []byte     `json:"data"`
 }
 
-func (f file) aad() []byte {
-	return formatAAD[f.Format]
+func (file file) aad() []byte {
+	return formatAAD[file.Format]
 }
 
-func Filter(d vault.Data, s Selection) vault.Data {
-	out := vault.Data{Version: d.Version}
+func Filter(data vault.Data, selection Selection) vault.Data {
+	out := vault.Data{Version: data.Version}
 
-	if s.Hosts {
-		out.Hosts = d.Hosts
-		out.Folders = d.Folders
+	if selection.Hosts {
+		out.Hosts = data.Hosts
+		out.Folders = data.Folders
 	}
 
-	if s.Keys {
-		out.Keys = d.Keys
+	if selection.Keys {
+		out.Keys = data.Keys
 	}
 
-	if s.Hosts && s.Forwards {
-		out.Forwards = d.Forwards
+	if selection.Hosts && selection.Forwards {
+		out.Forwards = data.Forwards
 	}
 
-	if s.Snippets {
-		out.Snippets = d.Snippets
+	if selection.Snippets {
+		out.Snippets = data.Snippets
 	}
 
-	if s.KnownHosts {
-		out.KnownHosts = d.KnownHosts
+	if selection.KnownHosts {
+		out.KnownHosts = data.KnownHosts
 	}
 
-	if s.Secrets {
+	if selection.Secrets {
 		return out
 	}
 
 	hosts := make([]vault.Host, len(out.Hosts))
 
-	for i, h := range out.Hosts {
-		h.Password = ""
-		hosts[i] = h
+	for index, host := range out.Hosts {
+		host.Password = ""
+		hosts[index] = host
 	}
 
 	keys := make([]vault.Key, len(out.Keys))
 
-	for i, k := range out.Keys {
-		k.Passphrase = ""
-		keys[i] = k
+	for index, key := range out.Keys {
+		key.Passphrase = ""
+		keys[index] = key
 	}
 
 	out.Hosts, out.Keys = hosts, keys
 	return out
 }
 
-func Export(d vault.Data, s Selection, password string) ([]byte, error) {
+func Export(data vault.Data, selection Selection, password string) ([]byte, error) {
 	if len([]rune(password)) < MinPassword {
 		return nil, ErrShortPassword
 	}
 
-	plain, err := json.Marshal(Filter(d, s))
+	plain, err := json.Marshal(Filter(data, selection))
 
 	if err != nil {
 		return nil, err
@@ -136,13 +136,13 @@ func Export(d vault.Data, s Selection, password string) ([]byte, error) {
 }
 
 func Import(raw []byte, password string) (vault.Data, error) {
-	f, err := parse(raw)
+	file, err := parse(raw)
 
 	if err != nil {
 		return vault.Data{}, err
 	}
 
-	key, err := f.KDF.Key(password)
+	key, err := file.KDF.Key(password)
 
 	if err != nil {
 		return vault.Data{}, err
@@ -150,7 +150,7 @@ func Import(raw []byte, password string) (vault.Data, error) {
 
 	defer secure.Wipe(key)
 
-	plain, err := secure.Open(key, f.Data, f.aad())
+	plain, err := secure.Open(key, file.Data, file.aad())
 
 	if err != nil {
 		return vault.Data{}, ErrWrongPassword
@@ -162,43 +162,43 @@ func Import(raw []byte, password string) (vault.Data, error) {
 }
 
 func parse(raw []byte) (file, error) {
-	var f file
+	var saved file
 
-	if json.Unmarshal(raw, &f) != nil {
+	if json.Unmarshal(raw, &saved) != nil {
 		return file{}, ErrNotExport
 	}
 
-	if _, known := formatAAD[f.Format]; !known {
+	if _, known := formatAAD[saved.Format]; !known {
 		return file{}, ErrNotExport
 	}
 
-	if f.Version > fileVersion {
+	if saved.Version > fileVersion {
 		return file{}, ErrNewerVersion
 	}
 
-	return f, nil
+	return saved, nil
 }
 
 func decode(plain []byte) (vault.Data, error) {
-	var d vault.Data
+	var data vault.Data
 
-	if err := json.Unmarshal(plain, &d); err != nil {
+	if err := json.Unmarshal(plain, &data); err != nil {
 		return vault.Data{}, ErrNotExport
 	}
 
-	return d, nil
+	return data, nil
 }
 
 func GeneratePassword() string {
-	s := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secure.Random(15))
-	s = strings.ToLower(s)
+	text := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secure.Random(15))
+	text = strings.ToLower(text)
 
 	var groups []string
 
-	for len(s) > 0 {
-		n := min(6, len(s))
-		groups = append(groups, s[:n])
-		s = s[n:]
+	for len(text) > 0 {
+		count := min(6, len(text))
+		groups = append(groups, text[:count])
+		text = text[count:]
 	}
 
 	return strings.Join(groups, "-")

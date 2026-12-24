@@ -35,22 +35,22 @@ func NewKDF(time, memoryKiB uint32) KDF {
 	return KDF{Alg: "argon2id", Salt: Random(saltSize), Time: time, Memory: memoryKiB, Threads: 4}
 }
 
-func (k KDF) Key(password string) ([]byte, error) {
-	if k.Alg != "argon2id" || len(k.Salt) < saltSize || k.Time == 0 || k.Time > maxTime || k.Memory < 8*1024 || k.Memory > maxMemory || k.Threads == 0 || k.Threads > maxThreads {
+func (kdf KDF) Key(password string) ([]byte, error) {
+	if kdf.Alg != "argon2id" || len(kdf.Salt) < saltSize || kdf.Time == 0 || kdf.Time > maxTime || kdf.Memory < 8*1024 || kdf.Memory > maxMemory || kdf.Threads == 0 || kdf.Threads > maxThreads {
 		return nil, ErrBadParams
 	}
 
-	return argon2.IDKey([]byte(password), k.Salt, k.Time, k.Memory, k.Threads, KeySize), nil
+	return argon2.IDKey([]byte(password), kdf.Salt, kdf.Time, kdf.Memory, kdf.Threads, KeySize), nil
 }
 
-func Random(n int) []byte {
-	b := make([]byte, n)
+func Random(count int) []byte {
+	data := make([]byte, count)
 
-	if _, err := rand.Read(b); err != nil {
+	if _, err := rand.Read(data); err != nil {
 		panic(fmt.Sprintf("secure: no randomness: %v", err))
 	}
 
-	return b
+	return data
 }
 
 func NewKey() []byte {
@@ -89,8 +89,8 @@ func Open(key, sealed, aad []byte) ([]byte, error) {
 	return plain, nil
 }
 
-func Wipe(b []byte) {
-	for i := range b {
-		b[i] = 0
+func Wipe(data []byte) {
+	for index := range data {
+		data[index] = 0
 	}
 }

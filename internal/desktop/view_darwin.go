@@ -9,14 +9,14 @@ import (
 
 const trafficLightsX = 20
 
-func (a *App) attachView(ev gioapp.ViewEvent) {
-	if e, ok := ev.(gioapp.AppKitViewEvent); ok {
-		a.view = e.View
-		a.configured()
-		dragdrop.Enable(a.view, a.dropFiles, a.dragHover)
+func (app *App) attachView(ev gioapp.ViewEvent) {
+	if event, ok := ev.(gioapp.AppKitViewEvent); ok {
+		app.view = event.View
+		app.configured()
+		dragdrop.Enable(app.view, app.dropFiles, app.dragHover)
 	}
 }
 
-func (a *App) configured() {
-	titlebar.Attach(a.view, trafficLightsX, float32(headerHeight-tabHeight/2), float32(headerHeight))
+func (app *App) configured() {
+	titlebar.Attach(app.view, trafficLightsX, float32(headerHeight-tabHeight/2), float32(headerHeight))
 }

@@ -52,29 +52,29 @@ type sftpConn struct {
 	followed string
 }
 
-func (c *sftpConn) sftp() *sshx.SFTP {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (conn *sftpConn) sftp() *sshx.SFTP {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
 
-	return c.client
+	return conn.client
 }
 
-func (c *sftpConn) homeDir() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (conn *sftpConn) homeDir() string {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
 
-	return c.home
+	return conn.home
 }
 
-func (c *sftpConn) snapshot() (string, []sshx.Entry, bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (conn *sftpConn) snapshot() (string, []sshx.Entry, bool, error) {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
 
-	return c.cwd, c.entries, c.loading, c.err
+	return conn.cwd, conn.entries, conn.loading, conn.err
 }
 
 type Panel struct {
-	h base.Host
+	app base.Host
 
 	connsMu sync.Mutex
 	conns   map[string]*sftpConn
@@ -112,86 +112,86 @@ type Panel struct {
 	retries   map[string]struct{}
 }
 
-func (p *Panel) Title() string     { return "SFTP" }
-func (p *Panel) Icon() *icons.Icon { return icons.TransferOutline }
-func (p *Panel) Side() base.Side   { return base.Right }
-func (p *Panel) Shortcut() string  { return "Alt+6" }
-func (p *Panel) Refresh()          {}
+func (panel *Panel) Title() string     { return "SFTP" }
+func (panel *Panel) Icon() *icons.Icon { return icons.TransferOutline }
+func (panel *Panel) Side() base.Side   { return base.Right }
+func (panel *Panel) Shortcut() string  { return "Alt+6" }
+func (panel *Panel) Refresh()          {}
 
-func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
-	s := a.ActiveSession()
+func (panel *Panel) conn(app base.Host) (*sftpConn, *session.Session) {
+	sess := app.ActiveSession()
 
-	if s == nil || s.Kind != session.SSH {
+	if sess == nil || sess.Kind != session.SSH {
 		return nil, nil
 	}
 
-	return p.connect(a, s), s
+	return panel.connect(app, sess), sess
 }
 
-func (p *Panel) connect(a base.Host, s *session.Session) *sftpConn {
-	client := s.Client()
+func (panel *Panel) connect(app base.Host, sess *session.Session) *sftpConn {
+	client := sess.Client()
 
 	if client == nil {
 		return nil
 	}
 
-	p.connsMu.Lock()
+	panel.connsMu.Lock()
 
-	if p.conns == nil {
-		p.conns = map[string]*sftpConn{}
+	if panel.conns == nil {
+		panel.conns = map[string]*sftpConn{}
 	}
 
-	c := p.conns[s.ID]
+	conn := panel.conns[sess.ID]
 
-	if c != nil && c.owner == client {
-		p.connsMu.Unlock()
-		return c
+	if conn != nil && conn.owner == client {
+		panel.connsMu.Unlock()
+		return conn
 	}
 
 	previous := ""
 
-	if c != nil {
-		previous, _, _, _ = c.snapshot()
+	if conn != nil {
+		previous, _, _, _ = conn.snapshot()
 	}
 
-	c = &sftpConn{owner: client, loading: true, hostID: s.HostID, session: s}
-	p.conns[s.ID] = c
-	p.connsMu.Unlock()
+	conn = &sftpConn{owner: client, loading: true, hostID: sess.HostID, session: sess}
+	panel.conns[sess.ID] = conn
+	panel.connsMu.Unlock()
 
 	go func() {
 		sc, err := sshx.OpenSFTP(client)
 
-		c.mu.Lock()
-		c.client, c.err = sc, err
-		c.loading = false
-		c.mu.Unlock()
+		conn.mu.Lock()
+		conn.client, conn.err = sc, err
+		conn.loading = false
+		conn.mu.Unlock()
 
 		if err == nil {
-			p.load(a, c, p.start(a, c, sc, s, previous))
-			p.resumePending(a, c)
-			p.adoptEdits(a)
+			panel.load(app, conn, panel.start(app, conn, sc, sess, previous))
+			panel.resumePending(app, conn)
+			panel.adoptEdits(app)
 		}
 
-		a.Invalidate()
+		app.Invalidate()
 	}()
 
-	return c
+	return conn
 }
 
-func (p *Panel) start(a base.Host, c *sftpConn, client *sshx.SFTP, s *session.Session, previous string) string {
+func (panel *Panel) start(app base.Host, conn *sftpConn, client *sshx.SFTP, sess *session.Session, previous string) string {
 	home, err := client.Getwd()
 
 	if err != nil || home == "" {
 		home = "/"
 	}
 
-	c.mu.Lock()
-	c.home = home
-	c.mu.Unlock()
+	conn.mu.Lock()
+	conn.home = home
+	conn.mu.Unlock()
 
-	_, terminal := s.Terminal().Cwd()
-	host, _ := a.Vault().Host(c.hostID)
-	chosen := firstSet(p.wanted(s.ID), previous, host.SFTPDir)
+	_, terminal := sess.Terminal().Cwd()
+	host, _ := app.Vault().Host(conn.hostID)
+	chosen := firstSet(panel.wanted(sess.ID), previous, host.SFTPDir)
 
 	if chosen == "" {
 		return firstSet(terminal, home)
@@ -200,230 +200,230 @@ func (p *Panel) start(a base.Host, c *sftpConn, client *sshx.SFTP, s *session.Se
 	dir := resolvePath(chosen, home, home)
 
 	if info, err := client.Stat(dir); err != nil || !info.IsDir() {
-		a.Toasts().Error("Couldn't open "+chosen, "Showing your home folder instead.")
+		app.Toasts().Error("Couldn't open "+chosen, "Showing your home folder instead.")
 		return home
 	}
 
 	return dir
 }
 
-func (p *Panel) Want(sessID, dir string) {
-	p.connsMu.Lock()
-	defer p.connsMu.Unlock()
+func (panel *Panel) Want(sessID, dir string) {
+	panel.connsMu.Lock()
+	defer panel.connsMu.Unlock()
 
-	if p.wants == nil {
-		p.wants = map[string]string{}
+	if panel.wants == nil {
+		panel.wants = map[string]string{}
 	}
 
-	p.wants[sessID] = dir
+	panel.wants[sessID] = dir
 }
 
-func (p *Panel) wanted(sessID string) string {
-	p.connsMu.Lock()
-	defer p.connsMu.Unlock()
+func (panel *Panel) wanted(sessID string) string {
+	panel.connsMu.Lock()
+	defer panel.connsMu.Unlock()
 
-	dir := p.wants[sessID]
-	delete(p.wants, sessID)
+	dir := panel.wants[sessID]
+	delete(panel.wants, sessID)
 	return dir
 }
 
-func (p *Panel) connFor(sessID string) *sftpConn {
-	p.connsMu.Lock()
-	defer p.connsMu.Unlock()
+func (panel *Panel) connFor(sessID string) *sftpConn {
+	panel.connsMu.Lock()
+	defer panel.connsMu.Unlock()
 
-	return p.conns[sessID]
+	return panel.conns[sessID]
 }
 
-func (p *Panel) load(a base.Host, c *sftpConn, dir string) {
-	c.mu.Lock()
-	c.loading = true
-	c.target = dir
-	c.seq++
-	seq, client := c.seq, c.client
-	c.mu.Unlock()
+func (panel *Panel) load(app base.Host, conn *sftpConn, dir string) {
+	conn.mu.Lock()
+	conn.loading = true
+	conn.target = dir
+	conn.seq++
+	seq, client := conn.seq, conn.client
+	conn.mu.Unlock()
 
 	go func() {
 		entries, err := client.List(dir)
 
-		c.mu.Lock()
+		conn.mu.Lock()
 
-		if c.seq != seq {
-			c.mu.Unlock()
+		if conn.seq != seq {
+			conn.mu.Unlock()
 			return
 		}
 
-		c.loading, c.err = false, err
+		conn.loading, conn.err = false, err
 
 		if err == nil {
-			c.cwd, c.entries = dir, entries
+			conn.cwd, conn.entries = dir, entries
 		}
 
-		c.target = c.cwd
-		c.mu.Unlock()
+		conn.target = conn.cwd
+		conn.mu.Unlock()
 
 		if err != nil {
-			a.Toasts().Error("SFTP", err.Error())
+			app.Toasts().Error("SFTP", err.Error())
 		}
 
-		a.Invalidate()
+		app.Invalidate()
 	}()
 }
 
-func (p *Panel) refresh(a base.Host, c *sftpConn, dir string) {
-	c.mu.Lock()
-	here := c.target == dir
-	c.mu.Unlock()
+func (panel *Panel) refresh(app base.Host, conn *sftpConn, dir string) {
+	conn.mu.Lock()
+	here := conn.target == dir
+	conn.mu.Unlock()
 
 	if here {
-		p.load(a, c, dir)
+		panel.load(app, conn, dir)
 	}
 }
 
-func (p *Panel) Actions(gtx C) D {
-	return D{}
+func (panel *Panel) Actions(gtx Context) Dimensions {
+	return Dimensions{}
 }
 
-func (p *Panel) Body(gtx C) D {
-	a := p.h
-	k := a.Kit()
-	th := a.Kit().Th
-	p.path.SingleLine = true
-	p.path.Submit = true
+func (panel *Panel) Body(gtx Context) Dimensions {
+	app := panel.app
+	ui := app.Kit()
+	th := app.Kit().Th
+	panel.path.SingleLine = true
+	panel.path.Submit = true
 
-	if p.rows == nil {
-		p.rows = map[string]*kit.Row{}
+	if panel.rows == nil {
+		panel.rows = map[string]*kit.Row{}
 	}
 
-	c, s := p.conn(a)
+	conn, sess := panel.conn(app)
 
-	if s == nil {
-		return a.Kit().EmptyState(gtx, icons.Folder, "No SSH session",
+	if sess == nil {
+		return app.Kit().EmptyState(gtx, icons.Folder, "No SSH session",
 			"Open an SSH connection to browse and transfer files on the server.")
 	}
 
-	if c == nil {
-		if p.reconnect.Clicked(gtx) {
-			s.Reconnect()
+	if conn == nil {
+		if panel.reconnect.Clicked(gtx) {
+			sess.Reconnect()
 		}
 
-		if state, _ := s.State(); state != session.Connecting {
-			return k.EmptyState(gtx, icons.LucideUnplug, "Disconnected", "Reconnect to go back to this server's files.", func(gtx C) D {
-				return k.Button(gtx, &p.reconnect, kit.Secondary, icons.Refresh, "Reconnect")
+		if state, _ := sess.State(); state != session.Connecting {
+			return ui.EmptyState(gtx, icons.LucideUnplug, "Disconnected", "Reconnect to go back to this server's files.", func(gtx Context) Dimensions {
+				return ui.Button(gtx, &panel.reconnect, kit.Secondary, icons.Refresh, "Reconnect")
 			})
 		}
 
-		return k.EmptyState(gtx, icons.Sync, "Connecting…", "The files show up once the session is connected.")
+		return ui.EmptyState(gtx, icons.Sync, "Connecting…", "The files show up once the session is connected.")
 	}
 
-	cwd, entries, loading, err := c.snapshot()
+	cwd, entries, loading, err := conn.snapshot()
 
-	if c.sftp() == nil {
+	if conn.sftp() == nil {
 		if err != nil {
-			return a.Kit().EmptyState(gtx, icons.Error, "SFTP unavailable", err.Error())
+			return app.Kit().EmptyState(gtx, icons.Error, "SFTP unavailable", err.Error())
 		}
 
-		return a.Kit().EmptyState(gtx, icons.Sync, "Opening SFTP…", "")
+		return app.Kit().EmptyState(gtx, icons.Sync, "Opening SFTP…", "")
 	}
 
-	if cwd != p.lastCwd {
-		p.lastCwd = cwd
-		p.address.open = false
-		p.sel = selection{}
-		p.closeFilter()
+	if cwd != panel.lastCwd {
+		panel.lastCwd = cwd
+		panel.address.open = false
+		panel.sel = selection{}
+		panel.closeFilter()
 	}
 
-	p.followTerminal(a, c, s)
+	panel.followTerminal(app, conn, sess)
 	all := len(entries)
-	p.flights.sync(gtx.Now, a.Transfers().Jobs())
-	flying := p.flights.to(c.hostID, cwd)
-	listed, ghosts := p.flights.ghosts.with(entries, flying)
-	entries = p.shown.of(entries, options(a.Settings(), p.query()))
-	p.handle(a, gtx, c, cwd, entries)
-	p.keys(a, gtx, c, cwd, entries)
+	panel.flights.sync(gtx.Now, app.Transfers().Jobs())
+	flying := panel.flights.to(conn.hostID, cwd)
+	listed, ghosts := panel.flights.ghosts.with(entries, flying)
+	entries = panel.shown.of(entries, options(app.Settings(), panel.query()))
+	panel.handle(app, gtx, conn, cwd, entries)
+	panel.keys(app, gtx, conn, cwd, entries)
 	drawn := entries
 
 	if len(ghosts) > 0 {
-		drawn = p.drawn.of(listed, options(a.Settings(), p.query()))
+		drawn = panel.drawn.of(listed, options(app.Settings(), panel.query()))
 	}
 
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 8, Right: 8, Bottom: 6}.Layout(gtx, func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 8, Right: 8, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
 				btn := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
-					return layout.Rigid(func(gtx C) D {
-						return tipped(k, gtx, clk, label, shortcut, kit.TipBelowStart, func(gtx C) D {
-							return k.IconButtonSized(gtx, clk, ic, false, 26, 18, th.TextMuted)
+					return layout.Rigid(func(gtx Context) Dimensions {
+						return tipped(ui, gtx, clk, label, shortcut, kit.TipBelowStart, func(gtx Context) Dimensions {
+							return ui.IconButtonSized(gtx, clk, ic, false, 26, 18, th.TextMuted)
 						})
 					})
 				}
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					btn(&p.up, icons.ArrowUp, "Parent folder", "Backspace"),
-					btn(&p.reload, icons.Refresh, "Refresh", "F5"),
-					btn(&p.mkdir, icons.NewFolder, "New folder", ""),
-					btn(&p.upload, icons.Upload, "Upload files", ""),
-					layout.Rigid(func(gtx C) D {
-						if _, cwd := s.Terminal().Cwd(); cwd == "" {
-							return D{}
+					btn(&panel.up, icons.ArrowUp, "Parent folder", "Backspace"),
+					btn(&panel.reload, icons.Refresh, "Refresh", "F5"),
+					btn(&panel.mkdir, icons.NewFolder, "New folder", ""),
+					btn(&panel.upload, icons.Upload, "Upload files", ""),
+					layout.Rigid(func(gtx Context) Dimensions {
+						if _, cwd := sess.Terminal().Cwd(); cwd == "" {
+							return Dimensions{}
 						}
 
-						return tipped(k, gtx, &p.follow, "Go to the terminal's folder", "", kit.TipBelowStart, func(gtx C) D {
-							return k.IconButtonSized(gtx, &p.follow, icons.Terminal, false, 26, 18, th.TextMuted)
+						return tipped(ui, gtx, &panel.follow, "Go to the terminal's folder", "", kit.TipBelowStart, func(gtx Context) Dimensions {
+							return ui.IconButtonSized(gtx, &panel.follow, icons.Terminal, false, 26, 18, th.TextMuted)
 						})
 					}),
-					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-					layout.Rigid(func(gtx C) D {
-						return tipped(k, gtx, &p.find, "Filter", "Ctrl+F", kit.TipBelowStart, func(gtx C) D {
-							return k.IconButtonSized(gtx, &p.find, icons.Search, p.filtering, 26, 18, th.TextMuted)
+					layout.Flexed(1, func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return tipped(ui, gtx, &panel.find, "Filter", "Ctrl+F", kit.TipBelowStart, func(gtx Context) Dimensions {
+							return ui.IconButtonSized(gtx, &panel.find, icons.Search, panel.filtering, 26, 18, th.TextMuted)
 						})
 					}),
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						label := "Sort and view"
 
-						if p.viewMenu.IsOpen() {
+						if panel.viewMenu.IsOpen() {
 							label = ""
 						}
 
-						dims := tipped(k, gtx, &p.view, label, "", kit.TipBelowStart, func(gtx C) D {
-							return k.IconButtonSized(gtx, &p.view, icons.Tune, p.viewMenu.IsOpen(), 26, 18, th.TextMuted)
+						dims := tipped(ui, gtx, &panel.view, label, "", kit.TipBelowStart, func(gtx Context) Dimensions {
+							return ui.IconButtonSized(gtx, &panel.view, icons.Tune, panel.viewMenu.IsOpen(), 26, 18, th.TextMuted)
 						})
-						k.Menu(gtx, &p.viewMenu)
+						ui.Menu(gtx, &panel.viewMenu)
 						return dims
 					}),
 				)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				return p.pathBar(a, gtx, c, cwd)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+				return panel.pathBar(app, gtx, conn, cwd)
 			})
 		}),
-		layout.Rigid(func(gtx C) D { return p.filterField(a, gtx) }),
-		layout.Rigid(func(gtx C) D {
-			line := func(gtx C) D { return p.statusLine(a, gtx, entries, all, loading) }
-			return p.status(a, gtx, line, len(p.sel.of(entries)) > 0)
+		layout.Rigid(func(gtx Context) Dimensions { return panel.filterField(app, gtx) }),
+		layout.Rigid(func(gtx Context) Dimensions {
+			line := func(gtx Context) Dimensions { return panel.statusLine(app, gtx, entries, all, loading) }
+			return panel.status(app, gtx, line, len(panel.sel.of(entries)) > 0)
 		}),
-		layout.Flexed(1, func(gtx C) D {
+		layout.Flexed(1, func(gtx Context) Dimensions {
 			area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
-			event.Op(gtx.Ops, p)
+			event.Op(gtx.Ops, panel)
 			area.Pop()
 
 			if len(drawn) == 0 && all > 0 {
-				return k.EmptyState(gtx, icons.Search, "Nothing to show", "Hidden files or the filter leave out everything in this folder.")
+				return ui.EmptyState(gtx, icons.Search, "Nothing to show", "Hidden files or the filter leave out everything in this folder.")
 			}
 
 			if len(drawn) == 0 && !loading {
-				return k.EmptyState(gtx, icons.FolderOpen, "This folder is empty", "Drag files onto the window or use Upload to add some.")
+				return ui.EmptyState(gtx, icons.FolderOpen, "This folder is empty", "Drag files onto the window or use Upload to add some.")
 			}
 
-			return k.List(gtx, &p.list, len(drawn), func(gtx C, i int) D {
-				e := drawn[i]
+			return ui.List(gtx, &panel.list, len(drawn), func(gtx Context, index int) Dimensions {
+				entry := drawn[index]
 
-				if _, ok := ghosts[e.Name]; ok {
-					return p.ghostRow(a, gtx, e, flying[e.Name])
+				if _, ok := ghosts[entry.Name]; ok {
+					return panel.ghostRow(app, gtx, entry, flying[entry.Name])
 				}
 
-				return p.entryRow(a, gtx, c, cwd, entries, e, flying[e.Name])
+				return panel.entryRow(app, gtx, conn, cwd, entries, entry, flying[entry.Name])
 			})
 		}),
 	)
@@ -431,114 +431,114 @@ func (p *Panel) Body(gtx C) D {
 	return dims
 }
 
-func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry) {
-	p.handleView(a, gtx)
+func (panel *Panel) handle(app base.Host, gtx Context, conn *sftpConn, cwd string, entries []sshx.Entry) {
+	panel.handleView(app, gtx)
 
-	if p.follow.Clicked(gtx) {
-		if _, dir := a.ActiveSession().Terminal().Cwd(); dir != "" {
-			p.load(a, c, dir)
+	if panel.follow.Clicked(gtx) {
+		if _, dir := app.ActiveSession().Terminal().Cwd(); dir != "" {
+			panel.load(app, conn, dir)
 		}
 	}
 
-	if p.up.Clicked(gtx) {
-		p.load(a, c, path.Dir(cwd))
+	if panel.up.Clicked(gtx) {
+		panel.load(app, conn, path.Dir(cwd))
 	}
 
-	if p.reload.Clicked(gtx) {
-		p.load(a, c, cwd)
+	if panel.reload.Clicked(gtx) {
+		panel.load(app, conn, cwd)
 	}
 
-	if p.upload.Clicked(gtx) {
-		go p.uploadFiles(a, c, cwd)
+	if panel.upload.Clicked(gtx) {
+		go panel.uploadFiles(app, conn, cwd)
 	}
 
-	if p.download.Clicked(gtx) {
-		p.downloadEntries(a, c, cwd, p.sel.of(entries))
+	if panel.download.Clicked(gtx) {
+		panel.downloadEntries(app, conn, cwd, panel.sel.of(entries))
 	}
 
-	if p.mkdir.Clicked(gtx) {
-		f := dialogs.NewForm(a.Kit(), "New folder", "Create", dialogs.NewField("Name", "folder", ""))
-		f.OnOK = func(v []string) bool {
-			name := strings.TrimSpace(v[0])
+	if panel.mkdir.Clicked(gtx) {
+		form := dialogs.NewForm(app.Kit(), "New folder", "Create", dialogs.NewField("Name", "folder", ""))
+		form.OnOK = func(values []string) bool {
+			name := strings.TrimSpace(values[0])
 
 			if name == "" {
 				return false
 			}
 
 			go func() {
-				if err := c.sftp().Mkdir(path.Join(cwd, name)); err != nil {
-					a.Toasts().Error("Couldn't create the folder", err.Error())
+				if err := conn.sftp().Mkdir(path.Join(cwd, name)); err != nil {
+					app.Toasts().Error("Couldn't create the folder", err.Error())
 					return
 				}
 
-				p.refresh(a, c, cwd)
+				panel.refresh(app, conn, cwd)
 			}()
 			return true
 		}
-		a.OpenIn(p, f)
+		app.OpenIn(panel, form)
 	}
 
 	for {
-		ev, ok := p.path.Update(gtx)
+		ev, ok := panel.path.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if sub, ok := ev.(widget.SubmitEvent); ok {
-			p.address.open = false
-			gtx.Execute(key.FocusCmd{Tag: p})
-			p.load(a, c, resolvePath(strings.TrimSpace(sub.Text), cwd, c.homeDir()))
+			panel.address.open = false
+			gtx.Execute(key.FocusCmd{Tag: panel})
+			panel.load(app, conn, resolvePath(strings.TrimSpace(sub.Text), cwd, conn.homeDir()))
 		}
 	}
 
-	if p.trash.Clicked(gtx) {
-		p.remove(a, c, cwd, p.sel.of(entries))
+	if panel.trash.Clicked(gtx) {
+		panel.remove(app, conn, cwd, panel.sel.of(entries))
 	}
 
-	if p.unselect.Clicked(gtx) {
-		p.sel = selection{}
+	if panel.unselect.Clicked(gtx) {
+		panel.sel = selection{}
 	}
 
-	if i, ok := p.menu.Chosen(); ok && len(p.picks) > 0 && i < len(p.actions) {
-		e := p.picks[0]
-		full := path.Join(cwd, e.Name)
+	if index, ok := panel.menu.Chosen(); ok && len(panel.picks) > 0 && index < len(panel.actions) {
+		entry := panel.picks[0]
+		full := path.Join(cwd, entry.Name)
 
-		switch p.actions[i] {
+		switch panel.actions[index] {
 		case sftpMenuOpen:
-			p.load(a, c, full)
+			panel.load(app, conn, full)
 		case sftpMenuEdit:
-			go p.edit(a, c, full)
+			go panel.edit(app, conn, full)
 		case sftpMenuDownload:
-			p.downloadEntries(a, c, cwd, p.picks)
+			panel.downloadEntries(app, conn, cwd, panel.picks)
 		case sftpMenuCopyPath:
-			gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(paths(cwd, p.picks)))})
+			gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(paths(cwd, panel.picks)))})
 		case sftpMenuRename:
-			p.rename(a, c, cwd, e)
+			panel.rename(app, conn, cwd, entry)
 		case sftpMenuProps:
-			p.properties(a, c, cwd, e)
+			panel.properties(app, conn, cwd, entry)
 		case sftpMenuDelete:
-			p.remove(a, c, cwd, p.picks)
+			panel.remove(app, conn, cwd, panel.picks)
 		}
 	}
 }
 
-func New(h base.Host) *Panel {
-	return &Panel{h: h}
+func New(app base.Host) *Panel {
+	return &Panel{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )
 
-func (p *Panel) Dir(sessID string) string {
-	c := p.connFor(sessID)
+func (panel *Panel) Dir(sessID string) string {
+	conn := panel.connFor(sessID)
 
-	if c == nil {
+	if conn == nil {
 		return ""
 	}
 
-	cwd, _, _, _ := c.snapshot()
+	cwd, _, _, _ := conn.snapshot()
 	return cwd
 }

@@ -43,7 +43,7 @@ func updateDir() string {
 	return filepath.Join(cache, cacheFolder, updateFolder)
 }
 
-func (a *App) startUpdates() {
+func (app *App) startUpdates() {
 	update.Cleanup(updateDir())
 
 	if update.Dev(version.Version) {
@@ -54,8 +54,8 @@ func (a *App) startUpdates() {
 		time.Sleep(updateDelay)
 
 		for {
-			if a.autoUpdate.Load() {
-				a.checkUpdates(false)
+			if app.autoUpdate.Load() {
+				app.checkUpdates(false)
 			}
 
 			time.Sleep(updateEvery)
@@ -63,83 +63,83 @@ func (a *App) startUpdates() {
 	}()
 }
 
-func (a *App) Update() base.UpdateInfo {
-	u := &a.updates
-	u.mu.Lock()
-	defer u.mu.Unlock()
+func (app *App) Update() base.UpdateInfo {
+	updater := &app.updates
+	updater.mu.Lock()
+	defer updater.mu.Unlock()
 
-	return u.info
+	return updater.info
 }
 
-func (a *App) CheckForUpdates() {
-	go a.checkUpdates(true)
+func (app *App) CheckForUpdates() {
+	go app.checkUpdates(true)
 }
 
-func (a *App) checkUpdates(manual bool) {
-	u := &a.updates
-	u.mu.Lock()
+func (app *App) checkUpdates(manual bool) {
+	updater := &app.updates
+	updater.mu.Lock()
 
-	if u.busy || u.info.State >= base.UpdateDownloading && u.info.State != base.UpdateFailed {
-		u.mu.Unlock()
+	if updater.busy || updater.info.State >= base.UpdateDownloading && updater.info.State != base.UpdateFailed {
+		updater.mu.Unlock()
 		return
 	}
 
-	prev := u.info
-	u.busy = true
-	u.info.State = base.UpdateChecking
-	u.mu.Unlock()
-	a.Invalidate()
+	prev := updater.info
+	updater.busy = true
+	updater.info.State = base.UpdateChecking
+	updater.mu.Unlock()
+	app.Invalidate()
 
 	rel, newer, err := update.Check(context.Background(), version.Version)
 
-	u.mu.Lock()
-	u.busy = false
+	updater.mu.Lock()
+	updater.busy = false
 
 	switch {
 	case err != nil && manual:
-		u.info = base.UpdateInfo{State: base.UpdateFailed, Err: "Couldn't reach GitHub."}
+		updater.info = base.UpdateInfo{State: base.UpdateFailed, Err: "Couldn't reach GitHub."}
 	case err != nil:
-		u.info = prev
+		updater.info = prev
 	case newer:
-		u.rel = rel
-		u.info = base.UpdateInfo{State: base.UpdateAvailable, Version: rel.Version}
+		updater.rel = rel
+		updater.info = base.UpdateInfo{State: base.UpdateAvailable, Version: rel.Version}
 	default:
-		u.info = base.UpdateInfo{State: base.UpdateCurrent}
+		updater.info = base.UpdateInfo{State: base.UpdateCurrent}
 	}
 
-	info := u.info
-	u.mu.Unlock()
-	a.Invalidate()
+	info := updater.info
+	updater.mu.Unlock()
+	app.Invalidate()
 
 	switch {
 	case info.State == base.UpdateAvailable && prev.Version != info.Version:
-		a.toasts.Info("Windgate "+info.Version+" is available", "Download it from the sidebar or Settings › About.")
+		app.toasts.Info("Windgate "+info.Version+" is available", "Download it from the sidebar or Settings › About.")
 	case info.State == base.UpdateCurrent && manual:
-		a.toasts.Success("Windgate is up to date", "You have version "+version.Version+".")
+		app.toasts.Success("Windgate is up to date", "You have version "+version.Version+".")
 	}
 }
 
-func (a *App) DownloadUpdate() {
-	u := &a.updates
-	u.mu.Lock()
+func (app *App) DownloadUpdate() {
+	updater := &app.updates
+	updater.mu.Lock()
 
-	if u.rel.Version == "" || (u.info.State != base.UpdateAvailable && u.info.State != base.UpdateFailed) {
-		u.mu.Unlock()
+	if updater.rel.Version == "" || (updater.info.State != base.UpdateAvailable && updater.info.State != base.UpdateFailed) {
+		updater.mu.Unlock()
 		return
 	}
 
-	rel := u.rel
+	rel := updater.rel
 
 	if !update.SelfUpdate() {
-		u.mu.Unlock()
-		a.OpenURL(rel.Page)
+		updater.mu.Unlock()
+		app.OpenURL(rel.Page)
 		return
 	}
 
-	u.info = base.UpdateInfo{State: base.UpdateDownloading, Version: rel.Version}
-	u.shown = 0
-	u.mu.Unlock()
-	a.Invalidate()
+	updater.info = base.UpdateInfo{State: base.UpdateDownloading, Version: rel.Version}
+	updater.shown = 0
+	updater.mu.Unlock()
+	app.Invalidate()
 
 	go func() {
 		kind := update.Detect()
@@ -148,19 +148,19 @@ func (a *App) DownloadUpdate() {
 				return
 			}
 
-			p := float32(done) / float32(total)
-			u.mu.Lock()
-			u.info.Progress = p
-			redraw := p-u.shown >= 0.01 || p >= 1
+			progress := float32(done) / float32(total)
+			updater.mu.Lock()
+			updater.info.Progress = progress
+			redraw := progress-updater.shown >= 0.01 || progress >= 1
 
 			if redraw {
-				u.shown = p
+				updater.shown = progress
 			}
 
-			u.mu.Unlock()
+			updater.mu.Unlock()
 
 			if redraw {
-				a.Invalidate()
+				app.Invalidate()
 			}
 		})
 
@@ -168,41 +168,41 @@ func (a *App) DownloadUpdate() {
 			err = update.Prepare(path, kind)
 		}
 
-		u.mu.Lock()
+		updater.mu.Lock()
 
 		if err != nil {
-			u.info = base.UpdateInfo{State: base.UpdateFailed, Version: rel.Version, Err: err.Error()}
+			updater.info = base.UpdateInfo{State: base.UpdateFailed, Version: rel.Version, Err: err.Error()}
 		} else {
-			u.path, u.kind = path, kind
-			u.info = base.UpdateInfo{State: base.UpdateReady, Version: rel.Version, Progress: 1}
+			updater.path, updater.kind = path, kind
+			updater.info = base.UpdateInfo{State: base.UpdateReady, Version: rel.Version, Progress: 1}
 		}
 
-		u.mu.Unlock()
-		a.Invalidate()
+		updater.mu.Unlock()
+		app.Invalidate()
 
 		if err != nil {
-			a.toasts.Error("Couldn't download the update", err.Error())
+			app.toasts.Error("Couldn't download the update", err.Error())
 			return
 		}
 
-		a.toasts.Success("Update ready", "Windgate "+rel.Version+" installs when you restart or close Windgate.")
+		app.toasts.Success("Update ready", "Windgate "+rel.Version+" installs when you restart or close Windgate.")
 	}()
 }
 
-func (a *App) RestartToUpdate() {
-	if a.Update().State == base.UpdateReady {
-		a.win.Perform(system.ActionClose)
+func (app *App) RestartToUpdate() {
+	if app.Update().State == base.UpdateReady {
+		app.win.Perform(system.ActionClose)
 	}
 }
 
-func (a *App) applyUpdate() {
-	u := &a.updates
-	u.mu.Lock()
-	defer u.mu.Unlock()
+func (app *App) applyUpdate() {
+	updater := &app.updates
+	updater.mu.Lock()
+	defer updater.mu.Unlock()
 
-	if u.info.State != base.UpdateReady {
+	if updater.info.State != base.UpdateReady {
 		return
 	}
 
-	update.Launch(u.path, u.kind)
+	update.Launch(updater.path, updater.kind)
 }

@@ -18,7 +18,7 @@ import (
 
 type Screen struct {
 	shownAt time.Time
-	h       base.Host
+	app     base.Host
 	Hidden  bool
 
 	newTerm  kit.Row
@@ -32,28 +32,28 @@ type Screen struct {
 	hostsOK  bool
 }
 
-func (w *Screen) recentHosts(v *vault.Vault) []vault.Host {
-	if rev := v.Revision(); !w.hostsOK || rev != w.hostsRev {
-		w.hosts, w.hostsRev, w.hostsOK = RecentHosts(v, 3), rev, true
+func (screen *Screen) recentHosts(store *vault.Vault) []vault.Host {
+	if rev := store.Revision(); !screen.hostsOK || rev != screen.hostsRev {
+		screen.hosts, screen.hostsRev, screen.hostsOK = RecentHosts(store, 3), rev, true
 	}
 
-	return w.hosts
+	return screen.hosts
 }
 
-func RecentHosts(v *vault.Vault, n int) []vault.Host {
-	hosts := v.Snapshot().Hosts
-	sort.Slice(hosts, func(i, j int) bool { return hosts[i].LastUsed.After(hosts[j].LastUsed) })
+func RecentHosts(store *vault.Vault, count int) []vault.Host {
+	hosts := store.Snapshot().Hosts
+	sort.Slice(hosts, func(index, next int) bool { return hosts[index].LastUsed.After(hosts[next].LastUsed) })
 
 	var out []vault.Host
 
-	for _, h := range hosts {
-		if h.LastUsed.IsZero() && len(out) >= 2 {
+	for _, host := range hosts {
+		if host.LastUsed.IsZero() && len(out) >= 2 {
 			continue
 		}
 
-		out = append(out, h)
+		out = append(out, host)
 
-		if len(out) == n {
+		if len(out) == count {
 			break
 		}
 	}
@@ -61,159 +61,173 @@ func RecentHosts(v *vault.Vault, n int) []vault.Host {
 	return out
 }
 
-func (w *Screen) Layout(gtx C) D {
-	a := w.h
+func (screen *Screen) Layout(gtx Context) Dimensions {
+	app := screen.app
 
-	if ev := w.newTerm.Update(gtx); ev.Click {
-		a.NewLocalTab(a.DefaultProfile())
+	if ev := screen.newTerm.Update(gtx); ev.Click {
+		app.NewLocalTab(app.DefaultProfile())
 	}
 
-	if ev := w.newHost.Update(gtx); ev.Click {
-		a.OpenDocked(base.Right, hosts.NewEditor(a, hosts.Defaults()))
+	if ev := screen.newHost.Update(gtx); ev.Click {
+		app.OpenDocked(base.Right, hosts.NewEditor(app, hosts.Defaults()))
 	}
 
-	if ev := w.import_.Update(gtx); ev.Click {
-		a.ImportSSHConfig()
+	if ev := screen.import_.Update(gtx); ev.Click {
+		app.ImportSSHConfig()
 	}
 
-	if ev := w.commands.Update(gtx); ev.Click {
-		a.ShowPalette()
+	if ev := screen.commands.Update(gtx); ev.Click {
+		app.ShowPalette()
 	}
 
-	k := a.Kit()
-	th := k.Th
-	recent := w.recentHosts(a.Vault())
+	ui := app.Kit()
+	th := ui.Th
+	recent := screen.recentHosts(app.Vault())
 
 	if th.Launcher {
-		return w.launcher(a, gtx, recent)
+		return screen.launcher(app, gtx, recent)
 	}
 
-	return layout.Center.Layout(gtx, func(gtx C) D {
+	return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(360))
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D {
-				return layout.Center.Layout(gtx, func(gtx C) D { return mark.Paint(gtx, th.Name, th.LogoSize, kit.Fade(th.TextFaint, 0.55)) })
+			layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+					return mark.Paint(gtx, th.Name, th.LogoSize, kit.Fade(th.TextFaint, 0.55))
+				})
 			}),
 			layout.Rigid(kit.Gap(th.LogoGap)),
-			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.newTerm, icons.Terminal, "New terminal", "") }),
-			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.newHost, icons.PlusOutline, "New host", "") }),
-			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.import_, icons.Download, "Import from ~/.ssh/config", "") }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return screen.action(app, gtx, &screen.newTerm, icons.Terminal, "New terminal", "")
+			}),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return screen.action(app, gtx, &screen.newHost, icons.PlusOutline, "New host", "")
+			}),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return screen.action(app, gtx, &screen.import_, icons.Download, "Import from ~/.ssh/config", "")
+			}),
 		}
 
 		if len(recent) > 0 {
 			children = append(children, layout.Rigid(kit.Gap(18)))
 
-			for _, h := range recent {
-				children = append(children, layout.Rigid(func(gtx C) D { return w.recentRow(a, gtx, h) }))
+			for _, host := range recent {
+				children = append(children, layout.Rigid(func(gtx Context) Dimensions { return screen.recentRow(app, gtx, host) }))
 			}
 		}
 
 		children = append(children,
 			layout.Rigid(kit.Gap(18)),
-			layout.Rigid(func(gtx C) D { return w.action(a, gtx, &w.commands, nil, "Show all commands", "Ctrl+Shift+P") }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return screen.action(app, gtx, &screen.commands, nil, "Show all commands", "Ctrl+Shift+P")
+			}),
 		)
 
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
 
-func (w *Screen) action(a base.Host, gtx C, r *kit.Row, ic *icons.Icon, label, hint string) D {
-	k := a.Kit()
-	th := k.Th
-	hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
+func (screen *Screen) action(app base.Host, gtx Context, row *kit.Row, ic *icons.Icon, label, hint string) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
+	hv := ui.Hover(gtx, kit.Key(row, 9), row.Hovered())
 	fg := kit.Lerp(th.TextMuted, th.Text, hv)
 
-	return layout.Inset{Left: -12, Right: -12}.Layout(gtx, func(gtx C) D {
-		return k.Row(gtx, r, kit.RowOpts{Height: 30}, func(gtx C) D {
+	return layout.Inset{Left: -12, Right: -12}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.Row(gtx, row, kit.RowOpts{Height: 30}, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if ic == nil {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Right: 10}.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, 16, kit.Lerp(th.TextFaint, th.Text, hv)) })
+					return layout.Inset{Right: 10}.Layout(gtx, func(gtx Context) Dimensions { return ic.Layout(gtx, 16, kit.Lerp(th.TextFaint, th.Text, hv)) })
 				}),
-				layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: fg, MaxLines: 1}, label) }),
-				layout.Rigid(func(gtx C) D {
+				layout.Flexed(1, func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Color: fg, MaxLines: 1}, label) }),
+				layout.Rigid(func(gtx Context) Dimensions {
 					if hint == "" {
-						return D{}
+						return Dimensions{}
 					}
 
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, hint)
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, hint)
 				}),
 			)
 		})
 	})
 }
 
-func (w *Screen) recentRow(a base.Host, gtx C, h vault.Host) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (screen *Screen) recentRow(app base.Host, gtx Context, host vault.Host) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if w.recent == nil {
-		w.recent = map[string]*kit.Row{}
+	if screen.recent == nil {
+		screen.recent = map[string]*kit.Row{}
 	}
 
-	r := w.recent[h.ID]
+	row := screen.recent[host.ID]
 
-	if r == nil {
-		r = &kit.Row{}
-		w.recent[h.ID] = r
+	if row == nil {
+		row = &kit.Row{}
+		screen.recent[host.ID] = row
 	}
 
-	if ev := r.Update(gtx); ev.Click {
-		a.Connect(h)
+	if ev := row.Update(gtx); ev.Click {
+		app.Connect(host)
 	}
 
-	ic, tint := base.HostIcon(a.Settings(), h.OS)
+	ic, tint := base.HostIcon(app.Settings(), host.OS)
 
-	return layout.Inset{Left: -12, Right: -12}.Layout(gtx, func(gtx C) D {
-		hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
+	return layout.Inset{Left: -12, Right: -12}.Layout(gtx, func(gtx Context) Dimensions {
+		hv := ui.Hover(gtx, kit.Key(row, 9), row.Hovered())
 		fg := kit.Lerp(th.TextMuted, th.Text, hv)
-		return k.Row(gtx, r, kit.RowOpts{Height: 30}, func(gtx C) D {
+		return ui.Row(gtx, row, kit.RowOpts{Height: 30}, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, k.IconTint(tint, kit.Lerp(th.TextFaint, th.Text, hv))) }),
-				layout.Rigid(kit.Gap(10)),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: kit.Lerp(fg, th.Text, 0.6)}, h.Title()) }),
-				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 1}, h.Target())
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ic.Layout(gtx, 16, ui.IconTint(tint, kit.Lerp(th.TextFaint, th.Text, hv)))
 				}),
-				layout.Rigid(func(gtx C) D {
-					if h.LastUsed.IsZero() {
-						return D{}
+				layout.Rigid(kit.Gap(10)),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Color: kit.Lerp(fg, th.Text, 0.6)}, host.Title())
+				}),
+				layout.Rigid(kit.Gap(10)),
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 1}, host.Target())
+				}),
+				layout.Rigid(func(gtx Context) Dimensions {
+					if host.LastUsed.IsZero() {
+						return Dimensions{}
 					}
 
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, ago(time.Since(h.LastUsed)))
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, ago(time.Since(host.LastUsed)))
 				}),
 			)
 		})
 	})
 }
 
-func ago(d time.Duration) string {
+func ago(wait time.Duration) string {
 	switch {
-	case d < time.Minute:
+	case wait < time.Minute:
 		return "just now"
-	case d < time.Hour:
-		return strconv.Itoa(int(d.Minutes())) + " min ago"
-	case d < 24*time.Hour:
-		return strconv.Itoa(int(d.Hours())) + " h ago"
-	case d < 48*time.Hour:
+	case wait < time.Hour:
+		return strconv.Itoa(int(wait.Minutes())) + " min ago"
+	case wait < 24*time.Hour:
+		return strconv.Itoa(int(wait.Hours())) + " h ago"
+	case wait < 48*time.Hour:
 		return "yesterday"
 	default:
-		return strconv.Itoa(int(d.Hours()/24)) + " days ago"
+		return strconv.Itoa(int(wait.Hours()/24)) + " days ago"
 	}
 }
 
-func New(h base.Host) *Screen {
-	return &Screen{h: h}
+func New(app base.Host) *Screen {
+	return &Screen{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )

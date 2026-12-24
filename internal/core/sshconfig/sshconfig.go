@@ -99,7 +99,7 @@ type state struct {
 	set   map[string]bool
 }
 
-type cond func(s *state) bool
+type cond func(host *state) bool
 
 type rule struct {
 	conds []cond
@@ -117,37 +117,37 @@ type parser struct {
 
 func Parse(path string) (Result, error) {
 	home, _ := os.UserHomeDir()
-	p := &parser{home: home, skipped: map[string]int{}, seen: map[string]bool{}}
+	reading := &parser{home: home, skipped: map[string]int{}, seen: map[string]bool{}}
 
-	if err := p.file(path, nil, 0); err != nil {
+	if err := reading.file(path, nil, 0); err != nil {
 		return Result{}, err
 	}
 
 	res := Result{}
 
-	for _, a := range p.aliases {
-		res.Entries = append(res.Entries, p.resolve(a))
+	for _, alias := range reading.aliases {
+		res.Entries = append(res.Entries, reading.resolve(alias))
 	}
 
-	for name, n := range p.skipped {
-		res.Skipped = append(res.Skipped, Skipped{Name: name, Count: n})
+	for name, count := range reading.skipped {
+		res.Skipped = append(res.Skipped, Skipped{Name: name, Count: count})
 	}
 
-	sort.Slice(res.Skipped, func(i, j int) bool { return res.Skipped[i].Name < res.Skipped[j].Name })
+	sort.Slice(res.Skipped, func(index, next int) bool { return res.Skipped[index].Name < res.Skipped[next].Name })
 	return res, nil
 }
 
-func (p *parser) file(path string, outer []cond, depth int) error {
-	f, err := os.Open(path)
+func (parser *parser) file(path string, outer []cond, depth int) error {
+	file, err := os.Open(path)
 
 	if err != nil {
 		return err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
 	cur := outer
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(file)
 
 	for sc.Scan() {
 		key, args := split(sc.Text())
@@ -158,35 +158,35 @@ func (p *parser) file(path string, outer []cond, depth int) error {
 
 		switch key {
 		case keyHost:
-			cur = append(slices.Clip(outer), p.hostCond(args))
+			cur = append(slices.Clip(outer), parser.hostCond(args))
 		case keyMatch:
-			cur = append(slices.Clip(outer), p.matchCond(args))
+			cur = append(slices.Clip(outer), parser.matchCond(args))
 		case keyInclude:
-			p.include(args, cur, depth)
+			parser.include(args, cur, depth)
 		default:
-			p.directive(key, args, cur)
+			parser.directive(key, args, cur)
 		}
 	}
 
 	return sc.Err()
 }
 
-func (p *parser) directive(key string, args []string, conds []cond) {
+func (parser *parser) directive(key string, args []string, conds []cond) {
 	if len(args) == 0 {
 		return
 	}
 
 	if _, ok := supported[key]; !ok {
-		p.skip(name(key))
+		parser.skip(name(key))
 		return
 	}
 
-	p.rules = append(p.rules, rule{conds: conds, key: key, args: args})
+	parser.rules = append(parser.rules, rule{conds: conds, key: key, args: args})
 }
 
-func (p *parser) include(args []string, conds []cond, depth int) {
+func (parser *parser) include(args []string, conds []cond, depth int) {
 	if depth >= maxIncludeDepth {
-		p.skip("Include (nested too deep)")
+		parser.skip("Include (nested too deep)")
 		return
 	}
 
@@ -194,182 +194,182 @@ func (p *parser) include(args []string, conds []cond, depth int) {
 		pattern = ExpandHome(pattern)
 
 		if !filepath.IsAbs(pattern) {
-			pattern = filepath.Join(p.home, ".ssh", pattern)
+			pattern = filepath.Join(parser.home, ".ssh", pattern)
 		}
 
 		matches, err := filepath.Glob(pattern)
 
 		if err != nil {
-			p.skip("Include " + pattern)
+			parser.skip("Include " + pattern)
 			continue
 		}
 
 		sort.Strings(matches)
 
-		for _, m := range matches {
-			if err := p.file(m, conds, depth+1); err != nil {
-				p.skip("Include " + m)
+		for _, match := range matches {
+			if err := parser.file(match, conds, depth+1); err != nil {
+				parser.skip("Include " + match)
 			}
 		}
 	}
 }
 
-func (p *parser) hostCond(patterns []string) cond {
+func (parser *parser) hostCond(patterns []string) cond {
 	for _, pat := range patterns {
-		if strings.ContainsAny(pat, "*?!") || p.seen[pat] {
+		if strings.ContainsAny(pat, "*?!") || parser.seen[pat] {
 			continue
 		}
 
-		p.seen[pat] = true
-		p.aliases = append(p.aliases, pat)
+		parser.seen[pat] = true
+		parser.aliases = append(parser.aliases, pat)
 	}
 
-	return func(s *state) bool { return matchList(s.alias, patterns) }
+	return func(state *state) bool { return matchList(state.alias, patterns) }
 }
 
-func (p *parser) matchCond(args []string) cond {
+func (parser *parser) matchCond(args []string) cond {
 	var conds []cond
 
-	for i := 0; i < len(args); i++ {
-		crit := strings.ToLower(args[i])
+	for index := 0; index < len(args); index++ {
+		crit := strings.ToLower(args[index])
 		negate := strings.HasPrefix(crit, "!")
 		crit = strings.TrimPrefix(crit, "!")
 
-		var c cond
+		var condition cond
 
 		switch crit {
 		case "all":
-			c = func(*state) bool { return true }
+			condition = func(*state) bool { return true }
 		case "final":
-			c = func(*state) bool { return true }
+			condition = func(*state) bool { return true }
 		case "canonical":
-			c = func(*state) bool { return false }
+			condition = func(*state) bool { return false }
 		case "host", "originalhost", "user", "localuser":
-			if i+1 >= len(args) {
-				p.skip("Match " + crit)
+			if index+1 >= len(args) {
+				parser.skip("Match " + crit)
 				return func(*state) bool { return false }
 			}
 
-			i++
-			c = criterion(crit, strings.Split(args[i], ","))
+			index++
+			condition = criterion(crit, strings.Split(args[index], ","))
 		default:
-			p.skip("Match " + crit)
+			parser.skip("Match " + crit)
 
-			if i+1 < len(args) {
-				i++
+			if index+1 < len(args) {
+				index++
 			}
 
-			c = func(*state) bool { return false }
+			condition = func(*state) bool { return false }
 		}
 
 		if negate {
-			inner := c
-			c = func(s *state) bool { return !inner(s) }
+			inner := condition
+			condition = func(state *state) bool { return !inner(state) }
 		}
 
-		conds = append(conds, c)
+		conds = append(conds, condition)
 	}
 
-	return func(s *state) bool { return all(conds, s) }
+	return func(state *state) bool { return all(conds, state) }
 }
 
 func criterion(kind string, patterns []string) cond {
-	return func(s *state) bool {
+	return func(state *state) bool {
 		switch kind {
 		case "host":
-			host := s.entry.HostName
+			host := state.entry.HostName
 
 			if host == "" {
-				host = s.alias
+				host = state.alias
 			}
 
 			return matchList(host, patterns)
 		case "originalhost":
-			return matchList(s.alias, patterns)
+			return matchList(state.alias, patterns)
 		case "user":
-			return matchList(s.entry.User, patterns)
+			return matchList(state.entry.User, patterns)
 		default:
 			return matchList(localUser(), patterns)
 		}
 	}
 }
 
-func (p *parser) skip(name string) {
-	p.skipped[name]++
+func (parser *parser) skip(name string) {
+	parser.skipped[name]++
 }
 
-func (p *parser) resolve(alias string) Entry {
-	s := &state{alias: alias, entry: Entry{Alias: alias}, set: map[string]bool{}}
+func (parser *parser) resolve(alias string) Entry {
+	current := &state{alias: alias, entry: Entry{Alias: alias}, set: map[string]bool{}}
 
-	for _, r := range p.rules {
-		if !all(r.conds, s) {
+	for _, rule := range parser.rules {
+		if !all(rule.conds, current) {
 			continue
 		}
 
-		s.apply(r.key, r.args)
+		current.apply(rule.key, rule.args)
 	}
 
-	e := s.entry
+	entry := current.entry
 
-	if e.Port == 0 {
-		e.Port = defaultPort
+	if entry.Port == 0 {
+		entry.Port = defaultPort
 	}
 
-	host := e.HostName
+	host := entry.HostName
 
 	if host == "" {
 		host = alias
 	}
 
-	e.HostName = expand(e.HostName, map[byte]string{'h': alias, 'n': alias})
-	vars := tokens(alias, host, e.User, e.Port)
-	e.Identity = ExpandHome(expand(e.Identity, vars))
-	e.Certificate = ExpandHome(expand(e.Certificate, vars))
-	return e
+	entry.HostName = expand(entry.HostName, map[byte]string{'h': alias, 'n': alias})
+	vars := tokens(alias, host, entry.User, entry.Port)
+	entry.Identity = ExpandHome(expand(entry.Identity, vars))
+	entry.Certificate = ExpandHome(expand(entry.Certificate, vars))
+	return entry
 }
 
-func (s *state) apply(key string, args []string) {
+func (state *state) apply(key string, args []string) {
 	slot := key
 
 	if key == keyProxyCommand {
 		slot = keyProxyJump
 	}
 
-	if s.set[slot] {
+	if state.set[slot] {
 		return
 	}
 
-	s.set[slot] = true
+	state.set[slot] = true
 	val := args[0]
 
 	switch key {
 	case keyHostName:
-		s.entry.HostName = val
+		state.entry.HostName = val
 	case keyUser:
-		s.entry.User = val
+		state.entry.User = val
 	case keyPort:
-		n, err := strconv.Atoi(val)
+		number, err := strconv.Atoi(val)
 
-		if err != nil || n <= 0 || n > 65535 {
-			s.set[slot] = false
+		if err != nil || number <= 0 || number > 65535 {
+			state.set[slot] = false
 			return
 		}
 
-		s.entry.Port = n
+		state.entry.Port = number
 	case keyIdentityFile:
 		if !strings.EqualFold(val, none) {
-			s.entry.Identity = val
+			state.entry.Identity = val
 		}
 	case keyCertificate:
 		if !strings.EqualFold(val, none) {
-			s.entry.Certificate = val
+			state.entry.Certificate = val
 		}
 	case keyIdentitiesOnly:
-		s.entry.IdentitiesOnly = yes(val)
+		state.entry.IdentitiesOnly = yes(val)
 	case keyForwardAgent:
-		s.entry.ForwardAgent = yes(val)
+		state.entry.ForwardAgent = yes(val)
 	case keyIdentityAgent:
-		s.entry.Agent = val
+		state.entry.Agent = val
 	case keyProxyJump:
 		if strings.EqualFold(val, none) {
 			return
@@ -377,7 +377,7 @@ func (s *state) apply(key string, args []string) {
 
 		for hop := range strings.SplitSeq(val, ",") {
 			if hop = strings.TrimSpace(hop); hop != "" {
-				s.entry.Jump = append(s.entry.Jump, hop)
+				state.entry.Jump = append(state.entry.Jump, hop)
 			}
 		}
 	case keyProxyCommand:
@@ -385,13 +385,13 @@ func (s *state) apply(key string, args []string) {
 			return
 		}
 
-		s.entry.ProxyCommand = strings.Join(args, " ")
+		state.entry.ProxyCommand = strings.Join(args, " ")
 	}
 }
 
-func all(conds []cond, s *state) bool {
-	for _, c := range conds {
-		if !c(s) {
+func all(conds []cond, state *state) bool {
+	for _, cond := range conds {
+		if !cond(state) {
 			return false
 		}
 	}
@@ -418,32 +418,32 @@ func split(line string) (string, []string) {
 	return key, fields(rest)
 }
 
-func fields(s string) []string {
+func fields(text string) []string {
 	var out []string
-	var b strings.Builder
+	var second strings.Builder
 	quoted, inWord := false, false
 
-	for _, r := range s {
+	for _, letter := range text {
 		switch {
-		case r == '"':
+		case letter == '"':
 			quoted = !quoted
 			inWord = true
-		case !quoted && (r == ' ' || r == '\t'):
+		case !quoted && (letter == ' ' || letter == '\t'):
 			if inWord {
-				out = append(out, b.String())
-				b.Reset()
+				out = append(out, second.String())
+				second.Reset()
 				inWord = false
 			}
-		case !quoted && r == '#' && !inWord:
+		case !quoted && letter == '#' && !inWord:
 			return out
 		default:
-			b.WriteRune(r)
+			second.WriteRune(letter)
 			inWord = true
 		}
 	}
 
 	if inWord {
-		out = append(out, b.String())
+		out = append(out, second.String())
 	}
 
 	return out
@@ -472,32 +472,32 @@ func matchList(value string, patterns []string) bool {
 	return matched
 }
 
-func glob(pattern, s string) bool {
-	p, i := 0, 0
+func glob(pattern, text string) bool {
+	position, index := 0, 0
 	star, mark := -1, 0
 
-	for i < len(s) {
+	for index < len(text) {
 		switch {
-		case p < len(pattern) && (pattern[p] == '?' || pattern[p] == s[i]):
-			p++
-			i++
-		case p < len(pattern) && pattern[p] == '*':
-			star, mark = p, i
-			p++
+		case position < len(pattern) && (pattern[position] == '?' || pattern[position] == text[index]):
+			position++
+			index++
+		case position < len(pattern) && pattern[position] == '*':
+			star, mark = position, index
+			position++
 		case star >= 0:
-			p = star + 1
+			position = star + 1
 			mark++
-			i = mark
+			index = mark
 		default:
 			return false
 		}
 	}
 
-	for p < len(pattern) && pattern[p] == '*' {
-		p++
+	for position < len(pattern) && pattern[position] == '*' {
+		position++
 	}
 
-	return p == len(pattern)
+	return position == len(pattern)
 }
 
 func tokens(alias, host, remoteUser string, port int) map[byte]string {
@@ -515,166 +515,166 @@ func tokens(alias, host, remoteUser string, port int) map[byte]string {
 	}
 }
 
-func expand(s string, vars map[byte]string) string {
-	if s == "" {
-		return s
+func expand(text string, vars map[byte]string) string {
+	if text == "" {
+		return text
 	}
 
-	var b strings.Builder
+	var second strings.Builder
 
-	for i := 0; i < len(s); i++ {
-		if s[i] != '%' || i+1 >= len(s) {
-			b.WriteByte(s[i])
+	for index := 0; index < len(text); index++ {
+		if text[index] != '%' || index+1 >= len(text) {
+			second.WriteByte(text[index])
 			continue
 		}
 
-		i++
+		index++
 
-		if s[i] == '%' {
-			b.WriteByte('%')
+		if text[index] == '%' {
+			second.WriteByte('%')
 			continue
 		}
 
-		if v, ok := vars[s[i]]; ok {
-			b.WriteString(v)
+		if value, ok := vars[text[index]]; ok {
+			second.WriteString(value)
 			continue
 		}
 
-		b.WriteByte('%')
-		b.WriteByte(s[i])
+		second.WriteByte('%')
+		second.WriteByte(text[index])
 	}
 
-	return b.String()
+	return second.String()
 }
 
 func localUser() string {
-	u, err := user.Current()
+	account, err := user.Current()
 
 	if err != nil {
 		return ""
 	}
 
-	_, name, ok := strings.Cut(u.Username, `\`)
+	_, name, ok := strings.Cut(account.Username, `\`)
 
 	if ok {
 		return name
 	}
 
-	return u.Username
+	return account.Username
 }
 
-func yes(v string) bool {
-	return strings.EqualFold(v, "yes") || strings.EqualFold(v, "true")
+func yes(value string) bool {
+	return strings.EqualFold(value, "yes") || strings.EqualFold(value, "true")
 }
 
 func name(key string) string {
-	if n, ok := directiveNames[key]; ok {
-		return n
+	if name, ok := directiveNames[key]; ok {
+		return name
 	}
 
 	return key
 }
 
-func ExpandHome(p string) string {
-	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+func ExpandHome(path string) string {
+	if path == "~" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, `~\`) {
 		home, _ := os.UserHomeDir()
-		return filepath.Join(home, p[1:])
+		return filepath.Join(home, path[1:])
 	}
 
-	return p
+	return path
 }
 
 func Format(entries []Entry) string {
-	var b strings.Builder
+	var text strings.Builder
 
-	for i, e := range entries {
-		if i > 0 {
-			b.WriteString("\n")
+	for index, entry := range entries {
+		if index > 0 {
+			text.WriteString("\n")
 		}
 
-		b.WriteString("Host " + word(e.Alias) + "\n")
-		b.WriteString("    HostName " + word(e.HostName) + "\n")
+		text.WriteString("Host " + word(entry.Alias) + "\n")
+		text.WriteString("    HostName " + word(entry.HostName) + "\n")
 
-		if e.User != "" {
-			b.WriteString("    User " + word(e.User) + "\n")
+		if entry.User != "" {
+			text.WriteString("    User " + word(entry.User) + "\n")
 		}
 
-		if e.Port != 0 && e.Port != defaultPort {
-			b.WriteString("    Port " + strconv.Itoa(e.Port) + "\n")
+		if entry.Port != 0 && entry.Port != defaultPort {
+			text.WriteString("    Port " + strconv.Itoa(entry.Port) + "\n")
 		}
 
-		if e.Identity != "" {
-			b.WriteString("    IdentityFile " + quoted(e.Identity) + "\n")
+		if entry.Identity != "" {
+			text.WriteString("    IdentityFile " + quoted(entry.Identity) + "\n")
 		}
 
-		if e.IdentitiesOnly {
-			b.WriteString("    IdentitiesOnly yes\n")
+		if entry.IdentitiesOnly {
+			text.WriteString("    IdentitiesOnly yes\n")
 		}
 
-		if e.ForwardAgent {
-			b.WriteString("    ForwardAgent yes\n")
+		if entry.ForwardAgent {
+			text.WriteString("    ForwardAgent yes\n")
 		}
 
-		if e.Agent != "" {
-			b.WriteString("    IdentityAgent " + quoted(e.Agent) + "\n")
+		if entry.Agent != "" {
+			text.WriteString("    IdentityAgent " + quoted(entry.Agent) + "\n")
 		}
 
-		if len(e.Jump) > 0 {
-			hops := make([]string, len(e.Jump))
+		if len(entry.Jump) > 0 {
+			hops := make([]string, len(entry.Jump))
 
-			for i, j := range e.Jump {
-				hops[i] = word(j)
+			for index, item := range entry.Jump {
+				hops[index] = word(item)
 			}
 
-			b.WriteString("    ProxyJump " + strings.Join(hops, ",") + "\n")
+			text.WriteString("    ProxyJump " + strings.Join(hops, ",") + "\n")
 		}
 
-		if e.ProxyCommand != "" && len(e.Jump) == 0 {
-			b.WriteString("    ProxyCommand " + line(e.ProxyCommand) + "\n")
+		if entry.ProxyCommand != "" && len(entry.Jump) == 0 {
+			text.WriteString("    ProxyCommand " + line(entry.ProxyCommand) + "\n")
 		}
 	}
 
-	return b.String()
+	return text.String()
 }
 
 func Alias(name string) string {
-	f := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-')
+	words := strings.FieldsFunc(strings.ToLower(name), func(letter rune) bool {
+		return !(letter >= 'a' && letter <= 'z' || letter >= '0' && letter <= '9' || letter == '.' || letter == '_' || letter == '-')
 	})
 
-	if len(f) == 0 {
+	if len(words) == 0 {
 		return "host"
 	}
 
-	return strings.Join(f, "-")
+	return strings.Join(words, "-")
 }
 
-func word(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r <= ' ' || r == 0x7f || r == '"' || r == '\'' || r == '#' || r == ',' {
+func word(text string) string {
+	return strings.Map(func(letter rune) rune {
+		if letter <= ' ' || letter == 0x7f || letter == '"' || letter == '\'' || letter == '#' || letter == ',' {
 			return -1
 		}
 
-		return r
-	}, s)
+		return letter
+	}, text)
 }
 
-func line(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f {
+func line(text string) string {
+	return strings.Map(func(letter rune) rune {
+		if letter < ' ' || letter == 0x7f {
 			return -1
 		}
 
-		return r
-	}, s)
+		return letter
+	}, text)
 }
 
-func quoted(s string) string {
-	return `"` + strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f || r == '"' {
+func quoted(text string) string {
+	return `"` + strings.Map(func(letter rune) rune {
+		if letter < ' ' || letter == 0x7f || letter == '"' {
 			return -1
 		}
 
-		return r
-	}, s) + `"`
+		return letter
+	}, text) + `"`
 }

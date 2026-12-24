@@ -20,23 +20,23 @@ const (
 	stepsLift   = 12
 )
 
-func (d *Intro) farewell(gtx C) bool {
-	th := d.h.Kit().Th
+func (intro *Intro) farewell(gtx Context) bool {
+	th := intro.app.Kit().Th
 	size := gtx.Constraints.Max
-	elapsed := gtx.Now.Sub(d.leaveAt)
+	elapsed := gtx.Now.Sub(intro.leaveAt)
 
 	if elapsed >= revealStart+reveal {
-		return d.finish()
+		return intro.finish()
 	}
 
 	gtx.Execute(op.InvalidateCmd{})
 
 	block := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, &d.blocker)
+	event.Op(gtx.Ops, &intro.blocker)
 	block.Pop()
 
 	for {
-		if _, ok := gtx.Event(pointer.Filter{Target: &d.blocker, Kinds: pointer.Press | pointer.Release | pointer.Scroll}); !ok {
+		if _, ok := gtx.Event(pointer.Filter{Target: &intro.blocker, Kinds: pointer.Press | pointer.Release | pointer.Scroll}); !ok {
 			break
 		}
 	}
@@ -52,6 +52,6 @@ func (d *Intro) farewell(gtx C) bool {
 
 	defer paint.PushOpacity(gtx.Ops, 1-fade).Pop()
 	defer op.Offset(image.Pt(0, -int(fade*float32(gtx.Dp(stepsLift))))).Push(gtx.Ops).Pop()
-	d.content(gtx)
+	intro.content(gtx)
 	return false
 }

@@ -18,69 +18,69 @@ type snippetKeys struct {
 	triggers map[string]vault.Snippet
 }
 
-func (a *App) snippetKeys() *snippetKeys {
-	k := &a.snipKeys
-	rev := a.vault.Revision()
+func (app *App) snippetKeys() *snippetKeys {
+	snippetKeys := &app.snipKeys
+	rev := app.vault.Revision()
 
-	if k.built && k.rev == rev {
-		return k
+	if snippetKeys.built && snippetKeys.rev == rev {
+		return snippetKeys
 	}
 
-	k.rev, k.built = rev, true
-	k.filters = slices.Clone(shortcuts)
-	k.bindings = map[string]vault.Snippet{}
-	k.triggers = map[string]vault.Snippet{}
+	snippetKeys.rev, snippetKeys.built = rev, true
+	snippetKeys.filters = slices.Clone(shortcuts)
+	snippetKeys.bindings = map[string]vault.Snippet{}
+	snippetKeys.triggers = map[string]vault.Snippet{}
 
-	if a.vault.Locked() {
-		return k
+	if app.vault.Locked() {
+		return snippetKeys
 	}
 
-	for _, s := range a.vault.Snapshot().Snippets {
-		if s.Trigger != "" {
-			k.triggers[s.Trigger] = s
+	for _, snippet := range app.vault.Snapshot().Snippets {
+		if snippet.Trigger != "" {
+			snippetKeys.triggers[snippet.Trigger] = snippet
 		}
 
-		if s.Shortcut == "" {
+		if snippet.Shortcut == "" {
 			continue
 		}
 
-		b, err := snippets.ParseShortcut(s.Shortcut)
+		binding, err := snippets.ParseShortcut(snippet.Shortcut)
 
 		if err != nil {
 			continue
 		}
 
-		k.bindings[b.String()] = s
-		k.filters = append(k.filters, b.Filter())
+		snippetKeys.bindings[binding.String()] = snippet
+		snippetKeys.filters = append(snippetKeys.filters, binding.Filter())
 	}
 
-	return k
+	return snippetKeys
 }
 
-func (a *App) runSnippetKey(name string) bool {
-	s, ok := a.snippetKeys().bindings[name]
+func (app *App) runSnippetKey(name string) bool {
+	snippet, ok := app.snippetKeys().bindings[name]
 
 	if ok {
-		a.RunSnippet(s, false)
+		app.RunSnippet(snippet, false)
 	}
 
 	return ok
 }
 
-func (a *App) expandTrigger(p *Pane, word string) (string, bool) {
-	s, ok := a.snippetKeys().triggers[word]
+func (app *App) expandTrigger(pane *Pane, word string) (string, bool) {
+	snippet, ok := app.snippetKeys().triggers[word]
 
 	if !ok {
 		return "", false
 	}
 
-	if len(placeholder.Asks(s.Command)) == 0 {
-		return terminalText(placeholder.Fill(s.Command, a.paneValues(p), nil)), true
+	if len(placeholder.Asks(snippet.Command)) == 0 {
+		return terminalText(placeholder.Fill(snippet.Command, app.paneValues(pane), nil)), true
 	}
 
-	a.withAnswers(s, func(answers map[string]string) {
-		p.view.SendText(terminalText(placeholder.Fill(s.Command, a.paneValues(p), answers)))
-		p.view.Focus()
+	app.withAnswers(snippet, func(answers map[string]string) {
+		pane.view.SendText(terminalText(placeholder.Fill(snippet.Command, app.paneValues(pane), answers)))
+		pane.view.Focus()
 	})
 	return "", true
 }

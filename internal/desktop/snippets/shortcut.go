@@ -42,22 +42,22 @@ var modAliases = map[string]key.Modifiers{
 	"super": key.ModSuper, "win": key.ModSuper, "meta": key.ModSuper,
 }
 
-func ParseShortcut(s string) (Binding, error) {
-	var b Binding
+func ParseShortcut(text string) (Binding, error) {
+	var binding Binding
 
-	for _, part := range strings.Split(s, "+") {
+	for _, part := range strings.Split(text, "+") {
 		part = strings.TrimSpace(part)
 
 		if part == "" {
 			continue
 		}
 
-		if m, ok := modAliases[strings.ToLower(part)]; ok {
-			b.Mods |= m
+		if modifier, ok := modAliases[strings.ToLower(part)]; ok {
+			binding.Mods |= modifier
 			continue
 		}
 
-		if b.Name != "" {
+		if binding.Name != "" {
 			return Binding{}, errBadKey
 		}
 
@@ -67,71 +67,71 @@ func ParseShortcut(s string) (Binding, error) {
 			return Binding{}, errBadKey
 		}
 
-		b.Name = name
+		binding.Name = name
 	}
 
-	if b.Name == "" {
+	if binding.Name == "" {
 		return Binding{}, errNoKey
 	}
 
-	if !b.function() && !b.Mods.Contain(key.ModAlt) && !b.Mods.Contain(key.ModCommand) {
+	if !binding.function() && !binding.Mods.Contain(key.ModAlt) && !binding.Mods.Contain(key.ModCommand) {
 		return Binding{}, errNeedMod
 	}
 
-	if b.reserved() {
+	if binding.reserved() {
 		return Binding{}, errReserved
 	}
 
-	return b, nil
+	return binding, nil
 }
 
-func keyName(s string) (key.Name, bool) {
-	up := strings.ToUpper(s)
+func keyName(text string) (key.Name, bool) {
+	up := strings.ToUpper(text)
 
 	if len(up) == 1 && (up[0] >= 'A' && up[0] <= 'Z' || up[0] >= '0' && up[0] <= '9') {
 		return key.Name(up), true
 	}
 
-	if n, err := strconv.Atoi(strings.TrimPrefix(up, "F")); err == nil && strings.HasPrefix(up, "F") && n >= 1 && n <= 24 {
-		return key.Name("F" + strconv.Itoa(n)), true
+	if number, err := strconv.Atoi(strings.TrimPrefix(up, "F")); err == nil && strings.HasPrefix(up, "F") && number >= 1 && number <= 24 {
+		return key.Name("F" + strconv.Itoa(number)), true
 	}
 
 	return "", false
 }
 
-func (b Binding) function() bool {
-	return len(b.Name) > 1 && b.Name[0] == 'F'
+func (binding Binding) function() bool {
+	return len(binding.Name) > 1 && binding.Name[0] == 'F'
 }
 
-func (b Binding) reserved() bool {
+func (binding Binding) reserved() bool {
 	switch {
-	case keys.IsApp(b.Mods):
+	case keys.IsApp(binding.Mods):
 		return true
-	case b.Mods == key.ModAlt && len(b.Name) == 1 && b.Name[0] >= '1' && b.Name[0] <= '6':
+	case binding.Mods == key.ModAlt && len(binding.Name) == 1 && binding.Name[0] >= '1' && binding.Name[0] <= '6':
 		return true
-	case b.Mods == key.ModCtrl|key.ModAlt && b.Name == "S":
+	case binding.Mods == key.ModCtrl|key.ModAlt && binding.Name == "S":
 		return true
 	}
 
 	return false
 }
 
-func (b Binding) String() string {
+func (binding Binding) String() string {
 	var parts []string
 
-	for _, m := range modNames {
-		if b.Mods.Contain(m.mod) {
-			parts = append(parts, m.name)
+	for _, modName := range modNames {
+		if binding.Mods.Contain(modName.mod) {
+			parts = append(parts, modName.name)
 		}
 	}
 
-	return strings.Join(append(parts, string(b.Name)), "+")
+	return strings.Join(append(parts, string(binding.Name)), "+")
 }
 
-func (b Binding) Filter() key.Filter {
-	return key.Filter{Name: b.Name, Required: b.Mods}
+func (binding Binding) Filter() key.Filter {
+	return key.Filter{Name: binding.Name, Required: binding.Mods}
 }
 
-func ValidTrigger(t string) bool {
-	return len([]rune(t)) >= 2 && !strings.ContainsAny(t, " \t\r\n")
+func ValidTrigger(text string) bool {
+	return len([]rune(text)) >= 2 && !strings.ContainsAny(text, " \t\r\n")
 }

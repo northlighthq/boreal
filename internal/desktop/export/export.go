@@ -18,12 +18,12 @@ import (
 )
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )
 
 type Dialog struct {
-	h   base.Host
+	app base.Host
 	dlg kit.Dialog
 
 	hosts, keys, secrets, forwards, snippets, known widget.Bool
@@ -37,89 +37,89 @@ type Dialog struct {
 	list              layout.List
 }
 
-func New(h base.Host) *Dialog {
-	d := &Dialog{h: h}
-	d.hosts.Value, d.keys.Value, d.forwards.Value, d.snippets.Value, d.known.Value = true, true, true, true, true
+func New(app base.Host) *Dialog {
+	dialog := &Dialog{app: app}
+	dialog.hosts.Value, dialog.keys.Value, dialog.forwards.Value, dialog.snippets.Value, dialog.known.Value = true, true, true, true, true
 
-	for _, e := range []*widget.Editor{&d.password, &d.confirm} {
-		e.SingleLine, e.Submit, e.Mask = true, true, '•'
+	for _, editor := range []*widget.Editor{&dialog.password, &dialog.confirm} {
+		editor.SingleLine, editor.Submit, editor.Mask = true, true, '•'
 	}
 
-	d.list.Axis = layout.Vertical
-	return d
+	dialog.list.Axis = layout.Vertical
+	return dialog
 }
 
-func (d *Dialog) Dialog() *kit.Dialog {
-	return &d.dlg
+func (dialog *Dialog) Dialog() *kit.Dialog {
+	return &dialog.dlg
 }
 
-func (d *Dialog) selection() backup.Selection {
+func (dialog *Dialog) selection() backup.Selection {
 	return backup.Selection{
-		Hosts:      d.hosts.Value,
-		Keys:       d.keys.Value,
-		Secrets:    d.secrets.Value,
-		Forwards:   d.forwards.Value && d.hosts.Value,
-		Snippets:   d.snippets.Value,
-		KnownHosts: d.known.Value,
+		Hosts:      dialog.hosts.Value,
+		Keys:       dialog.keys.Value,
+		Secrets:    dialog.secrets.Value,
+		Forwards:   dialog.forwards.Value && dialog.hosts.Value,
+		Snippets:   dialog.snippets.Value,
+		KnownHosts: dialog.known.Value,
 	}
 }
 
-func (d *Dialog) submit() bool {
-	pass := d.password.Text()
-	s := d.selection()
+func (dialog *Dialog) submit() bool {
+	pass := dialog.password.Text()
+	selection := dialog.selection()
 
 	switch {
-	case !s.Hosts && !s.Keys && !s.Snippets && !s.KnownHosts:
-		d.err = "Choose something to export."
+	case !selection.Hosts && !selection.Keys && !selection.Snippets && !selection.KnownHosts:
+		dialog.err = "Choose something to export."
 	case len([]rune(pass)) < backup.MinPassword:
-		d.err = fmt.Sprintf("The password must be at least %d characters long.", backup.MinPassword)
-	case pass != d.confirm.Text():
-		d.err = "The passwords don't match."
+		dialog.err = fmt.Sprintf("The password must be at least %d characters long.", backup.MinPassword)
+	case pass != dialog.confirm.Text():
+		dialog.err = "The passwords don't match."
 	default:
-		go write(d.h, d.h.Vault().Snapshot(), s, pass)
+		go write(dialog.app, dialog.app.Vault().Snapshot(), selection, pass)
 		return true
 	}
 
 	return false
 }
 
-func write(h base.Host, data vault.Data, s backup.Selection, pass string) {
-	raw, err := backup.Export(data, s, pass)
+func write(app base.Host, data vault.Data, selection backup.Selection, pass string) {
+	raw, err := backup.Export(data, selection, pass)
 
 	if err != nil {
-		h.Toasts().Error("Couldn't export", err.Error())
+		app.Toasts().Error("Couldn't export", err.Error())
 		return
 	}
 
-	w, err := h.Explorer().CreateFile("windgate-export" + backup.Extension)
+	writer, err := app.Explorer().CreateFile("windgate-export" + backup.Extension)
 
 	if err != nil {
 		return
 	}
 
-	defer w.Close()
+	defer writer.Close()
 
-	if _, err := w.Write(raw); err != nil {
-		h.Toasts().Error("Couldn't save the export", err.Error())
+	if _, err := writer.Write(raw); err != nil {
+		app.Toasts().Error("Couldn't save the export", err.Error())
 		return
 	}
 
-	h.Toasts().Success("Data exported", "Keep the file and its password in separate places.")
+	app.Toasts().Success("Data exported", "Keep the file and its password in separate places.")
 }
 
-func (d *Dialog) Layout(gtx C) bool {
-	k := d.h.Kit()
-	th := k.Th
+func (dialog *Dialog) Layout(gtx Context) bool {
+	ui := dialog.app.Kit()
+	th := ui.Th
 
-	if d.cancel.Clicked(gtx) {
+	if dialog.cancel.Clicked(gtx) {
 		return true
 	}
 
-	submit := d.ok.Clicked(gtx)
+	submit := dialog.ok.Clicked(gtx)
 
-	for _, e := range []*widget.Editor{&d.password, &d.confirm} {
+	for _, editor := range []*widget.Editor{&dialog.password, &dialog.confirm} {
 		for {
-			ev, ok := e.Update(gtx)
+			ev, ok := editor.Update(gtx)
 
 			if !ok {
 				break
@@ -131,132 +131,134 @@ func (d *Dialog) Layout(gtx C) bool {
 		}
 	}
 
-	if submit && d.submit() {
+	if submit && dialog.submit() {
 		return true
 	}
 
-	if d.generate.Clicked(gtx) {
-		p := backup.GeneratePassword()
-		d.password.SetText(p)
-		d.confirm.SetText(p)
-		d.shown, d.err = true, ""
+	if dialog.generate.Clicked(gtx) {
+		password := backup.GeneratePassword()
+		dialog.password.SetText(password)
+		dialog.confirm.SetText(password)
+		dialog.shown, dialog.err = true, ""
 	}
 
-	if d.reveal.Clicked(gtx) {
-		d.shown = !d.shown
+	if dialog.reveal.Clicked(gtx) {
+		dialog.shown = !dialog.shown
 	}
 
 	mask := '•'
 
-	if d.shown {
+	if dialog.shown {
 		mask = 0
 	}
 
-	d.password.Mask, d.confirm.Mask = mask, mask
+	dialog.password.Mask, dialog.confirm.Mask = mask, mask
 
-	if !d.focused {
-		gtx.Execute(key.FocusCmd{Tag: &d.password})
-		d.focused = true
+	if !dialog.focused {
+		gtx.Execute(key.FocusCmd{Tag: &dialog.password})
+		dialog.focused = true
 	}
 
-	check := func(b *widget.Bool, label string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, b, label) })
+	check := func(toggle *widget.Bool, label string) layout.FlexChild {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Checkbox(gtx, toggle, label) })
 		})
 	}
 
-	muted := func(s string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 4}, s)
+	muted := func(text string) layout.FlexChild {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 4}, text)
 		})
 	}
 
 	field := func(ed *widget.Editor, hint string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 				ic := icons.Visibility
 
-				if d.shown {
+				if dialog.shown {
 					ic = icons.VisibilityOff
 				}
 
-				return k.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint, Mono: d.shown, Invalid: d.err != "", Trailing: func(gtx C) D {
-					if ed != &d.password {
-						return D{}
+				return ui.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint, Mono: dialog.shown, Invalid: dialog.err != "", Trailing: func(gtx Context) Dimensions {
+					if ed != &dialog.password {
+						return Dimensions{}
 					}
 
-					return k.IconButtonSized(gtx, &d.reveal, ic, false, 22, 16, th.TextMuted)
+					return ui.IconButtonSized(gtx, &dialog.reveal, ic, false, 22, 16, th.TextMuted)
 				}})
 			})
 		})
 	}
 
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "WHAT TO EXPORT") }),
+		layout.Rigid(func(gtx Context) Dimensions { return ui.SectionTitle(gtx, "WHAT TO EXPORT") }),
 		layout.Rigid(kit.Gap(10)),
-		check(&d.hosts, "Hosts and folders"),
-		check(&d.forwards, "Port forwarding rules"),
-		check(&d.keys, "SSH keys (private keys included)"),
-		check(&d.snippets, "Snippets"),
-		check(&d.known, "Known hosts"),
-		check(&d.secrets, "Host passwords and saved key passphrases"),
+		check(&dialog.hosts, "Hosts and folders"),
+		check(&dialog.forwards, "Port forwarding rules"),
+		check(&dialog.keys, "SSH keys (private keys included)"),
+		check(&dialog.snippets, "Snippets"),
+		check(&dialog.known, "Known hosts"),
+		check(&dialog.secrets, "Host passwords and saved key passphrases"),
 		layout.Rigid(kit.Gap(10)),
-		layout.Rigid(func(gtx C) D { return k.SectionTitle(gtx, "PASSWORD") }),
+		layout.Rigid(func(gtx Context) Dimensions { return ui.SectionTitle(gtx, "PASSWORD") }),
 		layout.Rigid(kit.Gap(10)),
-		field(&d.password, "Password for the file"),
-		field(&d.confirm, "Repeat it"),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx C) D {
-				return k.Button(gtx, &d.generate, kit.Secondary, icons.Key, "Generate a strong password")
+		field(&dialog.password, "Password for the file"),
+		field(&dialog.confirm, "Repeat it"),
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.generate, kit.Secondary, icons.Key, "Generate a strong password")
 			})
 		}),
 	}
 
-	if d.err != "" {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger}, d.err)
+	if dialog.err != "" {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger}, dialog.err)
 			})
 		}))
 	}
 
 	children = append(children, muted("Anyone with the file and its password can read what's inside, so keep them apart. Windgate can't recover a lost password."))
 
-	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
+	return ui.Dialog(gtx, &dialog.dlg, kit.DialogOpts{
 		Title:    "Export data",
 		Subtitle: "Creates an encrypted .windgate file you can import on another computer.",
 		Width:    520,
-		Body: func(gtx C) D {
-			return d.list.Layout(gtx, 1, func(gtx C, _ int) D {
+		Body: func(gtx Context) Dimensions {
+			return dialog.list.Layout(gtx, 1, func(gtx Context, _ int) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 			})
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &d.ok, kit.Primary, icons.Download, "Export…") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &dialog.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.ok, kit.Primary, icons.Download, "Export…")
+			},
 		),
 	})
 }
 
-func Import(h base.Host) {
-	f, err := h.Explorer().ChooseFile(append([]string{backup.Extension}, backup.LegacyExtensions...)...)
+func Import(app base.Host) {
+	reader, err := app.Explorer().ChooseFile(append([]string{backup.Extension}, backup.LegacyExtensions...)...)
 
 	if err != nil {
 		return
 	}
 
-	raw, err := io.ReadAll(f)
-	f.Close()
+	raw, err := io.ReadAll(reader)
+	reader.Close()
 
 	if err != nil {
-		h.Toasts().Error("Couldn't read the file", err.Error())
+		app.Toasts().Error("Couldn't read the file", err.Error())
 		return
 	}
 
 	msg := "Enter the password this export was protected with."
 
 	for {
-		pass, ok := h.AskPassword("Import data", msg)
+		pass, ok := app.AskPassword("Import data", msg)
 
 		if !ok {
 			return
@@ -270,39 +272,39 @@ func Import(h base.Host) {
 		}
 
 		if err != nil {
-			h.Toasts().Error("Couldn't import", err.Error())
+			app.Toasts().Error("Couldn't import", err.Error())
 			return
 		}
 
 		defanged := backup.Defang(&data)
-		kept, unknown := backup.NewKnownHosts(h.Vault().Snapshot().KnownHosts, data.KnownHosts)
+		kept, unknown := backup.NewKnownHosts(app.Vault().Snapshot().KnownHosts, data.KnownHosts)
 		data.KnownHosts = kept
-		st, err := h.Vault().Merge(data)
+		st, err := app.Vault().Merge(data)
 
 		if err != nil {
-			h.Toasts().Error("Couldn't import", err.Error())
+			app.Toasts().Error("Couldn't import", err.Error())
 			return
 		}
 
-		if len(unknown) > 0 && h.AskTrustHosts(unknown) {
-			trusted, err := h.Vault().Merge(vault.Data{KnownHosts: unknown})
+		if len(unknown) > 0 && app.AskTrustHosts(unknown) {
+			trusted, err := app.Vault().Merge(vault.Data{KnownHosts: unknown})
 
 			if err != nil {
-				h.Toasts().Error("Couldn't trust the servers", err.Error())
+				app.Toasts().Error("Couldn't trust the servers", err.Error())
 				return
 			}
 
 			st.KnownHosts += trusted.KnownHosts
 		}
 
-		h.Toasts().Success("Data imported", summary(st))
+		app.Toasts().Success("Data imported", summary(st))
 
 		if len(defanged) > 0 {
-			h.Toasts().Info("Commands and tunnels left off", fmt.Sprintf("Proxy commands, commands run on connect, agent forwarding, SSH agents on other computers and tunnels that start on their own aren't imported, so a shared file can't run anything, reach out from this computer or lend your keys to a server. Review: %s.", strings.Join(defanged, ", ")))
+			app.Toasts().Info("Commands and tunnels left off", fmt.Sprintf("Proxy commands, commands run on connect, agent forwarding, SSH agents on other computers and tunnels that start on their own aren't imported, so a shared file can't run anything, reach out from this computer or lend your keys to a server. Review: %s.", strings.Join(defanged, ", ")))
 		}
 
 		if st.Conflicts > 0 {
-			h.Toasts().Info("Some host keys were kept", fmt.Sprintf("%d known hosts had a different key in the file; the ones you already trusted were kept.", st.Conflicts))
+			app.Toasts().Info("Some host keys were kept", fmt.Sprintf("%d known hosts had a different key in the file; the ones you already trusted were kept.", st.Conflicts))
 		}
 
 		return
@@ -312,12 +314,12 @@ func Import(h base.Host) {
 func summary(st vault.MergeStats) string {
 	var parts []string
 
-	add := func(n int, one, many string) {
+	add := func(count int, one, many string) {
 		switch {
-		case n == 1:
+		case count == 1:
 			parts = append(parts, "1 "+one)
-		case n > 1:
-			parts = append(parts, fmt.Sprintf("%d %s", n, many))
+		case count > 1:
+			parts = append(parts, fmt.Sprintf("%d %s", count, many))
 		}
 	}
 
@@ -334,26 +336,26 @@ func summary(st vault.MergeStats) string {
 	return strings.Join(parts, ", ")
 }
 
-func SSHConfig(h base.Host) {
-	hosts := h.Vault().Snapshot().Hosts
+func SSHConfig(app base.Host) {
+	hosts := app.Vault().Snapshot().Hosts
 
 	if len(hosts) == 0 {
-		h.Toasts().Info("No hosts to export", "")
+		app.Toasts().Info("No hosts to export", "")
 		return
 	}
 
-	w, err := h.Explorer().CreateFile("config")
+	writer, err := app.Explorer().CreateFile("config")
 
 	if err != nil {
 		return
 	}
 
-	defer w.Close()
+	defer writer.Close()
 
-	if _, err := w.Write(backup.SSHConfig(hosts)); err != nil {
-		h.Toasts().Error("Couldn't save the file", err.Error())
+	if _, err := writer.Write(backup.SSHConfig(hosts)); err != nil {
+		app.Toasts().Error("Couldn't save the file", err.Error())
 		return
 	}
 
-	h.Toasts().Success("SSH config exported", fmt.Sprintf("%d hosts, without passwords or keys.", len(hosts)))
+	app.Toasts().Success("SSH config exported", fmt.Sprintf("%d hosts, without passwords or keys.", len(hosts)))
 }

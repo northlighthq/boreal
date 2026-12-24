@@ -12,73 +12,73 @@ const (
 )
 
 func WithClipboard(fn func(text string)) Option {
-	return func(t *Terminal) {
-		t.onClipboard = fn
+	return func(terminal *Terminal) {
+		terminal.onClipboard = fn
 	}
 }
 
-func (t *Terminal) setLink(data []byte) {
+func (terminal *Terminal) setLink(data []byte) {
 	_, uri, ok := bytes.Cut(data, []byte{';'})
 
 	if !ok || len(uri) == 0 || len(uri) > maxLinkLen {
-		t.cur.pen.Link = 0
+		terminal.cur.pen.Link = 0
 		return
 	}
 
-	s := string(uri)
+	text := string(uri)
 
-	if t.linkIDs == nil {
-		t.linkIDs = map[string]uint16{}
+	if terminal.linkIDs == nil {
+		terminal.linkIDs = map[string]uint16{}
 	}
 
-	id, ok := t.linkIDs[s]
+	id, ok := terminal.linkIDs[text]
 
 	if !ok {
-		if len(t.links) >= maxLinks {
-			t.cur.pen.Link = 0
+		if len(terminal.links) >= maxLinks {
+			terminal.cur.pen.Link = 0
 			return
 		}
 
-		t.links = append(t.links, s)
-		id = uint16(len(t.links))
-		t.linkIDs[s] = id
+		terminal.links = append(terminal.links, text)
+		id = uint16(len(terminal.links))
+		terminal.linkIDs[text] = id
 	}
 
-	t.cur.pen.Link = id
+	terminal.cur.pen.Link = id
 }
 
-func (t *Terminal) Link(id uint16) string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Link(id uint16) string {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
-	if id == 0 || int(id) > len(t.links) {
+	if id == 0 || int(id) > len(terminal.links) {
 		return ""
 	}
 
-	return t.links[id-1]
+	return terminal.links[id-1]
 }
 
-func (t *Terminal) setCwd(data string) {
-	u, err := url.Parse(data)
+func (terminal *Terminal) setCwd(data string) {
+	link, err := url.Parse(data)
 
-	if err != nil || u.Scheme != "file" {
+	if err != nil || link.Scheme != "file" {
 		return
 	}
 
-	t.cwdHost, t.cwdPath = u.Host, u.Path
+	terminal.cwdHost, terminal.cwdPath = link.Host, link.Path
 }
 
-func (t *Terminal) Cwd() (host, path string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Cwd() (host, path string) {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
-	return t.cwdHost, t.cwdPath
+	return terminal.cwdHost, terminal.cwdPath
 }
 
-func (t *Terminal) setClipboard(data []byte) {
+func (terminal *Terminal) setClipboard(data []byte) {
 	_, payload, ok := bytes.Cut(data, []byte{';'})
 
-	if !ok || t.onClipboard == nil || string(payload) == "?" {
+	if !ok || terminal.onClipboard == nil || string(payload) == "?" {
 		return
 	}
 
@@ -88,5 +88,5 @@ func (t *Terminal) setClipboard(data []byte) {
 		return
 	}
 
-	t.onClipboard(string(text))
+	terminal.onClipboard(string(text))
 }

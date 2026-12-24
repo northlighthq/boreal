@@ -16,8 +16,8 @@ func TestLeavingPaneSlidesOutOfItsOwnSide(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		l := leavingPane{first: tc.first, share: 0.25}
-		full, remaining, paneAt, siblingAt := l.place(1000, tc.left)
+		leaving := leavingPane{first: tc.first, share: 0.25}
+		full, remaining, paneAt, siblingAt := leaving.place(1000, tc.left)
 
 		if full != 250 || remaining != tc.remaining || paneAt != tc.paneAt || siblingAt != tc.sibling {
 			t.Errorf("%s: got full %d, remaining %d, pane at %d, sibling at %d", tc.name, full, remaining, paneAt, siblingAt)
@@ -31,11 +31,11 @@ func TestLeavingPaneKeepsItsShareOfTheSplit(t *testing.T) {
 	split.split(second, true)
 	split.ratio = 0.75
 
-	if got := split.leave(split.a, false); !got.first || got.share != 0.75 || got.pane != first {
+	if got := split.leave(split.first, false); !got.first || got.share != 0.75 || got.pane != first {
 		t.Errorf("first pane: got first %v, share %v", got.first, got.share)
 	}
 
-	if got := split.leave(split.b, false); got.first || got.share != 0.25 || got.pane != second {
+	if got := split.leave(split.second, false); got.first || got.share != 0.25 || got.pane != second {
 		t.Errorf("second pane: got first %v, share %v", got.first, got.share)
 	}
 }

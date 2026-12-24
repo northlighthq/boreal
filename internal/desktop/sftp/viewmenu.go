@@ -27,118 +27,118 @@ const (
 
 var sortBy = map[int]string{viewName: config.SFTPSortName, viewSize: config.SFTPSortSize, viewModified: config.SFTPSortModified}
 
-func (p *Panel) handleView(a base.Host, gtx C) {
-	if p.find.Clicked(gtx) {
-		if p.filtering {
-			p.closeFilter()
+func (panel *Panel) handleView(app base.Host, gtx Context) {
+	if panel.find.Clicked(gtx) {
+		if panel.filtering {
+			panel.closeFilter()
 		} else {
-			p.openFilter(gtx)
+			panel.openFilter(gtx)
 		}
 	}
 
-	s := a.Settings()
+	settings := app.Settings()
 
-	if p.view.Clicked(gtx) {
-		p.viewMenu.Open([]kit.MenuItem{
-			viewName:     {Label: "Sort by name", Checked: s.SFTPSort == config.SFTPSortName},
-			viewSize:     {Label: "Sort by size", Checked: s.SFTPSort == config.SFTPSortSize},
-			viewModified: {Label: "Sort by date", Checked: s.SFTPSort == config.SFTPSortModified},
-			viewReverse:  {Label: "Reverse order", Checked: s.SFTPReverse},
+	if panel.view.Clicked(gtx) {
+		panel.viewMenu.Open([]kit.MenuItem{
+			viewName:     {Label: "Sort by name", Checked: settings.SFTPSort == config.SFTPSortName},
+			viewSize:     {Label: "Sort by size", Checked: settings.SFTPSort == config.SFTPSortSize},
+			viewModified: {Label: "Sort by date", Checked: settings.SFTPSort == config.SFTPSortModified},
+			viewReverse:  {Label: "Reverse order", Checked: settings.SFTPReverse},
 			viewSep:      kit.Separator(),
-			viewHidden:   {Label: "Show hidden files", Checked: !s.SFTPHideHidden},
-			viewFollow:   {Label: "Follow the terminal", Checked: s.SFTPFollow},
+			viewHidden:   {Label: "Show hidden files", Checked: !settings.SFTPHideHidden},
+			viewFollow:   {Label: "Follow the terminal", Checked: settings.SFTPFollow},
 		}, image.Pt(0, gtx.Dp(30)))
 	}
 
-	i, ok := p.viewMenu.Chosen()
+	index, ok := panel.viewMenu.Chosen()
 
 	if !ok {
 		return
 	}
 
-	switch i {
+	switch index {
 	case viewReverse:
-		s.SFTPReverse = !s.SFTPReverse
+		settings.SFTPReverse = !settings.SFTPReverse
 	case viewHidden:
-		s.SFTPHideHidden = !s.SFTPHideHidden
+		settings.SFTPHideHidden = !settings.SFTPHideHidden
 	case viewFollow:
-		s.SFTPFollow = !s.SFTPFollow
+		settings.SFTPFollow = !settings.SFTPFollow
 	default:
-		s.SFTPSort = sortBy[i]
+		settings.SFTPSort = sortBy[index]
 	}
 
-	a.UpdateSettings(s)
+	app.UpdateSettings(settings)
 }
 
-func (p *Panel) followTerminal(a base.Host, c *sftpConn, s *session.Session) {
-	if !a.Settings().SFTPFollow {
-		c.followed = ""
+func (panel *Panel) followTerminal(app base.Host, conn *sftpConn, sess *session.Session) {
+	if !app.Settings().SFTPFollow {
+		conn.followed = ""
 		return
 	}
 
-	_, dir := s.Terminal().Cwd()
+	_, dir := sess.Terminal().Cwd()
 
-	if dir == "" || dir == c.followed {
+	if dir == "" || dir == conn.followed {
 		return
 	}
 
-	c.followed = dir
-	p.load(a, c, dir)
+	conn.followed = dir
+	panel.load(app, conn, dir)
 }
 
-func (p *Panel) query() string {
-	if !p.filtering {
+func (panel *Panel) query() string {
+	if !panel.filtering {
 		return ""
 	}
 
-	return strings.TrimSpace(p.filter.Text())
+	return strings.TrimSpace(panel.filter.Text())
 }
 
-func (p *Panel) openFilter(gtx C) {
-	p.filtering = true
-	gtx.Execute(key.FocusCmd{Tag: &p.filter})
+func (panel *Panel) openFilter(gtx Context) {
+	panel.filtering = true
+	gtx.Execute(key.FocusCmd{Tag: &panel.filter})
 }
 
-func (p *Panel) closeFilter() {
-	p.filtering = false
-	p.filter.SetText("")
+func (panel *Panel) closeFilter() {
+	panel.filtering = false
+	panel.filter.SetText("")
 }
 
-func (p *Panel) filterField(a base.Host, gtx C) D {
-	if !p.filtering {
-		return D{}
+func (panel *Panel) filterField(app base.Host, gtx Context) Dimensions {
+	if !panel.filtering {
+		return Dimensions{}
 	}
 
-	p.filter.SingleLine = true
-	p.filter.Submit = true
+	panel.filter.SingleLine = true
+	panel.filter.Submit = true
 
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: &p.filter, Name: key.NameEscape})
+		ev, ok := gtx.Event(key.Filter{Focus: &panel.filter, Name: key.NameEscape})
 
 		if !ok {
 			break
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			p.closeFilter()
-			gtx.Execute(key.FocusCmd{Tag: p})
-			return D{}
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
+			panel.closeFilter()
+			gtx.Execute(key.FocusCmd{Tag: panel})
+			return Dimensions{}
 		}
 	}
 
 	for {
-		ev, ok := p.filter.Update(gtx)
+		ev, ok := panel.filter.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			gtx.Execute(key.FocusCmd{Tag: p})
+			gtx.Execute(key.FocusCmd{Tag: panel})
 		}
 	}
 
-	return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
-		return a.Kit().Field(gtx, &p.filter, kit.FieldOpts{Icon: icons.Search, Hint: "Filter this folder"})
+	return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+		return app.Kit().Field(gtx, &panel.filter, kit.FieldOpts{Icon: icons.Search, Hint: "Filter this folder"})
 	})
 }

@@ -22,16 +22,16 @@ func TestTriggerScope(t *testing.T) {
 		{"web", []*Pane{web}},
 	}
 
-	for _, c := range cases {
-		for _, p := range []*Pane{local, web, db} {
+	for _, test := range cases {
+		for _, pane := range []*Pane{local, web, db} {
 			want := false
 
-			for _, w := range c.want {
-				want = want || w == p
+			for _, wanted := range test.want {
+				want = want || wanted == pane
 			}
 
-			if got := triggerApplies(vault.Trigger{HostID: c.host}, p); got != want {
-				t.Fatalf("scope %q on %v/%q: got %v, want %v", c.host, p.sess.Kind, p.sess.HostID, got, want)
+			if got := triggerApplies(vault.Trigger{HostID: test.host}, pane); got != want {
+				t.Fatalf("scope %q on %v/%q: got %v, want %v", test.host, pane.sess.Kind, pane.sess.HostID, got, want)
 			}
 		}
 	}
@@ -46,27 +46,27 @@ func TestCompileTriggersSkipsBadPatterns(t *testing.T) {
 }
 
 func TestTriggerCooldown(t *testing.T) {
-	a := &App{triggers: compileTriggers([]vault.Trigger{{ID: "a", Pattern: "x", Notify: true}})}
-	p, q := &Pane{}, &Pane{}
+	app := &App{triggers: compileTriggers([]vault.Trigger{{ID: "a", Pattern: "x", Notify: true}})}
+	pane, other := &Pane{}, &Pane{}
 	now := time.Unix(1000, 0)
 
-	if _, ok := a.claimTrigger(p, "a", now); !ok {
+	if _, ok := app.claimTrigger(pane, "a", now); !ok {
 		t.Fatal("the first match should fire")
 	}
 
-	if _, ok := a.claimTrigger(p, "a", now.Add(time.Second)); ok {
+	if _, ok := app.claimTrigger(pane, "a", now.Add(time.Second)); ok {
 		t.Fatal("a match right after should wait for the cooldown")
 	}
 
-	if _, ok := a.claimTrigger(q, "a", now.Add(time.Second)); !ok {
+	if _, ok := app.claimTrigger(other, "a", now.Add(time.Second)); !ok {
 		t.Fatal("another pane has its own cooldown")
 	}
 
-	if _, ok := a.claimTrigger(p, "a", now.Add(triggerCooldown)); !ok {
+	if _, ok := app.claimTrigger(pane, "a", now.Add(triggerCooldown)); !ok {
 		t.Fatal("after the cooldown it should fire again")
 	}
 
-	if _, ok := a.claimTrigger(p, "gone", now.Add(time.Hour)); ok {
+	if _, ok := app.claimTrigger(pane, "gone", now.Add(time.Hour)); ok {
 		t.Fatal("a removed trigger must not fire")
 	}
 }
