@@ -23,18 +23,68 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Generate the project
+        run: |
+          which xcodegen || brew install --quiet xcodegen
+          cd ios && xcodegen generate
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: xcode-project
+          path: |
+            ios/Windgate.xcodeproj
+            ios/Info.plist
+          retention-days: 7
+
+      - name: Start an SSH server to connect to
+        run: |
+          sudo sysadminctl -addUser demo -fullName Demo -password demo -home /Users/demo
+          sudo createhomedir -c -u demo > /dev/null || true
+          printf "PROMPT='%%F{green}demo@windgate%%f %%F{blue}%%~%%f %%# '\nalias ls='ls -G'\n" | sudo tee /Users/demo/.zshrc > /dev/null
+          sudo mkdir -p /Users/demo/projects /Users/demo/logs
+          sudo chown -R demo /Users/demo
+          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist || true
+          sleep 2
+          nc -z 127.0.0.1 22 && echo "ssh is listening"
+
+      - name: Start the simulator
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | test("^iPhone.*Pro$"))] | last | .udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+
       - name: Build for the simulator
         run: |
           set -o pipefail
-          xcodebuild build -project ios/Windgate.xcodeproj -scheme Windgate \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+          xcodebuild build-for-testing -project ios/Windgate.xcodeproj -scheme Windgate \
+            -destination "id=$DEVICE" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+
+      - name: Take the screenshots
+        run: |
+          xcrun simctl bootstatus "$DEVICE"
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 tour.mp4 &
+          video=$!
+          status=0
+          xcodebuild test-without-building -project ios/Windgate.xcodeproj -scheme Windgate \
+            -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO \
+            -resultBundlePath tour.xcresult > test.log 2>&1 || status=$?
+          kill -INT $video && wait $video || true
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path screenshots || true
+          grep -E 'error:|passed|failed' test.log | cut -c1-300 | head -40
+          exit $status
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: simulator-log
-          path: build.log
+          name: screenshots
+          path: |
+            screenshots
+            tour.mp4
+            build.log
+            test.log
           retention-days: 7
 
   device:

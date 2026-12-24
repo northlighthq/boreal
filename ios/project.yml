@@ -61,12 +61,30 @@ targets:
         basedOnDependencyAnalysis: false
         outputFiles:
           - $(BUILT_PRODUCTS_DIR)/libwindgate.a
+  WindgateUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: WindgateUITests
+        type: syncedFolder
+    dependencies:
+      - target: Windgate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.windgatesh.windgate.uitests
+        GENERATE_INFOPLIST_FILE: true
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   Windgate:
     build:
       targets:
         Windgate: all
+        WindgateUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - WindgateUITests
     archive:
       config: Release
