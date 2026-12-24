@@ -10,7 +10,6 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testTour() throws {
-        XCUIDevice.shared.appearance = .light
         app.launch()
 
         XCTAssertTrue(tab("Hosts").waitForExistence(timeout: 30))
@@ -28,9 +27,10 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func addHost(name: String, folder: String) {
-        app.navigationBars["Hosts"].buttons["Add Host"].firstMatch.tap()
+        press(app.navigationBars["Hosts"].buttons["Add Host"])
         fill(app.textFields["server.example.com"], "127.0.0.1")
         fill(app.textFields["Optional"], name)
+        setPort("2222")
         fill(app.textFields["root"], "demo")
         fill(app.secureTextFields.firstMatch, "demo")
 
@@ -44,40 +44,40 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func connect(to name: String) {
-        app.staticTexts[name].firstMatch.tap()
+        press(app.staticTexts[name])
 
         let trust = app.alerts.buttons["Trust and Connect"]
         XCTAssertTrue(trust.waitForExistence(timeout: 20))
         capture("04-trust")
         trust.tap()
 
-        let escape = app.buttons["esc"].firstMatch
+        let escape = app.buttons["Esc"].firstMatch
         XCTAssertTrue(escape.waitForExistence(timeout: 30), app.debugDescription)
         sleep(3)
         capture("05-terminal")
 
-        for key in ["l", "s"] { app.keys[key].firstMatch.tap() }
-        app.buttons["Return"].firstMatch.tap()
+        for key in ["l", "s"] { press(app.keys[key]) }
+        press(app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'return'")).firstMatch)
         sleep(1)
         capture("06-terminal-typed")
 
-        app.buttons["Hide the Keyboard"].firstMatch.tap()
+        press(app.buttons["Hide the Keyboard"])
         sleep(1)
         capture("07-terminal-full")
     }
 
     private func browseSessions() {
-        app.navigationBars.buttons.firstMatch.tap()
+        press(app.navigationBars.buttons.firstMatch)
         sleep(1)
         capture("08-sessions")
-        tab("Hosts").tap()
+        press(tab("Hosts"))
         sleep(1)
         capture("09-open-session-above-tabs")
     }
 
     private func addKey() {
-        tab("Keys").tap()
-        app.buttons["Generate a Key"].firstMatch.tap()
+        press(tab("Keys"))
+        press(app.buttons["Generate a Key"])
         fill(app.textFields["iPhone key"], "iPhone")
         confirm("New Key")
         sleep(2)
@@ -85,17 +85,17 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func browseSettings() {
-        tab("Settings").tap()
+        press(tab("Settings"))
         sleep(1)
         capture("11-settings")
-        app.staticTexts["Theme"].firstMatch.tap()
+        press(app.staticTexts["Theme"])
         sleep(1)
         capture("12-themes")
-        app.navigationBars.buttons.firstMatch.tap()
+        press(app.navigationBars.buttons.firstMatch)
     }
 
     private func search() {
-        tab("Search").tap()
+        press(tab("Search"))
         sleep(1)
         capture("13-search")
     }
@@ -111,6 +111,12 @@ final class ScreenshotTests: XCTestCase {
         target.typeText(text)
     }
 
+    private func setPort(_ port: String) {
+        let field = app.textFields["22"].firstMatch
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + port)
+    }
+
     private func confirm(_ title: String) {
         let buttons = app.navigationBars[title].buttons
         buttons.element(boundBy: buttons.count - 1).tap()
@@ -122,17 +128,19 @@ final class ScreenshotTests: XCTestCase {
         later.tap()
     }
 
-    private func capture(_ name: String) {
-        for (suffix, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
-            XCUIDevice.shared.appearance = appearance
-            sleep(1)
-
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            shot.name = "\(name)-\(suffix)"
-            shot.lifetime = .keepAlways
-            add(shot)
+    private func press(_ element: XCUIElement) {
+        guard element.firstMatch.waitForExistence(timeout: 10) else {
+            XCTFail("Not on screen: \(element)")
+            return
         }
 
-        XCUIDevice.shared.appearance = .light
+        element.firstMatch.tap()
+    }
+
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "\(name)-\(ProcessInfo.processInfo.environment["APPEARANCE"] ?? "light")"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

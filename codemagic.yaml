@@ -31,19 +31,6 @@ workflows:
           mkdir -p dist/Payload
           cp -R build-device/Build/Products/Release-iphoneos/Windgate.app dist/Payload/
           cd dist && zip -qry windgate-unsigned.ipa Payload
-      - name: Start an SSH server to connect to
-        ignore_failure: true
-        script: |
-          #!/bin/bash
-          set -e
-          sudo sysadminctl -addUser demo -fullName Demo -password demo -home /Users/demo
-          sudo createhomedir -c -u demo > /dev/null || true
-          printf "PROMPT='%%F{green}demo@windgate%%f %%F{blue}%%~%%f %%# '\nalias ls='ls -G'\n" | sudo tee /Users/demo/.zshrc > /dev/null
-          sudo mkdir -p /Users/demo/projects /Users/demo/logs
-          sudo chown -R demo /Users/demo
-          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist || true
-          sleep 2
-          nc -z 127.0.0.1 22 && echo "ssh is listening"
       - name: Start the simulator
         script: |
           #!/bin/bash
@@ -62,24 +49,9 @@ workflows:
             CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD (FAILED|SUCCEEDED)|Undefined|ld:' | sort -u
       - name: Take the screenshots
         ignore_failure: true
-        script: |
-          #!/bin/bash
-          set -e
-          xcrun simctl bootstatus "$DEVICE"
-          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
-          xcrun simctl io "$DEVICE" recordVideo --codec h264 tour.mp4 &
-          video=$!
-          status=0
-          xcodebuild test-without-building -project ios/Windgate.xcodeproj -scheme Windgate \
-            -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO \
-            -resultBundlePath tour.xcresult > test.log 2>&1 || status=$?
-          kill -INT $video && wait $video || true
-          xcrun xcresulttool export attachments --path tour.xcresult --output-path screenshots || true
-          grep -E 'error:|passed|failed' test.log | cut -c1-300 | head -40
-          exit $status
+        script: bash ios/tour.sh
     artifacts:
       - dist/windgate-unsigned.ipa
       - screenshots/**
-      - tour.mp4
       - "*.log"
       - ios/Windgate.xcodeproj/project.pbxproj
