@@ -82,7 +82,7 @@ func TestListMarksLinksToFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(entries) != 1 || entries[0].IsDir || !entries[0].Folder() {
+	if len(entries) != 1 || entries[0].IsDir || !entries[0].Folder() || entries[0].Target != "/releases" {
 		t.Fatalf("got %+v, want one link to a folder", entries)
 	}
 }

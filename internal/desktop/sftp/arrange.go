@@ -92,7 +92,7 @@ func summary(picked []sshx.Entry, visible, all int, loading bool) string {
 		return "Loading…"
 	}
 
-	if len(picked) > 1 {
+	if len(picked) > 0 {
 		var size int64
 
 		for _, e := range picked {

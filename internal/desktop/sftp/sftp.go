@@ -1,26 +1,22 @@
 package sftp
 
 import (
-	"fmt"
 	"image"
 	"io"
 	"path"
 	"strings"
 	"sync"
 
-	"gioui.org/font"
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op/clip"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/core/edits"
-	"github.com/northlighthq/windgate/internal/core/format"
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/desktop/base"
@@ -95,6 +91,9 @@ type Panel struct {
 	rows                                        map[string]*kit.Row
 	sel                                         selection
 	picks                                       []sshx.Entry
+	actions                                     []int
+	address                                     address
+	trash, unselect, reconnect                  widget.Clickable
 	menuRow                                     string
 	lastCwd                                     string
 	jobRows                                     map[int]*jobRow
@@ -298,7 +297,17 @@ func (p *Panel) Body(gtx C) D {
 	}
 
 	if c == nil {
-		return a.Kit().EmptyState(gtx, icons.Sync, "Waiting for connection…", "The panel activates once the session is connected.")
+		if p.reconnect.Clicked(gtx) {
+			s.Reconnect()
+		}
+
+		if state, _ := s.State(); state != session.Connecting {
+			return k.EmptyState(gtx, icons.LucideUnplug, "Disconnected", "Reconnect to go back to this server's files.", func(gtx C) D {
+				return k.Button(gtx, &p.reconnect, kit.Secondary, icons.Refresh, "Reconnect")
+			})
+		}
+
+		return k.EmptyState(gtx, icons.Sync, "Connecting…", "The files show up once the session is connected.")
 	}
 
 	cwd, entries, loading, err := c.snapshot()
@@ -313,7 +322,7 @@ func (p *Panel) Body(gtx C) D {
 
 	if cwd != p.lastCwd {
 		p.lastCwd = cwd
-		p.path.SetText(cwd)
+		p.address.open = false
 		p.sel = selection{}
 		p.closeFilter()
 	}
@@ -338,7 +347,6 @@ func (p *Panel) Body(gtx C) D {
 					btn(&p.reload, icons.Refresh),
 					btn(&p.mkdir, icons.NewFolder),
 					btn(&p.upload, icons.Upload),
-					btn(&p.download, icons.Download),
 					layout.Rigid(func(gtx C) D {
 						if _, cwd := s.Terminal().Cwd(); cwd == "" {
 							return D{}
@@ -360,16 +368,12 @@ func (p *Panel) Body(gtx C) D {
 		}),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: 10, Right: 10, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				fit := max(gtx.Constraints.Max.X-gtx.Dp(pathChrome), 0) * monoAdvanceDen / (max(gtx.Sp(th.TextSize), 1) * monoAdvanceNum)
-				return k.Field(gtx, &p.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen, Display: func(path string) string { return pathTail(path, fit) }})
+				return p.pathBar(a, gtx, c, cwd)
 			})
 		}),
 		layout.Rigid(func(gtx C) D { return p.filterField(a, gtx) }),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 14, Right: 14, Bottom: 6}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, MaxLines: 1}, summary(p.sel.of(entries), len(entries), all, loading))
-			})
+			return p.statusLine(a, gtx, entries, all, loading)
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
@@ -449,21 +453,27 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string, entries []ss
 		}
 
 		if sub, ok := ev.(widget.SubmitEvent); ok {
+			p.address.open = false
+			gtx.Execute(key.FocusCmd{Tag: p})
 			p.load(a, c, resolvePath(strings.TrimSpace(sub.Text), cwd, c.homeDir()))
 		}
 	}
 
-	if i, ok := p.menu.Chosen(); ok && len(p.picks) > 0 {
+	if p.trash.Clicked(gtx) {
+		p.remove(a, c, cwd, p.sel.of(entries))
+	}
+
+	if p.unselect.Clicked(gtx) {
+		p.sel = selection{}
+	}
+
+	if i, ok := p.menu.Chosen(); ok && len(p.picks) > 0 && i < len(p.actions) {
 		e := p.picks[0]
 		full := path.Join(cwd, e.Name)
 
-		switch i {
+		switch p.actions[i] {
 		case sftpMenuOpen:
-			if e.Folder() {
-				p.load(a, c, full)
-			} else {
-				go p.downloadFile(a, c, full)
-			}
+			p.load(a, c, full)
 		case sftpMenuEdit:
 			go p.edit(a, c, full)
 		case sftpMenuDownload:
@@ -478,113 +488,6 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string, entries []ss
 			p.remove(a, c, cwd, p.picks)
 		}
 	}
-}
-
-func (p *Panel) entryRow(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry, e sshx.Entry) D {
-	k := a.Kit()
-	th := a.Kit().Th
-
-	r := p.rows[e.Name]
-
-	if r == nil {
-		r = &kit.Row{}
-		p.rows[e.Name] = r
-	}
-
-	ev := r.Update(gtx)
-
-	if ev.Click {
-		p.sel.click(entries, e.Name, ev.Modifiers)
-		gtx.Execute(key.FocusCmd{Tag: p})
-	}
-
-	if ev.DoubleClick && ev.Modifiers == 0 {
-		if e.Folder() {
-			p.load(a, c, path.Join(cwd, e.Name))
-		} else {
-			go p.downloadFile(a, c, path.Join(cwd, e.Name))
-		}
-	}
-
-	if ev.Context {
-		if !p.sel.has(e.Name) {
-			p.sel.only(e.Name)
-		}
-
-		p.picks = p.sel.of(entries)
-		many := len(p.picks) > 1
-		open, download, copyPath := "Download", "Download…", "Copy path"
-
-		if e.Folder() {
-			open = "Open"
-		}
-
-		if many {
-			download, copyPath = fmt.Sprintf("Download %d items", len(p.picks)), "Copy paths"
-		}
-
-		p.menu.Open([]kit.MenuItem{
-			sftpMenuOpen:     {Label: open, Icon: icons.FolderOpen, Disabled: many},
-			sftpMenuEdit:     {Label: "Edit", Icon: icons.Edit, Disabled: many || e.Folder()},
-			sftpMenuDownload: {Label: download, Icon: icons.Download},
-			sftpMenuCopyPath: {Label: copyPath, Icon: icons.Copy},
-			sftpMenuRename:   {Label: "Rename", Icon: icons.Edit, Shortcut: "F2", Disabled: many},
-			sftpMenuProps:    {Label: "Properties", Icon: icons.Settings, Shortcut: "Alt+Enter", Disabled: many},
-			sftpMenuSep:      kit.Separator(),
-			sftpMenuDelete:   {Label: "Delete", Icon: icons.Delete, Danger: true, Shortcut: "Del"},
-		}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
-		p.menuRow = e.Name
-	}
-
-	ic, col := entryStyle(th, e)
-
-	dims := k.Row(gtx, r, kit.RowOpts{Selected: p.sel.has(e.Name), Focused: true, Height: 46}, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, col) }),
-			layout.Rigid(kit.Gap(10)),
-			layout.Flexed(1, func(gtx C) D {
-				w := font.Normal
-
-				if e.Folder() {
-					w = font.Medium
-				}
-
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: w, MaxLines: 1}, e.Name) }),
-							layout.Rigid(func(gtx C) D {
-								if e.Folder() {
-									return D{}
-								}
-
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, format.Size(e.Size))
-							}),
-						)
-					}),
-					layout.Rigid(kit.Gap(2)),
-					layout.Rigid(func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint}, format.FileTime(e.ModTime))
-							}),
-							layout.Rigid(func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true}, e.Mode.Perm().String())
-							}),
-						)
-					}),
-				)
-			}),
-		)
-	})
-
-	p.trackDrag(a, gtx, c, cwd, e, dims.Size)
-
-	if p.menuRow == e.Name {
-		k.Menu(gtx, &p.menu)
-	}
-
-	return dims
 }
 
 func New(h base.Host) *Panel {
@@ -605,27 +508,4 @@ func (p *Panel) Dir(sessID string) string {
 
 	cwd, _, _, _ := c.snapshot()
 	return cwd
-}
-
-const (
-	pathChrome     = unit.Dp(48)
-	monoAdvanceNum = 3
-	monoAdvanceDen = 5
-	pathEllipsis   = "…"
-)
-
-func pathTail(path string, fit int) string {
-	runes := []rune(path)
-
-	if fit <= 1 || len(runes) <= fit {
-		return path
-	}
-
-	tail := string(runes[len(runes)-fit+1:])
-
-	if cut := strings.Index(tail, "/"); cut > 0 {
-		tail = tail[cut:]
-	}
-
-	return pathEllipsis + tail
 }

@@ -33,6 +33,7 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 	filters = append(filters,
 		key.Filter{Focus: p, Name: "A", Required: key.ModShortcut},
 		key.Filter{Focus: p, Name: "F", Required: key.ModShortcut},
+		key.Filter{Focus: p, Name: "L", Required: key.ModShortcut},
 	)
 
 	for {
@@ -85,6 +86,8 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 			p.list.ScrollTo(next)
 		case "A":
 			p.sel.all(entries)
+		case "L":
+			p.editPath(gtx, cwd)
 		case "F":
 			p.openFilter(gtx)
 		case key.NameEscape:

@@ -17,6 +17,11 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - Transfers show their speed and the time left.
 - Links to folders open like folders, and the path field accepts ~ and relative paths.
 - Reconnecting returns to the folder you were in.
+- Files take one line each, so more fit. The date shows when the panel is wide or sorted by date, and permissions are in Properties.
+- Each part of the path opens its folder. Click the empty space or press Ctrl+L to type a path.
+- Selecting files shows download and delete buttons above the list, and the menu only lists what applies to the selection.
+- Links show where they point.
+- A closed session shows a Reconnect button in the panel, and notifications no longer cover the Connection lost bar.
 
 ### Fixes
 - Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
