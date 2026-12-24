@@ -2,7 +2,7 @@
 
 All notable changes to Windgate (formerly Boreal) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.0 (2026-12-24)
 
 SFTP gets a new panel with safer transfers, Windgate uses much less memory and processor time, and the interface moves more smoothly.
 
