@@ -19,6 +19,7 @@ type Entry struct {
 	ModTime time.Time
 	IsDir   bool
 	LinkDir bool
+	Target  string
 }
 
 const linkLookups = 8
@@ -92,7 +93,10 @@ func (s *SFTP) followLinks(dir string, entries []Entry) {
 				wg.Done()
 			}()
 
-			if fi, err := s.Stat(path.Join(dir, e.Name)); err == nil {
+			full := path.Join(dir, e.Name)
+			e.Target, _ = s.ReadLink(full)
+
+			if fi, err := s.Stat(full); err == nil {
 				e.LinkDir = fi.IsDir()
 			}
 		}()

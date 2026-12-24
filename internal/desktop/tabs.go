@@ -236,7 +236,7 @@ func (c *chrome) tabStrip(a *App, gtx C) D {
 
 	st := op.Offset(image.Pt(x+gtx.Dp(4), top)).Push(gtx.Ops)
 	plusDims := k.IconButtonSized(gtx, &c.newTab, icons.PlusOutline, false, 28, 16, th.TextMuted)
-	c.buttonTip(a, gtx, &c.newTab, plusDims.Size, "New terminal · right click for more", "Ctrl+Shift+T", tipBelowStart)
+	c.buttonTip(a, gtx, &c.newTab, plusDims.Size, "New terminal · right click for more", "Ctrl+Shift+T", kit.TipBelowStart)
 	plusArea := clip.Rect{Max: plusDims.Size}.Push(gtx.Ops)
 	plusPass := pointer.PassOp{}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &c.newTabTag)

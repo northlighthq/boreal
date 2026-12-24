@@ -75,14 +75,15 @@ type App struct {
 	vault    *vault.Vault
 	profiles []shell.Profile
 
-	ws        workspace
-	tools     tools
-	chrome    chrome
-	welcome   *welcome.Screen
-	palette   *palette.Palette
-	toasts    toast.Stack
-	tunnels   *tunnel.Manager
-	transfers *transfer.Queue
+	ws         workspace
+	tools      tools
+	chrome     chrome
+	welcome    *welcome.Screen
+	palette    *palette.Palette
+	toasts     toast.Stack
+	bannerLift int
+	tunnels    *tunnel.Manager
+	transfers  *transfer.Queue
 
 	modal       base.Modal
 	leaving     base.Modal
@@ -318,12 +319,14 @@ func (a *App) frame(gtx C) bool {
 	gtx.Constraints.Min = gtx.Constraints.Max
 	a.kit.ReadPointer(gtx)
 	a.kit.Redact = a.redactor()
+	a.bannerLift = 0
+
 	if _, intro := a.modal.(*onboarding.Intro); !intro {
 		a.chrome.shell(a, gtx)
 		a.dropOverlay(gtx)
 	}
 
-	a.toasts.Layout(gtx, a.kit)
+	a.toasts.Layout(gtx, a.kit, a.bannerLift)
 
 	a.palette.Layout(gtx)
 
@@ -345,7 +348,7 @@ func (a *App) lockedFrame(gtx C) {
 	gtx.Constraints.Min = gtx.Constraints.Max
 	a.kit.ReadPointer(gtx)
 	a.lockLayout(gtx)
-	a.toasts.Layout(gtx, a.kit)
+	a.toasts.Layout(gtx, a.kit, 0)
 	a.kit.TrackPointer(gtx)
 }
 

@@ -101,7 +101,7 @@ func (t *Stack) ErrorAction(title, msg, label string, fn func()) {
 	t.push(&toast{kind: toastError, title: title, message: msg, label: label, action: fn})
 }
 
-func (t *Stack) Layout(gtx C, k *kit.Kit) {
+func (t *Stack) Layout(gtx C, k *kit.Kit, lift int) {
 	t.mu.Lock()
 	now := time.Now()
 	var live []*toast
@@ -144,7 +144,7 @@ func (t *Stack) Layout(gtx C, k *kit.Kit) {
 	th := k.Th
 	size := gtx.Constraints.Max
 	w := gtx.Dp(toastWidth)
-	y := size.Y - gtx.Dp(th.StatusHeight) - gtx.Dp(12)
+	y := size.Y - gtx.Dp(th.StatusHeight) - gtx.Dp(12) - lift
 
 	for i := len(items) - 1; i >= 0; i-- {
 		it := items[i]

@@ -294,7 +294,11 @@ func (p *Panel) connTo(a base.Host, d edits.Draft, s *session.Session) *sftpConn
 		}
 	}
 
-	if d.HostID == "" {
+	return p.connFrom(d.HostID)
+}
+
+func (p *Panel) connFrom(hostID string) *sftpConn {
+	if hostID == "" {
 		return nil
 	}
 
@@ -302,7 +306,7 @@ func (p *Panel) connTo(a base.Host, d edits.Draft, s *session.Session) *sftpConn
 	defer p.connsMu.Unlock()
 
 	for _, c := range p.conns {
-		if c.hostID == d.HostID && c.live() {
+		if c.hostID == hostID && c.live() {
 			return c
 		}
 	}
@@ -369,8 +373,10 @@ func (p *Panel) draftRow(a base.Host, gtx C, d edits.Draft) D {
 		host = h.Title()
 	}
 
-	button := func(clk *widget.Clickable, icon *icons.Icon) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, icon, false, 24, 14, th.TextMuted) })
+	button := func(clk *widget.Clickable, icon *icons.Icon, label string) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			return tipped(k, gtx, clk, label, "", kit.TipAbove, func(gtx C) D { return k.IconButtonSized(gtx, clk, icon, false, 24, 14, th.TextMuted) })
+		})
 	}
 
 	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
@@ -386,9 +392,9 @@ func (p *Panel) draftRow(a base.Host, gtx C, d edits.Draft) D {
 					}),
 				)
 			}),
-			button(&r.upload, icons.Upload),
-			button(&r.edit, icons.Edit),
-			button(&r.discard, icons.Close),
+			button(&r.upload, icons.Upload, "Upload now"),
+			button(&r.edit, icons.Edit, "Open your copy"),
+			button(&r.discard, icons.Close, "Discard your changes"),
 		)
 	})
 }

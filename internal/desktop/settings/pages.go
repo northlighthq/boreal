@@ -284,6 +284,8 @@ func (d *Dialog) sshPage(p page, now time.Time) []layout.FlexChild {
 		),
 		p.group("Files",
 			p.item("Open SFTP on connect", "Show the server's files when you connect to a host. Each host can choose otherwise in its options.", p.toggle(&d.sftpOpen)),
+			p.item("Upload animation", "How a file looks in the list while it goes up.", p.choose(&d.uploadEffect, effectLabels())),
+			p.block(func(gtx C) D { return d.effectPreview(p.k, gtx) }),
 		),
 		p.group("Known hosts",
 			p.item("Read known_hosts", "Trust servers already in ~/.ssh/known_hosts and respect its @revoked lines.", p.toggle(&d.sec.readKnown)),

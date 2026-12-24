@@ -11,6 +11,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
+	"github.com/northlighthq/windgate/internal/common/effect"
 	"github.com/northlighthq/windgate/internal/common/fonts"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/theme"
@@ -82,6 +83,9 @@ type Dialog struct {
 	fontSize, lineHeight, scrollback, keepAlive         widget.Editor
 	blink, copySel, confirm, hideIPs, restore, ligs, hl widget.Bool
 	sftpOpen                                            widget.Bool
+	uploadEffect                                        kit.Select
+	effectStart                                         time.Time
+	effectShown                                         int
 	autoUpdate                                          widget.Bool
 	links                                               widget.Bool
 	linksJob                                            async
@@ -151,6 +155,13 @@ func New(a base.Host) *Dialog {
 	d.copySel.Value = s.CopyOnSelect
 	d.confirm.Value = s.ConfirmClose
 	d.sftpOpen.Value = s.SFTPOnConnect
+
+	for i, style := range effect.Styles {
+		if style.ID == s.UploadEffect {
+			d.uploadEffect.Value = i
+		}
+	}
+
 	d.hideIPs.Value = s.HideAddresses
 	d.restore.Value = s.RestoreTabs
 	d.ligs.Value = s.Ligatures
@@ -224,6 +235,7 @@ func (d *Dialog) collect(a base.Host) config.Settings {
 	s.CopyOnSelect = d.copySel.Value
 	s.ConfirmClose = d.confirm.Value
 	s.SFTPOnConnect = d.sftpOpen.Value
+	s.UploadEffect = effect.Styles[d.uploadEffect.Value].ID
 	s.HideAddresses = d.hideIPs.Value
 	s.RestoreTabs = d.restore.Value
 	s.Ligatures = d.ligs.Value
