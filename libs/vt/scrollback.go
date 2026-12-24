@@ -36,59 +36,59 @@ type scrollback struct {
 	scratch []byte
 }
 
-func (s *scrollback) len() int {
-	return s.size
+func (scrollback *scrollback) len() int {
+	return scrollback.size
 }
 
-func (s *scrollback) at(index int) line {
-	return s.lines[(s.start+index)%len(s.lines)].unpack(nil)
+func (scrollback *scrollback) at(index int) line {
+	return scrollback.lines[(scrollback.start+index)%len(scrollback.lines)].unpack(nil)
 }
 
-func (s *scrollback) unpackInto(cells []Cell, index int) line {
-	return s.lines[(s.start+index)%len(s.lines)].unpack(cells)
+func (scrollback *scrollback) unpackInto(cells []Cell, index int) line {
+	return scrollback.lines[(scrollback.start+index)%len(scrollback.lines)].unpack(cells)
 }
 
-func (s *scrollback) push(source line) {
-	if s.max == 0 {
-		s.dropped++
+func (scrollback *scrollback) push(source line) {
+	if scrollback.max == 0 {
+		scrollback.dropped++
 		return
 	}
 
-	s.scratch = appendPacked(s.scratch[:0], source)
+	scrollback.scratch = appendPacked(scrollback.scratch[:0], source)
 
-	if s.size < len(s.lines) {
-		s.lines[(s.start+s.size)%len(s.lines)] = store(nil, s.scratch)
-		s.size++
+	if scrollback.size < len(scrollback.lines) {
+		scrollback.lines[(scrollback.start+scrollback.size)%len(scrollback.lines)] = store(nil, scrollback.scratch)
+		scrollback.size++
 		return
 	}
 
-	if len(s.lines) < s.max {
-		s.lines = append(s.lines, store(nil, s.scratch))
-		s.size++
+	if len(scrollback.lines) < scrollback.max {
+		scrollback.lines = append(scrollback.lines, store(nil, scrollback.scratch))
+		scrollback.size++
 		return
 	}
 
-	s.dropped++
-	s.lines[s.start] = store(s.lines[s.start], s.scratch)
-	s.start = (s.start + 1) % len(s.lines)
+	scrollback.dropped++
+	scrollback.lines[scrollback.start] = store(scrollback.lines[scrollback.start], scrollback.scratch)
+	scrollback.start = (scrollback.start + 1) % len(scrollback.lines)
 }
 
-func (s *scrollback) pop() (line, bool) {
-	if s.size == 0 {
+func (scrollback *scrollback) pop() (line, bool) {
+	if scrollback.size == 0 {
 		return line{}, false
 	}
 
-	last := s.at(s.size - 1)
-	s.size--
-	s.lines[(s.start+s.size)%len(s.lines)] = nil
+	last := scrollback.at(scrollback.size - 1)
+	scrollback.size--
+	scrollback.lines[(scrollback.start+scrollback.size)%len(scrollback.lines)] = nil
 	return last, true
 }
 
-func (s *scrollback) clear() {
-	s.dropped += s.size
-	s.lines = nil
-	s.start = 0
-	s.size = 0
+func (scrollback *scrollback) clear() {
+	scrollback.dropped += scrollback.size
+	scrollback.lines = nil
+	scrollback.start = 0
+	scrollback.size = 0
 }
 
 func store(reused packedLine, packed []byte) packedLine {
@@ -165,8 +165,8 @@ func startsPair(cells []Cell, style Cell) bool {
 	return lead.Width() == 2 && trail == style && lead.sameStyle(style)
 }
 
-func (c Cell) sameStyle(other Cell) bool {
-	return c.Fg == other.Fg && c.Bg == other.Bg && c.Style() == other.Style() && c.Link == other.Link
+func (cell Cell) sameStyle(other Cell) bool {
+	return cell.Fg == other.Fg && cell.Bg == other.Bg && cell.Style() == other.Style() && cell.Link == other.Link
 }
 
 func appendStyle(packed []byte, style Cell, count, step int) []byte {
@@ -203,16 +203,16 @@ func appendStyle(packed []byte, style Cell, count, step int) []byte {
 	return packed
 }
 
-func (p packedLine) unpack(cells []Cell) line {
+func (packedLine packedLine) unpack(cells []Cell) line {
 	cells = cells[:0]
 
-	if len(p) == 0 {
+	if len(packedLine) == 0 {
 		return line{cells: cells}
 	}
 
-	wrapped := p[0] == lineWrapped
+	wrapped := packedLine[0] == lineWrapped
 
-	for rest := p[1:]; len(rest) > 0; {
+	for rest := packedLine[1:]; len(rest) > 0; {
 		count, size := binary.Uvarint(rest)
 		fields := rest[size]
 		cell := Cell{Attr: plainAttributes}
@@ -265,17 +265,17 @@ func readStyle(cell Cell, fields byte, rest []byte) (Cell, []byte) {
 	return cell, rest
 }
 
-func (s *scrollback) unpackAll(lines []line) []line {
+func (scrollback *scrollback) unpackAll(lines []line) []line {
 	var chunk []Cell
 
-	for index := range s.size {
-		most := 2 * len(s.lines[(s.start+index)%len(s.lines)])
+	for index := range scrollback.size {
+		most := 2 * len(scrollback.lines[(scrollback.start+index)%len(scrollback.lines)])
 
 		if cap(chunk) < most {
 			chunk = make([]Cell, 0, max(decodeChunk, most))
 		}
 
-		unpacked := s.unpackInto(chunk, index)
+		unpacked := scrollback.unpackInto(chunk, index)
 		used := len(unpacked.cells)
 		unpacked.cells = unpacked.cells[:used:used]
 		chunk = chunk[used:used:cap(chunk)]

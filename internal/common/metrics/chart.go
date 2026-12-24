@@ -21,9 +21,9 @@ type History struct {
 	Rx, Tx         []float64
 }
 
-func (h *History) Push(s sshx.Stats) {
-	push := func(xs []float64, v float64) []float64 {
-		xs = append(xs, v)
+func (history *History) Push(stats sshx.Stats) {
+	push := func(xs []float64, value float64) []float64 {
+		xs = append(xs, value)
 
 		if len(xs) > historyLen {
 			xs = xs[len(xs)-historyLen:]
@@ -32,22 +32,22 @@ func (h *History) Push(s sshx.Stats) {
 		return xs
 	}
 
-	if s.CPU >= 0 {
-		h.CPU = push(h.CPU, s.CPU)
+	if stats.CPU >= 0 {
+		history.CPU = push(history.CPU, stats.CPU)
 	}
 
-	h.Mem = push(h.Mem, ratio(s.MemUsed, s.MemTotal))
-	h.Disk = push(h.Disk, ratio(s.DiskUsed, s.DiskTotal))
+	history.Mem = push(history.Mem, ratio(stats.MemUsed, stats.MemTotal))
+	history.Disk = push(history.Disk, ratio(stats.DiskUsed, stats.DiskTotal))
 
-	if s.RxRate >= 0 {
-		h.Rx = push(h.Rx, s.RxRate)
-		h.Tx = push(h.Tx, s.TxRate)
+	if stats.RxRate >= 0 {
+		history.Rx = push(history.Rx, stats.RxRate)
+		history.Tx = push(history.Tx, stats.TxRate)
 	}
 }
 
-func (h History) Clone() History {
+func (history History) Clone() History {
 	cp := func(xs []float64) []float64 { return append([]float64(nil), xs...) }
-	return History{CPU: cp(h.CPU), Mem: cp(h.Mem), Disk: cp(h.Disk), Rx: cp(h.Rx), Tx: cp(h.Tx)}
+	return History{CPU: cp(history.CPU), Mem: cp(history.Mem), Disk: cp(history.Disk), Rx: cp(history.Rx), Tx: cp(history.Tx)}
 }
 
 func level(th *theme.Theme, frac float64) color.NRGBA {
@@ -64,73 +64,73 @@ func level(th *theme.Theme, frac float64) color.NRGBA {
 }
 
 func peak(series ...[]float64) float64 {
-	m := 0.0
+	middle := 0.0
 
 	for _, xs := range series {
-		for _, v := range xs {
-			m = max(m, v)
+		for _, value := range xs {
+			middle = max(middle, value)
 		}
 	}
 
-	return m
+	return middle
 }
 
 func points(series []float64, top float64, size image.Point) []f32.Point {
-	n := historyLen
+	count := historyLen
 
 	if len(series) < 2 || top <= 0 {
 		return nil
 	}
 
-	step := float32(size.X) / float32(n-1)
-	off := float32(n-len(series)) * step
+	step := float32(size.X) / float32(count-1)
+	off := float32(count-len(series)) * step
 	out := make([]f32.Point, len(series))
 
-	for i, v := range series {
-		f := float32(min(max(v/top, 0), 1))
-		out[i] = f32.Pt(off+float32(i)*step, float32(size.Y)*(1-f))
+	for index, sample := range series {
+		fraction := float32(min(max(sample/top, 0), 1))
+		out[index] = f32.Pt(off+float32(index)*step, float32(size.Y)*(1-fraction))
 	}
 
 	return out
 }
 
-func area(gtx C, pts []f32.Point, h int, fill color.NRGBA) {
+func area(gtx Context, pts []f32.Point, height int, fill color.NRGBA) {
 	if len(pts) < 2 {
 		return
 	}
 
-	var p clip.Path
-	p.Begin(gtx.Ops)
-	p.MoveTo(f32.Pt(pts[0].X, float32(h)))
+	var outline clip.Path
+	outline.Begin(gtx.Ops)
+	outline.MoveTo(f32.Pt(pts[0].X, float32(height)))
 
 	for _, pt := range pts {
-		p.LineTo(pt)
+		outline.LineTo(pt)
 	}
 
-	p.LineTo(f32.Pt(pts[len(pts)-1].X, float32(h)))
-	p.Close()
-	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: p.End()}.Op())
+	outline.LineTo(f32.Pt(pts[len(pts)-1].X, float32(height)))
+	outline.Close()
+	paint.FillShape(gtx.Ops, fill, clip.Outline{Path: outline.End()}.Op())
 }
 
-func line(gtx C, pts []f32.Point, width float32, col color.NRGBA) {
+func line(gtx Context, pts []f32.Point, width float32, col color.NRGBA) {
 	if len(pts) < 2 {
 		return
 	}
 
-	var p clip.Path
-	p.Begin(gtx.Ops)
-	p.MoveTo(f32.Pt(pts[0].X, pts[0].Y-width/2))
+	var outline clip.Path
+	outline.Begin(gtx.Ops)
+	outline.MoveTo(f32.Pt(pts[0].X, pts[0].Y-width/2))
 
 	for _, pt := range pts[1:] {
-		p.LineTo(f32.Pt(pt.X, pt.Y-width/2))
+		outline.LineTo(f32.Pt(pt.X, pt.Y-width/2))
 	}
 
-	for i := len(pts) - 1; i >= 0; i-- {
-		p.LineTo(f32.Pt(pts[i].X, pts[i].Y+width/2))
+	for index := len(pts) - 1; index >= 0; index-- {
+		outline.LineTo(f32.Pt(pts[index].X, pts[index].Y+width/2))
 	}
 
-	p.Close()
-	paint.FillShape(gtx.Ops, col, clip.Outline{Path: p.End()}.Op())
+	outline.Close()
+	paint.FillShape(gtx.Ops, col, clip.Outline{Path: outline.End()}.Op())
 }
 
 type series struct {
@@ -139,23 +139,23 @@ type series struct {
 	fill   bool
 }
 
-func chart(gtx C, size image.Point, top float64, ss ...series) D {
+func chart(gtx Context, size image.Point, top float64, ss ...series) Dimensions {
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	pad := gtx.Dp(1)
 	inner := image.Pt(size.X, size.Y-2*pad)
 	defer op.Offset(image.Pt(0, pad)).Push(gtx.Ops).Pop()
 
-	for _, s := range ss {
-		pts := points(s.values, top, inner)
+	for _, series := range ss {
+		pts := points(series.values, top, inner)
 
-		if s.fill {
-			area(gtx, pts, inner.Y, kit.Fade(s.color, 0.22))
+		if series.fill {
+			area(gtx, pts, inner.Y, kit.Fade(series.color, 0.22))
 		}
 
-		line(gtx, pts, float32(gtx.Dp(1))*1.5, s.color)
+		line(gtx, pts, float32(gtx.Dp(1))*1.5, series.color)
 	}
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
 func netColor(th *theme.Theme) color.NRGBA {
@@ -166,10 +166,10 @@ func netColor(th *theme.Theme) color.NRGBA {
 	return th.Text
 }
 
-func iconColor(th *theme.Theme, m metric) color.NRGBA {
-	if !th.Colorful() || len(m.chart) == 0 {
+func iconColor(th *theme.Theme, metric metric) color.NRGBA {
+	if !th.Colorful() || len(metric.chart) == 0 {
 		return th.TextMuted
 	}
 
-	return m.chart[0].color
+	return metric.chart[0].color
 }

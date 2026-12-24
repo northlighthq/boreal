@@ -14,10 +14,10 @@ import (
 	"github.com/northlighthq/windgate/internal/common/mark"
 )
 
-func (a *App) stepList(gtx C, p *Pane, live bool) D {
-	k := a.kit
-	th := a.th()
-	steps := p.sess.Steps()
+func (app *App) stepList(gtx Context, pane *Pane, live bool) Dimensions {
+	ui := app.kit
+	th := app.th()
+	steps := pane.sess.Steps()
 
 	if len(steps) > 0 {
 		steps = steps[1:]
@@ -26,10 +26,10 @@ func (a *App) stepList(gtx C, p *Pane, live bool) D {
 	rowH := gtx.Dp(30)
 	var rows []layout.FlexChild
 
-	for i, st := range steps {
-		current := live && i == len(steps)-1
-		last := i == len(steps)-1
-		rows = append(rows, layout.Rigid(func(gtx C) D {
+	for index, st := range steps {
+		current := live && index == len(steps)-1
+		last := index == len(steps)-1
+		rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
 			x := easeOut(gtx.Now.Sub(st.At).Seconds() / 0.35)
 
 			if x < 1 {
@@ -67,10 +67,10 @@ func (a *App) stepList(gtx C, p *Pane, live bool) D {
 				col = th.Text
 			}
 
-			g := gtx
-			g.Constraints = layout.Constraints{Max: image.Pt(gtx.Constraints.Max.X-px-gtx.Dp(12), rowH)}
+			nested := gtx
+			nested.Constraints = layout.Constraints{Max: image.Pt(gtx.Constraints.Max.X-px-gtx.Dp(12), rowH)}
 			lrec := op.Record(gtx.Ops)
-			ld := k.Label(g, kit.TextStyle{Color: col, MaxLines: 1}, st.Text)
+			ld := ui.Label(nested, kit.TextStyle{Color: col, MaxLines: 1}, st.Text)
 			label := lrec.Stop()
 			off = op.Offset(image.Pt(px+gtx.Dp(12), (rowH-ld.Size.Y)/2)).Push(gtx.Ops)
 			label.Add(gtx.Ops)
@@ -81,16 +81,16 @@ func (a *App) stepList(gtx C, p *Pane, live bool) D {
 			defer op.Offset(image.Pt(0, int(float32(gtx.Dp(6))*(1-x)))).Push(gtx.Ops).Pop()
 			defer paint.PushOpacity(gtx.Ops, max(x, 0.01)).Pop()
 			call.Add(gtx.Ops)
-			return D{Size: size}
+			return Dimensions{Size: size}
 		}))
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-func (a *App) brandStage(gtx C, opacity float32, live bool, title string, titleColor color.NRGBA, steps, extra layout.Widget) {
-	k := a.kit
-	th := a.th()
+func (app *App) brandStage(gtx Context, opacity float32, live bool, title string, titleColor color.NRGBA, steps, extra layout.Widget) {
+	ui := app.kit
+	th := app.th()
 	size := gtx.Constraints.Max
 
 	if opacity < 1 {
@@ -98,19 +98,19 @@ func (a *App) brandStage(gtx C, opacity float32, live bool, title string, titleC
 	}
 
 	kit.Rect(gtx, image.Rectangle{Max: size}, th.Editor)
-	g := gtx
-	g.Constraints = layout.Exact(size)
-	layout.Center.Layout(g, func(gtx C) D {
-		w := min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(380))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, gtx.Constraints.Max.Y)}
+	nested := gtx
+	nested.Constraints = layout.Exact(size)
+	layout.Center.Layout(nested, func(gtx Context) Dimensions {
+		width := min(gtx.Constraints.Max.X-gtx.Dp(48), gtx.Dp(380))
+		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) }),
+			layout.Rigid(func(gtx Context) Dimensions { return mark.Paint(gtx, th.Name, 30, kit.Fade(th.TextFaint, 0.55)) }),
 			layout.Rigid(kit.Gap(28)),
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge, Weight: font.Medium, Color: titleColor, MaxLines: 2}, title)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeLarge, Weight: font.Medium, Color: titleColor, MaxLines: 2}, title)
 			}),
 			layout.Rigid(kit.Gap(22)),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return steps(gtx)
 			}),

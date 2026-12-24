@@ -32,66 +32,66 @@ type ListHostsOut struct {
 	Hosts []HostOut `json:"hosts"`
 }
 
-func shared(v View) []vault.Host {
-	p := v.Policy()
+func shared(view View) []vault.Host {
+	policy := view.Policy()
 	var out []vault.Host
 
-	for _, h := range v.Data().Hosts {
-		if p.Allows(h) {
-			out = append(out, h)
+	for _, host := range view.Data().Hosts {
+		if policy.Allows(host) {
+			out = append(out, host)
 		}
 	}
 
 	return out
 }
 
-func hostOut(h vault.Host, d vault.Data, p vault.MCPPolicy) HostOut {
-	o := HostOut{ID: h.ID, Label: h.Title(), Address: h.Address, Port: h.Port, User: h.Username, Folder: h.Group, Tags: h.Tags, OS: h.OS, Auth: h.Auth}
+func hostOut(host vault.Host, data vault.Data, policy vault.MCPPolicy) HostOut {
+	out := HostOut{ID: host.ID, Label: host.Title(), Address: host.Address, Port: host.Port, User: host.Username, Folder: host.Group, Tags: host.Tags, OS: host.OS, Auth: host.Auth}
 
-	if o.Port == 0 {
-		o.Port = 22
+	if out.Port == 0 {
+		out.Port = 22
 	}
 
-	if i := slices.IndexFunc(d.Hosts, func(x vault.Host) bool { return x.ID == h.JumpID }); i >= 0 && p.Allows(d.Hosts[i]) {
-		o.Jump = d.Hosts[i].Title()
+	if index := slices.IndexFunc(data.Hosts, func(candidate vault.Host) bool { return candidate.ID == host.JumpID }); index >= 0 && policy.Allows(data.Hosts[index]) {
+		out.Jump = data.Hosts[index].Title()
 	}
 
-	return o
+	return out
 }
 
-func inFolder(h vault.Host, folder string) bool {
-	return folder == "" || h.Group == folder || strings.HasPrefix(h.Group, folder+vault.FolderSep)
+func inFolder(host vault.Host, folder string) bool {
+	return folder == "" || host.Group == folder || strings.HasPrefix(host.Group, folder+vault.FolderSep)
 }
 
-func (s *Server) listHosts(_ context.Context, _ *mcp.CallToolRequest, in ListHostsIn) (*mcp.CallToolResult, ListHostsOut, error) {
-	out, err := s.doListHosts(in)
-	s.record(toolListHosts, "", "", err)
+func (server *Server) listHosts(_ context.Context, _ *mcp.CallToolRequest, in ListHostsIn) (*mcp.CallToolResult, ListHostsOut, error) {
+	out, err := server.doListHosts(in)
+	server.record(toolListHosts, "", "", err)
 	return nil, out, err
 }
 
-func (s *Server) doListHosts(in ListHostsIn) (ListHostsOut, error) {
-	v, err := s.load(tierRead)
+func (server *Server) doListHosts(in ListHostsIn) (ListHostsOut, error) {
+	view, err := server.load(tierRead)
 
 	if err != nil {
 		return ListHostsOut{}, err
 	}
 
-	d := v.Data()
-	q := strings.ToLower(strings.TrimSpace(in.Query))
+	data := view.Data()
+	query := strings.ToLower(strings.TrimSpace(in.Query))
 	out := ListHostsOut{Hosts: []HostOut{}}
 
-	for _, h := range shared(v) {
-		if !inFolder(h, in.Folder) {
+	for _, host := range shared(view) {
+		if !inFolder(host, in.Folder) {
 			continue
 		}
 
-		text := strings.ToLower(h.Title() + " " + h.Address + " " + strings.Join(h.Tags, " "))
+		text := strings.ToLower(host.Title() + " " + host.Address + " " + strings.Join(host.Tags, " "))
 
-		if q != "" && !strings.Contains(text, q) {
+		if query != "" && !strings.Contains(text, query) {
 			continue
 		}
 
-		out.Hosts = append(out.Hosts, hostOut(h, d, v.Policy()))
+		out.Hosts = append(out.Hosts, hostOut(host, data, view.Policy()))
 	}
 
 	return out, nil
@@ -101,17 +101,17 @@ type HostIn struct {
 	Host string `json:"host" jsonschema:"id or label of a host from list_hosts"`
 }
 
-func findHost(v View, ref string) (vault.Host, error) {
+func findHost(view View, ref string) (vault.Host, error) {
 	ref = strings.TrimSpace(ref)
 	var found []vault.Host
 
-	for _, h := range shared(v) {
-		if h.ID == ref {
-			return h, nil
+	for _, host := range shared(view) {
+		if host.ID == ref {
+			return host, nil
 		}
 
-		if strings.EqualFold(h.Title(), ref) {
-			found = append(found, h)
+		if strings.EqualFold(host.Title(), ref) {
+			found = append(found, host)
 		}
 	}
 
@@ -125,14 +125,14 @@ func findHost(v View, ref string) (vault.Host, error) {
 	return vault.Host{}, fmt.Errorf("several hosts are called %q; use the id from list_hosts", ref)
 }
 
-func portOf(h vault.Host) int {
-	if h.Port <= 0 {
+func portOf(host vault.Host) int {
+	if host.Port <= 0 {
 		return defaultPort
 	}
 
-	return h.Port
+	return host.Port
 }
 
-func sameLogin(a, b vault.Host) bool {
-	return a.ID == b.ID || strings.EqualFold(a.Address, b.Address) && portOf(a) == portOf(b) && a.Username == b.Username
+func sameLogin(first, second vault.Host) bool {
+	return first.ID == second.ID || strings.EqualFold(first.Address, second.Address) && portOf(first) == portOf(second) && first.Username == second.Username
 }

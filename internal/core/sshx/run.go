@@ -33,32 +33,32 @@ type capped struct {
 	cut   bool
 }
 
-func (c *capped) Write(p []byte) (int, error) {
-	room := c.limit - c.buf.Len()
+func (output *capped) Write(data []byte) (int, error) {
+	room := output.limit - output.buf.Len()
 
 	switch {
 	case room <= 0:
-		c.cut = c.cut || len(p) > 0
-	case len(p) > room:
-		c.buf.Write(p[:room])
-		c.cut = true
+		output.cut = output.cut || len(data) > 0
+	case len(data) > room:
+		output.buf.Write(data[:room])
+		output.cut = true
 	default:
-		c.buf.Write(p)
+		output.buf.Write(data)
 	}
 
-	return len(p), nil
+	return len(data), nil
 }
 
-func (c *capped) text() string {
-	return strings.ToValidUTF8(c.buf.String(), "�")
+func (output *capped) text() string {
+	return strings.ToValidUTF8(output.buf.String(), "�")
 }
 
-func (c *Client) Run(ctx context.Context, cmd string, limit int) (RunResult, error) {
+func (client *Client) Run(ctx context.Context, cmd string, limit int) (RunResult, error) {
 	if limit <= 0 || limit > MaxRunOutput {
 		limit = MaxRunOutput
 	}
 
-	sess, err := c.NewSession()
+	sess, err := client.NewSession()
 
 	if err != nil {
 		return RunResult{}, err

@@ -114,8 +114,8 @@ func Unseal(raw []byte, key Key) (Snapshot, error) {
 	return open(env, key)
 }
 
-func (e envelope) aad() []byte {
-	return fmt.Appendf(nil, "%s/%d/%s/%x/%d/%d/%d", e.Format, e.Version, e.KDF.Alg, e.KDF.Salt, e.KDF.Time, e.KDF.Memory, e.KDF.Threads)
+func (envelope envelope) aad() []byte {
+	return fmt.Appendf(nil, "%s/%d/%s/%x/%d/%d/%d", envelope.Format, envelope.Version, envelope.KDF.Alg, envelope.KDF.Salt, envelope.KDF.Time, envelope.KDF.Memory, envelope.KDF.Threads)
 }
 
 func decodeEnvelope(raw []byte) (envelope, error) {

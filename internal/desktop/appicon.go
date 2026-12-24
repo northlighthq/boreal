@@ -14,8 +14,8 @@ import (
 
 var appIconSides = []int{16, 20, 24, 32, 40, 48, 64, 256}
 
-func (a *App) applyAppIcon() {
-	view, style := a.view, a.settings.AppIcon
+func (app *App) applyAppIcon() {
+	view, style := app.view, app.settings.AppIcon
 
 	if view == 0 {
 		return
@@ -32,7 +32,7 @@ func (a *App) applyAppIcon() {
 		return
 	}
 
-	go a.win.Run(func() {
+	go app.win.Run(func() {
 		if err := appicon.Apply(view, path); err != nil {
 			log.Printf("appicon: %v", err)
 		}

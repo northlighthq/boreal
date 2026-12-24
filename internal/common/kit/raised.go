@@ -8,8 +8,8 @@ import (
 
 const RaisedLift = 0.04
 
-func (k *Kit) Raised(gtx C, content W) D {
-	th := k.Th
+func (ui *Kit) Raised(gtx Context, content Widget) Dimensions {
+	th := ui.Th
 	macro := op.Record(gtx.Ops)
 	dims := content(gtx)
 	call := macro.Stop()

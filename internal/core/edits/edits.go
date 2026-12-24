@@ -33,8 +33,8 @@ func StampOf(info fs.FileInfo) Stamp {
 	return Stamp{Size: info.Size(), Modified: info.ModTime()}
 }
 
-func (s Stamp) Same(o Stamp) bool {
-	return s.Size == o.Size && s.Modified.Equal(o.Modified)
+func (stamp Stamp) Same(other Stamp) bool {
+	return stamp.Size == other.Size && stamp.Modified.Equal(other.Modified)
 }
 
 type Draft struct {
@@ -56,115 +56,115 @@ type Store struct {
 }
 
 func Open(root string) *Store {
-	s := &Store{root: root, held: map[string]Draft{}, done: make(chan struct{})}
-	go s.beat()
-	return s
+	store := &Store{root: root, held: map[string]Draft{}, done: make(chan struct{})}
+	go store.beat()
+	return store
 }
 
-func (s *Store) New(hostID, remote, name string) (Draft, error) {
+func (store *Store) New(hostID, remote, name string) (Draft, error) {
 	raw := make([]byte, idSize)
 	rand.Read(raw)
-	d := Draft{ID: hex.EncodeToString(raw), Name: name, HostID: hostID, Remote: remote}
+	draft := Draft{ID: hex.EncodeToString(raw), Name: name, HostID: hostID, Remote: remote}
 
-	if err := os.MkdirAll(filepath.Dir(s.Path(d)), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(store.Path(draft)), 0o700); err != nil {
 		return Draft{}, err
 	}
 
-	if err := s.touch(d.ID); err != nil {
-		os.RemoveAll(s.dir(d.ID))
+	if err := store.touch(draft.ID); err != nil {
+		os.RemoveAll(store.dir(draft.ID))
 		return Draft{}, err
 	}
 
-	s.mu.Lock()
-	s.held[d.ID] = d
-	s.mu.Unlock()
-	return d, nil
+	store.mu.Lock()
+	store.held[draft.ID] = draft
+	store.mu.Unlock()
+	return draft, nil
 }
 
-func (s *Store) Path(d Draft) string {
-	return filepath.Join(s.dir(d.ID), fileDir, d.Name)
+func (store *Store) Path(draft Draft) string {
+	return filepath.Join(store.dir(draft.ID), fileDir, draft.Name)
 }
 
-func (s *Store) Save(d Draft) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Save(draft Draft) error {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	if _, ok := s.held[d.ID]; !ok {
+	if _, ok := store.held[draft.ID]; !ok {
 		return fs.ErrNotExist
 	}
 
-	s.held[d.ID] = d
-	raw, err := json.Marshal(d)
+	store.held[draft.ID] = draft
+	raw, err := json.Marshal(draft)
 
 	if err != nil {
 		return err
 	}
 
-	return config.WriteAtomic(filepath.Join(s.dir(d.ID), infoFile), raw)
+	return config.WriteAtomic(filepath.Join(store.dir(draft.ID), infoFile), raw)
 }
 
-func (s *Store) Holds(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Holds(id string) bool {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	_, ok := s.held[id]
+	_, ok := store.held[id]
 	return ok
 }
 
-func (s *Store) beat() {
+func (store *Store) beat() {
 	tick := time.NewTicker(beatEvery)
 	defer tick.Stop()
 
 	for {
 		select {
-		case <-s.done:
+		case <-store.done:
 			return
 		case <-tick.C:
 		}
 
-		s.mu.Lock()
+		store.mu.Lock()
 
-		for id := range s.held {
-			s.touch(id)
+		for id := range store.held {
+			store.touch(id)
 		}
 
-		s.mu.Unlock()
+		store.mu.Unlock()
 	}
 }
 
-func (s *Store) Discard(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Discard(id string) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	if _, ok := s.held[id]; !ok {
+	if _, ok := store.held[id]; !ok {
 		return
 	}
 
-	delete(s.held, id)
-	os.RemoveAll(s.dir(id))
+	delete(store.held, id)
+	os.RemoveAll(store.dir(id))
 }
 
-func (s *Store) Unsaved() []Draft {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Unsaved() []Draft {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
 	var out []Draft
 
-	for _, d := range s.held {
-		if s.dirty(d) {
-			out = append(out, d)
+	for _, draft := range store.held {
+		if store.dirty(draft) {
+			out = append(out, draft)
 		}
 	}
 
-	slices.SortFunc(out, func(a, b Draft) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
+	slices.SortFunc(out, func(first, second Draft) int { return strings.Compare(first.Name+first.ID, second.Name+second.ID) })
 	return out
 }
 
-func (s *Store) Adopt() []Draft {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Adopt() []Draft {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	found, err := os.ReadDir(s.root)
+	found, err := os.ReadDir(store.root)
 
 	if err != nil {
 		return nil
@@ -175,73 +175,73 @@ func (s *Store) Adopt() []Draft {
 	for _, entry := range found {
 		id := entry.Name()
 
-		if _, ok := s.held[id]; ok || !entry.IsDir() || s.inUse(id) {
+		if _, ok := store.held[id]; ok || !entry.IsDir() || store.inUse(id) {
 			continue
 		}
 
-		raw, err := os.ReadFile(filepath.Join(s.dir(id), infoFile))
+		raw, err := os.ReadFile(filepath.Join(store.dir(id), infoFile))
 
 		if os.IsNotExist(err) {
-			os.RemoveAll(s.dir(id))
+			os.RemoveAll(store.dir(id))
 			continue
 		}
 
-		var d Draft
+		var draft Draft
 
-		if err != nil || json.Unmarshal(raw, &d) != nil || d.ID != id || d.Name != filepath.Base(d.Name) {
+		if err != nil || json.Unmarshal(raw, &draft) != nil || draft.ID != id || draft.Name != filepath.Base(draft.Name) {
 			continue
 		}
 
-		if !s.dirty(d) {
-			os.RemoveAll(s.dir(id))
+		if !store.dirty(draft) {
+			os.RemoveAll(store.dir(id))
 			continue
 		}
 
-		s.touch(id)
-		s.held[id] = d
-		out = append(out, d)
+		store.touch(id)
+		store.held[id] = draft
+		out = append(out, draft)
 	}
 
 	return out
 }
 
-func (s *Store) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (store *Store) Close() {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	s.once.Do(func() { close(s.done) })
+	store.once.Do(func() { close(store.done) })
 
-	for id, d := range s.held {
-		delete(s.held, id)
+	for id, draft := range store.held {
+		delete(store.held, id)
 
-		if s.dirty(d) {
-			os.Remove(filepath.Join(s.dir(id), aliveFile))
+		if store.dirty(draft) {
+			os.Remove(filepath.Join(store.dir(id), aliveFile))
 			continue
 		}
 
-		os.RemoveAll(s.dir(id))
+		os.RemoveAll(store.dir(id))
 	}
 }
 
-func (s *Store) dirty(d Draft) bool {
-	info, err := os.Stat(s.Path(d))
+func (store *Store) dirty(draft Draft) bool {
+	info, err := os.Stat(store.Path(draft))
 
-	if err != nil || d.Synced.Modified.IsZero() {
+	if err != nil || draft.Synced.Modified.IsZero() {
 		return false
 	}
 
-	return d.Sending || !d.Synced.Same(StampOf(info))
+	return draft.Sending || !draft.Synced.Same(StampOf(info))
 }
 
-func (s *Store) dir(id string) string {
-	return filepath.Join(s.root, id)
+func (store *Store) dir(id string) string {
+	return filepath.Join(store.root, id)
 }
 
-func (s *Store) inUse(id string) bool {
-	info, err := os.Stat(filepath.Join(s.dir(id), aliveFile))
+func (store *Store) inUse(id string) bool {
+	info, err := os.Stat(filepath.Join(store.dir(id), aliveFile))
 	return err == nil && time.Since(info.ModTime()) < abandoned
 }
 
-func (s *Store) touch(id string) error {
-	return os.WriteFile(filepath.Join(s.dir(id), aliveFile), nil, 0o600)
+func (store *Store) touch(id string) error {
+	return os.WriteFile(filepath.Join(store.dir(id), aliveFile), nil, 0o600)
 }

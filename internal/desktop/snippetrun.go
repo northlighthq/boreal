@@ -21,32 +21,32 @@ const (
 	promptSettle    = 400 * time.Millisecond
 )
 
-func (a *App) RunSnippet(s vault.Snippet, execute bool) {
-	p := a.ws.activePane()
+func (app *App) RunSnippet(snippet vault.Snippet, execute bool) {
+	pane := app.ws.activePane()
 
-	if p == nil {
-		a.toasts.Info("No active terminal", "Open a session to run the snippet.")
+	if pane == nil {
+		app.toasts.Info("No active terminal", "Open a session to run the snippet.")
 		return
 	}
 
-	a.withAnswers(s, func(answers map[string]string) {
-		cmd := terminalText(placeholder.Fill(s.Command, a.paneValues(p), answers))
+	app.withAnswers(snippet, func(answers map[string]string) {
+		cmd := terminalText(placeholder.Fill(snippet.Command, app.paneValues(pane), answers))
 
 		if execute {
 			cmd = strings.TrimRight(cmd, "\r") + "\r"
 		}
 
-		p.view.SendText(cmd)
-		p.view.Focus()
+		pane.view.SendText(cmd)
+		pane.view.Focus()
 	})
 }
 
-func (a *App) RunSnippetOn(s vault.Snippet, hostIDs []string) {
+func (app *App) RunSnippetOn(snippet vault.Snippet, hostIDs []string) {
 	var hosts []vault.Host
 
 	for _, id := range hostIDs {
-		if h, ok := a.vault.Host(id); ok {
-			hosts = append(hosts, h)
+		if host, ok := app.vault.Host(id); ok {
+			hosts = append(hosts, host)
 		}
 	}
 
@@ -55,25 +55,25 @@ func (a *App) RunSnippetOn(s vault.Snippet, hostIDs []string) {
 	}
 
 	if len(hosts) > maxSnippetHosts {
-		a.toasts.Info("Too many hosts", "Run a snippet on up to "+strconv.Itoa(maxSnippetHosts)+" hosts at once.")
+		app.toasts.Info("Too many hosts", "Run a snippet on up to "+strconv.Itoa(maxSnippetHosts)+" hosts at once.")
 		return
 	}
 
-	a.withAnswers(s, func(answers map[string]string) {
+	app.withAnswers(snippet, func(answers map[string]string) {
 		panes := make([]*Pane, len(hosts))
 
-		for i, h := range hosts {
-			panes[i] = a.newSSHPane(h)
-			cmd := terminalText(placeholder.Fill(s.Command, hostValues(h), answers))
-			a.sendWhenConnected(panes[i], strings.TrimRight(cmd, "\r")+"\r")
+		for index, host := range hosts {
+			panes[index] = app.newSSHPane(host)
+			cmd := terminalText(placeholder.Fill(snippet.Command, hostValues(host), answers))
+			app.sendWhenConnected(panes[index], strings.TrimRight(cmd, "\r")+"\r")
 		}
 
-		a.ws.addGrid(panes)
+		app.ws.addGrid(panes)
 	})
 }
 
-func (a *App) withAnswers(s vault.Snippet, run func(map[string]string)) {
-	asks := placeholder.Asks(s.Command)
+func (app *App) withAnswers(snippet vault.Snippet, run func(map[string]string)) {
+	asks := placeholder.Asks(snippet.Command)
 
 	if len(asks) == 0 {
 		run(nil)
@@ -82,73 +82,73 @@ func (a *App) withAnswers(s vault.Snippet, run func(map[string]string)) {
 
 	fields := make([]*dialogs.Field, len(asks))
 
-	for i, q := range asks {
-		fields[i] = dialogs.NewField(q, "", "")
+	for index, ask := range asks {
+		fields[index] = dialogs.NewField(ask, "", "")
 	}
 
-	f := dialogs.NewForm(a.kit, s.Label, "Run", fields...)
-	f.Subtitle = "This snippet needs a few values before it runs."
-	f.OnOK = func(values []string) bool {
+	form := dialogs.NewForm(app.kit, snippet.Label, "Run", fields...)
+	form.Subtitle = "This snippet needs a few values before it runs."
+	form.OnOK = func(values []string) bool {
 		answers := make(map[string]string, len(asks))
 
-		for i, q := range asks {
-			answers[q] = values[i]
+		for index, ask := range asks {
+			answers[ask] = values[index]
 		}
 
 		run(answers)
 		return true
 	}
 
-	a.Open(f)
+	app.Open(form)
 }
 
-func (a *App) paneValues(p *Pane) placeholder.Values {
-	if p.origin.HostID != "" {
-		if h, ok := a.vault.Host(p.origin.HostID); ok {
-			return hostValues(h)
+func (app *App) paneValues(pane *Pane) placeholder.Values {
+	if pane.origin.HostID != "" {
+		if host, ok := app.vault.Host(pane.origin.HostID); ok {
+			return hostValues(host)
 		}
 	}
 
-	if p.origin.Host != nil {
-		return hostValues(*p.origin.Host)
+	if pane.origin.Host != nil {
+		return hostValues(*pane.origin.Host)
 	}
 
 	name, _ := os.Hostname()
-	v := placeholder.Values{Host: name, Label: name}
+	values := placeholder.Values{Host: name, Label: name}
 
-	if u, err := user.Current(); err == nil {
-		_, short, found := strings.Cut(u.Username, `\`)
-		v.User = u.Username
+	if account, err := user.Current(); err == nil {
+		_, short, found := strings.Cut(account.Username, `\`)
+		values.User = account.Username
 
 		if found {
-			v.User = short
+			values.User = short
 		}
 	}
 
-	return v
+	return values
 }
 
-func hostValues(h vault.Host) placeholder.Values {
-	port := h.Port
+func hostValues(host vault.Host) placeholder.Values {
+	port := host.Port
 
 	if port == 0 {
 		port = 22
 	}
 
-	return placeholder.Values{Host: h.Address, User: sshx.User(h), Port: strconv.Itoa(port), Label: h.Title()}
+	return placeholder.Values{Host: host.Address, User: sshx.User(host), Port: strconv.Itoa(port), Label: host.Title()}
 }
 
-func (a *App) sendWhenConnected(p *Pane, cmd string) {
+func (app *App) sendWhenConnected(pane *Pane, cmd string) {
 	go func() {
 		deadline := time.Now().Add(connectWait)
 
 		for time.Now().Before(deadline) {
-			st, _ := p.sess.State()
+			st, _ := pane.sess.State()
 
 			switch st {
 			case session.Connected:
 				time.Sleep(promptSettle)
-				p.sess.Send([]byte(cmd))
+				pane.sess.Send([]byte(cmd))
 				return
 			case session.Closed, session.Failed:
 				return

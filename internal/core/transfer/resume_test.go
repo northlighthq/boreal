@@ -24,11 +24,11 @@ func TestLocalResume(t *testing.T) {
 		{"empty", nil, 0},
 	}
 
-	for _, c := range cases {
-		os.WriteFile(part, c.local, 0o600)
+	for _, test := range cases {
+		os.WriteFile(part, test.local, 0o600)
 
-		if got := localResume(part, bytes.NewReader(remote), int64(len(remote))); got != c.want {
-			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
+		if got := localResume(part, bytes.NewReader(remote), int64(len(remote))); got != test.want {
+			t.Errorf("%s: got %d, want %d", test.name, got, test.want)
 		}
 	}
 
@@ -49,9 +49,9 @@ func TestResumable(t *testing.T) {
 		{&Job{Local: filepath.Join(os.TempDir(), "windgate-edit-1", "x"), HostID: "h"}, false},
 	}
 
-	for i, c := range cases {
-		if got := resumable(c.job); got != c.want {
-			t.Errorf("case %d: got %v", i, got)
+	for index, test := range cases {
+		if got := resumable(test.job); got != test.want {
+			t.Errorf("case %d: got %v", index, got)
 		}
 	}
 

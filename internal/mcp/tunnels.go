@@ -39,14 +39,14 @@ type Tunnel interface {
 }
 
 type running struct {
-	t     Tunnel
-	until time.Time
-	timer *time.Timer
+	tunnel Tunnel
+	until  time.Time
+	timer  *time.Timer
 }
 
 type tunnels struct {
 	mu      sync.Mutex
-	m       map[string]*running
+	running map[string]*running
 	minute  time.Duration
 	recheck time.Duration
 	quit    chan struct{}
@@ -79,32 +79,32 @@ type TunnelIn struct {
 	Tunnel string `json:"tunnel" jsonschema:"id or label of a tunnel from list_tunnels"`
 }
 
-func (s *Server) addTunnels(srv *mcp.Server) {
+func (server *Server) addTunnels(srv *mcp.Server) {
 	closed, destructive := false, false
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}
 	changes := &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListTunnels, Description: "List the tunnels (port forwards) saved in Windgate for hosts shared over MCP, and which ones this MCP session is running.", Annotations: reads}, s.listTunnels)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolStartTunnel, Description: fmt.Sprintf("Start a tunnel saved in Windgate. It runs while this MCP session is open and stops after the given minutes (%d by default, %d at most). Only tunnels that listen on this computer's loopback address can be started.", defaultTunnelTime, maxTunnelTime), Annotations: changes}, s.startTunnel)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolStopTunnel, Description: "Stop a tunnel this MCP session started.", Annotations: changes}, s.stopTunnel)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListTunnels, Description: "List the tunnels (port forwards) saved in Windgate for hosts shared over MCP, and which ones this MCP session is running.", Annotations: reads}, server.listTunnels)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolStartTunnel, Description: fmt.Sprintf("Start a tunnel saved in Windgate. It runs while this MCP session is open and stops after the given minutes (%d by default, %d at most). Only tunnels that listen on this computer's loopback address can be started.", defaultTunnelTime, maxTunnelTime), Annotations: changes}, server.startTunnel)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolStopTunnel, Description: "Stop a tunnel this MCP session started.", Annotations: changes}, server.stopTunnel)
 }
 
-func startable(f vault.Forward) bool {
-	return f.Kind != vault.ForwardRemote && sshx.Loopback(f.BindAddr)
+func startable(forward vault.Forward) bool {
+	return forward.Kind != vault.ForwardRemote && sshx.Loopback(forward.BindAddr)
 }
 
-func (s *Server) sharedForwards(v View) []vault.Forward {
+func (server *Server) sharedForwards(view View) []vault.Forward {
 	hosts := map[string]bool{}
 
-	for _, h := range shared(v) {
-		hosts[h.ID] = true
+	for _, host := range shared(view) {
+		hosts[host.ID] = true
 	}
 
 	var out []vault.Forward
 
-	for _, f := range v.Data().Forwards {
-		if hosts[f.HostID] {
-			out = append(out, f)
+	for _, forward := range view.Data().Forwards {
+		if hosts[forward.HostID] {
+			out = append(out, forward)
 		}
 	}
 
@@ -120,13 +120,13 @@ func findForward(list []vault.Forward, ref string) (vault.Forward, error) {
 
 	var found []vault.Forward
 
-	for _, f := range list {
-		if f.ID == ref {
-			return f, nil
+	for _, forward := range list {
+		if forward.ID == ref {
+			return forward, nil
 		}
 
-		if strings.EqualFold(f.Label, ref) || strings.EqualFold(sshx.Describe(f), ref) {
-			found = append(found, f)
+		if strings.EqualFold(forward.Label, ref) || strings.EqualFold(sshx.Describe(forward), ref) {
+			found = append(found, forward)
 		}
 	}
 
@@ -140,50 +140,50 @@ func findForward(list []vault.Forward, ref string) (vault.Forward, error) {
 	return vault.Forward{}, fmt.Errorf("several tunnels are called %q; use the id from list_tunnels", ref)
 }
 
-func (s *Server) tunnelOut(v View, f vault.Forward) TunnelOut {
-	o := TunnelOut{ID: f.ID, Label: f.Label, Kind: f.Kind, Route: sshx.Describe(f), Startable: startable(f)}
+func (server *Server) tunnelOut(view View, forward vault.Forward) TunnelOut {
+	tunnelOut := TunnelOut{ID: forward.ID, Label: forward.Label, Kind: forward.Kind, Route: sshx.Describe(forward), Startable: startable(forward)}
 
-	if h, ok := hostByID(v, f.HostID); ok {
-		o.Host = h.Title()
+	if host, ok := hostByID(view, forward.HostID); ok {
+		tunnelOut.Host = host.Title()
 	}
 
-	s.tun.mu.Lock()
-	defer s.tun.mu.Unlock()
+	server.tun.mu.Lock()
+	defer server.tun.mu.Unlock()
 
-	if r, ok := s.tun.m[f.ID]; ok {
-		until := r.until.UTC()
-		o.Running, o.Until, o.Connections = true, &until, r.t.Traffic().Conns
+	if running, ok := server.tun.running[forward.ID]; ok {
+		until := running.until.UTC()
+		tunnelOut.Running, tunnelOut.Until, tunnelOut.Connections = true, &until, running.tunnel.Traffic().Conns
 	}
 
-	return o
+	return tunnelOut
 }
 
-func hostByID(v View, id string) (vault.Host, bool) {
-	i := slices.IndexFunc(v.Data().Hosts, func(h vault.Host) bool { return h.ID == id })
+func hostByID(view View, id string) (vault.Host, bool) {
+	index := slices.IndexFunc(view.Data().Hosts, func(host vault.Host) bool { return host.ID == id })
 
-	if i < 0 {
+	if index < 0 {
 		return vault.Host{}, false
 	}
 
-	return v.Data().Hosts[i], true
+	return view.Data().Hosts[index], true
 }
 
-func (s *Server) recordTunnel(tool string, f vault.Forward, ref string, err error) {
-	r := Record{Time: s.now(), Tool: tool, Tunnel: ref, Outcome: OutcomeOK}
+func (server *Server) recordTunnel(tool string, forward vault.Forward, ref string, err error) {
+	record := Record{Time: server.now(), Tool: tool, Tunnel: ref, Outcome: OutcomeOK}
 
-	if f.ID != "" {
-		r.Tunnel = sshx.Describe(f)
+	if forward.ID != "" {
+		record.Tunnel = sshx.Describe(forward)
 	}
 
 	if err != nil {
-		r.Outcome, r.Error = OutcomeFail, err.Error()
+		record.Outcome, record.Error = OutcomeFail, err.Error()
 	}
 
-	s.log.Record(r)
+	server.log.Record(record)
 }
 
-func (s *Server) listTunnels(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListTunnelsOut, error) {
-	v, err := s.load(tierTunnels)
+func (server *Server) listTunnels(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListTunnelsOut, error) {
+	view, err := server.load(tierTunnels)
 
 	if err != nil {
 		return nil, ListTunnelsOut{}, err
@@ -191,8 +191,8 @@ func (s *Server) listTunnels(_ context.Context, _ *mcp.CallToolRequest, _ struct
 
 	out := ListTunnelsOut{Tunnels: []TunnelOut{}}
 
-	for _, f := range s.sharedForwards(v) {
-		out.Tunnels = append(out.Tunnels, s.tunnelOut(v, f))
+	for _, forward := range server.sharedForwards(view) {
+		out.Tunnels = append(out.Tunnels, server.tunnelOut(view, forward))
 	}
 
 	return nil, out, nil
@@ -209,171 +209,171 @@ func tunnelTime(minutes int) int {
 	return minutes
 }
 
-func (s *Server) startTunnel(ctx context.Context, _ *mcp.CallToolRequest, in StartTunnelIn) (*mcp.CallToolResult, TunnelOut, error) {
-	var f vault.Forward
-	out, err := s.start(ctx, in, &f)
-	s.recordTunnel(toolStartTunnel, f, in.Tunnel, err)
+func (server *Server) startTunnel(ctx context.Context, _ *mcp.CallToolRequest, in StartTunnelIn) (*mcp.CallToolResult, TunnelOut, error) {
+	var forward vault.Forward
+	out, err := server.start(ctx, in, &forward)
+	server.recordTunnel(toolStartTunnel, forward, in.Tunnel, err)
 	return nil, out, err
 }
 
-func (s *Server) start(ctx context.Context, in StartTunnelIn, f *vault.Forward) (TunnelOut, error) {
-	v, err := s.load(tierTunnels)
+func (server *Server) start(ctx context.Context, in StartTunnelIn, forward *vault.Forward) (TunnelOut, error) {
+	view, err := server.load(tierTunnels)
 
 	if err != nil {
 		return TunnelOut{}, err
 	}
 
-	if *f, err = findForward(s.sharedForwards(v), in.Tunnel); err != nil {
+	if *forward, err = findForward(server.sharedForwards(view), in.Tunnel); err != nil {
 		return TunnelOut{}, err
 	}
 
-	if f.Kind == vault.ForwardRemote {
+	if forward.Kind == vault.ForwardRemote {
 		return TunnelOut{}, errRemoteBind
 	}
 
-	if !startable(*f) {
+	if !startable(*forward) {
 		return TunnelOut{}, errOpenBind
 	}
 
-	h, err := findHost(v, f.HostID)
+	host, err := findHost(view, forward.HostID)
 
 	if err != nil {
 		return TunnelOut{}, err
 	}
 
-	s.tun.mu.Lock()
-	_, already := s.tun.m[f.ID]
-	s.tun.mu.Unlock()
+	server.tun.mu.Lock()
+	_, already := server.tun.running[forward.ID]
+	server.tun.mu.Unlock()
 
 	if already {
-		return s.tunnelOut(v, *f), nil
+		return server.tunnelOut(view, *forward), nil
 	}
 
-	t, err := v.Forward(ctx, h, *f)
+	tunnel, err := view.Forward(ctx, host, *forward)
 
 	if err != nil {
 		return TunnelOut{}, err
 	}
 
-	now := s.now()
-	life := time.Duration(tunnelTime(in.Minutes)) * s.tun.minute
-	r := &running{t: t, until: now.Add(life)}
-	id := f.ID
+	now := server.now()
+	life := time.Duration(tunnelTime(in.Minutes)) * server.tun.minute
+	started := &running{tunnel: tunnel, until: now.Add(life)}
+	id := forward.ID
 
-	s.tun.mu.Lock()
+	server.tun.mu.Lock()
 
-	if s.tun.m == nil {
-		s.tun.m = map[string]*running{}
+	if server.tun.running == nil {
+		server.tun.running = map[string]*running{}
 	}
 
-	if _, raced := s.tun.m[id]; raced {
-		s.tun.mu.Unlock()
-		t.Close()
-		return s.tunnelOut(v, *f), nil
+	if _, raced := server.tun.running[id]; raced {
+		server.tun.mu.Unlock()
+		tunnel.Close()
+		return server.tunnelOut(view, *forward), nil
 	}
 
-	s.tun.m[id] = r
-	r.timer = time.AfterFunc(life, func() { s.drop(id, r) })
-	watch := !s.tun.watch
-	s.tun.watch = true
-	s.tun.mu.Unlock()
+	server.tun.running[id] = started
+	started.timer = time.AfterFunc(life, func() { server.drop(id, started) })
+	watch := !server.tun.watch
+	server.tun.watch = true
+	server.tun.mu.Unlock()
 
 	go func() {
-		<-t.Done()
-		s.drop(id, r)
+		<-tunnel.Done()
+		server.drop(id, started)
 	}()
 
 	if watch {
-		go s.police()
+		go server.police()
 	}
 
-	return s.tunnelOut(v, *f), nil
+	return server.tunnelOut(view, *forward), nil
 }
 
-func (s *Server) drop(id string, r *running) {
-	s.tun.mu.Lock()
+func (server *Server) drop(id string, running *running) {
+	server.tun.mu.Lock()
 
-	if cur, ok := s.tun.m[id]; !ok || cur != r {
-		s.tun.mu.Unlock()
+	if cur, ok := server.tun.running[id]; !ok || cur != running {
+		server.tun.mu.Unlock()
 		return
 	}
 
-	delete(s.tun.m, id)
-	s.tun.mu.Unlock()
-	r.timer.Stop()
-	r.t.Close()
+	delete(server.tun.running, id)
+	server.tun.mu.Unlock()
+	running.timer.Stop()
+	running.tunnel.Close()
 }
 
-func (s *Server) stopTunnel(_ context.Context, _ *mcp.CallToolRequest, in TunnelIn) (*mcp.CallToolResult, TunnelOut, error) {
-	var f vault.Forward
-	out, err := s.stop(in, &f)
-	s.recordTunnel(toolStopTunnel, f, in.Tunnel, err)
+func (server *Server) stopTunnel(_ context.Context, _ *mcp.CallToolRequest, in TunnelIn) (*mcp.CallToolResult, TunnelOut, error) {
+	var forward vault.Forward
+	out, err := server.stop(in, &forward)
+	server.recordTunnel(toolStopTunnel, forward, in.Tunnel, err)
 	return nil, out, err
 }
 
-func (s *Server) stop(in TunnelIn, f *vault.Forward) (TunnelOut, error) {
-	v, err := s.load(tierTunnels)
+func (server *Server) stop(in TunnelIn, forward *vault.Forward) (TunnelOut, error) {
+	view, err := server.load(tierTunnels)
 
 	if err != nil {
 		return TunnelOut{}, err
 	}
 
-	if *f, err = findForward(s.sharedForwards(v), in.Tunnel); err != nil {
+	if *forward, err = findForward(server.sharedForwards(view), in.Tunnel); err != nil {
 		return TunnelOut{}, err
 	}
 
-	s.tun.mu.Lock()
-	r, ok := s.tun.m[f.ID]
-	s.tun.mu.Unlock()
+	server.tun.mu.Lock()
+	running, ok := server.tun.running[forward.ID]
+	server.tun.mu.Unlock()
 
 	if !ok {
 		return TunnelOut{}, errNotRunning
 	}
 
-	s.drop(f.ID, r)
-	return s.tunnelOut(v, *f), nil
+	server.drop(forward.ID, running)
+	return server.tunnelOut(view, *forward), nil
 }
 
-func (s *Server) allowed() map[string]bool {
-	v, err := s.backend()
+func (server *Server) allowed() map[string]bool {
+	view, err := server.backend()
 
 	if err != nil {
 		return nil
 	}
 
-	p := v.Policy()
+	policy := view.Policy()
 
-	if !p.Enabled || !p.Read || !p.Tunnels || !p.Scoped() {
+	if !policy.Enabled || !policy.Read || !policy.Tunnels || !policy.Scoped() {
 		return nil
 	}
 
 	ids := map[string]bool{}
 
-	for _, f := range s.sharedForwards(v) {
-		if startable(f) {
-			ids[f.ID] = true
+	for _, forward := range server.sharedForwards(view) {
+		if startable(forward) {
+			ids[forward.ID] = true
 		}
 	}
 
 	return ids
 }
 
-func (s *Server) police() {
-	tick := time.NewTicker(s.tun.recheck)
+func (server *Server) police() {
+	tick := time.NewTicker(server.tun.recheck)
 	defer tick.Stop()
 
 	for {
 		select {
-		case <-s.tun.quit:
+		case <-server.tun.quit:
 			return
 		case <-tick.C:
 		}
 
-		ok := s.allowed()
-		s.tun.mu.Lock()
+		ok := server.allowed()
+		server.tun.mu.Lock()
 		var gone []string
 
-		for id := range s.tun.m {
+		for id := range server.tun.running {
 			if !ok[id] {
 				gone = append(gone, id)
 			}
@@ -381,30 +381,30 @@ func (s *Server) police() {
 
 		rs := make([]*running, len(gone))
 
-		for i, id := range gone {
-			rs[i] = s.tun.m[id]
+		for index, id := range gone {
+			rs[index] = server.tun.running[id]
 		}
 
-		s.tun.mu.Unlock()
+		server.tun.mu.Unlock()
 
-		for i, id := range gone {
-			s.drop(id, rs[i])
+		for index, id := range gone {
+			server.drop(id, rs[index])
 		}
 	}
 }
 
-func (s *Server) Close() {
-	s.tun.once.Do(func() { close(s.tun.quit) })
-	s.tun.mu.Lock()
-	all := make(map[string]*running, len(s.tun.m))
+func (server *Server) Close() {
+	server.tun.once.Do(func() { close(server.tun.quit) })
+	server.tun.mu.Lock()
+	all := make(map[string]*running, len(server.tun.running))
 
-	for id, r := range s.tun.m {
-		all[id] = r
+	for id, running := range server.tun.running {
+		all[id] = running
 	}
 
-	s.tun.mu.Unlock()
+	server.tun.mu.Unlock()
 
-	for id, r := range all {
-		s.drop(id, r)
+	for id, running := range all {
+		server.drop(id, running)
 	}
 }

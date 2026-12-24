@@ -20,8 +20,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -59,56 +59,60 @@ func New(host base.Host, list []cloudsync.Conflict) *Dialog {
 	return &Dialog{host: host, list: list, choices: cloudsync.Choices{}}
 }
 
-func (d *Dialog) Layout(gtx C) bool {
-	k := d.host.Kit()
+func (dialog *Dialog) Layout(gtx Context) bool {
+	ui := dialog.host.Kit()
 
-	if closed := d.poll(); closed {
+	if closed := dialog.poll(); closed {
 		return true
 	}
 
-	if d.later.Clicked(gtx) && d.done == nil {
+	if dialog.later.Clicked(gtx) && dialog.done == nil {
 		return true
 	}
 
-	if d.mine.Clicked(gtx) {
-		d.choose(false)
+	if dialog.mine.Clicked(gtx) {
+		dialog.choose(false)
 	}
 
-	if d.theirs.Clicked(gtx) {
-		d.choose(true)
+	if dialog.theirs.Clicked(gtx) {
+		dialog.choose(true)
 	}
 
-	current := d.list[min(d.index, len(d.list)-1)]
+	current := dialog.list[min(dialog.index, len(dialog.list)-1)]
 	device := current.Device
 
-	return k.Dialog(gtx, &d.dialog, kit.DialogOpts{
+	return ui.Dialog(gtx, &dialog.dialog, kit.DialogOpts{
 		Title:    "Changed on two computers",
-		Subtitle: fmt.Sprintf("%d of %d · Pick the version to keep. The other one is replaced everywhere.", min(d.index+1, len(d.list)), len(d.list)),
+		Subtitle: fmt.Sprintf("%d of %d · Pick the version to keep. The other one is replaced everywhere.", min(dialog.index+1, len(dialog.list)), len(dialog.list)),
 		Width:    dialogWidth,
-		Body:     func(gtx C) D { return d.body(k, gtx, current) },
+		Body:     func(gtx Context) Dimensions { return dialog.body(ui, gtx, current) },
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.later, kit.Ghost, nil, "Decide later") },
-			func(gtx C) D { return k.Button(gtx, &d.mine, kit.Secondary, icons.Check, "Keep this computer's") },
-			func(gtx C) D { return k.Button(gtx, &d.theirs, kit.Primary, icons.Check, "Use "+device+"'s") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &dialog.later, kit.Ghost, nil, "Decide later") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.mine, kit.Secondary, icons.Check, "Keep this computer's")
+			},
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &dialog.theirs, kit.Primary, icons.Check, "Use "+device+"'s")
+			},
 		),
 	})
 }
 
-func (d *Dialog) choose(useRemote bool) {
-	if d.done != nil || d.index >= len(d.list) {
+func (dialog *Dialog) choose(useRemote bool) {
+	if dialog.done != nil || dialog.index >= len(dialog.list) {
 		return
 	}
 
-	d.choices[d.list[d.index].Key()] = useRemote
-	d.index++
+	dialog.choices[dialog.list[dialog.index].Key()] = useRemote
+	dialog.index++
 
-	if d.index < len(d.list) {
+	if dialog.index < len(dialog.list) {
 		return
 	}
 
-	host, choices := d.host, d.choices
+	host, choices := dialog.host, dialog.choices
 	done := make(chan error, 1)
-	d.done, d.message = done, ""
+	dialog.done, dialog.message = done, ""
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
@@ -119,77 +123,79 @@ func (d *Dialog) choose(useRemote bool) {
 	}()
 }
 
-func (d *Dialog) poll() bool {
-	if d.done == nil {
+func (dialog *Dialog) poll() bool {
+	if dialog.done == nil {
 		return false
 	}
 
 	select {
-	case err := <-d.done:
-		d.done = nil
+	case err := <-dialog.done:
+		dialog.done = nil
 
 		if err == nil {
-			d.host.Toasts().Success("Sync conflicts resolved", "Every computer now has the versions you picked.")
+			dialog.host.Toasts().Success("Sync conflicts resolved", "Every computer now has the versions you picked.")
 			return true
 		}
 
-		d.index = len(d.list) - 1
-		d.message = err.Error()
+		dialog.index = len(dialog.list) - 1
+		dialog.message = err.Error()
 	default:
 	}
 
 	return false
 }
 
-func (d *Dialog) body(k *kit.Kit, gtx C, conflict cloudsync.Conflict) D {
-	th := k.Th
+func (dialog *Dialog) body(ui *kit.Kit, gtx Context, conflict cloudsync.Conflict) Dimensions {
+	th := ui.Th
 	fields := conflict.Fields()
 	heading := kindNames[conflict.Kind] + " · " + conflict.Title
 
-	if d.done != nil {
+	if dialog.done != nil {
 		heading = "Saving your choices…"
 	}
 
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Weight: font.SemiBold, MaxLines: 1}, heading)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Weight: font.SemiBold, MaxLines: 1}, heading)
 		}),
 		layout.Rigid(kit.Gap(12)),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			return layout.Flex{}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					return d.column(k, gtx, thisComputer, conflict.LocalDeleted(), fields, false)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return dialog.column(ui, gtx, thisComputer, conflict.LocalDeleted(), fields, false)
 				}),
-				layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(columnGap), 0)} }),
-				layout.Flexed(1, func(gtx C) D {
-					return d.column(k, gtx, conflict.Device, conflict.RemoteDeleted(), fields, true)
+				layout.Rigid(func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(gtx.Dp(columnGap), 0)} }),
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return dialog.column(ui, gtx, conflict.Device, conflict.RemoteDeleted(), fields, true)
 				}),
 			)
 		}),
 	}
 
-	if d.message != "" {
+	if dialog.message != "" {
 		children = append(children,
 			layout.Rigid(kit.Gap(12)),
-			layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: th.Danger, MaxLines: 3}, d.message) }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Color: th.Danger, MaxLines: 3}, dialog.message)
+			}),
 		)
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (d *Dialog) column(k *kit.Kit, gtx C, title string, deleted bool, fields []cloudsync.FieldChange, remote bool) D {
-	th := k.Th
+func (dialog *Dialog) column(ui *kit.Kit, gtx Context, title string, deleted bool, fields []cloudsync.FieldChange, remote bool) Dimensions {
+	th := ui.Th
 	rows := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.SemiBold, MaxLines: 1}, title)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.SemiBold, MaxLines: 1}, title)
 		}),
 		layout.Rigid(kit.Gap(10)),
 	}
 
 	if deleted {
-		rows = append(rows, layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: th.Danger}, "Deleted here")
+		rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Color: th.Danger}, "Deleted here")
 		}))
 	}
 
@@ -205,18 +211,18 @@ func (d *Dialog) column(k *kit.Kit, gtx C, title string, deleted bool, fields []
 		}
 
 		rows = append(rows,
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, field.Name)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, field.Name)
 			}),
 			layout.Rigid(kit.Gap(2)),
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Mono: !field.Secret, MaxLines: maxValueLines}, shown(field, value))
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Mono: !field.Secret, MaxLines: maxValueLines}, shown(field, value))
 			}),
 			layout.Rigid(kit.Gap(10)),
 		)
 	}
 
-	return card(k, gtx, func(gtx C) D {
+	return card(ui, gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
 }
@@ -232,8 +238,8 @@ func shown(field cloudsync.FieldChange, value string) string {
 	return value
 }
 
-func card(k *kit.Kit, gtx C, content layout.Widget) D {
-	th := k.Th
+func card(ui *kit.Kit, gtx Context, content layout.Widget) Dimensions {
+	th := ui.Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	record := op.Record(gtx.Ops)
 	dims := layout.UniformInset(cardPadding).Layout(gtx, content)

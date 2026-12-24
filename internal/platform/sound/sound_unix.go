@@ -15,7 +15,7 @@ type player struct {
 }
 
 var pick = sync.OnceValue(func() *player {
-	for i, candidate := range candidates {
+	for index, candidate := range candidates {
 		if _, err := exec.LookPath(candidate.cmd); err != nil {
 			continue
 		}
@@ -26,7 +26,7 @@ var pick = sync.OnceValue(func() *player {
 			}
 		}
 
-		return &candidates[i]
+		return &candidates[index]
 	}
 
 	return nil

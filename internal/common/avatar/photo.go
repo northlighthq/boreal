@@ -22,21 +22,21 @@ type Photo struct {
 	valid  bool
 }
 
-func (p *Photo) Layout(gtx layout.Context, picture []byte, seed string, size int) layout.Dimensions {
-	p.decode(picture)
+func (photo *Photo) Layout(gtx layout.Context, picture []byte, seed string, size int) layout.Dimensions {
+	photo.decode(picture)
 
-	if !p.valid {
+	if !photo.valid {
 		return Layout(gtx, seed, size)
 	}
 
 	ops := gtx.Ops
 	mask := clip.Ellipse(image.Rectangle{Max: image.Pt(size, size)}).Push(ops)
-	side := float32(min(p.bounds.X, p.bounds.Y))
+	side := float32(min(photo.bounds.X, photo.bounds.Y))
 	scale := float32(size) / side
-	offset := f32.Pt(-float32(p.bounds.X-int(side))/2, -float32(p.bounds.Y-int(side))/2)
+	offset := f32.Pt(-float32(photo.bounds.X-int(side))/2, -float32(photo.bounds.Y-int(side))/2)
 	transform := op.Affine(f32.Affine2D{}.Offset(offset).Scale(f32.Point{}, f32.Pt(scale, scale))).Push(ops)
-	p.image.Filter = paint.FilterLinear
-	p.image.Add(ops)
+	photo.image.Filter = paint.FilterLinear
+	photo.image.Add(ops)
 	paint.PaintOp{}.Add(ops)
 	transform.Pop()
 	mask.Pop()
@@ -44,13 +44,13 @@ func (p *Photo) Layout(gtx layout.Context, picture []byte, seed string, size int
 	return layout.Dimensions{Size: image.Pt(size, size)}
 }
 
-func (p *Photo) decode(picture []byte) {
-	if bytes.Equal(picture, p.source) {
+func (photo *Photo) decode(picture []byte) {
+	if bytes.Equal(picture, photo.source) {
 		return
 	}
 
-	p.source = bytes.Clone(picture)
-	p.valid = false
+	photo.source = bytes.Clone(picture)
+	photo.valid = false
 
 	if len(picture) == 0 {
 		return
@@ -62,7 +62,7 @@ func (p *Photo) decode(picture []byte) {
 		return
 	}
 
-	p.image = paint.NewImageOp(decoded)
-	p.bounds = decoded.Bounds().Size()
-	p.valid = p.bounds.X > 0 && p.bounds.Y > 0
+	photo.image = paint.NewImageOp(decoded)
+	photo.bounds = decoded.Bounds().Size()
+	photo.valid = photo.bounds.X > 0 && photo.bounds.Y > 0
 }

@@ -44,8 +44,8 @@ type Syncer struct {
 	pictured bool
 }
 
-func New(v *vault.Vault, onChange func()) *Syncer {
-	return &Syncer{vault: v, onChange: onChange, newStore: driveStore, kick: make(chan struct{}, 1)}
+func New(store *vault.Vault, onChange func()) *Syncer {
+	return &Syncer{vault: store, onChange: onChange, newStore: driveStore, kick: make(chan struct{}, 1)}
 }
 
 func DeviceName() string {
@@ -58,26 +58,26 @@ func DeviceName() string {
 	return name
 }
 
-func (s *Syncer) Status() Status {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (syncer *Syncer) Status() Status {
+	syncer.mu.Lock()
+	defer syncer.mu.Unlock()
 
-	return s.status
+	return syncer.status
 }
 
-func (s *Syncer) Kick() {
+func (syncer *Syncer) Kick() {
 	select {
-	case s.kick <- struct{}{}:
+	case syncer.kick <- struct{}{}:
 	default:
 	}
 }
 
-func (s *Syncer) Start(ctx context.Context) {
-	go s.loop(ctx)
-	s.Kick()
+func (syncer *Syncer) Start(ctx context.Context) {
+	go syncer.loop(ctx)
+	syncer.Kick()
 }
 
-func (s *Syncer) loop(ctx context.Context) {
+func (syncer *Syncer) loop(ctx context.Context) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
 
@@ -85,64 +85,64 @@ func (s *Syncer) loop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-s.kick:
-			s.runIfReady(ctx)
+		case <-syncer.kick:
+			syncer.runIfReady(ctx)
 		case <-ticker.C:
-			if s.due() {
-				s.runIfReady(ctx)
+			if syncer.due() {
+				syncer.runIfReady(ctx)
 			}
 		}
 	}
 }
 
-func (s *Syncer) due() bool {
-	wasLocked := s.locked
-	s.locked = s.vault.Locked()
+func (syncer *Syncer) due() bool {
+	wasLocked := syncer.locked
+	syncer.locked = syncer.vault.Locked()
 
-	if wasLocked && !s.locked {
+	if wasLocked && !syncer.locked {
 		return true
 	}
 
-	revision := s.vault.Revision()
+	revision := syncer.vault.Revision()
 
-	if revision != s.seenRev {
-		s.seenRev, s.changed = revision, time.Now()
+	if revision != syncer.seenRev {
+		syncer.seenRev, syncer.changed = revision, time.Now()
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	syncer.mu.Lock()
+	defer syncer.mu.Unlock()
 
-	pending := revision != s.syncedAt && time.Since(s.changed) >= changeDebounce
-	return pending || time.Since(s.pulled) >= pullInterval
+	pending := revision != syncer.syncedAt && time.Since(syncer.changed) >= changeDebounce
+	return pending || time.Since(syncer.pulled) >= pullInterval
 }
 
-func (s *Syncer) runIfReady(ctx context.Context) {
-	if s.vault.Locked() {
+func (syncer *Syncer) runIfReady(ctx context.Context) {
+	if syncer.vault.Locked() {
 		return
 	}
 
-	s.refreshPicture(ctx)
+	syncer.refreshPicture(ctx)
 
-	if !s.vault.Sync().Ready() {
+	if !syncer.vault.Sync().Ready() {
 		return
 	}
 
-	s.Now(ctx)
+	syncer.Now(ctx)
 }
 
-func (s *Syncer) Now(ctx context.Context) (cloudsync.Result, error) {
-	return s.Resolve(ctx, nil)
+func (syncer *Syncer) Now(ctx context.Context) (cloudsync.Result, error) {
+	return syncer.Resolve(ctx, nil)
 }
 
-func (s *Syncer) Resolve(ctx context.Context, choices cloudsync.Choices) (cloudsync.Result, error) {
-	s.run.Lock()
-	defer s.run.Unlock()
+func (syncer *Syncer) Resolve(ctx context.Context, choices cloudsync.Choices) (cloudsync.Result, error) {
+	syncer.run.Lock()
+	defer syncer.run.Unlock()
 
-	s.setStatus(func(status *Status) { status.Running = true })
+	syncer.setStatus(func(status *Status) { status.Running = true })
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 
-	result, err := s.once(ctx, choices)
+	result, err := syncer.once(ctx, choices)
 
 	retry := errors.Is(err, vault.ErrChangedDuringSync)
 
@@ -150,14 +150,14 @@ func (s *Syncer) Resolve(ctx context.Context, choices cloudsync.Choices) (clouds
 		err = nil
 	}
 
-	revision := s.vault.Revision()
+	revision := syncer.vault.Revision()
 
-	s.setStatus(func(status *Status) {
+	syncer.setStatus(func(status *Status) {
 		status.Running, status.Err = false, err
-		s.pulled = time.Now()
+		syncer.pulled = time.Now()
 
 		if err == nil && !retry {
-			s.syncedAt = revision
+			syncer.syncedAt = revision
 		}
 
 		if err == nil {
@@ -168,16 +168,16 @@ func (s *Syncer) Resolve(ctx context.Context, choices cloudsync.Choices) (clouds
 	return result, err
 }
 
-func (s *Syncer) once(ctx context.Context, choices cloudsync.Choices) (cloudsync.Result, error) {
-	state := s.vault.Sync()
+func (syncer *Syncer) once(ctx context.Context, choices cloudsync.Choices) (cloudsync.Result, error) {
+	state := syncer.vault.Sync()
 
 	if !state.Ready() {
 		return cloudsync.Result{}, ErrNotReady
 	}
 
-	store := s.newStore(ctx, state.Account.Refresh)
-	revision := s.vault.Revision()
-	result, err := cloudsync.Run(ctx, store, cloudsync.KeyOf(state), DeviceName(), s.vault.Snapshot(), state, choices)
+	store := syncer.newStore(ctx, state.Account.Refresh)
+	revision := syncer.vault.Revision()
+	result, err := cloudsync.Run(ctx, store, cloudsync.KeyOf(state), DeviceName(), syncer.vault.Snapshot(), state, choices)
 
 	if err != nil {
 		return cloudsync.Result{}, err
@@ -188,20 +188,20 @@ func (s *Syncer) once(ctx context.Context, choices cloudsync.Choices) (cloudsync
 		state.Base, state.LastSync = &merged, time.Now()
 	}
 
-	return result, s.vault.ApplySynced(result.Merged, state, revision)
+	return result, syncer.vault.ApplySynced(result.Merged, state, revision)
 }
 
-func (s *Syncer) Reset() {
-	s.setStatus(func(status *Status) { *status = Status{} })
+func (syncer *Syncer) Reset() {
+	syncer.setStatus(func(status *Status) { *status = Status{} })
 }
 
-func (s *Syncer) setStatus(change func(*Status)) {
-	s.mu.Lock()
-	change(&s.status)
-	s.mu.Unlock()
+func (syncer *Syncer) setStatus(change func(*Status)) {
+	syncer.mu.Lock()
+	change(&syncer.status)
+	syncer.mu.Unlock()
 
-	if s.onChange != nil {
-		s.onChange()
+	if syncer.onChange != nil {
+		syncer.onChange()
 	}
 }
 
@@ -209,14 +209,14 @@ func driveStore(ctx context.Context, refresh string) cloudsync.Store {
 	return google.NewDrive(ctx, refresh)
 }
 
-func (s *Syncer) refreshPicture(ctx context.Context) {
-	state := s.vault.Sync()
+func (syncer *Syncer) refreshPicture(ctx context.Context) {
+	state := syncer.vault.Sync()
 
-	if s.pictured || !state.SignedIn() || len(state.Account.Picture) > 0 {
+	if syncer.pictured || !state.SignedIn() || len(state.Account.Picture) > 0 {
 		return
 	}
 
-	s.pictured = true
+	syncer.pictured = true
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	account, err := google.FetchAccount(ctx, state.Account.Refresh)
@@ -225,7 +225,7 @@ func (s *Syncer) refreshPicture(ctx context.Context) {
 		return
 	}
 
-	current := s.vault.Sync()
+	current := syncer.vault.Sync()
 
 	if !current.SignedIn() || current.Account.Refresh != account.Refresh {
 		return
@@ -233,7 +233,7 @@ func (s *Syncer) refreshPicture(ctx context.Context) {
 
 	current.Account = &account
 
-	if err := s.vault.SetSync(current); err == nil && s.onChange != nil {
-		s.onChange()
+	if err := syncer.vault.SetSync(current); err == nil && syncer.onChange != nil {
+		syncer.onChange()
 	}
 }

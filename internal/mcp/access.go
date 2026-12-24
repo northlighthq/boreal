@@ -28,32 +28,32 @@ type AccessOut struct {
 	Entries []AccessEntry `json:"entries"`
 }
 
-func entries(content []byte, d vault.Data) []AccessEntry {
+func entries(content []byte, data vault.Data) []AccessEntry {
 	byFP := map[string]vault.Key{}
 
-	for _, k := range d.Keys {
-		if fp := fingerprint(k); fp != "" {
-			byFP[fp] = k
+	for _, key := range data.Keys {
+		if fp := fingerprint(key); fp != "" {
+			byFP[fp] = key
 		}
 	}
 
 	out := []AccessEntry{}
 
-	for _, e := range access.Parse(content) {
-		a := AccessEntry{Fingerprint: e.Fingerprint, Type: e.Type, Comment: e.Comment, Options: e.Options, Line: e.Line}
+	for _, entry := range access.Parse(content) {
+		accessEntry := AccessEntry{Fingerprint: entry.Fingerprint, Type: entry.Type, Comment: entry.Comment, Options: entry.Options, Line: entry.Line}
 
-		if k, ok := byFP[e.Fingerprint]; ok {
-			a.KeyID, a.KeyLabel = k.ID, k.Label
+		if key, ok := byFP[entry.Fingerprint]; ok {
+			accessEntry.KeyID, accessEntry.KeyLabel = key.ID, key.Label
 		}
 
-		out = append(out, a)
+		out = append(out, accessEntry)
 	}
 
 	return out
 }
 
-func (s *Server) readAccess(ctx context.Context, v View, h vault.Host) (AccessOut, error) {
-	files, closer, err := v.Files(ctx, h)
+func (server *Server) readAccess(ctx context.Context, view View, host vault.Host) (AccessOut, error) {
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return AccessOut{}, err
@@ -66,22 +66,22 @@ func (s *Server) readAccess(ctx context.Context, v View, h vault.Host) (AccessOu
 		return AccessOut{}, err
 	}
 
-	return AccessOut{Host: h.Title(), Entries: entries(content, v.Data())}, nil
+	return AccessOut{Host: host.Title(), Entries: entries(content, view.Data())}, nil
 }
 
-func (s *Server) getAccess(ctx context.Context, _ *mcp.CallToolRequest, in HostIn) (*mcp.CallToolResult, AccessOut, error) {
+func (server *Server) getAccess(ctx context.Context, _ *mcp.CallToolRequest, in HostIn) (*mcp.CallToolResult, AccessOut, error) {
 	var out AccessOut
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		var h vault.Host
+		var host vault.Host
 
-		if h, err = findHost(v, in.Host); err == nil {
-			out, err = s.readAccess(ctx, v, h)
+		if host, err = findHost(view, in.Host); err == nil {
+			out, err = server.readAccess(ctx, view, host)
 		}
 	}
 
-	s.record(toolGetAccess, in.Host, "", err)
+	server.record(toolGetAccess, in.Host, "", err)
 	return nil, out, err
 }
 
@@ -100,13 +100,13 @@ type AuditOut struct {
 	Skipped int          `json:"skipped,omitempty"`
 }
 
-func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in AuditIn) (*mcp.CallToolResult, AuditOut, error) {
+func (server *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in AuditIn) (*mcp.CallToolResult, AuditOut, error) {
 	out := AuditOut{Hosts: []HostAccess{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, h := range shared(v) {
-			if !inFolder(h, in.Folder) {
+		for _, host := range shared(view) {
+			if !inFolder(host, in.Folder) {
 				continue
 			}
 
@@ -115,8 +115,8 @@ func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in Aud
 				continue
 			}
 
-			a, herr := s.readAccess(ctx, v, h)
-			row := HostAccess{Host: h.Title(), Entries: a.Entries}
+			accessOut, herr := server.readAccess(ctx, view, host)
+			row := HostAccess{Host: host.Title(), Entries: accessOut.Entries}
 
 			if herr != nil {
 				row.Error = herr.Error()
@@ -126,7 +126,7 @@ func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in Aud
 		}
 	}
 
-	s.record(toolAuditAccess, in.Folder, "", err)
+	server.record(toolAuditAccess, in.Folder, "", err)
 	return nil, out, err
 }
 
@@ -145,24 +145,24 @@ type GrantOut struct {
 	Line        string `json:"line"`
 }
 
-func (s *Server) grantKey(d vault.Data, in GrantIn) (ssh.PublicKey, string, error) {
+func (server *Server) grantKey(data vault.Data, in GrantIn) (ssh.PublicKey, string, error) {
 	switch {
 	case in.Key != "" && in.PublicKey != "":
 		return nil, "", errOneKey
 	case in.Key != "":
-		k, err := findKey(d, in.Key)
+		key, err := findKey(data, in.Key)
 
 		if err != nil {
 			return nil, "", err
 		}
 
-		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k.Public))
+		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(key.Public))
 
 		if err != nil {
-			return nil, "", fmt.Errorf("the public half of %q can't be read", k.Label)
+			return nil, "", fmt.Errorf("the public half of %q can't be read", key.Label)
 		}
 
-		return pub, cmpOr(in.Label, k.Label), nil
+		return pub, cmpOr(in.Label, key.Label), nil
 	case in.PublicKey != "":
 		pub, comment, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(in.PublicKey)))
 
@@ -182,50 +182,50 @@ func (s *Server) grantKey(d vault.Data, in GrantIn) (ssh.PublicKey, string, erro
 	return nil, "", errNoKey
 }
 
-func cmpOr(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
+func cmpOr(first, second string) string {
+	if strings.TrimSpace(first) != "" {
+		return first
 	}
 
-	return b
+	return second
 }
 
-func (s *Server) grantAccess(ctx context.Context, _ *mcp.CallToolRequest, in GrantIn) (*mcp.CallToolResult, GrantOut, error) {
-	out, err := s.doGrant(ctx, in)
-	s.record(toolGrantAccess, in.Host, out.Fingerprint, err)
+func (server *Server) grantAccess(ctx context.Context, _ *mcp.CallToolRequest, in GrantIn) (*mcp.CallToolResult, GrantOut, error) {
+	out, err := server.doGrant(ctx, in)
+	server.record(toolGrantAccess, in.Host, out.Fingerprint, err)
 	return nil, out, err
 }
 
-func (s *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
-	v, err := s.load(tierAccess)
+func (server *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
+	view, err := server.load(tierAccess)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	h, err := findHost(v, in.Host)
+	host, err := findHost(view, in.Host)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	pub, label, err := s.grantKey(v.Data(), in)
+	pub, label, err := server.grantKey(view.Data(), in)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	out := GrantOut{Host: h.Title(), Fingerprint: ssh.FingerprintSHA256(pub), Line: access.Line(pub, label, in.Restrictions)}
+	out := GrantOut{Host: host.Title(), Fingerprint: ssh.FingerprintSHA256(pub), Line: access.Line(pub, label, in.Restrictions)}
 
-	if slices.Contains(protected(v, v.Data(), h), out.Fingerprint) {
+	if slices.Contains(protected(view, view.Data(), host), out.Fingerprint) {
 		return out, errOwnKey
 	}
 
-	if err := in.Restrictions.Validate(s.now()); err != nil {
+	if err := in.Restrictions.Validate(server.now()); err != nil {
 		return out, err
 	}
 
-	files, closer, err := v.Files(ctx, h)
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return out, err
@@ -238,7 +238,7 @@ func (s *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
 		return out, err
 	}
 
-	next, changed, err := access.Grant(current, pub, label, in.Restrictions, s.now())
+	next, changed, err := access.Grant(current, pub, label, in.Restrictions, server.now())
 
 	if err != nil || !changed {
 		return out, err
@@ -264,75 +264,75 @@ type RevokeOut struct {
 	Removed     int    `json:"removed"`
 }
 
-func protected(v View, d vault.Data, h vault.Host) []string {
+func protected(view View, data vault.Data, host vault.Host) []string {
 	var out []string
 
-	for _, x := range d.Hosts {
-		if !sameLogin(x, h) {
+	for _, candidate := range data.Hosts {
+		if !sameLogin(candidate, host) {
 			continue
 		}
 
-		if x.Auth == vault.AuthKey && x.KeyID != "" {
-			if i := slices.IndexFunc(d.Keys, func(k vault.Key) bool { return k.ID == x.KeyID }); i >= 0 {
-				out = append(out, fingerprint(d.Keys[i]))
+		if candidate.Auth == vault.AuthKey && candidate.KeyID != "" {
+			if index := slices.IndexFunc(data.Keys, func(key vault.Key) bool { return key.ID == candidate.KeyID }); index >= 0 {
+				out = append(out, fingerprint(data.Keys[index]))
 			}
 		}
 
 		switch {
-		case x.AgentKey != "":
-			out = append(out, x.AgentKey)
-		case x.Auth == vault.AuthAgent:
-			out = append(out, v.AgentKeys(x)...)
+		case candidate.AgentKey != "":
+			out = append(out, candidate.AgentKey)
+		case candidate.Auth == vault.AuthAgent:
+			out = append(out, view.AgentKeys(candidate)...)
 		}
 	}
 
 	return out
 }
 
-func (s *Server) revokeAccess(ctx context.Context, _ *mcp.CallToolRequest, in RevokeIn) (*mcp.CallToolResult, RevokeOut, error) {
-	out, err := s.doRevoke(ctx, in)
-	s.record(toolRevokeAccess, in.Host, out.Fingerprint, err)
+func (server *Server) revokeAccess(ctx context.Context, _ *mcp.CallToolRequest, in RevokeIn) (*mcp.CallToolResult, RevokeOut, error) {
+	out, err := server.doRevoke(ctx, in)
+	server.record(toolRevokeAccess, in.Host, out.Fingerprint, err)
 	return nil, out, err
 }
 
-func (s *Server) doRevoke(ctx context.Context, in RevokeIn) (RevokeOut, error) {
-	v, err := s.load(tierAccess)
+func (server *Server) doRevoke(ctx context.Context, in RevokeIn) (RevokeOut, error) {
+	view, err := server.load(tierAccess)
 
 	if err != nil {
 		return RevokeOut{}, err
 	}
 
-	h, err := findHost(v, in.Host)
+	host, err := findHost(view, in.Host)
 
 	if err != nil {
 		return RevokeOut{}, err
 	}
 
-	d := v.Data()
+	data := view.Data()
 	fp := strings.TrimSpace(in.Fingerprint)
 
 	switch {
 	case in.Key != "" && fp != "":
 		return RevokeOut{}, errOneKey
 	case in.Key != "":
-		k, err := findKey(d, in.Key)
+		key, err := findKey(data, in.Key)
 
 		if err != nil {
 			return RevokeOut{}, err
 		}
 
-		fp = fingerprint(k)
+		fp = fingerprint(key)
 	case fp == "":
 		return RevokeOut{}, errRevokeArg
 	}
 
-	out := RevokeOut{Host: h.Title(), Fingerprint: fp}
+	out := RevokeOut{Host: host.Title(), Fingerprint: fp}
 
-	if slices.Contains(protected(v, d, h), fp) {
+	if slices.Contains(protected(view, data, host), fp) {
 		return out, errLockout
 	}
 
-	files, closer, err := v.Files(ctx, h)
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return out, err

@@ -34,11 +34,11 @@ type dibHeader struct {
 	Rest          [6]uint32
 }
 
-func (i *Icon) ICO(tint color.NRGBA, inset float32) []byte {
+func (icon *Icon) ICO(tint color.NRGBA, inset float32) []byte {
 	rasters := make([]*image.NRGBA, len(icoSizes))
 
 	for index, size := range icoSizes {
-		rasters[index] = i.raster(size, tint, inset)
+		rasters[index] = icon.raster(size, tint, inset)
 	}
 
 	return EncodeICO(rasters)
@@ -67,7 +67,7 @@ func EncodeICO(rasters []*image.NRGBA) []byte {
 	return append(entries.Bytes(), images.Bytes()...)
 }
 
-func (i *Icon) raster(size int, tint color.NRGBA, inset float32) *image.NRGBA {
+func (icon *Icon) raster(size int, tint color.NRGBA, inset float32) *image.NRGBA {
 	scale := float32(size) * (1 - 2*inset) / viewBox
 	margin := float32(size) * inset
 	at := func(point f32.Point) (float32, float32) {
@@ -76,7 +76,7 @@ func (i *Icon) raster(size int, tint color.NRGBA, inset float32) *image.NRGBA {
 
 	rasterizer := vector.NewRasterizer(size, size)
 
-	for _, sg := range i.segs {
+	for _, sg := range icon.segs {
 		x, y := at(sg.pts[0])
 
 		switch sg.kind {

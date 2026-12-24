@@ -18,9 +18,9 @@ func Detect() []Profile {
 
 	var out []Profile
 
-	for _, p := range candidates {
-		if _, err := exec.LookPath(p.Command[0]); err == nil {
-			out = append(out, p)
+	for _, profile := range candidates {
+		if _, err := exec.LookPath(profile.Command[0]); err == nil {
+			out = append(out, profile)
 		}
 	}
 

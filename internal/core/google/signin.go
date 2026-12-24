@@ -52,8 +52,8 @@ func SignIn(ctx context.Context, openBrowser func(string)) (string, error) {
 	verifier := oauth2.GenerateVerifier()
 	results := make(chan callback, 1)
 
-	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
+	server := &http.Server{Handler: http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
 		result := callbackFrom(query.Get("state"), state, query.Get("code"), query.Get("error"))
 		title, detail := doneTitle, "You can close this tab and go back to Windgate."
 
@@ -61,8 +61,8 @@ func SignIn(ctx context.Context, openBrowser func(string)) (string, error) {
 			title, detail = failedTitle, "Close this tab and try again from Windgate."
 		}
 
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, donePage, title, title, detail)
+		response.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprintf(response, donePage, title, title, detail)
 
 		select {
 		case results <- result:

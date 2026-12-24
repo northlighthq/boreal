@@ -14,26 +14,26 @@ type SurfaceOpts struct {
 	Shadow bool
 }
 
-func (k *Kit) Surface(gtx C, o SurfaceOpts, w W) D {
-	m := op.Record(gtx.Ops)
-	dims := w(gtx)
-	call := m.Stop()
+func (ui *Kit) Surface(gtx Context, surfaceOpts SurfaceOpts, content Widget) Dimensions {
+	macro := op.Record(gtx.Ops)
+	dims := content(gtx)
+	call := macro.Stop()
 
-	k.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(o.Radius), o.Fill, o.Shadow)
+	ui.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(surfaceOpts.Radius), surfaceOpts.Fill, surfaceOpts.Shadow)
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func (k *Kit) SurfaceRect(gtx C, r image.Rectangle, radius int, fill color.NRGBA, shadow bool) {
+func (ui *Kit) SurfaceRect(gtx Context, area image.Rectangle, radius int, fill color.NRGBA, shadow bool) {
 	if shadow {
-		off := op.Offset(r.Min).Push(gtx.Ops)
-		k.shadow(gtx, r.Size(), radius)
+		off := op.Offset(area.Min).Push(gtx.Ops)
+		ui.shadow(gtx, area.Size(), radius)
 		off.Pop()
 	}
 
 	if fill.A > 0 {
-		RRect(gtx, r, radius, fill)
+		RRect(gtx, area, radius, fill)
 	}
 
-	Border(gtx, r, radius, 1, k.Th.Border)
+	Border(gtx, area, radius, 1, ui.Th.Border)
 }

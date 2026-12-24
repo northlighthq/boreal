@@ -42,13 +42,13 @@ func Enable(hwnd uintptr, onDrop func(paths []string), onHover func(over bool)) 
 }
 
 func queryFiles(hdrop uintptr) []string {
-	n, _, _ := procDragQueryFile.Call(hdrop, dragQueryCount, 0, 0)
-	paths := make([]string, 0, n)
+	length, _, _ := procDragQueryFile.Call(hdrop, dragQueryCount, 0, 0)
+	paths := make([]string, 0, length)
 
-	for i := uintptr(0); i < n; i++ {
-		size, _, _ := procDragQueryFile.Call(hdrop, i, 0, 0)
+	for index := uintptr(0); index < length; index++ {
+		size, _, _ := procDragQueryFile.Call(hdrop, index, 0, 0)
 		buf := make([]uint16, size+1)
-		procDragQueryFile.Call(hdrop, i, uintptr(unsafe.Pointer(&buf[0])), size+1)
+		procDragQueryFile.Call(hdrop, index, uintptr(unsafe.Pointer(&buf[0])), size+1)
 		paths = append(paths, windows.UTF16ToString(buf))
 	}
 
@@ -57,8 +57,8 @@ func queryFiles(hdrop uintptr) []string {
 
 func dropProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	if msg != wmDropFiles {
-		r, _, _ := procDefSubclass.Call(hwnd, msg, wParam, lParam)
-		return r
+		result, _, _ := procDefSubclass.Call(hwnd, msg, wParam, lParam)
+		return result
 	}
 
 	paths := queryFiles(wParam)

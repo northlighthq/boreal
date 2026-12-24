@@ -78,12 +78,12 @@ var fieldNames = map[string]string{
 	"fingerprint":    "Fingerprint",
 }
 
-func (c Conflict) Key() string {
-	return c.Kind + "/" + c.ID
+func (conflict Conflict) Key() string {
+	return conflict.Kind + "/" + conflict.ID
 }
 
-func (c Conflict) Fields() []FieldChange {
-	local, remote := fieldsOf(c.Local), fieldsOf(c.Remote)
+func (conflict Conflict) Fields() []FieldChange {
+	local, remote := fieldsOf(conflict.Local), fieldsOf(conflict.Remote)
 	names := make(map[string]struct{}, len(local)+len(remote))
 
 	for name := range local {

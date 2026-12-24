@@ -30,34 +30,34 @@ type agentField struct {
 	remote  bool
 }
 
-func (f *agentField) load(selected string) {
-	path := strings.TrimSpace(f.path.Text())
+func (field *agentField) load(selected string) {
+	path := strings.TrimSpace(field.path.Text())
 	info, err := sshx.InspectAgent(path)
-	f.remote = !sshx.LocalAgentPath(path)
-	f.failed = err != nil
-	f.status = agentStatus(info, err)
-	f.keys = []string{""}
-	f.opts = []kit.Option{{Label: anyAgentKey}}
+	field.remote = !sshx.LocalAgentPath(path)
+	field.failed = err != nil
+	field.status = agentStatus(info, err)
+	field.keys = []string{""}
+	field.opts = []kit.Option{{Label: anyAgentKey}}
 
-	for _, k := range info.Keys {
-		f.keys = append(f.keys, k.Fingerprint)
-		f.opts = append(f.opts, kit.Option{Label: agentKeyLabel(k), Icon: icons.Key})
+	for _, agentKey := range info.Keys {
+		field.keys = append(field.keys, agentKey.Fingerprint)
+		field.opts = append(field.opts, kit.Option{Label: agentKeyLabel(agentKey), Icon: icons.Key})
 	}
 
-	if selected != "" && !slices.Contains(f.keys, selected) {
-		f.keys = append(f.keys, selected)
-		f.opts = append(f.opts, kit.Option{Label: shortFingerprint(selected) + "  ·  not in the agent now", Icon: icons.Key})
+	if selected != "" && !slices.Contains(field.keys, selected) {
+		field.keys = append(field.keys, selected)
+		field.opts = append(field.opts, kit.Option{Label: shortFingerprint(selected) + "  ·  not in the agent now", Icon: icons.Key})
 	}
 
-	f.key.Value = max(slices.Index(f.keys, selected), 0)
+	field.key.Value = max(slices.Index(field.keys, selected), 0)
 }
 
-func (f *agentField) chosen() string {
-	if f.key.Value < 0 || f.key.Value >= len(f.keys) {
+func (field *agentField) chosen() string {
+	if field.key.Value < 0 || field.key.Value >= len(field.keys) {
 		return ""
 	}
 
-	return f.keys[f.key.Value]
+	return field.keys[field.key.Value]
 }
 
 func agentStatus(info sshx.AgentInfo, err error) string {
@@ -77,14 +77,14 @@ func agentStatus(info sshx.AgentInfo, err error) string {
 	return "Found " + sshx.AgentName(info.Path) + " with " + strconv.Itoa(len(info.Keys)) + " keys."
 }
 
-func agentKeyLabel(k sshx.AgentKey) string {
-	name := k.Comment
+func agentKeyLabel(agentKey sshx.AgentKey) string {
+	name := agentKey.Comment
 
 	if name == "" {
 		name = "Unnamed key"
 	}
 
-	return name + "  ·  " + strings.ToUpper(strings.TrimPrefix(k.Type, "ssh-")) + "  ·  " + shortFingerprint(k.Fingerprint)
+	return name + "  ·  " + strings.ToUpper(strings.TrimPrefix(agentKey.Type, "ssh-")) + "  ·  " + shortFingerprint(agentKey.Fingerprint)
 }
 
 func shortFingerprint(fp string) string {
@@ -97,50 +97,50 @@ func shortFingerprint(fp string) string {
 	return fp
 }
 
-func (e *Editor) agentRows(field func(string, layout.Widget) layout.FlexChild) []layout.FlexChild {
-	k := e.h.Kit()
-	th := k.Th
-	f := &e.agent
+func (editor *Editor) agentRows(field func(string, layout.Widget) layout.FlexChild) []layout.FlexChild {
+	ui := editor.app.Kit()
+	th := ui.Th
+	agent := &editor.agent
 
 	return []layout.FlexChild{
-		field("Agent", func(gtx C) D {
-			if f.refresh.Clicked(gtx) {
-				f.load(f.chosen())
+		field("Agent", func(gtx Context) Dimensions {
+			if agent.refresh.Clicked(gtx) {
+				agent.load(agent.chosen())
 			}
 
 			color := th.TextMuted
 
-			if f.failed {
+			if agent.failed {
 				color = th.Danger
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return k.Field(gtx, &f.path, kit.FieldOpts{
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Field(gtx, &agent.path, kit.FieldOpts{
 						Hint:    "Automatic",
 						Mono:    true,
-						Invalid: f.remote,
-						Trailing: func(gtx C) D {
-							return k.IconButtonSized(gtx, &f.refresh, icons.Refresh, false, 22, 16, th.TextMuted)
+						Invalid: agent.remote,
+						Trailing: func(gtx Context) Dimensions {
+							return ui.IconButtonSized(gtx, &agent.refresh, icons.Refresh, false, 22, 16, th.TextMuted)
 						},
 					})
 				}),
 				layout.Rigid(kit.Gap(6)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: color, MaxLines: 2}, f.status)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: color, MaxLines: 2}, agent.status)
 				}),
 				layout.Rigid(kit.Gap(4)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, agentHint)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, agentHint)
 				}),
 			)
 		}),
-		field("Key", func(gtx C) D {
+		field("Key", func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return k.SelectOptions(gtx, &f.key, f.opts) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.SelectOptions(gtx, &agent.key, agent.opts) }),
 				layout.Rigid(kit.Gap(4)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "With many keys in the agent, pick the one for this host. Servers usually stop after 6 tries.")
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, "With many keys in the agent, pick the one for this host. Servers usually stop after 6 tries.")
 				}),
 			)
 		}),

@@ -25,40 +25,40 @@ type hero struct {
 	action   layout.Widget
 }
 
-func heroCard(k *kit.Kit, gtx C, h hero) D {
-	th := k.Th
+func heroCard(ui *kit.Kit, gtx Context, hero hero) Dimensions {
+	th := ui.Th
 
-	return layout.Inset{Bottom: groupGap}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Bottom: groupGap}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		macro := op.Record(gtx.Ops)
-		dims := layout.UniformInset(heroPadding).Layout(gtx, func(gtx C) D {
+		dims := layout.UniformInset(heroPadding).Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(h.art),
+				layout.Rigid(hero.art),
 				layout.Rigid(kit.Gap(heroArtGap)),
-				layout.Flexed(1, func(gtx C) D {
+				layout.Flexed(1, func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, h.title)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeTitle, Weight: font.SemiBold}, hero.title)
 						}),
 						layout.Rigid(kit.Gap(4)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, h.subtitle)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 2}, hero.subtitle)
 						}),
-						layout.Rigid(func(gtx C) D {
-							if h.pill == "" {
-								return D{}
+						layout.Rigid(func(gtx Context) Dimensions {
+							if hero.pill == "" {
+								return Dimensions{}
 							}
 
-							return layout.Inset{Top: 12}.Layout(gtx, func(gtx C) D { return heroPill(k, gtx, h.pill) })
+							return layout.Inset{Top: 12}.Layout(gtx, func(gtx Context) Dimensions { return heroPill(ui, gtx, hero.pill) })
 						}),
 					)
 				}),
-				layout.Rigid(func(gtx C) D {
-					if h.action == nil {
-						return D{}
+				layout.Rigid(func(gtx Context) Dimensions {
+					if hero.action == nil {
+						return Dimensions{}
 					}
 
-					return layout.Inset{Left: heroArtGap}.Layout(gtx, h.action)
+					return layout.Inset{Left: heroArtGap}.Layout(gtx, hero.action)
 				}),
 			)
 		})
@@ -72,12 +72,12 @@ func heroCard(k *kit.Kit, gtx C, h hero) D {
 	})
 }
 
-func heroPill(k *kit.Kit, gtx C, text string) D {
-	th := k.Th
+func heroPill(ui *kit.Kit, gtx Context, text string) Dimensions {
+	th := ui.Th
 	gtx.Constraints.Min.X = 0
 	macro := op.Record(gtx.Ops)
-	dims := layout.Inset{Left: 10, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, text)
+	dims := layout.Inset{Left: 10, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Mono: true, MaxLines: 1}, text)
 	})
 	call := macro.Stop()
 	kit.RRect(gtx, image.Rectangle{Max: dims.Size}, dims.Size.Y/2, th.Field)

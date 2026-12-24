@@ -38,193 +38,193 @@ type search struct {
 	lastScan time.Time
 }
 
-func (s *search) show() {
-	s.open = true
-	s.focus = true
-	s.editor.SingleLine = true
-	s.editor.Submit = true
-	s.editor.SetCaret(s.editor.Len(), 0)
+func (search *search) show() {
+	search.open = true
+	search.focus = true
+	search.editor.SingleLine = true
+	search.editor.Submit = true
+	search.editor.SetCaret(search.editor.Len(), 0)
 }
 
-func (s *search) refresh(v *View) {
-	if !s.open {
+func (search *search) refresh(view *View) {
+	if !search.open {
 		return
 	}
 
-	q := s.editor.Text()
-	gen := v.backend.Terminal().Generation()
-	changed := q != s.query || s.matchCase.Value != s.caseSens
+	text := search.editor.Text()
+	gen := view.backend.Terminal().Generation()
+	changed := text != search.query || search.matchCase.Value != search.caseSens
 
-	if !changed && (gen == s.gen || time.Since(s.lastScan) < searchRefresh) {
+	if !changed && (gen == search.gen || time.Since(search.lastScan) < searchRefresh) {
 		return
 	}
 
-	s.query, s.caseSens, s.gen, s.lastScan = q, s.matchCase.Value, gen, time.Now()
-	s.matches = v.backend.Terminal().Find(q, s.caseSens)
+	search.query, search.caseSens, search.gen, search.lastScan = text, search.matchCase.Value, gen, time.Now()
+	search.matches = view.backend.Terminal().Find(text, search.caseSens)
 
 	if changed {
-		s.current = len(s.matches) - 1
-		v.revealMatch()
+		search.current = len(search.matches) - 1
+		view.revealMatch()
 	}
 
-	s.current = min(s.current, len(s.matches)-1)
+	search.current = min(search.current, len(search.matches)-1)
 }
 
-func (v *View) stepMatch(dir int) {
-	s := &v.search
-	n := len(s.matches)
+func (view *View) stepMatch(dir int) {
+	search := &view.search
+	count := len(search.matches)
 
-	if n == 0 {
+	if count == 0 {
 		return
 	}
 
-	s.current = ((s.current+dir)%n + n) % n
-	v.revealMatch()
+	search.current = ((search.current+dir)%count + count) % count
+	view.revealMatch()
 }
 
-func (v *View) revealMatch() {
-	s := &v.search
+func (view *View) revealMatch() {
+	search := &view.search
 
-	if s.current < 0 || s.current >= len(s.matches) {
+	if search.current < 0 || search.current >= len(search.matches) {
 		return
 	}
 
-	f := &v.frame
-	base := f.TopLine + f.Offset
-	line := s.matches[s.current].Start.Line
+	frame := &view.frame
+	base := frame.TopLine + frame.Offset
+	line := search.matches[search.current].Start.Line
 
-	if line >= f.TopLine && line < f.TopLine+f.Rows {
+	if line >= frame.TopLine && line < frame.TopLine+frame.Rows {
 		return
 	}
 
-	v.offset = min(max(base-line+f.Rows/2, 0), f.Scrollback)
+	view.offset = min(max(base-line+frame.Rows/2, 0), frame.Scrollback)
 }
 
-func (v *View) layoutSearchBar(gtx layout.Context, size image.Point) {
-	k := v.kit
-	th := k.Th
-	s := &v.search
+func (view *View) layoutSearchBar(gtx layout.Context, size image.Point) {
+	ui := view.kit
+	th := ui.Th
+	search := &view.search
 
 	for {
 		ev, ok := gtx.Event(
-			key.Filter{Focus: &s.editor, Name: key.NameEscape},
-			key.Filter{Focus: &s.editor, Name: key.NameReturn, Required: key.ModShift},
-			key.Filter{Focus: &s.editor, Name: key.NameUpArrow},
-			key.Filter{Focus: &s.editor, Name: key.NameDownArrow},
+			key.Filter{Focus: &search.editor, Name: key.NameEscape},
+			key.Filter{Focus: &search.editor, Name: key.NameReturn, Required: key.ModShift},
+			key.Filter{Focus: &search.editor, Name: key.NameUpArrow},
+			key.Filter{Focus: &search.editor, Name: key.NameDownArrow},
 		)
 
 		if !ok {
 			break
 		}
 
-		e, ok := ev.(key.Event)
+		keyEvent, ok := ev.(key.Event)
 
-		if !ok || e.State != key.Press {
+		if !ok || keyEvent.State != key.Press {
 			continue
 		}
 
-		switch e.Name {
+		switch keyEvent.Name {
 		case key.NameEscape:
-			s.open = false
-			v.wantFocus = true
+			search.open = false
+			view.wantFocus = true
 			return
 		case key.NameReturn, key.NameDownArrow:
-			v.stepMatch(1)
+			view.stepMatch(1)
 		case key.NameUpArrow:
-			v.stepMatch(-1)
+			view.stepMatch(-1)
 		}
 	}
 
 	for {
-		ev, ok := s.editor.Update(gtx)
+		ev, ok := search.editor.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			v.stepMatch(-1)
+			view.stepMatch(-1)
 		}
 	}
 
-	if s.prev.Clicked(gtx) {
-		v.stepMatch(-1)
+	if search.prev.Clicked(gtx) {
+		view.stepMatch(-1)
 	}
 
-	if s.next.Clicked(gtx) {
-		v.stepMatch(1)
+	if search.next.Clicked(gtx) {
+		view.stepMatch(1)
 	}
 
-	if s.close.Clicked(gtx) {
-		s.open = false
-		v.wantFocus = true
+	if search.close.Clicked(gtx) {
+		search.open = false
+		view.wantFocus = true
 		return
 	}
 
-	if s.focus {
-		gtx.Execute(key.FocusCmd{Tag: &s.editor})
-		s.focus = false
+	if search.focus {
+		gtx.Execute(key.FocusCmd{Tag: &search.editor})
+		search.focus = false
 	}
 
-	w := min(gtx.Dp(searchWidth), size.X-gtx.Dp(16))
-	x := size.X - w - gtx.Dp(16)
+	width := min(gtx.Dp(searchWidth), size.X-gtx.Dp(16))
+	x := size.X - width - gtx.Dp(16)
 	defer op.Offset(image.Pt(x, gtx.Dp(8))).Push(gtx.Ops).Pop()
 
-	gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, gtx.Dp(44))}
+	gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Dp(44))}
 
 	rec := op.Record(gtx.Ops)
 	dims := layout.UniformInset(5).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return k.Field(gtx, &s.editor, kit.FieldOpts{
+				return ui.Field(gtx, &search.editor, kit.FieldOpts{
 					Hint:    "Search",
 					Icon:    icons.Search,
-					Invalid: s.query != "" && len(s.matches) == 0,
+					Invalid: search.query != "" && len(search.matches) == 0,
 				})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Left: 8, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					label := "0 results"
 
-					if n := len(s.matches); n > 0 {
-						label = fmt.Sprintf("%d/%d", s.current+1, n)
+					if count := len(search.matches); count > 0 {
+						label = fmt.Sprintf("%d/%d", search.current+1, count)
 					}
 
-					return k.Small(gtx, label)
+					return ui.Small(gtx, label)
 				})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return k.IconButton(gtx, &s.prev, icons.ExpandLess, false)
+				return ui.IconButton(gtx, &search.prev, icons.ExpandLess, false)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return k.IconButton(gtx, &s.next, icons.ExpandMore, false)
+				return ui.IconButton(gtx, &search.next, icons.ExpandMore, false)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.matchCase.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return search.matchCase.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					fg := th.TextMuted
 					var bg = th.Panel
 					bg.A = 0
 
-					if s.matchCase.Value {
+					if search.matchCase.Value {
 						fg, bg = th.Accent, th.AccentSoft
 					}
 
 					return kit.Background(gtx, bg, th.RadiusSmall, func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Left: 6, Right: 6, Top: 5, Bottom: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return k.Label(gtx, kit.TextStyle{Color: fg, Size: th.TextSizeSmall}, "Aa")
+							return ui.Label(gtx, kit.TextStyle{Color: fg, Size: th.TextSizeSmall}, "Aa")
 						})
 					})
 				})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return k.IconButton(gtx, &s.close, icons.Close, false)
+				return ui.IconButton(gtx, &search.close, icons.Close, false)
 			}),
 		)
 	})
 	call := rec.Stop()
 
-	r := image.Rectangle{Max: dims.Size}
-	kit.RRect(gtx, r, gtx.Dp(th.Radius), th.Popup)
-	kit.Border(gtx, r, gtx.Dp(th.Radius), 1, th.Divider)
+	area := image.Rectangle{Max: dims.Size}
+	kit.RRect(gtx, area, gtx.Dp(th.Radius), th.Popup)
+	kit.Border(gtx, area, gtx.Dp(th.Radius), 1, th.Divider)
 	call.Add(gtx.Ops)
 }

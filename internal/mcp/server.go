@@ -46,8 +46,8 @@ type Server struct {
 	tun     tunnels
 }
 
-func New(b Backend, log Recorder) *Server {
-	return &Server{backend: b, log: log, now: time.Now, tun: tunnels{minute: time.Minute, recheck: tunnelRecheck, quit: make(chan struct{})}}
+func New(backend Backend, log Recorder) *Server {
+	return &Server{backend: backend, log: log, now: time.Now, tun: tunnels{minute: time.Minute, recheck: tunnelRecheck, quit: make(chan struct{})}}
 }
 
 type tier int
@@ -61,64 +61,64 @@ const (
 	tierTunnels
 )
 
-func (s *Server) load(t tier) (View, error) {
-	v, err := s.backend()
+func (server *Server) load(tier tier) (View, error) {
+	view, err := server.backend()
 
 	if err != nil {
 		return nil, err
 	}
 
-	p := v.Policy()
+	policy := view.Policy()
 
 	switch {
-	case !p.Enabled:
+	case !policy.Enabled:
 		return nil, errOff
-	case !p.Read:
+	case !policy.Read:
 		return nil, errNoRead
-	case t == tierAccess && !p.Access:
+	case tier == tierAccess && !policy.Access:
 		return nil, errNoAccess
-	case t == tierExecute && !p.Execute:
+	case tier == tierExecute && !policy.Execute:
 		return nil, errNoExecute
-	case (t == tierFiles || t == tierWriteFiles) && !p.Files:
+	case (tier == tierFiles || tier == tierWriteFiles) && !policy.Files:
 		return nil, errNoFiles
-	case t == tierWriteFiles && !p.WriteFiles:
+	case tier == tierWriteFiles && !policy.WriteFiles:
 		return nil, errNoWrite
-	case t == tierTunnels && !p.Tunnels:
+	case tier == tierTunnels && !policy.Tunnels:
 		return nil, errNoTunnels
-	case !p.Scoped():
+	case !policy.Scoped():
 		return nil, errNoScope
 	}
 
-	return v, nil
+	return view, nil
 }
 
-func (s *Server) record(tool, host, key string, err error) {
-	r := Record{Time: s.now(), Tool: tool, Host: host, Key: key, Outcome: OutcomeOK}
+func (server *Server) record(tool, host, key string, err error) {
+	record := Record{Time: server.now(), Tool: tool, Host: host, Key: key, Outcome: OutcomeOK}
 
 	if err != nil {
-		r.Outcome, r.Error = OutcomeFail, err.Error()
+		record.Outcome, record.Error = OutcomeFail, err.Error()
 	}
 
-	s.log.Record(r)
+	server.log.Record(record)
 }
 
-func (s *Server) MCP() *mcp.Server {
+func (server *Server) MCP() *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: serverName, Version: version.Version}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	closed := false
 	destructive := true
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListHosts, Description: "List the SSH hosts saved in Windgate that are shared over MCP. Passwords, proxy commands and startup commands are never included.", Annotations: readOnly}, s.listHosts)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListKeys, Description: "List the SSH keys saved in Windgate: label, type and fingerprint. Private keys and passphrases are never included.", Annotations: readOnly}, s.listKeys)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolPublicKey, Description: "Get the public key of a key saved in Windgate, in authorized_keys format.", Annotations: readOnly}, s.publicKey)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListSnippets, Description: "List the command snippets saved in Windgate.", Annotations: readOnly}, s.listSnippets)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolGetAccess, Description: "Connect to a host and list the keys in its ~/.ssh/authorized_keys, with their restrictions and the Windgate key each one matches.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, s.getAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolAuditAccess, Description: fmt.Sprintf("List the authorized keys of every shared host, or of one folder, in one call. Checks at most %d hosts.", maxAudit), Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, s.auditAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolGrantAccess, Description: "Let a key sign in to a host by adding it to the host's ~/.ssh/authorized_keys, optionally restricted by source address, a single command, an expiry date or no forwarding. If the key is already there its restrictions are replaced. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, s.grantAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolRevokeAccess, Description: "Stop a key from signing in to a host by removing it from the host's ~/.ssh/authorized_keys. Refuses to remove the key Windgate itself signs in with. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, s.revokeAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListHosts, Description: "List the SSH hosts saved in Windgate that are shared over MCP. Passwords, proxy commands and startup commands are never included.", Annotations: readOnly}, server.listHosts)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListKeys, Description: "List the SSH keys saved in Windgate: label, type and fingerprint. Private keys and passphrases are never included.", Annotations: readOnly}, server.listKeys)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolPublicKey, Description: "Get the public key of a key saved in Windgate, in authorized_keys format.", Annotations: readOnly}, server.publicKey)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListSnippets, Description: "List the command snippets saved in Windgate.", Annotations: readOnly}, server.listSnippets)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolGetAccess, Description: "Connect to a host and list the keys in its ~/.ssh/authorized_keys, with their restrictions and the Windgate key each one matches.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, server.getAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolAuditAccess, Description: fmt.Sprintf("List the authorized keys of every shared host, or of one folder, in one call. Checks at most %d hosts.", maxAudit), Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, server.auditAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolGrantAccess, Description: "Let a key sign in to a host by adding it to the host's ~/.ssh/authorized_keys, optionally restricted by source address, a single command, an expiry date or no forwarding. If the key is already there its restrictions are replaced. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, server.grantAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolRevokeAccess, Description: "Stop a key from signing in to a host by removing it from the host's ~/.ssh/authorized_keys. Refuses to remove the key Windgate itself signs in with. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, server.revokeAccess)
 
-	s.addExec(srv)
-	s.addFiles(srv)
-	s.addTunnels(srv)
+	server.addExec(srv)
+	server.addFiles(srv)
+	server.addTunnels(srv)
 	return srv
 }

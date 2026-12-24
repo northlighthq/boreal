@@ -10,25 +10,25 @@ type semver struct {
 	pre  []string
 }
 
-func parse(v string) (semver, bool) {
-	v, _, _ = strings.Cut(v, "+")
-	main, pre, hasPre := strings.Cut(v, "-")
+func parse(value string) (semver, bool) {
+	value, _, _ = strings.Cut(value, "+")
+	main, pre, hasPre := strings.Cut(value, "-")
 	parts := strings.Split(main, ".")
 
 	if len(parts) != 3 {
 		return semver{}, false
 	}
 
-	var s semver
+	var version semver
 
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
+	for index, part := range parts {
+		number, err := strconv.Atoi(part)
 
-		if err != nil || n < 0 {
+		if err != nil || number < 0 {
 			return semver{}, false
 		}
 
-		s.core[i] = n
+		version.core[index] = number
 	}
 
 	if hasPre {
@@ -36,61 +36,61 @@ func parse(v string) (semver, bool) {
 			return semver{}, false
 		}
 
-		s.pre = strings.Split(pre, ".")
+		version.pre = strings.Split(pre, ".")
 	}
 
-	return s, true
+	return version, true
 }
 
-func valid(v string) bool {
-	_, ok := parse(v)
+func valid(value string) bool {
+	_, ok := parse(value)
 	return ok
 }
 
-func Dev(v string) bool {
-	s, ok := parse(v)
-	return !ok || (len(s.pre) > 0 && s.pre[0] == "dev")
+func Dev(value string) bool {
+	semver, ok := parse(value)
+	return !ok || (len(semver.pre) > 0 && semver.pre[0] == "dev")
 }
 
-func Newer(a, b string) bool {
-	x, okA := parse(a)
-	y, okB := parse(b)
+func Newer(first, second string) bool {
+	semver, okA := parse(first)
+	version, okB := parse(second)
 
 	if !okA || !okB {
 		return false
 	}
 
-	return compare(x, y) > 0
+	return compare(semver, version) > 0
 }
 
-func compare(x, y semver) int {
-	for i := range x.core {
-		if x.core[i] != y.core[i] {
-			return sign(x.core[i] - y.core[i])
+func compare(semver, version semver) int {
+	for index := range semver.core {
+		if semver.core[index] != version.core[index] {
+			return sign(semver.core[index] - version.core[index])
 		}
 	}
 
 	switch {
-	case len(x.pre) == 0 && len(y.pre) == 0:
+	case len(semver.pre) == 0 && len(version.pre) == 0:
 		return 0
-	case len(x.pre) == 0:
+	case len(semver.pre) == 0:
 		return 1
-	case len(y.pre) == 0:
+	case len(version.pre) == 0:
 		return -1
 	}
 
-	for i := 0; i < min(len(x.pre), len(y.pre)); i++ {
-		if c := comparePart(x.pre[i], y.pre[i]); c != 0 {
-			return c
+	for index := 0; index < min(len(semver.pre), len(version.pre)); index++ {
+		if column := comparePart(semver.pre[index], version.pre[index]); column != 0 {
+			return column
 		}
 	}
 
-	return sign(len(x.pre) - len(y.pre))
+	return sign(len(semver.pre) - len(version.pre))
 }
 
-func comparePart(a, b string) int {
-	na, errA := strconv.Atoi(a)
-	nb, errB := strconv.Atoi(b)
+func comparePart(first, second string) int {
+	na, errA := strconv.Atoi(first)
+	nb, errB := strconv.Atoi(second)
 
 	switch {
 	case errA == nil && errB == nil:
@@ -101,14 +101,14 @@ func comparePart(a, b string) int {
 		return 1
 	}
 
-	return strings.Compare(a, b)
+	return strings.Compare(first, second)
 }
 
-func sign(n int) int {
+func sign(count int) int {
 	switch {
-	case n > 0:
+	case count > 0:
 		return 1
-	case n < 0:
+	case count < 0:
 		return -1
 	}
 

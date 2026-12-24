@@ -37,14 +37,14 @@ func Enable(hwnd uintptr, fn func(name string)) {
 }
 
 func down(vk uintptr) bool {
-	r, _, _ := procGetKeyState.Call(vk)
-	return int16(r) < 0
+	result, _, _ := procGetKeyState.Call(vk)
+	return int16(result) < 0
 }
 
 func keysProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	if (msg != wmKeyDown && msg != wmSysKeyDown) || wParam < vkF13 || wParam > vkF24 {
-		r, _, _ := procDefSubclass.Call(hwnd, msg, wParam, lParam)
-		return r
+		result, _, _ := procDefSubclass.Call(hwnd, msg, wParam, lParam)
+		return result
 	}
 
 	var parts []string

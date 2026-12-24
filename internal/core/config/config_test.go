@@ -50,12 +50,12 @@ func readSettings(t *testing.T, dir string) string {
 }
 
 func TestUnknownUploadAnimationFallsBack(t *testing.T) {
-	s := Defaults()
+	settings := Defaults()
 
 	for saved, want := range map[string]string{"": UploadGlow, "sparkles": UploadGlow, UploadNone: UploadNone, UploadWave: UploadWave} {
-		s.UploadEffect = saved
+		settings.UploadEffect = saved
 
-		if got := s.sanitized().UploadEffect; got != want {
+		if got := settings.sanitized().UploadEffect; got != want {
 			t.Errorf("got %q for %q, want %q", got, saved, want)
 		}
 	}

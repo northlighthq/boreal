@@ -31,26 +31,26 @@ func search(candidates []*fallback, letter rune) (lookupResult, bool) {
 	return lookupResult{}, false
 }
 
-func (f *fallback) lookup(letter rune) (font.GID, bool) {
-	if !f.probed {
-		f.probed = true
-		f.characters = readCharacters(f.path)
+func (fallback *fallback) lookup(letter rune) (font.GID, bool) {
+	if !fallback.probed {
+		fallback.probed = true
+		fallback.characters = readCharacters(fallback.path)
 	}
 
-	if f.characters == nil {
+	if fallback.characters == nil {
 		return 0, false
 	}
 
-	gid, ok := f.characters.Lookup(letter)
+	gid, ok := fallback.characters.Lookup(letter)
 	return gid, ok && gid != 0
 }
 
-func (f *fallback) load() *face {
-	if f.loaded != nil {
-		return f.loaded
+func (fallback *fallback) load() *face {
+	if fallback.loaded != nil {
+		return fallback.loaded
 	}
 
-	file, err := os.Open(f.path)
+	file, err := os.Open(fallback.path)
 
 	if err != nil {
 		return nil
@@ -70,8 +70,8 @@ func (f *fallback) load() *face {
 		return nil
 	}
 
-	f.loaded = &face{Face: font.NewFace(parsed), upem: float32(parsed.Upem())}
-	return f.loaded
+	fallback.loaded = &face{Face: font.NewFace(parsed), upem: float32(parsed.Upem())}
+	return fallback.loaded
 }
 
 func firstFont(file *os.File) (*opentype.Loader, error) {
@@ -126,14 +126,14 @@ func readCharacters(path string) font.Cmap {
 	return characters
 }
 
-func (s *Set) listFallbacks() {
-	if s.listed {
+func (set *Set) listFallbacks() {
+	if set.listed {
 		return
 	}
 
-	s.listed = true
-	s.fallbacks = installed(fallbackFiles)
-	s.emoji = installed(emojiFiles)
+	set.listed = true
+	set.fallbacks = installed(fallbackFiles)
+	set.emoji = installed(emojiFiles)
 }
 
 func installed(names []string) []*fallback {
@@ -148,20 +148,20 @@ func installed(names []string) []*fallback {
 	return found
 }
 
-func (s *Set) releaseWhenIdle() {
-	if s.idle == nil {
-		s.idle = time.AfterFunc(idleFallback, s.releaseFallbacks)
+func (set *Set) releaseWhenIdle() {
+	if set.idle == nil {
+		set.idle = time.AfterFunc(idleFallback, set.releaseFallbacks)
 		return
 	}
 
-	s.idle.Reset(idleFallback)
+	set.idle.Reset(idleFallback)
 }
 
-func (s *Set) releaseFallbacks() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (set *Set) releaseFallbacks() {
+	set.mu.Lock()
+	defer set.mu.Unlock()
 
-	for _, group := range [][]*fallback{s.fallbacks, s.emoji} {
+	for _, group := range [][]*fallback{set.fallbacks, set.emoji} {
 		for _, candidate := range group {
 			candidate.loaded = nil
 		}

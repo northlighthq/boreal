@@ -14,73 +14,73 @@ type selection struct {
 	marked map[string]struct{}
 }
 
-func (s *selection) has(name string) bool {
-	_, ok := s.marked[name]
+func (selection *selection) has(name string) bool {
+	_, ok := selection.marked[name]
 	return ok
 }
 
-func (s *selection) only(name string) {
-	s.lead, s.anchor = name, name
-	s.marked = map[string]struct{}{name: {}}
+func (selection *selection) only(name string) {
+	selection.lead, selection.anchor = name, name
+	selection.marked = map[string]struct{}{name: {}}
 }
 
-func (s *selection) toggle(name string) {
-	if s.marked == nil {
-		s.marked = map[string]struct{}{}
+func (selection *selection) toggle(name string) {
+	if selection.marked == nil {
+		selection.marked = map[string]struct{}{}
 	}
 
-	s.lead, s.anchor = name, name
+	selection.lead, selection.anchor = name, name
 
-	if s.has(name) {
-		delete(s.marked, name)
+	if selection.has(name) {
+		delete(selection.marked, name)
 		return
 	}
 
-	s.marked[name] = struct{}{}
+	selection.marked[name] = struct{}{}
 }
 
-func (s *selection) extend(entries []sshx.Entry, name string) {
-	from := indexOf(entries, s.anchor)
+func (selection *selection) extend(entries []sshx.Entry, name string) {
+	from := indexOf(entries, selection.anchor)
 	to := indexOf(entries, name)
 
 	if from < 0 || to < 0 {
-		s.only(name)
+		selection.only(name)
 		return
 	}
 
-	s.lead = name
-	s.marked = map[string]struct{}{}
+	selection.lead = name
+	selection.marked = map[string]struct{}{}
 
-	for _, e := range entries[min(from, to) : max(from, to)+1] {
-		s.marked[e.Name] = struct{}{}
+	for _, entry := range entries[min(from, to) : max(from, to)+1] {
+		selection.marked[entry.Name] = struct{}{}
 	}
 }
 
-func (s *selection) all(entries []sshx.Entry) {
-	s.marked = map[string]struct{}{}
+func (selection *selection) all(entries []sshx.Entry) {
+	selection.marked = map[string]struct{}{}
 
-	for _, e := range entries {
-		s.marked[e.Name] = struct{}{}
+	for _, entry := range entries {
+		selection.marked[entry.Name] = struct{}{}
 	}
 }
 
-func (s *selection) click(entries []sshx.Entry, name string, mods key.Modifiers) {
+func (selection *selection) click(entries []sshx.Entry, name string, mods key.Modifiers) {
 	switch {
 	case mods.Contain(key.ModShift):
-		s.extend(entries, name)
+		selection.extend(entries, name)
 	case mods.Contain(key.ModShortcut):
-		s.toggle(name)
+		selection.toggle(name)
 	default:
-		s.only(name)
+		selection.only(name)
 	}
 }
 
-func (s *selection) of(entries []sshx.Entry) []sshx.Entry {
+func (selection *selection) of(entries []sshx.Entry) []sshx.Entry {
 	var out []sshx.Entry
 
-	for _, e := range entries {
-		if s.has(e.Name) {
-			out = append(out, e)
+	for _, entry := range entries {
+		if selection.has(entry.Name) {
+			out = append(out, entry)
 		}
 	}
 
@@ -88,5 +88,5 @@ func (s *selection) of(entries []sshx.Entry) []sshx.Entry {
 }
 
 func indexOf(entries []sshx.Entry, name string) int {
-	return slices.IndexFunc(entries, func(e sshx.Entry) bool { return e.Name == name })
+	return slices.IndexFunc(entries, func(entry sshx.Entry) bool { return entry.Name == name })
 }

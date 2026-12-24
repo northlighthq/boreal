@@ -26,16 +26,16 @@ func TestDescriptors(t *testing.T) {
 		t.Fatalf("bad header, len %d", len(raw))
 	}
 
-	d := raw[4+descriptorLen:]
+	data := raw[4+descriptorLen:]
 
-	if binary.LittleEndian.Uint32(d[64:]) != 5 || binary.LittleEndian.Uint32(d[68:]) != 0 {
+	if binary.LittleEndian.Uint32(data[64:]) != 5 || binary.LittleEndian.Uint32(data[68:]) != 0 {
 		t.Fatal("size not split into high and low words")
 	}
 
 	name := make([]uint16, len(`logs\app.log`))
 
-	for i := range name {
-		name[i] = binary.LittleEndian.Uint16(d[nameOffset+2*i:])
+	for index := range name {
+		name[index] = binary.LittleEndian.Uint16(data[nameOffset+2*index:])
 	}
 
 	if string(utf16.Decode(name)) != `logs\app.log` {
@@ -50,47 +50,47 @@ func TestDescriptors(t *testing.T) {
 func TestStreamThroughVtable(t *testing.T) {
 	registerFormats()
 	content := []byte("hello from the server")
-	d := &dataObject{vtbl: dataTable, refs: 1, files: []VirtualFile{{
+	object := &dataObject{vtbl: dataTable, refs: 1, files: []VirtualFile{{
 		Name: "a.txt",
 		Size: int64(len(content)),
 		Open: func() (io.ReadSeekCloser, error) { return nopSeeker{bytes.NewReader(content)}, nil },
 	}}}
-	p := uintptr(unsafe.Pointer(d))
-	keep(p, d)
-	defer release(p)
+	pointer := uintptr(unsafe.Pointer(object))
+	keep(pointer, object)
+	defer release(pointer)
 
-	f := formatEtc{format: cfContents, aspect: dvAspectContent, index: 0, tymed: tymedIStream}
-	var m stgMedium
-	hr, _, _ := syscall.SyscallN(dataTable.getData, p, uintptr(unsafe.Pointer(&f)), uintptr(unsafe.Pointer(&m)))
+	format := formatEtc{format: cfContents, aspect: dvAspectContent, index: 0, tymed: tymedIStream}
+	var medium stgMedium
+	hr, _, _ := syscall.SyscallN(dataTable.getData, pointer, uintptr(unsafe.Pointer(&format)), uintptr(unsafe.Pointer(&medium)))
 
-	if hr != sOK || m.tymed != tymedIStream || m.hGlobal == 0 {
-		t.Fatalf("GetData = %#x, medium %+v", hr, m)
+	if hr != sOK || medium.tymed != tymedIStream || medium.hGlobal == 0 {
+		t.Fatalf("GetData = %#x, medium %+v", hr, medium)
 	}
 
 	buf := make([]byte, 64)
-	var n uint32
-	hr, _, _ = syscall.SyscallN(streamTable.read, m.hGlobal, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&n)))
+	var count uint32
+	hr, _, _ = syscall.SyscallN(streamTable.read, medium.hGlobal, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&count)))
 
-	if hr != sFalse || string(buf[:n]) != string(content) {
-		t.Fatalf("Read = %#x, %q", hr, buf[:n])
+	if hr != sFalse || string(buf[:count]) != string(content) {
+		t.Fatalf("Read = %#x, %q", hr, buf[:count])
 	}
 
 	var st statStg
-	syscall.SyscallN(streamTable.stat, m.hGlobal, uintptr(unsafe.Pointer(&st)), 0)
+	syscall.SyscallN(streamTable.stat, medium.hGlobal, uintptr(unsafe.Pointer(&st)), 0)
 
 	if st.size != uint64(len(content)) {
 		t.Fatalf("Stat size = %d", st.size)
 	}
 
-	syscall.SyscallN(streamTable.release, m.hGlobal)
+	syscall.SyscallN(streamTable.release, medium.hGlobal)
 
-	if lookup(m.hGlobal) != nil {
+	if lookup(medium.hGlobal) != nil {
 		t.Fatal("stream not released")
 	}
 
 	bad := formatEtc{format: cfContents, index: 3, tymed: tymedIStream}
 
-	if hr, _, _ := syscall.SyscallN(dataTable.getData, p, uintptr(unsafe.Pointer(&bad)), uintptr(unsafe.Pointer(&m))); hr != dvELIndex {
+	if hr, _, _ := syscall.SyscallN(dataTable.getData, pointer, uintptr(unsafe.Pointer(&bad)), uintptr(unsafe.Pointer(&medium))); hr != dvELIndex {
 		t.Fatalf("bad index = %#x", hr)
 	}
 }

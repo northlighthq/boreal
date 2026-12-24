@@ -31,32 +31,32 @@ type DialogOpts struct {
 	Title    string
 	Subtitle string
 	Width    unit.Dp
-	Body     W
-	Footer   W
+	Body     Widget
+	Footer   Widget
 }
 
-func (k *Kit) dialogTitle(gtx C, o DialogOpts, size unit.Sp) D {
-	th := k.Th
+func (ui *Kit) dialogTitle(gtx Context, dialogOpts DialogOpts, size unit.Sp) Dimensions {
+	th := ui.Th
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, TextStyle{Size: size, Weight: font.SemiBold}, o.Title)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, TextStyle{Size: size, Weight: font.SemiBold}, dialogOpts.Title)
 		}),
-		layout.Rigid(func(gtx C) D {
-			if o.Subtitle == "" {
-				return D{}
+		layout.Rigid(func(gtx Context) Dimensions {
+			if dialogOpts.Subtitle == "" {
+				return Dimensions{}
 			}
 
-			return layout.Inset{Top: 4}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, o.Subtitle)
+			return layout.Inset{Top: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, dialogOpts.Subtitle)
 			})
 		}),
 	)
 }
 
-func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
-	th := k.Th
-	closed := d.close.Clicked(gtx)
+func (ui *Kit) Dialog(gtx Context, dialog *Dialog, dialogOpts DialogOpts) bool {
+	th := ui.Th
+	closed := dialog.close.Clicked(gtx)
 
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
@@ -65,97 +65,97 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 			break
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
 			closed = true
 		}
 	}
 
-	if d.Docked {
-		k.dockedDialog(gtx, d, o)
+	if dialog.Docked {
+		ui.dockedDialog(gtx, dialog, dialogOpts)
 		return closed
 	}
 
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: d, Kinds: pointer.Press})
+		ev, ok := gtx.Event(pointer.Filter{Target: dialog, Kinds: pointer.Press})
 
 		if !ok {
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok && e.Buttons.Contain(pointer.ButtonPrimary) {
+		if pointerEvent, ok := ev.(pointer.Event); ok && pointerEvent.Buttons.Contain(pointer.ButtonPrimary) {
 			closed = true
 		}
 	}
 
 	size := gtx.Constraints.Max
 
-	if !d.appear.init {
-		d.appear.Set(0)
+	if !dialog.appear.init {
+		dialog.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, dialogIn)
+	progress := dialog.appear.Animate(gtx, 1, dialogIn)
 
-	if k.Exit > 0 {
-		t = 1 - EaseIn(1-k.Exit)
+	if ui.Exit > 0 {
+		progress = 1 - EaseIn(1-ui.Exit)
 	}
-	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, t))
+	Rect(gtx, image.Rectangle{Max: size}, Fade(th.Scrim, progress))
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, d)
+	event.Op(gtx.Ops, dialog)
 	area.Pop()
 
-	width := o.Width
+	width := dialogOpts.Width
 
 	if width == 0 {
 		width = 480
 	}
 
 	gtx.Constraints = layout.Exact(size)
-	layout.Center.Layout(gtx, func(gtx C) D {
-		w := min(gtx.Dp(width), size.X-gtx.Dp(32))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y-gtx.Dp(48))}
+	layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+		span := min(gtx.Dp(width), size.X-gtx.Dp(32))
+		gtx.Constraints = layout.Constraints{Min: image.Pt(span, 0), Max: image.Pt(span, size.Y-gtx.Dp(48))}
 
 		rec := op.Record(gtx.Ops)
 		dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 24, Right: 14, Top: 18, Bottom: 4}.Layout(gtx, func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Left: 24, Right: 14, Top: 18, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx C) D {
-							return k.dialogTitle(gtx, o, th.TextSizeLarge+1)
+						layout.Flexed(1, func(gtx Context) Dimensions {
+							return ui.dialogTitle(gtx, dialogOpts, th.TextSizeLarge+1)
 						}),
-						layout.Rigid(func(gtx C) D {
-							return k.IconButton(gtx, &d.close, icons.Close, false)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.IconButton(gtx, &dialog.close, icons.Close, false)
 						}),
 					)
 				})
 			}),
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.Y = 0
-				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, o.Body)
+				return layout.Inset{Left: 24, Right: 24, Top: 10, Bottom: 18}.Layout(gtx, dialogOpts.Body)
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Footer == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if dialogOpts.Footer == nil {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Left: 24, Right: 24, Top: 4, Bottom: 20}.Layout(gtx, func(gtx C) D {
-					return layout.E.Layout(gtx, o.Footer)
+				return layout.Inset{Left: 24, Right: 24, Top: 4, Bottom: 20}.Layout(gtx, func(gtx Context) Dimensions {
+					return layout.E.Layout(gtx, dialogOpts.Footer)
 				})
 			}),
 		)
 		call := rec.Stop()
 
 		center := f32.Pt(float32(dims.Size.X)/2, float32(dims.Size.Y)/2)
-		s := 0.95 + 0.05*t
-		tr := f32.Affine2D{}.Scale(center, f32.Pt(s, s)).Offset(f32.Pt(0, float32(gtx.Dp(10))*(1-t)))
+		scale := 0.95 + 0.05*progress
+		tr := f32.Affine2D{}.Scale(center, f32.Pt(scale, scale)).Offset(f32.Pt(0, float32(gtx.Dp(10))*(1-progress)))
 		aff := op.Affine(tr).Push(gtx.Ops)
-		opacity := paint.PushOpacity(gtx.Ops, t)
+		opacity := paint.PushOpacity(gtx.Ops, progress)
 
 		radius := gtx.Dp(th.RadiusLarge + 4)
-		r := image.Rectangle{Max: dims.Size}
-		k.SurfaceRect(gtx, r, radius, th.Popup, true)
-		area := clip.Rect(r).Push(gtx.Ops)
-		event.Op(gtx.Ops, &d.card)
+		bounds := image.Rectangle{Max: dims.Size}
+		ui.SurfaceRect(gtx, bounds, radius, th.Popup, true)
+		area := clip.Rect(bounds).Push(gtx.Ops)
+		event.Op(gtx.Ops, &dialog.card)
 		area.Pop()
 		call.Add(gtx.Ops)
 
@@ -167,28 +167,28 @@ func (k *Kit) Dialog(gtx C, d *Dialog, o DialogOpts) bool {
 	return closed
 }
 
-func Buttons(ws ...W) W {
-	return func(gtx C) D {
+func Buttons(ws ...Widget) Widget {
+	return func(gtx Context) Dimensions {
 		gap := gtx.Dp(8)
 		total := gap * (len(ws) - 1)
 		measure := gtx
 		measure.Constraints.Min = image.Point{}
 
-		for _, w := range ws {
-			m := op.Record(gtx.Ops)
-			total += w(measure).Size.X
-			m.Stop()
+		for _, content := range ws {
+			macro := op.Record(gtx.Ops)
+			total += content(measure).Size.X
+			macro.Stop()
 		}
 
 		if total <= gtx.Constraints.Max.X {
 			children := make([]layout.FlexChild, 0, len(ws)*2)
 
-			for i, w := range ws {
-				if i > 0 {
+			for index, content := range ws {
+				if index > 0 {
 					children = append(children, layout.Rigid(Gap(8)))
 				}
 
-				children = append(children, layout.Rigid(w))
+				children = append(children, layout.Rigid(content))
 			}
 
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -196,16 +196,16 @@ func Buttons(ws ...W) W {
 
 		children := make([]layout.FlexChild, 0, len(ws)*2)
 
-		for i := len(ws) - 1; i >= 0; i-- {
-			w := ws[i]
+		for index := len(ws) - 1; index >= 0; index-- {
+			content := ws[index]
 
-			if i < len(ws)-1 {
+			if index < len(ws)-1 {
 				children = append(children, layout.Rigid(Gap(8)))
 			}
 
-			children = append(children, layout.Rigid(func(gtx C) D {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return w(gtx)
+				return content(gtx)
 			}))
 		}
 
@@ -213,43 +213,43 @@ func Buttons(ws ...W) W {
 	}
 }
 
-func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
-	th := k.Th
+func (ui *Kit) dockedDialog(gtx Context, dialog *Dialog, dialogOpts DialogOpts) Dimensions {
+	th := ui.Th
 
-	if !d.appear.init {
-		d.appear.Set(0)
+	if !dialog.appear.init {
+		dialog.appear.Set(0)
 	}
 
-	t := d.appear.Animate(gtx, 1, Normal)
+	progress := dialog.appear.Animate(gtx, 1, Normal)
 	size := gtx.Constraints.Max
-	defer paint.PushOpacity(gtx.Ops, t).Pop()
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
 
-	k.narrow = true
-	defer func() { k.narrow = false }()
+	ui.narrow = true
+	defer func() { ui.narrow = false }()
 
-	d.list.Axis = layout.Vertical
+	dialog.list.Axis = layout.Vertical
 	gtx.Constraints = layout.Exact(size)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 12, Right: 4, Top: 4, Bottom: 16}.Layout(gtx, func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 12, Right: 4, Top: 4, Bottom: 16}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D {
-						return k.dialogTitle(gtx, o, th.TextSizeLarge)
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						return ui.dialogTitle(gtx, dialogOpts, th.TextSizeLarge)
 					}),
-					layout.Rigid(func(gtx C) D {
-						return k.IconButtonSized(gtx, &d.close, icons.Close, false, 28, 16, th.TextMuted)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.IconButtonSized(gtx, &dialog.close, icons.Close, false, 28, 16, th.TextMuted)
 					}),
 				)
 			})
 		}),
-		layout.Flexed(1, func(gtx C) D {
-			return d.list.Layout(gtx, 1, func(gtx C, _ int) D {
-				return layout.Inset{Left: 12, Right: 12, Bottom: 12}.Layout(gtx, o.Body)
+		layout.Flexed(1, func(gtx Context) Dimensions {
+			return dialog.list.Layout(gtx, 1, func(gtx Context, _ int) Dimensions {
+				return layout.Inset{Left: 12, Right: 12, Bottom: 12}.Layout(gtx, dialogOpts.Body)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			if o.Footer == nil {
-				return D{}
+		layout.Rigid(func(gtx Context) Dimensions {
+			if dialogOpts.Footer == nil {
+				return Dimensions{}
 			}
 
 			fade := gtx.Dp(dockedFooterFade)
@@ -258,9 +258,9 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 			paint.PaintOp{}.Add(gtx.Ops)
 			shade.Pop()
 
-			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
+			dims := layout.Inset{Left: 12, Right: 12, Top: 12, Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return layout.E.Layout(gtx, o.Footer)
+				return layout.E.Layout(gtx, dialogOpts.Footer)
 			})
 			Rect(gtx, image.Rect(0, 0, dims.Size.X, gtx.Dp(1)), th.Divider)
 			return dims
@@ -270,4 +270,4 @@ func (k *Kit) dockedDialog(gtx C, d *Dialog, o DialogOpts) D {
 
 const dockedFooterFade = unit.Dp(18)
 
-func (k *Kit) Narrow() bool { return k.narrow }
+func (ui *Kit) Narrow() bool { return ui.narrow }

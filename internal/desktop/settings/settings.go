@@ -53,7 +53,7 @@ var keymap = [][2]string{
 }
 
 type Dialog struct {
-	h       base.Host
+	app     base.Host
 	sec     security
 	account accountPanel
 	compact bool
@@ -62,7 +62,7 @@ type Dialog struct {
 	agentAt time.Time
 	trig    triggers
 	about   about
-	s       config.Settings
+	saved   config.Settings
 	page    int
 	swap    kit.Anim
 
@@ -115,107 +115,107 @@ type Dialog struct {
 	list kit.ScrollList
 }
 
-func New(a base.Host) *Dialog {
-	d := &Dialog{h: a, s: a.Settings(), pages: make([]widget.Clickable, len(settingsPages))}
-	d.trig.load(a)
-	dialogs.SingleLine(&d.fontSize, &d.lineHeight, &d.scrollback, &d.keepAlive, &d.skipTags, &d.frameOpacity, &d.termOpacity)
-	d.frameOpacity.Filter = "0123456789"
-	d.termOpacity.Filter = "0123456789"
-	d.fontSize.Filter = "0123456789."
-	d.lineHeight.Filter = "0123456789."
-	d.scrollback.Filter = "0123456789"
-	d.keepAlive.Filter = "0123456789"
+func New(app base.Host) *Dialog {
+	dialog := &Dialog{app: app, saved: app.Settings(), pages: make([]widget.Clickable, len(settingsPages))}
+	dialog.trig.load(app)
+	dialogs.SingleLine(&dialog.fontSize, &dialog.lineHeight, &dialog.scrollback, &dialog.keepAlive, &dialog.skipTags, &dialog.frameOpacity, &dialog.termOpacity)
+	dialog.frameOpacity.Filter = "0123456789"
+	dialog.termOpacity.Filter = "0123456789"
+	dialog.fontSize.Filter = "0123456789."
+	dialog.lineHeight.Filter = "0123456789."
+	dialog.scrollback.Filter = "0123456789"
+	dialog.keepAlive.Filter = "0123456789"
 
-	s := a.Settings()
+	settings := app.Settings()
 
-	for i, n := range theme.Names {
-		if n == s.Theme {
-			d.theme.Value = i
+	for index, name := range theme.Names {
+		if name == settings.Theme {
+			dialog.theme.Value = index
 		}
 	}
 
-	for i, m := range clipboardModes {
-		if m == s.Clipboard {
-			d.clip.Value = i
+	for index, clipboardMode := range clipboardModes {
+		if clipboardMode == settings.Clipboard {
+			dialog.clip.Value = index
 		}
 	}
 
-	for i, c := range cursorStyles {
-		if c == s.CursorStyle {
-			d.cur.Value = i
+	for index, cursorStyle := range cursorStyles {
+		if cursorStyle == settings.CursorStyle {
+			dialog.cur.Value = index
 		}
 	}
 
-	for i, p := range a.Profiles() {
-		if p.ID == s.Shell {
-			d.shell.Value = i
+	for index, profile := range app.Profiles() {
+		if profile.ID == settings.Shell {
+			dialog.shell.Value = index
 		}
 	}
 
-	d.fontSize.SetText(strconv.FormatFloat(float64(s.FontSize), 'g', -1, 32))
-	d.lineHeight.SetText(strconv.FormatFloat(float64(s.LineHeight), 'g', -1, 32))
-	d.scrollback.SetText(strconv.Itoa(s.Scrollback))
-	d.keepAlive.SetText(strconv.Itoa(s.KeepAlive))
-	d.skipTags.SetText(s.BroadcastSkip)
-	d.avatarSeed = s.AvatarSeed
-	d.blink.Value = s.CursorBlink
-	d.copySel.Value = s.CopyOnSelect
-	d.confirm.Value = s.ConfirmClose
-	d.sftpOpen.Value = s.SFTPOnConnect
+	dialog.fontSize.SetText(strconv.FormatFloat(float64(settings.FontSize), 'g', -1, 32))
+	dialog.lineHeight.SetText(strconv.FormatFloat(float64(settings.LineHeight), 'g', -1, 32))
+	dialog.scrollback.SetText(strconv.Itoa(settings.Scrollback))
+	dialog.keepAlive.SetText(strconv.Itoa(settings.KeepAlive))
+	dialog.skipTags.SetText(settings.BroadcastSkip)
+	dialog.avatarSeed = settings.AvatarSeed
+	dialog.blink.Value = settings.CursorBlink
+	dialog.copySel.Value = settings.CopyOnSelect
+	dialog.confirm.Value = settings.ConfirmClose
+	dialog.sftpOpen.Value = settings.SFTPOnConnect
 
-	for i, style := range effect.Styles {
-		if style.ID == s.UploadEffect {
-			d.uploadEffect.Value = i
+	for index, style := range effect.Styles {
+		if style.ID == settings.UploadEffect {
+			dialog.uploadEffect.Value = index
 		}
 	}
 
-	d.hideIPs.Value = s.HideAddresses
-	d.restore.Value = s.RestoreTabs
-	d.ligs.Value = s.Ligatures
-	d.hl.Value = s.Highlight
-	d.tabIcons.Value = s.TabIcons
-	d.tabActivity.Value = s.TabActivity
-	d.accent = s.Accent
-	d.accents = make([]widget.Clickable, len(theme.Accents))
-	d.density.Value = index(theme.Densities, s.Density)
-	d.corners.Value = index(theme.CornerStyles, s.Corners)
-	d.appIcon.Value = index(appIconStyles, s.AppIcon)
-	d.tabStyle.Value = index(tabStyles, s.TabStyle)
-	d.backdrop.Value = max(0, index(backdropKinds, s.Backdrop))
-	d.frameOpacity.SetText(strconv.Itoa(s.FrameOpacity))
-	d.termOpacity.SetText(strconv.Itoa(s.TermOpacity))
-	d.loadTermImage(s)
-	d.hostIcon.Value = index(hostIconModes, s.HostIcons)
-	d.hostTint.Value = index(hostIconTints, s.HostIconTint)
-	d.scheme.Value = max(0, index(theme.Schemes(), s.TermScheme))
-	d.autoUpdate.Value = s.AutoUpdate
-	d.links.Value = urlhandler.Registered()
+	dialog.hideIPs.Value = settings.HideAddresses
+	dialog.restore.Value = settings.RestoreTabs
+	dialog.ligs.Value = settings.Ligatures
+	dialog.hl.Value = settings.Highlight
+	dialog.tabIcons.Value = settings.TabIcons
+	dialog.tabActivity.Value = settings.TabActivity
+	dialog.accent = settings.Accent
+	dialog.accents = make([]widget.Clickable, len(theme.Accents))
+	dialog.density.Value = index(theme.Densities, settings.Density)
+	dialog.corners.Value = index(theme.CornerStyles, settings.Corners)
+	dialog.appIcon.Value = index(appIconStyles, settings.AppIcon)
+	dialog.tabStyle.Value = index(tabStyles, settings.TabStyle)
+	dialog.backdrop.Value = max(0, index(backdropKinds, settings.Backdrop))
+	dialog.frameOpacity.SetText(strconv.Itoa(settings.FrameOpacity))
+	dialog.termOpacity.SetText(strconv.Itoa(settings.TermOpacity))
+	dialog.loadTermImage(settings)
+	dialog.hostIcon.Value = index(hostIconModes, settings.HostIcons)
+	dialog.hostTint.Value = index(hostIconTints, settings.HostIconTint)
+	dialog.scheme.Value = max(0, index(theme.Schemes(), settings.TermScheme))
+	dialog.autoUpdate.Value = settings.AutoUpdate
+	dialog.links.Value = urlhandler.Registered()
 
-	d.listFonts(s.TerminalFont)
+	dialog.listFonts(settings.TerminalFont)
 
-	if !d.fontsScanned {
+	if !dialog.fontsScanned {
 		go func() {
 			fonts.ScanInstalled()
-			a.Invalidate()
+			app.Invalidate()
 		}()
 	}
 
-	d.sec.init(s.LockAfter)
-	d.account.init()
-	d.sec.readKnown.Value = s.SystemKnownHosts
-	d.sec.writeKnown.Value = s.WriteKnownHosts
-	d.sec.lockOnSystem.Value = s.LockOnSystemLock
-	d.sec.hello.Value = s.WindowsHello
-	d.sec.taskbarHosts.Value = s.TaskbarHosts
-	d.list.Smooth = true
-	d.page = pageAppearance
-	return d
+	dialog.sec.init(settings.LockAfter)
+	dialog.account.init()
+	dialog.sec.readKnown.Value = settings.SystemKnownHosts
+	dialog.sec.writeKnown.Value = settings.WriteKnownHosts
+	dialog.sec.lockOnSystem.Value = settings.LockOnSystemLock
+	dialog.sec.hello.Value = settings.WindowsHello
+	dialog.sec.taskbarHosts.Value = settings.TaskbarHosts
+	dialog.list.Smooth = true
+	dialog.page = pageAppearance
+	return dialog
 }
 
-func (d *Dialog) listFonts(selected string) {
-	d.fontsScanned = fonts.Scanned()
-	d.fontNames = fontChoices(fonts.TerminalFamilies(), selected, d.fontsScanned)
-	d.termFont.Value = max(0, index(d.fontNames, selected))
+func (dialog *Dialog) listFonts(selected string) {
+	dialog.fontsScanned = fonts.Scanned()
+	dialog.fontNames = fontChoices(fonts.TerminalFamilies(), selected, dialog.fontsScanned)
+	dialog.termFont.Value = max(0, index(dialog.fontNames, selected))
 }
 
 func fontChoices(families []string, selected string, scanned bool) []string {
@@ -226,251 +226,251 @@ func fontChoices(families []string, selected string, scanned bool) []string {
 	return append(families, selected)
 }
 
-func (d *Dialog) collect(a base.Host) config.Settings {
-	s, live := d.s, a.Settings()
-	s.SFTPSort, s.SFTPReverse, s.SFTPHideHidden, s.SFTPFollow = live.SFTPSort, live.SFTPReverse, live.SFTPHideHidden, live.SFTPFollow
-	s.Theme = theme.Names[d.theme.Value]
-	s.CursorStyle = cursorStyles[d.cur.Value]
-	s.Clipboard = clipboardModes[d.clip.Value]
-	s.TerminalFont = d.fontNames[d.termFont.Value]
+func (dialog *Dialog) collect(app base.Host) config.Settings {
+	settings, live := dialog.saved, app.Settings()
+	settings.SFTPSort, settings.SFTPReverse, settings.SFTPHideHidden, settings.SFTPFollow = live.SFTPSort, live.SFTPReverse, live.SFTPHideHidden, live.SFTPFollow
+	settings.Theme = theme.Names[dialog.theme.Value]
+	settings.CursorStyle = cursorStyles[dialog.cur.Value]
+	settings.Clipboard = clipboardModes[dialog.clip.Value]
+	settings.TerminalFont = dialog.fontNames[dialog.termFont.Value]
 
-	if d.shell.Value < len(a.Profiles()) {
-		s.Shell = a.Profiles()[d.shell.Value].ID
+	if dialog.shell.Value < len(app.Profiles()) {
+		settings.Shell = app.Profiles()[dialog.shell.Value].ID
 	}
 
-	if v, err := strconv.ParseFloat(d.fontSize.Text(), 32); err == nil && v >= 8 && v <= 40 {
-		s.FontSize = float32(v)
+	if number, err := strconv.ParseFloat(dialog.fontSize.Text(), 32); err == nil && number >= 8 && number <= 40 {
+		settings.FontSize = float32(number)
 	}
 
-	if v, err := strconv.ParseFloat(d.lineHeight.Text(), 32); err == nil && v >= 1 && v <= 2 {
-		s.LineHeight = float32(v)
+	if number, err := strconv.ParseFloat(dialog.lineHeight.Text(), 32); err == nil && number >= 1 && number <= 2 {
+		settings.LineHeight = float32(number)
 	}
 
-	if v, err := strconv.Atoi(d.scrollback.Text()); err == nil && v >= 0 {
-		s.Scrollback = v
+	if number, err := strconv.Atoi(dialog.scrollback.Text()); err == nil && number >= 0 {
+		settings.Scrollback = number
 	}
 
-	if v, err := strconv.Atoi(d.keepAlive.Text()); err == nil && v >= 0 {
-		s.KeepAlive = v
+	if number, err := strconv.Atoi(dialog.keepAlive.Text()); err == nil && number >= 0 {
+		settings.KeepAlive = number
 	}
 
-	s.CursorBlink = d.blink.Value
-	s.CopyOnSelect = d.copySel.Value
-	s.ConfirmClose = d.confirm.Value
-	s.SFTPOnConnect = d.sftpOpen.Value
-	s.UploadEffect = effect.Styles[d.uploadEffect.Value].ID
-	s.HideAddresses = d.hideIPs.Value
-	s.RestoreTabs = d.restore.Value
-	s.Ligatures = d.ligs.Value
-	s.Highlight = d.hl.Value
-	s.TabIcons = d.tabIcons.Value
-	s.TabActivity = d.tabActivity.Value
-	s.Accent = d.accent
-	s.Density = theme.Densities[d.density.Value]
-	s.Corners = theme.CornerStyles[d.corners.Value]
-	s.AppIcon = appIconStyles[d.appIcon.Value]
-	s.TabStyle = tabStyles[d.tabStyle.Value]
-	s.Backdrop = backdropKinds[d.backdrop.Value]
+	settings.CursorBlink = dialog.blink.Value
+	settings.CopyOnSelect = dialog.copySel.Value
+	settings.ConfirmClose = dialog.confirm.Value
+	settings.SFTPOnConnect = dialog.sftpOpen.Value
+	settings.UploadEffect = effect.Styles[dialog.uploadEffect.Value].ID
+	settings.HideAddresses = dialog.hideIPs.Value
+	settings.RestoreTabs = dialog.restore.Value
+	settings.Ligatures = dialog.ligs.Value
+	settings.Highlight = dialog.hl.Value
+	settings.TabIcons = dialog.tabIcons.Value
+	settings.TabActivity = dialog.tabActivity.Value
+	settings.Accent = dialog.accent
+	settings.Density = theme.Densities[dialog.density.Value]
+	settings.Corners = theme.CornerStyles[dialog.corners.Value]
+	settings.AppIcon = appIconStyles[dialog.appIcon.Value]
+	settings.TabStyle = tabStyles[dialog.tabStyle.Value]
+	settings.Backdrop = backdropKinds[dialog.backdrop.Value]
 
-	if v, err := strconv.Atoi(d.frameOpacity.Text()); err == nil {
-		s.FrameOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
+	if number, err := strconv.Atoi(dialog.frameOpacity.Text()); err == nil {
+		settings.FrameOpacity = min(max(number, config.MinOpacity), config.MaxOpacity)
 	}
 
-	d.collectTermImage(&s)
+	dialog.collectTermImage(&settings)
 
-	if v, err := strconv.Atoi(d.termOpacity.Text()); err == nil {
-		s.TermOpacity = min(max(v, config.MinOpacity), config.MaxOpacity)
+	if number, err := strconv.Atoi(dialog.termOpacity.Text()); err == nil {
+		settings.TermOpacity = min(max(number, config.MinOpacity), config.MaxOpacity)
 	}
-	s.HostIcons = hostIconModes[d.hostIcon.Value]
-	s.HostIconTint = hostIconTints[d.hostTint.Value]
-	s.TermScheme = ""
+	settings.HostIcons = hostIconModes[dialog.hostIcon.Value]
+	settings.HostIconTint = hostIconTints[dialog.hostTint.Value]
+	settings.TermScheme = ""
 
-	if d.scheme.Value > 0 {
-		s.TermScheme = theme.Schemes()[d.scheme.Value]
+	if dialog.scheme.Value > 0 {
+		settings.TermScheme = theme.Schemes()[dialog.scheme.Value]
 	}
-	s.AutoUpdate = d.autoUpdate.Value
-	s.BroadcastSkip = strings.TrimSpace(d.skipTags.Text())
-	s.AvatarSeed = d.avatarSeed
-	s.LockAfter = lockAfterMinutes[d.sec.lockAfter.Value]
-	s.SystemKnownHosts = d.sec.readKnown.Value
-	s.WriteKnownHosts = d.sec.writeKnown.Value
-	s.LockOnSystemLock = d.sec.lockOnSystem.Value
-	s.WindowsHello = d.sec.hello.Value
-	s.TaskbarHosts = d.sec.taskbarHosts.Value
-	return s
+	settings.AutoUpdate = dialog.autoUpdate.Value
+	settings.BroadcastSkip = strings.TrimSpace(dialog.skipTags.Text())
+	settings.AvatarSeed = dialog.avatarSeed
+	settings.LockAfter = lockAfterMinutes[dialog.sec.lockAfter.Value]
+	settings.SystemKnownHosts = dialog.sec.readKnown.Value
+	settings.WriteKnownHosts = dialog.sec.writeKnown.Value
+	settings.LockOnSystemLock = dialog.sec.lockOnSystem.Value
+	settings.WindowsHello = dialog.sec.hello.Value
+	settings.TaskbarHosts = dialog.sec.taskbarHosts.Value
+	return settings
 }
 
-func (d *Dialog) Flush() {
-	d.pending = false
-	d.commit(d.h)
+func (dialog *Dialog) Flush() {
+	dialog.pending = false
+	dialog.commit(dialog.app)
 }
 
-func (d *Dialog) commit(a base.Host) {
-	s := d.collect(a)
-	triggersChanged := d.trig.changed()
+func (dialog *Dialog) commit(app base.Host) {
+	settings := dialog.collect(app)
+	triggersChanged := dialog.trig.changed()
 
-	if s == d.s && !triggersChanged {
+	if settings == dialog.saved && !triggersChanged {
 		return
 	}
 
 	if triggersChanged {
-		list := d.trig.collect()
+		list := dialog.trig.collect()
 
-		if err := a.Vault().SetTriggers(list); err != nil {
-			a.Toasts().Error("Couldn't save the triggers", err.Error())
+		if err := app.Vault().SetTriggers(list); err != nil {
+			app.Toasts().Error("Couldn't save the triggers", err.Error())
 			return
 		}
 
-		d.trig.saved = list
+		dialog.trig.saved = list
 	}
 
-	if s != d.s {
-		a.UpdateSettings(s)
-		d.s = s
+	if settings != dialog.saved {
+		app.UpdateSettings(settings)
+		dialog.saved = settings
 	}
 }
 
-func (d *Dialog) handle(gtx C) {
-	a := d.h
-	d.sec.update(a, gtx)
-	d.updateAccount(a, gtx)
+func (dialog *Dialog) handle(gtx Context) {
+	app := dialog.app
+	dialog.sec.update(app, gtx)
+	dialog.updateAccount(app, gtx)
 
-	if d.page == pageMCP {
-		d.mcp.update(a, gtx)
+	if dialog.page == pageMCP {
+		dialog.mcp.update(app, gtx)
 	}
 
-	if d.page == pageAbout {
-		d.about.update(a, gtx)
+	if dialog.page == pageAbout {
+		dialog.about.update(app, gtx)
 	}
 
-	if err, ok := d.linksJob.poll(); ok {
+	if err, ok := dialog.linksJob.poll(); ok {
 		if err != nil {
-			d.links.Value = !d.links.Value
-			a.Toasts().Error("Couldn't change the link handler", err.Error())
+			dialog.links.Value = !dialog.links.Value
+			app.Toasts().Error("Couldn't change the link handler", err.Error())
 		}
 	}
 
-	if d.links.Update(gtx) {
-		if d.linksJob.busy() {
-			d.links.Value = !d.links.Value
+	if dialog.links.Update(gtx) {
+		if dialog.linksJob.busy() {
+			dialog.links.Value = !dialog.links.Value
 		} else {
-			on := d.links.Value
-			d.linksJob.run(a, func() error { return urlhandler.Set(on) })
+			on := dialog.links.Value
+			dialog.linksJob.run(app, func() error { return urlhandler.Set(on) })
 		}
 	}
 
-	d.updateSchemes(a, gtx)
-	d.updateEditor(a, gtx)
-	d.updateTermImage(a, gtx)
+	dialog.updateSchemes(app, gtx)
+	dialog.updateEditor(app, gtx)
+	dialog.updateTermImage(app, gtx)
 
-	for i := range d.pages {
-		if d.pages[i].Clicked(gtx) && i != d.page {
-			d.SetPage(i)
+	for index := range dialog.pages {
+		if dialog.pages[index].Clicked(gtx) && index != dialog.page {
+			dialog.SetPage(index)
 		}
 	}
 }
 
-func (d *Dialog) pageBody(gtx C) D {
-	a := d.h
-	k := a.Kit()
+func (dialog *Dialog) pageBody(gtx Context) Dimensions {
+	app := dialog.app
+	ui := app.Kit()
 
-	d.compact = gtx.Constraints.Max.X < gtx.Dp(compactPageWidth)
+	dialog.compact = gtx.Constraints.Max.X < gtx.Dp(compactPageWidth)
 	gap := unit.Dp(32)
 
-	if d.compact {
+	if dialog.compact {
 		gap = compactNavGap
 	}
 
 	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return d.sidebar(a, gtx) }),
+		layout.Rigid(func(gtx Context) Dimensions { return dialog.sidebar(app, gtx) }),
 		layout.Rigid(kit.Gap(gap)),
-		layout.Flexed(1, func(gtx C) D {
-			shown := d.swap.Animate(gtx, 1, kit.Slow)
+		layout.Flexed(1, func(gtx Context) Dimensions {
+			shown := dialog.swap.Animate(gtx, 1, kit.Slow)
 
 			if shown < 1 {
 				defer paint.PushOpacity(gtx.Ops, shown).Pop()
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					if d.page != pageAppearance {
-						return D{}
+				layout.Rigid(func(gtx Context) Dimensions {
+					if dialog.page != pageAppearance {
+						return Dimensions{}
 					}
 
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						page{k: k}.header(settingsPages[pageAppearance].title),
-						layout.Rigid(func(gtx C) D { return d.livePreviewView(a, gtx) }),
+						page{ui: ui}.header(settingsPages[pageAppearance].title),
+						layout.Rigid(func(gtx Context) Dimensions { return dialog.livePreviewView(app, gtx) }),
 					)
 				}),
-				layout.Flexed(1, func(gtx C) D {
-					return k.List(gtx, &d.list, 1, func(gtx C, _ int) D { return d.content(a, gtx) })
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.List(gtx, &dialog.list, 1, func(gtx Context, _ int) Dimensions { return dialog.content(app, gtx) })
 				}),
 			)
 		}),
 	)
 }
 
-func (d *Dialog) Page(gtx C) D {
-	a := d.h
+func (dialog *Dialog) Page(gtx Context) Dimensions {
+	app := dialog.app
 
-	if !d.fontsScanned && fonts.Scanned() {
-		d.listFonts(d.fontNames[d.termFont.Value])
+	if !dialog.fontsScanned && fonts.Scanned() {
+		dialog.listFonts(dialog.fontNames[dialog.termFont.Value])
 	}
 
-	d.handle(gtx)
-	d.applyWhenSettled(gtx)
+	dialog.handle(gtx)
+	dialog.applyWhenSettled(gtx)
 
-	dims := layout.Inset{Top: pageInsetTop, Left: pageInsetSide, Right: pageInsetSide}.Layout(gtx, func(gtx C) D {
+	dims := layout.Inset{Top: pageInsetTop, Left: pageInsetSide, Right: pageInsetSide}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pageMaxWidth))
 		gtx.Constraints.Min = gtx.Constraints.Max
-		return d.pageBody(gtx)
+		return dialog.pageBody(gtx)
 	})
 
-	if d.mcp.confirming {
-		d.mcp.confirm(a, gtx)
+	if dialog.mcp.confirming {
+		dialog.mcp.confirm(app, gtx)
 	}
 
 	return dims
 }
 
-func (d *Dialog) applyWhenSettled(gtx C) {
-	collected := d.collect(d.h)
+func (dialog *Dialog) applyWhenSettled(gtx Context) {
+	collected := dialog.collect(dialog.app)
 
-	if collected == d.s && !d.trig.changed() {
-		d.pending = false
+	if collected == dialog.saved && !dialog.trig.changed() {
+		dialog.pending = false
 		return
 	}
 
-	if !d.pending || collected != d.pendingSettings {
-		d.pending, d.pendingSettings, d.pendingSince = true, collected, gtx.Now
+	if !dialog.pending || collected != dialog.pendingSettings {
+		dialog.pending, dialog.pendingSettings, dialog.pendingSince = true, collected, gtx.Now
 	}
 
-	wait := d.pendingSince.Add(applyDelay)
+	wait := dialog.pendingSince.Add(applyDelay)
 
 	if gtx.Now.Before(wait) {
 		gtx.Execute(op.InvalidateCmd{At: wait})
 		return
 	}
 
-	d.pending = false
-	d.commit(d.h)
+	dialog.pending = false
+	dialog.commit(dialog.app)
 }
 
-func vaultSummary(a base.Host) string {
-	d := a.Vault().Snapshot()
-	return fmt.Sprintf("%d hosts, %d keys, %d snippets.", len(d.Hosts), len(d.Keys), len(d.Snippets))
+func vaultSummary(app base.Host) string {
+	data := app.Vault().Snapshot()
+	return fmt.Sprintf("%d hosts, %d keys, %d snippets.", len(data.Hosts), len(data.Keys), len(data.Snippets))
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )
 
-func (d *Dialog) SetPage(i int) {
-	d.page = i
-	d.list.Position = layout.Position{}
-	d.list.Smooth = true
-	d.swap.Set(0)
+func (dialog *Dialog) SetPage(index int) {
+	dialog.page = index
+	dialog.list.Position = layout.Position{}
+	dialog.list.Smooth = true
+	dialog.swap.Set(0)
 }
 
 var appIconStyles = []string{config.AppIconDark, config.AppIconLight}

@@ -35,34 +35,34 @@ func init() {
 	}
 
 	for tag, exts := range groups {
-		for _, e := range strings.Fields(exts) {
-			kindByExt[e] = tag
+		for _, field := range strings.Fields(exts) {
+			kindByExt[field] = tag
 		}
 	}
 }
 
-func entryStyle(th *theme.Theme, e sshx.Entry) (*icons.Icon, color.NRGBA) {
+func entryStyle(th *theme.Theme, entry sshx.Entry) (*icons.Icon, color.NRGBA) {
 	switch {
-	case e.Folder() && !th.Colorful():
+	case entry.Folder() && !th.Colorful():
 		return icons.FolderFilled, th.TextMuted
-	case e.Folder():
+	case entry.Folder():
 		return icons.FolderFilled, th.Accent
 	}
 
-	ext := strings.ToLower(strings.TrimPrefix(path.Ext(e.Name), "."))
+	ext := strings.ToLower(strings.TrimPrefix(path.Ext(entry.Name), "."))
 	ic := icons.File
 	tag := -1
 
 	switch {
-	case e.Mode&os.ModeSymlink != 0:
+	case entry.Mode&os.ModeSymlink != 0:
 		ic, tag = icons.Link, tagCyan
 	case ext == "sh" || ext == "bash" || ext == "zsh" || ext == "fish":
 		ic, tag = icons.Terminal, tagGreen
-	case strings.HasPrefix(e.Name, "id_") || e.Name == "authorized_keys" || e.Name == "known_hosts":
+	case strings.HasPrefix(entry.Name, "id_") || entry.Name == "authorized_keys" || entry.Name == "known_hosts":
 		ic, tag = icons.Key, tagOrange
 	case known(ext):
 		tag = kindByExt[ext]
-	case e.Mode.Perm()&0o111 != 0:
+	case entry.Mode.Perm()&0o111 != 0:
 		ic, tag = icons.Terminal, tagGreen
 	}
 

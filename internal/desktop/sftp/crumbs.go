@@ -69,11 +69,11 @@ func firstShown(widths []int, more, room int) int {
 	first := len(widths) - 1
 	used := 0
 
-	for i := len(widths) - 1; i >= 0; i-- {
-		used += widths[i]
+	for index := len(widths) - 1; index >= 0; index-- {
+		used += widths[index]
 		limit := room
 
-		if i > 0 {
+		if index > 0 {
 			limit -= more
 		}
 
@@ -81,53 +81,53 @@ func firstShown(widths []int, more, room int) int {
 			break
 		}
 
-		first = i
+		first = index
 	}
 
 	return max(first, 0)
 }
 
-func (p *Panel) editPath(gtx C, cwd string) {
-	p.address.open, p.address.focused = true, false
-	p.path.SetText(cwd)
-	p.path.SetCaret(len([]rune(cwd)), 0)
-	gtx.Execute(key.FocusCmd{Tag: &p.path})
+func (panel *Panel) editPath(gtx Context, cwd string) {
+	panel.address.open, panel.address.focused = true, false
+	panel.path.SetText(cwd)
+	panel.path.SetCaret(len([]rune(cwd)), 0)
+	gtx.Execute(key.FocusCmd{Tag: &panel.path})
 }
 
-func (p *Panel) pathBar(a base.Host, gtx C, c *sftpConn, cwd string) D {
-	if p.address.blank.Clicked(gtx) {
-		p.editPath(gtx, cwd)
+func (panel *Panel) pathBar(app base.Host, gtx Context, conn *sftpConn, cwd string) Dimensions {
+	if panel.address.blank.Clicked(gtx) {
+		panel.editPath(gtx, cwd)
 	}
 
-	if !p.address.open {
-		return p.crumbBar(a, gtx, c, cwd)
+	if !panel.address.open {
+		return panel.crumbBar(app, gtx, conn, cwd)
 	}
 
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: &p.path, Name: key.NameEscape})
+		ev, ok := gtx.Event(key.Filter{Focus: &panel.path, Name: key.NameEscape})
 
 		if !ok {
 			break
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			p.address.open = false
-			gtx.Execute(key.FocusCmd{Tag: p})
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
+			panel.address.open = false
+			gtx.Execute(key.FocusCmd{Tag: panel})
 		}
 	}
 
-	focused := gtx.Focused(&p.path)
+	focused := gtx.Focused(&panel.path)
 
-	if p.address.focused && !focused {
-		p.address.open = false
+	if panel.address.focused && !focused {
+		panel.address.open = false
 	}
 
-	p.address.focused = focused
-	return a.Kit().Field(gtx, &p.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen})
+	panel.address.focused = focused
+	return app.Kit().Field(gtx, &panel.path, kit.FieldOpts{Mono: true, Icon: icons.FolderOpen})
 }
 
-func (p *Panel) crumbBar(a base.Host, gtx C, c *sftpConn, cwd string) D {
-	th := a.Kit().Th
+func (panel *Panel) crumbBar(app base.Host, gtx Context, conn *sftpConn, cwd string) Dimensions {
+	th := app.Kit().Th
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(th.FieldHeight))
 	bounds := image.Rectangle{Max: size}
 	kit.RRect(gtx, bounds, gtx.Dp(th.Radius), th.Field)
@@ -136,19 +136,19 @@ func (p *Panel) crumbBar(a base.Host, gtx C, c *sftpConn, cwd string) D {
 
 	blank := gtx
 	blank.Constraints = layout.Exact(size)
-	p.address.blank.Layout(blank, func(gtx C) D {
+	panel.address.blank.Layout(blank, func(gtx Context) Dimensions {
 		kit.Cursor(gtx, size, pointer.CursorText)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 
-	if p.address.parts == nil {
-		p.address.parts = map[string]*widget.Clickable{}
+	if panel.address.parts == nil {
+		panel.address.parts = map[string]*widget.Clickable{}
 	}
 
 	parts := crumbs(cwd)
 
 	if len(parts) == 0 {
-		return D{Size: size}
+		return Dimensions{Size: size}
 	}
 
 	left := gtx.Dp(crumbEdge)
@@ -162,17 +162,17 @@ func (p *Panel) crumbBar(a base.Host, gtx C, c *sftpConn, cwd string) D {
 	widths := make([]int, len(parts))
 	room := size.X - left - gtx.Dp(crumbEdge)
 
-	for i, part := range parts {
-		calls[i], sizes[i] = p.crumb(a, gtx, c, part.name, part.dir, i == len(parts)-1, room)
-		widths[i] = sizes[i].X
+	for index, part := range parts {
+		calls[index], sizes[index] = panel.crumb(app, gtx, conn, part.name, part.dir, index == len(parts)-1, room)
+		widths[index] = sizes[index].X
 
-		if i > 0 {
-			widths[i] += gtx.Dp(crumbArrow)
+		if index > 0 {
+			widths[index] += gtx.Dp(crumbArrow)
 		}
 	}
 
 	parent := parts[max(len(parts)-2, 0)].dir
-	more, moreSize := p.crumb(a, gtx, c, crumbMore, parent, false, room)
+	more, moreSize := panel.crumb(app, gtx, conn, crumbMore, parent, false, room)
 	first := firstShown(widths, moreSize.X, room)
 	x := left
 
@@ -194,21 +194,21 @@ func (p *Panel) crumbBar(a base.Host, gtx C, c *sftpConn, cwd string) D {
 		draw(more, moreSize, false)
 	}
 
-	for i := first; i < len(parts); i++ {
-		draw(calls[i], sizes[i], i > 0)
+	for index := first; index < len(parts); index++ {
+		draw(calls[index], sizes[index], index > 0)
 	}
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (p *Panel) crumb(a base.Host, gtx C, c *sftpConn, name, dir string, current bool, room int) (op.CallOp, image.Point) {
-	k := a.Kit()
-	th := k.Th
+func (panel *Panel) crumb(app base.Host, gtx Context, conn *sftpConn, name, dir string, current bool, room int) (op.CallOp, image.Point) {
+	ui := app.Kit()
+	th := ui.Th
 	gtx.Constraints = layout.Constraints{Max: image.Pt(max(room, 0), gtx.Constraints.Max.Y)}
 	style := kit.TextStyle{Color: th.TextMuted, MaxLines: 1}
 
-	text := func(gtx C) D {
-		return layout.Inset{Left: crumbPad, Right: crumbPad, Top: 3, Bottom: 3}.Layout(gtx, func(gtx C) D { return k.Label(gtx, style, name) })
+	text := func(gtx Context) Dimensions {
+		return layout.Inset{Left: crumbPad, Right: crumbPad, Top: 3, Bottom: 3}.Layout(gtx, func(gtx Context) Dimensions { return ui.Label(gtx, style, name) })
 	}
 
 	rec := op.Record(gtx.Ops)
@@ -220,19 +220,19 @@ func (p *Panel) crumb(a base.Host, gtx C, c *sftpConn, name, dir string, current
 	}
 
 	id := name + dir
-	clk := p.address.parts[id]
+	clk := panel.address.parts[id]
 
 	if clk == nil {
 		clk = &widget.Clickable{}
-		p.address.parts[id] = clk
+		panel.address.parts[id] = clk
 	}
 
 	if clk.Clicked(gtx) {
-		p.load(a, c, dir)
+		panel.load(app, conn, dir)
 	}
 
-	dims := clk.Layout(gtx, func(gtx C) D {
-		hover := k.Hover(gtx, kit.Key(clk, 0), clk.Hovered())
+	dims := clk.Layout(gtx, func(gtx Context) Dimensions {
+		hover := ui.Hover(gtx, kit.Key(clk, 0), clk.Hovered())
 		style.Color = kit.Lerp(th.TextMuted, th.Text, hover)
 		inner := op.Record(gtx.Ops)
 		dims := text(gtx)

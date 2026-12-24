@@ -83,49 +83,49 @@ type WriteFileOut struct {
 	Created bool   `json:"created"`
 }
 
-func (s *Server) addFiles(srv *mcp.Server) {
+func (server *Server) addFiles(srv *mcp.Server) {
 	closed, destructive := false, true
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListFiles, Description: fmt.Sprintf("List a folder on a host shared over MCP, folders first. Shows at most %d entries.", remotefs.MaxEntries), Annotations: reads}, s.listFiles)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolReadFile, Description: "Read a file on a host shared over MCP. Text comes back as is and binary content as base64. Read large files in parts with offset and maxBytes.", Annotations: reads}, s.readFile)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolWriteFile, Description: fmt.Sprintf("Create a file on a host shared over MCP, or replace one when overwrite is set. The file is written whole and swapped in at once, keeping its permissions. Up to %d KB. Files in ~/.ssh and authorized_keys can't be written: use grant_access and revoke_access.", remotefs.MaxWrite>>10), Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, OpenWorldHint: &closed}}, s.writeFile)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListFiles, Description: fmt.Sprintf("List a folder on a host shared over MCP, folders first. Shows at most %d entries.", remotefs.MaxEntries), Annotations: reads}, server.listFiles)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolReadFile, Description: "Read a file on a host shared over MCP. Text comes back as is and binary content as base64. Read large files in parts with offset and maxBytes.", Annotations: reads}, server.readFile)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolWriteFile, Description: fmt.Sprintf("Create a file on a host shared over MCP, or replace one when overwrite is set. The file is written whole and swapped in at once, keeping its permissions. Up to %d KB. Files in ~/.ssh and authorized_keys can't be written: use grant_access and revoke_access.", remotefs.MaxWrite>>10), Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, OpenWorldHint: &closed}}, server.writeFile)
 }
 
-func (s *Server) recordFile(tool, host, p string, err error) {
-	r := Record{Time: s.now(), Tool: tool, Host: host, Path: shortCommand(p), Outcome: OutcomeOK}
+func (server *Server) recordFile(tool, host, path string, err error) {
+	record := Record{Time: server.now(), Tool: tool, Host: host, Path: shortCommand(path), Outcome: OutcomeOK}
 
 	if err != nil {
-		r.Outcome, r.Error = OutcomeFail, err.Error()
+		record.Outcome, record.Error = OutcomeFail, err.Error()
 	}
 
-	s.log.Record(r)
+	server.log.Record(record)
 }
 
-func (s *Server) withFiles(ctx context.Context, t tier, host string, fn func(fs remotefs.FS, title string) error) error {
-	v, err := s.load(t)
+func (server *Server) withFiles(ctx context.Context, tier tier, host string, fn func(fs remotefs.FS, title string) error) error {
+	view, err := server.load(tier)
 
 	if err != nil {
 		return err
 	}
 
-	h, err := findHost(v, host)
+	candidate, err := findHost(view, host)
 
 	if err != nil {
 		return err
 	}
 
-	fs, c, err := v.Browse(ctx, h)
+	fs, closer, err := view.Browse(ctx, candidate)
 
 	if err != nil {
 		return err
 	}
 
-	defer c.Close()
+	defer closer.Close()
 	ctx, cancel := context.WithTimeout(ctx, fileTimeout)
 	defer cancel()
-	stop := context.AfterFunc(ctx, func() { c.Close() })
-	err = fn(fs, h.Title())
+	stop := context.AfterFunc(ctx, func() { closer.Close() })
+	err = fn(fs, candidate.Title())
 
 	if !stop() && err != nil {
 		return errFileTimeout
@@ -134,10 +134,10 @@ func (s *Server) withFiles(ctx context.Context, t tier, host string, fn func(fs 
 	return err
 }
 
-func (s *Server) listFiles(ctx context.Context, _ *mcp.CallToolRequest, in ListFilesIn) (*mcp.CallToolResult, ListFilesOut, error) {
+func (server *Server) listFiles(ctx context.Context, _ *mcp.CallToolRequest, in ListFilesIn) (*mcp.CallToolResult, ListFilesOut, error) {
 	var out ListFilesOut
 
-	err := s.withFiles(ctx, tierFiles, in.Host, func(fs remotefs.FS, title string) error {
+	err := server.withFiles(ctx, tierFiles, in.Host, func(fs remotefs.FS, title string) error {
 		dir, entries, truncated, err := fs.List(in.Path, 0)
 
 		if err != nil {
@@ -146,14 +146,14 @@ func (s *Server) listFiles(ctx context.Context, _ *mcp.CallToolRequest, in ListF
 
 		out = ListFilesOut{Host: title, Path: dir, Entries: make([]FileEntry, 0, len(entries)), Truncated: truncated}
 
-		for _, e := range entries {
-			out.Entries = append(out.Entries, FileEntry{Name: e.Name, Type: e.Type, Size: e.Size, Mode: fmt.Sprintf("%04o", uint32(e.Mode)), Modified: e.Modified.UTC()})
+		for _, entry := range entries {
+			out.Entries = append(out.Entries, FileEntry{Name: entry.Name, Type: entry.Type, Size: entry.Size, Mode: fmt.Sprintf("%04o", uint32(entry.Mode)), Modified: entry.Modified.UTC()})
 		}
 
 		return nil
 	})
 
-	s.recordFile(toolListFiles, in.Host, in.Path, err)
+	server.recordFile(toolListFiles, in.Host, in.Path, err)
 	return nil, out, err
 }
 
@@ -175,7 +175,7 @@ func textPart(data []byte, truncated bool) ([]byte, bool) {
 	return nil, false
 }
 
-func (s *Server) readFile(ctx context.Context, _ *mcp.CallToolRequest, in ReadFileIn) (*mcp.CallToolResult, ReadFileOut, error) {
+func (server *Server) readFile(ctx context.Context, _ *mcp.CallToolRequest, in ReadFileIn) (*mcp.CallToolResult, ReadFileOut, error) {
 	var out ReadFileOut
 	limit := in.MaxBytes
 
@@ -183,25 +183,25 @@ func (s *Server) readFile(ctx context.Context, _ *mcp.CallToolRequest, in ReadFi
 		limit = defaultReadSize
 	}
 
-	err := s.withFiles(ctx, tierFiles, in.Host, func(fs remotefs.FS, title string) error {
-		f, err := fs.Read(in.Path, in.Offset, limit)
+	err := server.withFiles(ctx, tierFiles, in.Host, func(fs remotefs.FS, title string) error {
+		file, err := fs.Read(in.Path, in.Offset, limit)
 
 		if err != nil {
 			return err
 		}
 
-		out = ReadFileOut{Host: title, Path: f.Path, Size: f.Size, Offset: max(in.Offset, 0), Truncated: f.Truncated}
+		out = ReadFileOut{Host: title, Path: file.Path, Size: file.Size, Offset: max(in.Offset, 0), Truncated: file.Truncated}
 
-		if text, ok := textPart(f.Data, f.Truncated); ok {
+		if text, ok := textPart(file.Data, file.Truncated); ok {
 			out.Encoding, out.Content = encodingText, string(text)
 			return nil
 		}
 
-		out.Encoding, out.Content = encodingBase64, base64.StdEncoding.EncodeToString(f.Data)
+		out.Encoding, out.Content = encodingBase64, base64.StdEncoding.EncodeToString(file.Data)
 		return nil
 	})
 
-	s.recordFile(toolReadFile, in.Host, in.Path, err)
+	server.recordFile(toolReadFile, in.Host, in.Path, err)
 	return nil, out, err
 }
 
@@ -210,19 +210,19 @@ func decode(content, encoding string) ([]byte, error) {
 	case "", encodingText:
 		return []byte(content), nil
 	case encodingBase64:
-		b, err := base64.StdEncoding.DecodeString(content)
+		data, err := base64.StdEncoding.DecodeString(content)
 
 		if err != nil {
 			return nil, errBadBase64
 		}
 
-		return b, nil
+		return data, nil
 	}
 
 	return nil, errEncoding
 }
 
-func (s *Server) writeFile(ctx context.Context, _ *mcp.CallToolRequest, in WriteFileIn) (*mcp.CallToolResult, WriteFileOut, error) {
+func (server *Server) writeFile(ctx context.Context, _ *mcp.CallToolRequest, in WriteFileIn) (*mcp.CallToolResult, WriteFileOut, error) {
 	var out WriteFileOut
 	data, err := decode(in.Content, in.Encoding)
 
@@ -231,18 +231,18 @@ func (s *Server) writeFile(ctx context.Context, _ *mcp.CallToolRequest, in Write
 	}
 
 	if err == nil {
-		err = s.withFiles(ctx, tierWriteFiles, in.Host, func(fs remotefs.FS, title string) error {
-			w, err := fs.Write(in.Path, data, in.Overwrite)
+		err = server.withFiles(ctx, tierWriteFiles, in.Host, func(fs remotefs.FS, title string) error {
+			written, err := fs.Write(in.Path, data, in.Overwrite)
 
 			if err != nil {
 				return err
 			}
 
-			out = WriteFileOut{Host: title, Path: w.Path, Bytes: w.Bytes, Created: w.Created}
+			out = WriteFileOut{Host: title, Path: written.Path, Bytes: written.Bytes, Created: written.Created}
 			return nil
 		})
 	}
 
-	s.recordFile(toolWriteFile, in.Host, in.Path, err)
+	server.recordFile(toolWriteFile, in.Host, in.Path, err)
 	return nil, out, err
 }

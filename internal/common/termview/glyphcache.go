@@ -18,12 +18,12 @@ var caches = struct {
 }{m: map[cacheKey]*glyphs.Cache{}}
 
 func sharedCache(fonts *glyphs.Set, px int, line float32) *glyphs.Cache {
-	k := cacheKey{fonts, px, line}
+	key := cacheKey{fonts, px, line}
 
 	caches.Lock()
 	defer caches.Unlock()
 
-	c, ok := caches.m[k]
+	cache, ok := caches.m[key]
 
 	if !ok {
 		for old := range caches.m {
@@ -32,9 +32,9 @@ func sharedCache(fonts *glyphs.Set, px int, line float32) *glyphs.Cache {
 			}
 		}
 
-		c = glyphs.NewCache(fonts, float32(px), line)
-		caches.m[k] = c
+		cache = glyphs.NewCache(fonts, float32(px), line)
+		caches.m[key] = cache
 	}
 
-	return c
+	return cache
 }

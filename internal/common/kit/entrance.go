@@ -27,85 +27,85 @@ type ghost struct {
 	after string
 }
 
-func (e *Entrance) Ready() {
-	e.ready = true
+func (entrance *Entrance) Ready() {
+	entrance.ready = true
 }
 
-func (e *Entrance) init() {
-	if e.seen != nil {
+func (entrance *Entrance) init() {
+	if entrance.seen != nil {
 		return
 	}
 
-	e.seen, e.anims = map[string]bool{}, map[string]*Anim{}
-	e.leaving, e.ghosts = map[string]*Anim{}, map[string]ghost{}
+	entrance.seen, entrance.anims = map[string]bool{}, map[string]*Anim{}
+	entrance.leaving, entrance.ghosts = map[string]*Anim{}, map[string]ghost{}
 }
 
-func Track[T any](e *Entrance, items []T, key func(T) string) []T {
-	return TrackGone(e, items, key, nil)
+func Track[T any](entrance *Entrance, items []T, key func(T) string) []T {
+	return TrackGone(entrance, items, key, nil)
 }
 
-func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) bool) []T {
-	e.init()
+func TrackGone[T any](entrance *Entrance, items []T, key func(T) string, gone func(T) bool) []T {
+	entrance.init()
 	current := make(map[string]bool, len(items))
 	keys := make([]string, len(items))
 
-	for i, item := range items {
-		keys[i] = key(item)
-		current[keys[i]] = true
+	for index, item := range items {
+		keys[index] = key(item)
+		current[keys[index]] = true
 	}
 
-	if e.ready && e.lastItems != nil {
-		for i, k := range e.prev {
-			if current[k] || e.leaving[k] != nil {
+	if entrance.ready && entrance.lastItems != nil {
+		for index, key := range entrance.prev {
+			if current[key] || entrance.leaving[key] != nil {
 				continue
 			}
 
-			old, ok := e.lastItems[k].(T)
+			old, ok := entrance.lastItems[key].(T)
 
 			if ok && (gone == nil || gone(old)) {
 				anim := &Anim{}
 				anim.Set(1)
-				e.leaving[k] = anim
+				entrance.leaving[key] = anim
 				after := ""
 
-				if i > 0 {
-					after = e.prev[i-1]
+				if index > 0 {
+					after = entrance.prev[index-1]
 				}
 
-				e.ghosts[k] = ghost{item: old, after: after}
+				entrance.ghosts[key] = ghost{item: old, after: after}
 			}
 		}
 	}
 
-	for k := range e.leaving {
-		if current[k] {
-			delete(e.leaving, k)
-			delete(e.ghosts, k)
+	for key := range entrance.leaving {
+		if current[key] {
+			delete(entrance.leaving, key)
+			delete(entrance.ghosts, key)
 		}
 	}
 
-	e.prev = keys
+	entrance.prev = keys
 
-	if len(e.ghosts) == 0 {
-		e.prevOrder = keys
+	if len(entrance.ghosts) == 0 {
+		entrance.prevOrder = keys
 	}
 
-	e.lastItems = make(map[string]any, len(items))
+	entrance.lastItems = make(map[string]any, len(items))
 
-	for i, item := range items {
-		e.lastItems[keys[i]] = item
+	for index, item := range items {
+		entrance.lastItems[keys[index]] = item
 	}
 
-	if len(e.ghosts) == 0 {
+	if len(entrance.ghosts) == 0 {
 		return items
 	}
 
 	merged := append([]T(nil), items...)
 	order := append([]string(nil), keys...)
 
-	for _, k := range e.prevOrder {
-		g, pending := e.ghosts[k]
-		item, ok := g.item.(T)
+	for _, key := range entrance.prevOrder {
+		ghost, pending := entrance.ghosts[key]
+		item, ok := ghost.item.(T)
 
 		if !pending || !ok {
 			continue
@@ -113,53 +113,53 @@ func TrackGone[T any](e *Entrance, items []T, key func(T) string, gone func(T) b
 
 		at := 0
 
-		for i, existing := range order {
-			if existing == g.after {
-				at = i + 1
+		for index, existing := range order {
+			if existing == ghost.after {
+				at = index + 1
 			}
 		}
 
 		merged = append(merged[:at], append([]T{item}, merged[at:]...)...)
-		order = append(order[:at], append([]string{k}, order[at:]...)...)
-		e.lastItems[k] = item
+		order = append(order[:at], append([]string{key}, order[at:]...)...)
+		entrance.lastItems[key] = item
 	}
 
-	e.prevOrder = order
+	entrance.prevOrder = order
 	return merged
 }
 
-func (e *Entrance) Skip(key string) {
-	e.init()
-	e.seen[key] = true
+func (entrance *Entrance) Skip(key string) {
+	entrance.init()
+	entrance.seen[key] = true
 }
 
-func (e *Entrance) Layout(gtx C, key string, content W) D {
-	e.init()
+func (entrance *Entrance) Layout(gtx Context, key string, content Widget) Dimensions {
+	entrance.init()
 
-	if anim := e.leaving[key]; anim != nil {
+	if anim := entrance.leaving[key]; anim != nil {
 		shown := anim.Animate(gtx, 0, entranceDuration)
 
 		if shown <= 0 {
-			delete(e.leaving, key)
-			delete(e.ghosts, key)
-			return D{}
+			delete(entrance.leaving, key)
+			delete(entrance.ghosts, key)
+			return Dimensions{}
 		}
 
 		gtx.Execute(op.InvalidateCmd{})
-		return e.partial(gtx.Disabled(), shown, content)
+		return entrance.partial(gtx.Disabled(), shown, content)
 	}
 
-	if !e.seen[key] {
-		e.seen[key] = true
+	if !entrance.seen[key] {
+		entrance.seen[key] = true
 
-		if e.ready {
+		if entrance.ready {
 			anim := &Anim{}
 			anim.Set(0)
-			e.anims[key] = anim
+			entrance.anims[key] = anim
 		}
 	}
 
-	anim := e.anims[key]
+	anim := entrance.anims[key]
 
 	if anim == nil {
 		return content(gtx)
@@ -168,15 +168,15 @@ func (e *Entrance) Layout(gtx C, key string, content W) D {
 	shown := anim.Animate(gtx, 1, entranceDuration)
 
 	if shown >= 1 {
-		delete(e.anims, key)
+		delete(entrance.anims, key)
 		return content(gtx)
 	}
 
 	gtx.Execute(op.InvalidateCmd{})
-	return e.partial(gtx, shown, content)
+	return entrance.partial(gtx, shown, content)
 }
 
-func (e *Entrance) partial(gtx C, shown float32, content W) D {
+func (entrance *Entrance) partial(gtx Context, shown float32, content Widget) Dimensions {
 	macro := op.Record(gtx.Ops)
 	dims := content(gtx)
 	call := macro.Stop()
@@ -184,5 +184,5 @@ func (e *Entrance) partial(gtx C, shown float32, content W) D {
 	defer clip.Rect{Max: image.Pt(dims.Size.X, height)}.Push(gtx.Ops).Pop()
 	defer paint.PushOpacity(gtx.Ops, shown).Pop()
 	call.Add(gtx.Ops)
-	return D{Size: image.Pt(dims.Size.X, height)}
+	return Dimensions{Size: image.Pt(dims.Size.X, height)}
 }

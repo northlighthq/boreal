@@ -217,114 +217,114 @@ func SchemesDir() (string, error) {
 }
 
 func Load() Settings {
-	s := Defaults()
+	settings := Defaults()
 	dir, err := Dir()
 
 	if err != nil {
-		return s
+		return settings
 	}
 
-	b, err := os.ReadFile(filepath.Join(dir, settingsFile))
+	data, err := os.ReadFile(filepath.Join(dir, settingsFile))
 
 	if err != nil {
-		return s
+		return settings
 	}
 
-	json.Unmarshal(b, &s)
-	return s.sanitized()
+	json.Unmarshal(data, &settings)
+	return settings.sanitized()
 }
 
-func Save(s Settings) error {
+func Save(settings Settings) error {
 	dir, err := Dir()
 
 	if err != nil {
 		return err
 	}
 
-	b, err := json.MarshalIndent(s, "", "  ")
+	data, err := json.MarshalIndent(settings, "", "  ")
 
 	if err != nil {
 		return err
 	}
 
-	return writeAtomic(filepath.Join(dir, settingsFile), b)
+	return writeAtomic(filepath.Join(dir, settingsFile), data)
 }
 
-func (s Settings) sanitized() Settings {
-	d := Defaults()
+func (settings Settings) sanitized() Settings {
+	preferences := Defaults()
 
-	if s.AvatarSeed == "" {
-		s.AvatarSeed = NewAvatarSeed()
+	if settings.AvatarSeed == "" {
+		settings.AvatarSeed = NewAvatarSeed()
 	}
 
-	if s.DesignVersion < designVersion {
-		if s.Theme == "light" {
-			s.Theme = "paper"
+	if settings.DesignVersion < designVersion {
+		if settings.Theme == "light" {
+			settings.Theme = "paper"
 		} else {
-			s.Theme = d.Theme
+			settings.Theme = preferences.Theme
 		}
 
-		s.DesignVersion = designVersion
+		settings.DesignVersion = designVersion
 	}
 
-	if n, ok := renamedThemes[s.Theme]; ok {
-		s.Theme = n
+	if name, ok := renamedThemes[settings.Theme]; ok {
+		settings.Theme = name
 	}
 
-	if _, ok := themes[s.Theme]; !ok {
-		s.Theme = d.Theme
+	if _, ok := themes[settings.Theme]; !ok {
+		settings.Theme = preferences.Theme
 	}
 
-	if s.FontSize < 8 || s.FontSize > 40 {
-		s.FontSize = d.FontSize
+	if settings.FontSize < 8 || settings.FontSize > 40 {
+		settings.FontSize = preferences.FontSize
 	}
 
-	if s.LineHeight < 1 || s.LineHeight > 2 {
-		s.LineHeight = d.LineHeight
+	if settings.LineHeight < 1 || settings.LineHeight > 2 {
+		settings.LineHeight = preferences.LineHeight
 	}
 
-	if s.Scrollback < 0 {
-		s.Scrollback = d.Scrollback
+	if settings.Scrollback < 0 {
+		settings.Scrollback = preferences.Scrollback
 	}
 
-	if s.SidebarWidth < 200 {
-		s.SidebarWidth = d.SidebarWidth
+	if settings.SidebarWidth < 200 {
+		settings.SidebarWidth = preferences.SidebarWidth
 	}
 
-	if s.Clipboard != ClipboardAllow && s.Clipboard != ClipboardBlock {
-		s.Clipboard = ClipboardAsk
+	if settings.Clipboard != ClipboardAllow && settings.Clipboard != ClipboardBlock {
+		settings.Clipboard = ClipboardAsk
 	}
 
-	if s.HostIcons != HostIconsTerminal {
-		s.HostIcons = HostIconsOS
+	if settings.HostIcons != HostIconsTerminal {
+		settings.HostIcons = HostIconsOS
 	}
 
-	if s.HostIconTint != HostIconTintMono {
-		s.HostIconTint = HostIconTintColor
+	if settings.HostIconTint != HostIconTintMono {
+		settings.HostIconTint = HostIconTintColor
 	}
 
-	if _, ok := uploadEffects[s.UploadEffect]; !ok {
-		s.UploadEffect = d.UploadEffect
+	if _, ok := uploadEffects[settings.UploadEffect]; !ok {
+		settings.UploadEffect = preferences.UploadEffect
 	}
 
-	return s
+	return settings
 }
 
 func writeAtomic(path string, data []byte) error {
 	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 
 	if err != nil {
 		return err
 	}
 
-	_, err = f.Write(data)
+	_, err = file.Write(data)
 
 	if err == nil {
-		err = f.Sync()
+		err = file.Sync()
 	}
 
-	if cerr := f.Close(); err == nil {
+	if cerr := file.Close(); err == nil {
 		err = cerr
 	}
 

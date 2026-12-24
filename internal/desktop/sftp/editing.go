@@ -32,64 +32,64 @@ type draftRow struct {
 	upload, edit, discard widget.Clickable
 }
 
-func (p *Panel) RestoreEdits(dir string) {
-	p.drafts = edits.Open(dir)
+func (panel *Panel) RestoreEdits(dir string) {
+	panel.drafts = edits.Open(dir)
 
-	n := p.adoptEdits(p.h)
+	count := panel.adoptEdits(panel.app)
 
-	if n == 0 {
+	if count == 0 {
 		return
 	}
 
 	what := "1 edited file uploads when you open SFTP on its host."
 
-	if n > 1 {
-		what = fmt.Sprintf("%d edited files upload when you open SFTP on their hosts.", n)
+	if count > 1 {
+		what = fmt.Sprintf("%d edited files upload when you open SFTP on their hosts.", count)
 	}
 
-	p.h.Toasts().Info("Changes not uploaded yet", what)
+	panel.app.Toasts().Info("Changes not uploaded yet", what)
 }
 
-func (p *Panel) Close() {
-	if p.drafts != nil {
-		p.drafts.Close()
+func (panel *Panel) Close() {
+	if panel.drafts != nil {
+		panel.drafts.Close()
 	}
 }
 
-func (p *Panel) adoptEdits(a base.Host) int {
-	if p.drafts == nil {
+func (panel *Panel) adoptEdits(app base.Host) int {
+	if panel.drafts == nil {
 		return 0
 	}
 
-	found := p.drafts.Adopt()
+	found := panel.drafts.Adopt()
 
-	for _, d := range found {
-		go p.track(a, d, nil)
+	for _, draft := range found {
+		go panel.track(app, draft, nil)
 	}
 
 	return len(found)
 }
 
-func (p *Panel) unsaved() []edits.Draft {
-	if p.drafts == nil {
+func (panel *Panel) unsaved() []edits.Draft {
+	if panel.drafts == nil {
 		return nil
 	}
 
-	return p.drafts.Unsaved()
+	return panel.drafts.Unsaved()
 }
 
-func (p *Panel) edit(a base.Host, c *sftpConn, remote string) {
-	client := c.sftp()
+func (panel *Panel) edit(app base.Host, conn *sftpConn, remote string) {
+	client := conn.sftp()
 
-	if p.drafts == nil || client == nil {
-		a.Toasts().Error("Couldn't edit", "SFTP isn't ready.")
+	if panel.drafts == nil || client == nil {
+		app.Toasts().Error("Couldn't edit", "SFTP isn't ready.")
 		return
 	}
 
-	for _, d := range p.unsaved() {
-		if d.HostID == c.hostID && d.Remote == remote {
-			p.openDraft(a, d)
-			a.Toasts().Info("Editing "+d.Name, "This is your copy, with changes that aren't on the server yet.")
+	for _, draft := range panel.unsaved() {
+		if draft.HostID == conn.hostID && draft.Remote == remote {
+			panel.openDraft(app, draft)
+			app.Toasts().Info("Editing "+draft.Name, "This is your copy, with changes that aren't on the server yet.")
 			return
 		}
 	}
@@ -98,78 +98,78 @@ func (p *Panel) edit(a base.Host, c *sftpConn, remote string) {
 	info, err := client.Stat(remote)
 
 	if err != nil {
-		a.Toasts().Error("Couldn't edit "+name, err.Error())
+		app.Toasts().Error("Couldn't edit "+name, err.Error())
 		return
 	}
 
-	d, err := p.drafts.New(c.hostID, remote, name)
+	draft, err := panel.drafts.New(conn.hostID, remote, name)
 
 	if err != nil {
-		a.Toasts().Error("Couldn't edit "+name, err.Error())
+		app.Toasts().Error("Couldn't edit "+name, err.Error())
 		return
 	}
 
-	d.Base = edits.StampOf(info)
-	local := p.drafts.Path(d)
+	draft.Base = edits.StampOf(info)
+	local := panel.drafts.Path(draft)
 
-	if !p.wait(a, c, &transfer.Job{Kind: transfer.Download, Name: name, Remote: remote, Local: local}, "Couldn't edit "+name) {
-		p.drafts.Discard(d.ID)
+	if !panel.wait(app, conn, &transfer.Job{Kind: transfer.Download, Name: name, Remote: remote, Local: local}, "Couldn't edit "+name) {
+		panel.drafts.Discard(draft.ID)
 		return
 	}
 
 	got, err := os.Stat(local)
 
 	if err == nil {
-		d.Synced = edits.StampOf(got)
-		err = p.drafts.Save(d)
+		draft.Synced = edits.StampOf(got)
+		err = panel.drafts.Save(draft)
 	}
 
 	if err != nil {
-		p.drafts.Discard(d.ID)
-		a.Toasts().Error("Couldn't edit "+name, err.Error())
+		panel.drafts.Discard(draft.ID)
+		app.Toasts().Error("Couldn't edit "+name, err.Error())
 		return
 	}
 
-	go p.track(a, d, c.session)
+	go panel.track(app, draft, conn.session)
 
-	if p.openDraft(a, d) {
-		a.Toasts().Info("Editing "+name, "Save it in your editor and Windgate uploads it back.")
+	if panel.openDraft(app, draft) {
+		app.Toasts().Info("Editing "+name, "Save it in your editor and Windgate uploads it back.")
 	}
 }
 
-func (p *Panel) openDraft(a base.Host, d edits.Draft) bool {
-	err := open.Edit(p.drafts.Path(d))
+func (panel *Panel) openDraft(app base.Host, draft edits.Draft) bool {
+	err := open.Edit(panel.drafts.Path(draft))
 
 	if err != nil {
-		a.Toasts().Error("Couldn't open "+d.Name, err.Error())
+		app.Toasts().Error("Couldn't open "+draft.Name, err.Error())
 	}
 
 	return err == nil
 }
 
-func (p *Panel) wait(a base.Host, c *sftpConn, j *transfer.Job, failure string) bool {
+func (panel *Panel) wait(app base.Host, conn *sftpConn, job *transfer.Job, failure string) bool {
 	done := make(chan struct{})
-	j.HostID, j.Transient = c.hostID, true
-	a.Transfers().Add(c.sftp().Client, j, func(*transfer.Job) { close(done) })
+	job.HostID, job.Transient = conn.hostID, true
+	app.Transfers().Add(conn.sftp().Client, job, func(*transfer.Job) { close(done) })
 	<-done
 
-	if j.State() == transfer.Failed {
-		a.Toasts().Error(failure, j.Err().Error())
+	if job.State() == transfer.Failed {
+		app.Toasts().Error(failure, job.Err().Error())
 	}
 
-	return j.State() == transfer.Done
+	return job.State() == transfer.Done
 }
 
-func (p *Panel) track(a base.Host, d edits.Draft, s *session.Session) {
-	local := p.drafts.Path(d)
-	told := s == nil
+func (panel *Panel) track(app base.Host, draft edits.Draft, sess *session.Session) {
+	local := panel.drafts.Path(draft)
+	told := sess == nil
 	var seen, refused edits.Stamp
 
 	tick := time.NewTicker(editPoll)
 	defer tick.Stop()
 
 	for range tick.C {
-		if !p.drafts.Holds(d.ID) {
+		if !panel.drafts.Holds(draft.ID) {
 			return
 		}
 
@@ -181,17 +181,17 @@ func (p *Panel) track(a base.Host, d edits.Draft, s *session.Session) {
 
 		now := edits.StampOf(info)
 
-		if now.Same(d.Synced) && !d.Sending {
+		if now.Same(draft.Synced) && !draft.Sending {
 			continue
 		}
 
 		if !now.Same(seen) {
 			seen = now
-			a.Invalidate()
+			app.Invalidate()
 			continue
 		}
 
-		if p.takeRetry(d.ID) {
+		if panel.takeRetry(draft.ID) {
 			refused = edits.Stamp{}
 		}
 
@@ -199,45 +199,45 @@ func (p *Panel) track(a base.Host, d edits.Draft, s *session.Session) {
 			continue
 		}
 
-		c := p.connTo(a, d, s)
+		conn := panel.connTo(app, draft, sess)
 
-		if c == nil {
+		if conn == nil {
 			if !told {
 				told = true
-				a.Toasts().Info(d.Name+" isn't uploaded yet", "Your changes are safe on this computer and upload when you reconnect.")
+				app.Toasts().Info(draft.Name+" isn't uploaded yet", "Your changes are safe on this computer and upload when you reconnect.")
 			}
 
 			continue
 		}
 
-		if c.sftp() == nil {
+		if conn.sftp() == nil {
 			continue
 		}
 
 		var saved bool
-		d, saved = p.push(a, c, d, now)
+		draft, saved = panel.push(app, conn, draft, now)
 		told = false
 
-		if !saved && c.live() {
+		if !saved && conn.live() {
 			refused = now
 		}
 	}
 }
 
-func (p *Panel) push(a base.Host, c *sftpConn, d edits.Draft, now edits.Stamp) (edits.Draft, bool) {
-	client := c.sftp()
-	local := p.drafts.Path(d)
-	failure := "Couldn't save " + d.Name
-	changed, err := edits.Changed(client.Client, d, local)
+func (panel *Panel) push(app base.Host, conn *sftpConn, draft edits.Draft, now edits.Stamp) (edits.Draft, bool) {
+	client := conn.sftp()
+	local := panel.drafts.Path(draft)
+	failure := "Couldn't save " + draft.Name
+	changed, err := edits.Changed(client.Client, draft, local)
 
 	if err != nil {
-		a.Toasts().Error(failure, err.Error())
-		return d, false
+		app.Toasts().Error(failure, err.Error())
+		return draft, false
 	}
 
 	if changed {
-		action, _, ok := a.AskChoice(base.Choice{
-			Title:   "“" + d.Name + "” changed on the server",
+		action, _, ok := app.AskChoice(base.Choice{
+			Title:   "“" + draft.Name + "” changed on the server",
 			Message: "It was saved there after you opened it. Overwriting it discards that version. If you decide later, your changes stay on this computer.",
 			Actions: []base.ChoiceAction{
 				editLater:     {Label: "Decide later"},
@@ -247,154 +247,156 @@ func (p *Panel) push(a base.Host, c *sftpConn, d edits.Draft, now edits.Stamp) (
 		})
 
 		if !ok || action == editLater {
-			return d, false
+			return draft, false
 		}
 
 		if action == editCopy {
-			remote, err := freeName(client.Client, d.Remote, nil)
+			remote, err := freeName(client.Client, draft.Remote, nil)
 
 			if err != nil {
-				a.Toasts().Error(failure, err.Error())
-				return d, false
+				app.Toasts().Error(failure, err.Error())
+				return draft, false
 			}
 
-			d.Remote = remote
+			draft.Remote = remote
 		}
 	}
 
-	d.Sending = true
+	draft.Sending = true
 
-	if err := p.drafts.Save(d); err != nil {
-		a.Toasts().Error(failure, err.Error())
-		return d, false
+	if err := panel.drafts.Save(draft); err != nil {
+		app.Toasts().Error(failure, err.Error())
+		return draft, false
 	}
 
-	if !p.wait(a, c, &transfer.Job{Kind: transfer.Upload, Name: path.Base(d.Remote), Local: local, Remote: d.Remote, Replace: true}, failure) {
-		return d, false
+	if !panel.wait(app, conn, &transfer.Job{Kind: transfer.Upload, Name: path.Base(draft.Remote), Local: local, Remote: draft.Remote, Replace: true}, failure) {
+		return draft, false
 	}
 
-	info, err := client.Stat(d.Remote)
+	info, err := client.Stat(draft.Remote)
 
 	if err != nil {
-		a.Toasts().Error(failure, err.Error())
-		return d, false
+		app.Toasts().Error(failure, err.Error())
+		return draft, false
 	}
 
-	d.Base, d.Synced, d.Sending = edits.StampOf(info), now, false
-	p.drafts.Save(d)
-	p.refresh(a, c, path.Dir(d.Remote))
-	a.Toasts().Success("Saved "+path.Base(d.Remote), "Uploaded your changes to the server.")
-	return d, true
+	draft.Base, draft.Synced, draft.Sending = edits.StampOf(info), now, false
+	panel.drafts.Save(draft)
+	panel.refresh(app, conn, path.Dir(draft.Remote))
+	app.Toasts().Success("Saved "+path.Base(draft.Remote), "Uploaded your changes to the server.")
+	return draft, true
 }
 
-func (p *Panel) connTo(a base.Host, d edits.Draft, s *session.Session) *sftpConn {
-	if s != nil {
-		if c := p.connect(a, s); c != nil {
-			return c
+func (panel *Panel) connTo(app base.Host, draft edits.Draft, sess *session.Session) *sftpConn {
+	if sess != nil {
+		if conn := panel.connect(app, sess); conn != nil {
+			return conn
 		}
 	}
 
-	return p.connFrom(d.HostID)
+	return panel.connFrom(draft.HostID)
 }
 
-func (p *Panel) connFrom(hostID string) *sftpConn {
+func (panel *Panel) connFrom(hostID string) *sftpConn {
 	if hostID == "" {
 		return nil
 	}
 
-	p.connsMu.Lock()
-	defer p.connsMu.Unlock()
+	panel.connsMu.Lock()
+	defer panel.connsMu.Unlock()
 
-	for _, c := range p.conns {
-		if c.hostID == hostID && c.live() {
-			return c
+	for _, conn := range panel.conns {
+		if conn.hostID == hostID && conn.live() {
+			return conn
 		}
 	}
 
 	return nil
 }
 
-func (c *sftpConn) live() bool {
-	return c.session != nil && c.session.Client() == c.owner
+func (conn *sftpConn) live() bool {
+	return conn.session != nil && conn.session.Client() == conn.owner
 }
 
-func (p *Panel) retry(id string) {
-	p.retryMu.Lock()
-	defer p.retryMu.Unlock()
+func (panel *Panel) retry(id string) {
+	panel.retryMu.Lock()
+	defer panel.retryMu.Unlock()
 
-	if p.retries == nil {
-		p.retries = map[string]struct{}{}
+	if panel.retries == nil {
+		panel.retries = map[string]struct{}{}
 	}
 
-	p.retries[id] = struct{}{}
+	panel.retries[id] = struct{}{}
 }
 
-func (p *Panel) takeRetry(id string) bool {
-	p.retryMu.Lock()
-	defer p.retryMu.Unlock()
+func (panel *Panel) takeRetry(id string) bool {
+	panel.retryMu.Lock()
+	defer panel.retryMu.Unlock()
 
-	_, ok := p.retries[id]
-	delete(p.retries, id)
+	_, ok := panel.retries[id]
+	delete(panel.retries, id)
 	return ok
 }
 
-func (p *Panel) draftRow(a base.Host, gtx C, d edits.Draft) D {
-	k := a.Kit()
-	th := k.Th
+func (panel *Panel) draftRow(app base.Host, gtx Context, draft edits.Draft) Dimensions {
+	ui := app.Kit()
+	th := ui.Th
 
-	if p.draftRows == nil {
-		p.draftRows = map[string]*draftRow{}
+	if panel.draftRows == nil {
+		panel.draftRows = map[string]*draftRow{}
 	}
 
-	r := p.draftRows[d.ID]
+	row := panel.draftRows[draft.ID]
 
-	if r == nil {
-		r = &draftRow{}
-		p.draftRows[d.ID] = r
+	if row == nil {
+		row = &draftRow{}
+		panel.draftRows[draft.ID] = row
 	}
 
-	if r.upload.Clicked(gtx) {
-		p.retry(d.ID)
+	if row.upload.Clicked(gtx) {
+		panel.retry(draft.ID)
 	}
 
-	if r.edit.Clicked(gtx) {
-		p.openDraft(a, d)
+	if row.edit.Clicked(gtx) {
+		panel.openDraft(app, draft)
 	}
 
-	if r.discard.Clicked(gtx) {
-		a.Open(dialogs.NewConfirm(k, "Discard your changes?", "Your edited copy of “"+d.Name+"” will be deleted from this computer. The file on the server stays as it is.", "Discard", func() {
-			p.drafts.Discard(d.ID)
+	if row.discard.Clicked(gtx) {
+		app.Open(dialogs.NewConfirm(ui, "Discard your changes?", "Your edited copy of “"+draft.Name+"” will be deleted from this computer. The file on the server stays as it is.", "Discard", func() {
+			panel.drafts.Discard(draft.ID)
 		}))
 	}
 
 	host := "its host"
 
-	if h, ok := a.Vault().Host(d.HostID); ok {
-		host = h.Title()
+	if candidate, ok := app.Vault().Host(draft.HostID); ok {
+		host = candidate.Title()
 	}
 
 	button := func(clk *widget.Clickable, icon *icons.Icon, label string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return tipped(k, gtx, clk, label, "", kit.TipAbove, func(gtx C) D { return k.IconButtonSized(gtx, clk, icon, false, 24, 14, th.TextMuted) })
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return tipped(ui, gtx, clk, label, "", kit.TipAbove, func(gtx Context) Dimensions { return ui.IconButtonSized(gtx, clk, icon, false, 24, 14, th.TextMuted) })
 		})
 	}
 
-	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icons.Edit.Layout(gtx, 16, th.TextFaint) }),
+			layout.Rigid(func(gtx Context) Dimensions { return icons.Edit.Layout(gtx, 16, th.TextFaint) }),
 			layout.Rigid(kit.Gap(10)),
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, d.Name) }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, draft.Name)
+					}),
 					layout.Rigid(kit.Gap(4)),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 2}, "Edited, not uploaded to "+host)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 2}, "Edited, not uploaded to "+host)
 					}),
 				)
 			}),
-			button(&r.upload, icons.Upload, "Upload now"),
-			button(&r.edit, icons.Edit, "Open your copy"),
-			button(&r.discard, icons.Close, "Discard your changes"),
+			button(&row.upload, icons.Upload, "Upload now"),
+			button(&row.edit, icons.Edit, "Open your copy"),
+			button(&row.discard, icons.Close, "Discard your changes"),
 		)
 	})
 }

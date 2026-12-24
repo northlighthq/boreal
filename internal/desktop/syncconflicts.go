@@ -6,12 +6,12 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/conflicts"
 )
 
-func (a *App) watchConflicts() {
-	if a.modal != nil {
+func (app *App) watchConflicts() {
+	if app.modal != nil {
 		return
 	}
 
-	list := a.cloud.Status().Conflicts
+	list := app.cloud.Status().Conflicts
 	keys := make([]string, 0, len(list))
 
 	for _, conflict := range list {
@@ -20,10 +20,10 @@ func (a *App) watchConflicts() {
 
 	signature := strings.Join(keys, ",")
 
-	if signature == "" || signature == a.conflictsSeen {
+	if signature == "" || signature == app.conflictsSeen {
 		return
 	}
 
-	a.conflictsSeen = signature
-	a.Open(conflicts.New(a, list))
+	app.conflictsSeen = signature
+	app.Open(conflicts.New(app, list))
 }

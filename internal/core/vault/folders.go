@@ -10,9 +10,9 @@ const FolderSep = "/"
 func CleanFolder(path string) string {
 	var parts []string
 
-	for _, p := range strings.Split(path, FolderSep) {
-		if p = strings.TrimSpace(p); p != "" && p != "." && p != ".." {
-			parts = append(parts, p)
+	for _, location := range strings.Split(path, FolderSep) {
+		if location = strings.TrimSpace(location); location != "" && location != "." && location != ".." {
+			parts = append(parts, location)
 		}
 	}
 
@@ -20,13 +20,13 @@ func CleanFolder(path string) string {
 }
 
 func FolderParent(path string) string {
-	i := strings.LastIndex(path, FolderSep)
+	index := strings.LastIndex(path, FolderSep)
 
-	if i < 0 {
+	if index < 0 {
 		return ""
 	}
 
-	return path[:i]
+	return path[:index]
 }
 
 func FolderName(path string) string {
@@ -45,7 +45,7 @@ func reparent(path, from, to string) string {
 	return CleanFolder(to + strings.TrimPrefix(path, from))
 }
 
-func (d Data) AllFolders() []string {
+func (data Data) AllFolders() []string {
 	seen := map[string]struct{}{}
 	add := func(path string) {
 		for path = CleanFolder(path); path != ""; path = FolderParent(path) {
@@ -53,63 +53,65 @@ func (d Data) AllFolders() []string {
 		}
 	}
 
-	for _, f := range d.Folders {
-		add(f)
+	for _, folder := range data.Folders {
+		add(folder)
 	}
 
-	for _, h := range d.Hosts {
-		add(h.Group)
+	for _, host := range data.Hosts {
+		add(host.Group)
 	}
 
 	out := make([]string, 0, len(seen))
 
-	for f := range seen {
-		out = append(out, f)
+	for file := range seen {
+		out = append(out, file)
 	}
 
-	slices.SortFunc(out, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	slices.SortFunc(out, func(first, second string) int {
+		return strings.Compare(strings.ToLower(first), strings.ToLower(second))
+	})
 	return out
 }
 
-func (v *Vault) CreateFolder(path string) error {
+func (vault *Vault) CreateFolder(path string) error {
 	path = CleanFolder(path)
 
 	if path == "" {
 		return nil
 	}
 
-	return v.update(func(d *Data) {
-		if !slices.Contains(d.Folders, path) {
-			d.Folders = append(d.Folders, path)
+	return vault.update(func(data *Data) {
+		if !slices.Contains(data.Folders, path) {
+			data.Folders = append(data.Folders, path)
 		}
 	})
 }
 
-func (v *Vault) RenameFolder(from, to string) error {
+func (vault *Vault) RenameFolder(from, to string) error {
 	from, to = CleanFolder(from), CleanFolder(to)
 
 	if from == "" || to == "" || from == to || InFolder(to, from) {
 		return nil
 	}
 
-	return v.update(func(d *Data) {
-		for i, f := range d.Folders {
-			d.Folders[i] = reparent(CleanFolder(f), from, to)
+	return vault.update(func(data *Data) {
+		for index, folder := range data.Folders {
+			data.Folders[index] = reparent(CleanFolder(folder), from, to)
 		}
 
-		if !slices.Contains(d.Folders, to) {
-			d.Folders = append(d.Folders, to)
+		if !slices.Contains(data.Folders, to) {
+			data.Folders = append(data.Folders, to)
 		}
 
-		d.Folders = compactFolders(d.Folders)
+		data.Folders = compactFolders(data.Folders)
 
-		for i := range d.Hosts {
-			d.Hosts[i].Group = reparent(CleanFolder(d.Hosts[i].Group), from, to)
+		for index := range data.Hosts {
+			data.Hosts[index].Group = reparent(CleanFolder(data.Hosts[index].Group), from, to)
 		}
 	})
 }
 
-func (v *Vault) DeleteFolder(path string) error {
+func (vault *Vault) DeleteFolder(path string) error {
 	path = CleanFolder(path)
 
 	if path == "" {
@@ -118,24 +120,24 @@ func (v *Vault) DeleteFolder(path string) error {
 
 	parent := FolderParent(path)
 
-	return v.update(func(d *Data) {
-		d.Folders = slices.DeleteFunc(d.Folders, func(f string) bool { return InFolder(CleanFolder(f), path) })
+	return vault.update(func(data *Data) {
+		data.Folders = slices.DeleteFunc(data.Folders, func(file string) bool { return InFolder(CleanFolder(file), path) })
 
-		for i := range d.Hosts {
-			if InFolder(CleanFolder(d.Hosts[i].Group), path) {
-				d.Hosts[i].Group = parent
+		for index := range data.Hosts {
+			if InFolder(CleanFolder(data.Hosts[index].Group), path) {
+				data.Hosts[index].Group = parent
 			}
 		}
 	})
 }
 
-func (v *Vault) MoveHost(id, folder string) error {
+func (vault *Vault) MoveHost(id, folder string) error {
 	folder = CleanFolder(folder)
 
-	return v.update(func(d *Data) {
-		for i := range d.Hosts {
-			if d.Hosts[i].ID == id {
-				d.Hosts[i].Group = folder
+	return vault.update(func(data *Data) {
+		for index := range data.Hosts {
+			if data.Hosts[index].ID == id {
+				data.Hosts[index].Group = folder
 			}
 		}
 	})
@@ -145,13 +147,13 @@ func compactFolders(in []string) []string {
 	out := in[:0]
 	seen := map[string]struct{}{}
 
-	for _, f := range in {
-		if _, ok := seen[f]; ok || f == "" {
+	for _, file := range in {
+		if _, ok := seen[file]; ok || file == "" {
 			continue
 		}
 
-		seen[f] = struct{}{}
-		out = append(out, f)
+		seen[file] = struct{}{}
+		out = append(out, file)
 	}
 
 	return out

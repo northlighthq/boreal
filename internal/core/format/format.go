@@ -5,44 +5,44 @@ import (
 	"time"
 )
 
-func Size(n int64) string {
+func Size(count int64) string {
 	const unit = 1024
 
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
+	if count < unit {
+		return fmt.Sprintf("%d B", count)
 	}
 
 	div, exp := int64(unit), 0
 
-	for m := n / unit; m >= unit; m /= unit {
+	for middle := count / unit; middle >= unit; middle /= unit {
 		div *= unit
 		exp++
 	}
 
-	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+	return fmt.Sprintf("%.1f %cB", float64(count)/float64(div), "KMGTPE"[exp])
 }
 
-func FileTime(t time.Time) string {
-	if t.IsZero() {
+func FileTime(moment time.Time) string {
+	if moment.IsZero() {
 		return ""
 	}
 
 	now := time.Now()
 
 	switch {
-	case t.Year() == now.Year() && t.YearDay() == now.YearDay():
-		return "Today, " + t.Format("15:04")
-	case t.Year() == now.Year():
-		return t.Format("Jan 2, 15:04")
+	case moment.Year() == now.Year() && moment.YearDay() == now.YearDay():
+		return "Today, " + moment.Format("15:04")
+	case moment.Year() == now.Year():
+		return moment.Format("Jan 2, 15:04")
 	default:
-		return t.Format("Jan 2, 2006")
+		return moment.Format("Jan 2, 2006")
 	}
 }
 
-func Uptime(d time.Duration) string {
-	days := int(d.Hours()) / 24
-	hours := int(d.Hours()) % 24
-	mins := int(d.Minutes()) % 60
+func Uptime(wait time.Duration) string {
+	days := int(wait.Hours()) / 24
+	hours := int(wait.Hours()) % 24
+	mins := int(wait.Minutes()) % 60
 
 	switch {
 	case days > 0:

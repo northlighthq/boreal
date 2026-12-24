@@ -26,158 +26,158 @@ const dragOutFailed = "Windgate couldn't download it from the server. Check the 
 
 var _ base.Host = (*App)(nil)
 
-func (a *App) Kit() *kit.Kit                { return a.kit }
-func (a *App) Vault() *vault.Vault          { return a.vault }
-func (a *App) Toasts() *toast.Stack         { return &a.toasts }
-func (a *App) Explorer() *explorer.Explorer { return a.explorer }
-func (a *App) CloudSync() *accountsync.Syncer { return a.cloud }
-func (a *App) Tunnels() *tunnel.Manager     { return a.tunnels }
-func (a *App) Settings() config.Settings    { return a.settings }
-func (a *App) Profiles() []shell.Profile    { return a.profiles }
-func (a *App) CloseDocked(s base.Side)      { a.undock(s) }
-func (a *App) ShowTool(t base.Tool)         { a.tools.show(a, t) }
-func (a *App) ShowPalette()                 { a.palette.Show() }
+func (app *App) Kit() *kit.Kit                  { return app.kit }
+func (app *App) Vault() *vault.Vault            { return app.vault }
+func (app *App) Toasts() *toast.Stack           { return &app.toasts }
+func (app *App) Explorer() *explorer.Explorer   { return app.explorer }
+func (app *App) CloudSync() *accountsync.Syncer { return app.cloud }
+func (app *App) Tunnels() *tunnel.Manager       { return app.tunnels }
+func (app *App) Settings() config.Settings      { return app.settings }
+func (app *App) Profiles() []shell.Profile      { return app.profiles }
+func (app *App) CloseDocked(side base.Side)     { app.undock(side) }
+func (app *App) ShowTool(tool base.Tool)        { app.tools.show(app, tool) }
+func (app *App) ShowPalette()                   { app.palette.Show() }
 
-func (a *App) ActiveSession() *session.Session {
-	p := a.ws.activePane()
+func (app *App) ActiveSession() *session.Session {
+	pane := app.ws.activePane()
 
-	if p == nil {
+	if pane == nil {
 		return nil
 	}
 
-	return p.sess
+	return pane.sess
 }
 
-func (a *App) UpdateSettings(s config.Settings) {
-	o := a.settings
-	themeChanged := s.Theme != o.Theme || s.Accent != o.Accent || s.Density != o.Density || s.Corners != o.Corners || s.TermScheme != o.TermScheme
-	themeChanged = themeChanged || s.Backdrop != o.Backdrop || s.FrameOpacity != o.FrameOpacity || s.TermOpacity != o.TermOpacity || s.TermImage != o.TermImage || s.TermImageDim != o.TermImageDim || s.TermImageOpacity != o.TermImageOpacity
-	a.settings = s
-	a.syncLive()
+func (app *App) UpdateSettings(settings config.Settings) {
+	preferences := app.settings
+	themeChanged := settings.Theme != preferences.Theme || settings.Accent != preferences.Accent || settings.Density != preferences.Density || settings.Corners != preferences.Corners || settings.TermScheme != preferences.TermScheme
+	themeChanged = themeChanged || settings.Backdrop != preferences.Backdrop || settings.FrameOpacity != preferences.FrameOpacity || settings.TermOpacity != preferences.TermOpacity || settings.TermImage != preferences.TermImage || settings.TermImageDim != preferences.TermImageDim || settings.TermImageOpacity != preferences.TermImageOpacity
+	app.settings = settings
+	app.syncLive()
 
-	if s.Backdrop != o.Backdrop {
-		a.applyBackdrop()
+	if settings.Backdrop != preferences.Backdrop {
+		app.applyBackdrop()
 	}
 
-	if s.AppIcon != o.AppIcon {
-		a.applyAppIcon()
+	if settings.AppIcon != preferences.AppIcon {
+		app.applyAppIcon()
 	}
 
 	if themeChanged {
-		a.SetTheme(s.Theme)
+		app.SetTheme(settings.Theme)
 	}
 
-	a.applySettings()
+	app.applySettings()
 }
 
-func (a *App) ConnectSplit(h vault.Host) {
-	if t := a.ws.current(); t != nil && t.active != nil {
-		a.splitWith(a.newSSHPane(h), true)
-		a.sftpOnConnect(h)
+func (app *App) ConnectSplit(host vault.Host) {
+	if tab := app.ws.current(); tab != nil && tab.active != nil {
+		app.splitWith(app.newSSHPane(host), true)
+		app.sftpOnConnect(host)
 		return
 	}
 
-	a.Connect(h)
+	app.Connect(host)
 }
 
-func (a *App) OpenSFTP(h vault.Host) {
-	a.Connect(h)
-	a.tools.show(a, a.tools.sftp)
+func (app *App) OpenSFTP(host vault.Host) {
+	app.Connect(host)
+	app.tools.show(app, app.tools.sftp)
 }
 
-func (a *App) QuickConnect(s string) bool {
-	h, ok := sshx.ParseQuickConnect(s)
+func (app *App) QuickConnect(text string) bool {
+	host, ok := sshx.ParseQuickConnect(text)
 
 	if !ok {
 		return false
 	}
 
-	a.Connect(a.savedHost(h))
+	app.Connect(app.savedHost(host))
 	return true
 }
 
-func (a *App) splitWith(p *Pane, vertical bool) {
-	t := a.ws.current()
-	cur := t.active
-	leaf, _ := t.root.find(cur, nil)
-	leaf.split(p, vertical)
-	t.active = p
-	a.ws.show(a.ws.active)
+func (app *App) splitWith(pane *Pane, vertical bool) {
+	tab := app.ws.current()
+	cur := tab.active
+	leaf, _ := tab.root.find(cur, nil)
+	leaf.split(pane, vertical)
+	tab.active = pane
+	app.ws.show(app.ws.active)
 }
 
 var errRuleWithoutHost = errors.New("this rule's host no longer exists")
 
-func (a *App) newTunnels() *tunnel.Manager {
-	t := tunnel.New(func(ctx context.Context, r vault.Forward) (*sshx.Client, error) {
-		h, ok := a.vault.Host(r.HostID)
+func (app *App) newTunnels() *tunnel.Manager {
+	manager := tunnel.New(func(ctx context.Context, forward vault.Forward) (*sshx.Client, error) {
+		host, ok := app.vault.Host(forward.HostID)
 
 		if !ok {
 			return nil, errRuleWithoutHost
 		}
 
-		keepAlive := time.Duration(a.keepAlive.Load()) * time.Second
-		return sshx.Dial(ctx, a.target(h, 0), a.vault, a.hooks(), keepAlive)
+		keepAlive := time.Duration(app.keepAlive.Load()) * time.Second
+		return sshx.Dial(ctx, app.target(host, 0), app.vault, app.hooks(), keepAlive)
 	})
-	t.OnChange(a.Invalidate)
-	t.OnNotify(a.toasts.Info, a.toasts.Success, a.toasts.Error)
-	return t
+	manager.OnChange(app.Invalidate)
+	manager.OnNotify(app.toasts.Info, app.toasts.Success, app.toasts.Error)
+	return manager
 }
 
-func (a *App) dropFiles(paths []string) {
+func (app *App) dropFiles(paths []string) {
 	select {
-	case a.drops <- paths:
-		a.Invalidate()
+	case app.drops <- paths:
+		app.Invalidate()
 	default:
 	}
 }
 
-func (a *App) handleDrop(paths []string) {
-	pane := a.ws.activePane()
+func (app *App) handleDrop(paths []string) {
+	pane := app.ws.activePane()
 
 	if pane == nil {
-		a.toasts.Info("Open a session", "Drop files on an SSH session to upload them via SFTP.")
+		app.toasts.Info("Open a session", "Drop files on an SSH session to upload them via SFTP.")
 		return
 	}
 
 	if pane.sess.Kind != session.SSH {
 		quoted := make([]string, len(paths))
 
-		for i, p := range paths {
-			quoted[i] = `"` + p + `"`
+		for index, path := range paths {
+			quoted[index] = `"` + path + `"`
 		}
 
 		pane.view.SendText(strings.Join(quoted, " "))
-		a.Invalidate()
+		app.Invalidate()
 		return
 	}
 
-	a.tools.show(a, a.tools.sftp)
-	go a.tools.sftp.UploadDropped(pane.sess.ID, paths)
+	app.tools.show(app, app.tools.sftp)
+	go app.tools.sftp.UploadDropped(pane.sess.ID, paths)
 }
 
-func (a *App) Transfers() *transfer.Queue { return a.transfers }
+func (app *App) Transfers() *transfer.Queue { return app.transfers }
 
-func (a *App) DragOut(files []dragdrop.VirtualFile) {
+func (app *App) DragOut(files []dragdrop.VirtualFile) {
 	dragdrop.OnFailure(func(err error) {
-		a.toasts.Error("Couldn't drag the file out", dragOutFailed)
+		app.toasts.Error("Couldn't drag the file out", dragOutFailed)
 	})
 
-	a.win.Run(func() {
+	app.win.Run(func() {
 		err := dragdrop.DragVirtual(files)
 
 		switch {
 		case errors.Is(err, dragdrop.ErrReleased):
-			a.toasts.Info("Keep holding the mouse button", "Windgate was still listing the folder. Drag it again and hold until it moves.")
+			app.toasts.Info("Keep holding the mouse button", "Windgate was still listing the folder. Drag it again and hold until it moves.")
 		case err != nil:
-			a.toasts.Error("Couldn't drag the file out", err.Error())
+			app.toasts.Error("Couldn't drag the file out", err.Error())
 		}
 	})
 }
 
-func (a *App) OpenURL(link string) { openURL(link) }
+func (app *App) OpenURL(link string) { openURL(link) }
 
-func (a *App) syncLive() {
-	a.hideAddrs.Store(a.settings.HideAddresses)
-	a.keepAlive.Store(int64(a.settings.KeepAlive))
-	a.autoUpdate.Store(a.settings.AutoUpdate)
+func (app *App) syncLive() {
+	app.hideAddrs.Store(app.settings.HideAddresses)
+	app.keepAlive.Store(int64(app.settings.KeepAlive))
+	app.autoUpdate.Store(app.settings.AutoUpdate)
 }

@@ -23,28 +23,28 @@ type ListKeysOut struct {
 	Keys []KeyOut `json:"keys"`
 }
 
-func fingerprint(k vault.Key) string {
-	return sshx.Fingerprint(k.Public)
+func fingerprint(key vault.Key) string {
+	return sshx.Fingerprint(key.Public)
 }
 
-func (s *Server) listKeys(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListKeysOut, error) {
+func (server *Server) listKeys(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListKeysOut, error) {
 	out := ListKeysOut{Keys: []KeyOut{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, k := range v.Data().Keys {
+		for _, key := range view.Data().Keys {
 			out.Keys = append(out.Keys, KeyOut{
-				ID:          k.ID,
-				Label:       k.Label,
-				Type:        k.Type,
-				Fingerprint: fingerprint(k),
-				Passphrase:  k.Passphrase != "" || strings.Contains(k.Private, "ENCRYPTED"),
-				Certificate: k.Certificate != "",
+				ID:          key.ID,
+				Label:       key.Label,
+				Type:        key.Type,
+				Fingerprint: fingerprint(key),
+				Passphrase:  key.Passphrase != "" || strings.Contains(key.Private, "ENCRYPTED"),
+				Certificate: key.Certificate != "",
 			})
 		}
 	}
 
-	s.record(toolListKeys, "", "", err)
+	server.record(toolListKeys, "", "", err)
 	return nil, out, err
 }
 
@@ -58,17 +58,17 @@ type PublicKeyOut struct {
 	PublicKey   string `json:"publicKey"`
 }
 
-func findKey(d vault.Data, ref string) (vault.Key, error) {
+func findKey(data vault.Data, ref string) (vault.Key, error) {
 	ref = strings.TrimSpace(ref)
 	var found []vault.Key
 
-	for _, k := range d.Keys {
-		if k.ID == ref {
-			return k, nil
+	for _, key := range data.Keys {
+		if key.ID == ref {
+			return key, nil
 		}
 
-		if strings.EqualFold(k.Label, ref) {
-			found = append(found, k)
+		if strings.EqualFold(key.Label, ref) {
+			found = append(found, key)
 		}
 	}
 
@@ -82,19 +82,19 @@ func findKey(d vault.Data, ref string) (vault.Key, error) {
 	return vault.Key{}, fmt.Errorf("several keys are called %q; use the id from list_keys", ref)
 }
 
-func (s *Server) publicKey(_ context.Context, _ *mcp.CallToolRequest, in KeyIn) (*mcp.CallToolResult, PublicKeyOut, error) {
+func (server *Server) publicKey(_ context.Context, _ *mcp.CallToolRequest, in KeyIn) (*mcp.CallToolResult, PublicKeyOut, error) {
 	var out PublicKeyOut
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		var k vault.Key
+		var key vault.Key
 
-		if k, err = findKey(v.Data(), in.Key); err == nil {
-			out = PublicKeyOut{Label: k.Label, Fingerprint: fingerprint(k), PublicKey: strings.TrimSpace(k.Public)}
+		if key, err = findKey(view.Data(), in.Key); err == nil {
+			out = PublicKeyOut{Label: key.Label, Fingerprint: fingerprint(key), PublicKey: strings.TrimSpace(key.Public)}
 		}
 	}
 
-	s.record(toolPublicKey, "", in.Key, err)
+	server.record(toolPublicKey, "", in.Key, err)
 	return nil, out, err
 }
 
@@ -108,16 +108,16 @@ type ListSnippetsOut struct {
 	Snippets []SnippetOut `json:"snippets"`
 }
 
-func (s *Server) listSnippets(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListSnippetsOut, error) {
+func (server *Server) listSnippets(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListSnippetsOut, error) {
 	out := ListSnippetsOut{Snippets: []SnippetOut{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, sn := range v.Data().Snippets {
+		for _, sn := range view.Data().Snippets {
 			out.Snippets = append(out.Snippets, SnippetOut{ID: sn.ID, Label: sn.Label, Command: sn.Command})
 		}
 	}
 
-	s.record(toolListSnippets, "", "", err)
+	server.record(toolListSnippets, "", "", err)
 	return nil, out, err
 }

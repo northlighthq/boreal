@@ -12,150 +12,150 @@ import (
 	"github.com/northlighthq/windgate/internal/common/kit"
 )
 
-func (w *workspace) layout(a *App, gtx C) D {
-	if a.showingSettings() {
-		w.releaseHidden(nil)
-		return a.settingsPage(gtx)
+func (workspace *workspace) layout(app *App, gtx Context) Dimensions {
+	if app.showingSettings() {
+		workspace.releaseHidden(nil)
+		return app.settingsPage(gtx)
 	}
 
-	leaving := a.settingsExit(gtx)
+	leaving := app.settingsExit(gtx)
 
 	if leaving <= 0 {
-		return w.content(a, gtx)
+		return workspace.content(app, gtx)
 	}
 
 	entering := paint.PushOpacity(gtx.Ops, max(1-2*leaving, 0))
-	dims := w.content(a, gtx)
+	dims := workspace.content(app, gtx)
 	entering.Pop()
-	a.paintSettings(gtx.Disabled(), max(2*leaving-1, 0))
+	app.paintSettings(gtx.Disabled(), max(2*leaving-1, 0))
 	return dims
 }
 
-func (w *workspace) content(a *App, gtx C) D {
-	th := a.th()
-	t := w.current()
-	w.releaseHidden(t)
+func (workspace *workspace) content(app *App, gtx Context) Dimensions {
+	th := app.th()
+	tab := workspace.current()
+	workspace.releaseHidden(tab)
 
-	if t == nil {
+	if tab == nil {
 		kit.Fill(gtx, th.Editor)
-		return a.welcome.Layout(gtx)
+		return app.welcome.Layout(gtx)
 	}
 
 	if !th.Chrome.Docked {
 		kit.Fill(gtx, th.Background)
 	}
 
-	a.welcome.Hidden = true
+	app.welcome.Hidden = true
 
-	if t.rects == nil {
-		t.rects = map[*Pane]image.Rectangle{}
+	if tab.rects == nil {
+		tab.rects = map[*Pane]image.Rectangle{}
 	}
 
-	clear(t.rects)
+	clear(tab.rects)
 
-	v := t.appear.Animate(gtx, 1, kit.Slow)
+	value := tab.appear.Animate(gtx, 1, kit.Slow)
 
-	if v < 1 {
-		defer paint.PushOpacity(gtx.Ops, max(v, 0.02)).Pop()
+	if value < 1 {
+		defer paint.PushOpacity(gtx.Ops, max(value, 0.02)).Pop()
 	}
 
-	return w.layoutNode(a, gtx, t, t.root, image.Point{})
+	return workspace.layoutNode(app, gtx, tab, tab.root, image.Point{})
 }
 
-func (w *workspace) releaseHidden(shown *Tab) {
-	if w.drawn == shown {
+func (workspace *workspace) releaseHidden(shown *Tab) {
+	if workspace.drawn == shown {
 		return
 	}
 
-	if w.drawn != nil {
-		for _, pane := range w.drawn.root.panes(nil) {
+	if workspace.drawn != nil {
+		for _, pane := range workspace.drawn.root.panes(nil) {
 			pane.view.Release()
 		}
 	}
 
-	w.drawn = shown
+	workspace.drawn = shown
 }
 
-func (w *workspace) update(a *App, gtx C) {
-	w.sweep()
+func (workspace *workspace) update(app *App, gtx Context) {
+	workspace.sweep()
 
-	if i, ok := w.menu.Chosen(); ok {
+	if index, ok := workspace.menu.Chosen(); ok {
 		switch {
-		case i < len(a.profiles):
-			a.NewLocalTab(a.profiles[i])
-		case i > len(a.profiles) && i-len(a.profiles)-1 < len(w.recent):
-			if h, ok := a.vault.Host(w.recent[i-len(a.profiles)-1]); ok {
-				a.Connect(h)
+		case index < len(app.profiles):
+			app.NewLocalTab(app.profiles[index])
+		case index > len(app.profiles) && index-len(app.profiles)-1 < len(workspace.recent):
+			if host, ok := app.vault.Host(workspace.recent[index-len(app.profiles)-1]); ok {
+				app.Connect(host)
 			}
 		}
 	}
 
-	for _, t := range w.tabs {
-		for _, p := range t.root.panes(nil) {
-			if p.connecting.cancelled {
-				p.connecting.cancelled = false
-				w.closePane(p)
+	for _, tab := range workspace.tabs {
+		for _, pane := range tab.root.panes(nil) {
+			if pane.connecting.cancelled {
+				pane.connecting.cancelled = false
+				workspace.closePane(pane)
 			}
 		}
 	}
 
-	for _, t := range w.tabs {
-		syncBroadcast(t)
+	for _, tab := range workspace.tabs {
+		syncBroadcast(tab)
 	}
 
-	for i := 0; i < len(w.tabs); i++ {
-		if w.tabs[i].close.Clicked(gtx) {
-			w.closeTab(i)
+	for index := 0; index < len(workspace.tabs); index++ {
+		if workspace.tabs[index].close.Clicked(gtx) {
+			workspace.closeTab(index)
 			continue
 		}
 
 		for {
-			click, ok := w.tabs[i].row.Update(gtx)
+			click, ok := workspace.tabs[index].row.Update(gtx)
 
 			if !ok {
 				break
 			}
 
-			if w.tabs[i].closing {
+			if workspace.tabs[index].closing {
 				continue
 			}
 
-			w.active = i
+			workspace.active = index
 
 			if click.NumClicks >= 2 {
-				a.chrome.startRename(a, w.tabs[i])
+				app.chrome.startRename(app, workspace.tabs[index])
 				continue
 			}
 
-			w.focusActive()
+			workspace.focusActive()
 		}
 	}
 }
 
-func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Point) D {
-	if n.leaving != nil {
-		return w.layoutLeaving(a, gtx, t, n, origin)
+func (workspace *workspace) layoutNode(app *App, gtx Context, tab *Tab, node *node, origin image.Point) Dimensions {
+	if node.leaving != nil {
+		return workspace.layoutLeaving(app, gtx, tab, node, origin)
 	}
 
 	size := gtx.Constraints.Max
 
-	if n.leaf() {
+	if node.leaf() {
 		gtx.Constraints = layout.Exact(size)
-		t.rects[n.pane] = image.Rectangle{Min: origin, Max: origin.Add(size)}
-		dims := n.pane.view.Layout(gtx)
-		a.markShown(n.pane)
+		tab.rects[node.pane] = image.Rectangle{Min: origin, Max: origin.Add(size)}
+		dims := node.pane.view.Layout(gtx)
+		app.markShown(node.pane)
 
-		a.paneOverlay(gtx, n.pane)
-		a.protectedBorder(gtx, n.pane, size)
+		app.paneOverlay(gtx, node.pane)
+		app.protectedBorder(gtx, node.pane, size)
 
-		dim := a.kit.Animated(gtx, kit.Key(n.pane, 0), kit.B2F(t.root != n && t.active != n.pane), kit.Normal)
+		dim := app.kit.Animated(gtx, kit.Key(node.pane, 0), kit.B2F(tab.root != node && tab.active != node.pane), kit.Normal)
 
 		if dim > 0 {
-			kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(a.th().Dim, dim))
+			kit.Rect(gtx, image.Rectangle{Max: size}, kit.Fade(app.th().Dim, dim))
 		}
 
-		if t.broadcast {
-			a.broadcastMark(gtx, n.pane, size)
+		if tab.broadcast {
+			app.broadcastMark(gtx, node.pane, size)
 		}
 
 		return dims
@@ -163,18 +163,18 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	total := size.Y
 
-	if n.vertical {
+	if node.vertical {
 		total = size.X
 	}
 
-	n.size = total
+	node.size = total
 	div := gtx.Dp(dividerWidth)
 
-	w.dragDivider(gtx, n, total)
+	workspace.dragDivider(gtx, node, total)
 
-	first := int(float32(total-div) * n.ratio)
+	first := int(float32(total-div) * node.ratio)
 	second := total - div - first
-	opened := n.open.Animate(gtx, 1, kit.Slow)
+	opened := node.open.Animate(gtx, 1, kit.Slow)
 
 	if opened < 1 {
 		defer clipRect(gtx, size).Pop()
@@ -183,7 +183,7 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	var firstSize, secondSize, divOff image.Point
 
-	if n.vertical {
+	if node.vertical {
 		firstSize = image.Pt(first, size.Y)
 		secondSize = image.Pt(second, size.Y)
 		divOff = image.Pt(first, 0)
@@ -195,11 +195,11 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 
 	g1 := gtx
 	g1.Constraints = layout.Exact(firstSize)
-	w.layoutNode(a, g1, t, n.a, origin)
+	workspace.layoutNode(app, g1, tab, node.first, origin)
 
 	off := divOff.Add(image.Pt(0, 0))
 
-	if n.vertical {
+	if node.vertical {
 		off.X += div
 	} else {
 		off.Y += div
@@ -208,59 +208,59 @@ func (w *workspace) layoutNode(a *App, gtx C, t *Tab, n *node, origin image.Poin
 	st := op.Offset(off).Push(gtx.Ops)
 	g2 := gtx
 	g2.Constraints = layout.Exact(secondSize)
-	w.layoutNode(a, g2, t, n.b, origin.Add(off))
+	workspace.layoutNode(app, g2, tab, node.second, origin.Add(off))
 	st.Pop()
 
 	dr := image.Rectangle{Min: divOff, Max: divOff.Add(image.Pt(div, size.Y))}
 	grab := image.Rect(divOff.X-gtx.Dp(dividerGrab)/2, 0, divOff.X+gtx.Dp(dividerGrab)/2, size.Y)
 	cursor := pointer.CursorColResize
 
-	if !n.vertical {
+	if !node.vertical {
 		dr = image.Rectangle{Min: divOff, Max: divOff.Add(image.Pt(size.X, div))}
 		grab = image.Rect(0, divOff.Y-gtx.Dp(dividerGrab)/2, size.X, divOff.Y+gtx.Dp(dividerGrab)/2)
 		cursor = pointer.CursorRowResize
 	}
 
-	kit.Rect(gtx, dr, a.th().Divider)
+	kit.Rect(gtx, dr, app.th().Divider)
 
 	area := clip.Rect(grab).Push(gtx.Ops)
-	n.drag.Add(gtx.Ops)
+	node.drag.Add(gtx.Ops)
 	cursor.Add(gtx.Ops)
 	area.Pop()
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (w *workspace) dragDivider(gtx C, n *node, total int) {
+func (workspace *workspace) dragDivider(gtx Context, node *node, total int) {
 	axis := gesture.Vertical
 
-	if n.vertical {
+	if node.vertical {
 		axis = gesture.Horizontal
 	}
 
 	for {
-		e, ok := n.drag.Update(gtx.Metric, gtx.Source, axis)
+		pointerEvent, ok := node.drag.Update(gtx.Metric, gtx.Source, axis)
 
 		if !ok {
 			break
 		}
 
-		pos := e.Position.Y
+		pos := pointerEvent.Position.Y
 
-		if n.vertical {
-			pos = e.Position.X
+		if node.vertical {
+			pos = pointerEvent.Position.X
 		}
 
-		switch e.Kind {
+		switch pointerEvent.Kind {
 		case pointer.Press:
-			n.dragFrom = pos - float32(total)*n.ratio
+			node.dragFrom = pos - float32(total)*node.ratio
 		case pointer.Drag:
-			r := (pos - n.dragFrom) / float32(total)
-			n.ratio = min(max(r, minRatio), 1-minRatio)
+			radius := (pos - node.dragFrom) / float32(total)
+			node.ratio = min(max(radius, minRatio), 1-minRatio)
 		}
 	}
 }
 
-func clipRect(gtx C, size image.Point) clip.Stack {
+func clipRect(gtx Context, size image.Point) clip.Stack {
 	return clip.Rect{Max: size}.Push(gtx.Ops)
 }

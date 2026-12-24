@@ -16,9 +16,9 @@ type Select struct {
 	menu  Menu
 }
 
-func (s *Select) Update(gtx C) bool {
-	if i, ok := s.menu.Chosen(); ok && i != s.Value {
-		s.Value = i
+func (choices *Select) Update(gtx Context) bool {
+	if index, ok := choices.menu.Chosen(); ok && index != choices.Value {
+		choices.Value = index
 		return true
 	}
 
@@ -30,84 +30,84 @@ type Option struct {
 	Icon  *icons.Icon
 }
 
-func (k *Kit) Select(gtx C, s *Select, options []string) D {
+func (ui *Kit) Select(gtx Context, choices *Select, options []string) Dimensions {
 	opts := make([]Option, len(options))
 
-	for i, o := range options {
-		opts[i].Label = o
+	for index, option := range options {
+		opts[index].Label = option
 	}
 
-	return k.SelectOptions(gtx, s, opts)
+	return ui.SelectOptions(gtx, choices, opts)
 }
 
-func (k *Kit) SelectOptions(gtx C, s *Select, options []Option) D {
-	th := k.Th
-	s.Update(gtx)
+func (ui *Kit) SelectOptions(gtx Context, choices *Select, options []Option) Dimensions {
+	th := ui.Th
+	choices.Update(gtx)
 
-	if s.btn.Clicked(gtx) {
+	if choices.btn.Clicked(gtx) {
 		items := make([]MenuItem, len(options))
 
-		for i, o := range options {
-			items[i] = MenuItem{Label: o.Label, Icon: o.Icon, Checked: i == s.Value}
+		for index, option := range options {
+			items[index] = MenuItem{Label: option.Label, Icon: option.Icon, Checked: index == choices.Value}
 		}
 
-		s.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
+		choices.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
 	}
 
 	var current Option
 
-	if s.Value >= 0 && s.Value < len(options) {
-		current = options[s.Value]
+	if choices.Value >= 0 && choices.Value < len(options) {
+		current = options[choices.Value]
 	}
 
-	dims := s.btn.Layout(gtx, func(gtx C) D {
-		h := gtx.Dp(th.FieldHeight)
-		w := gtx.Constraints.Max.X
+	dims := choices.btn.Layout(gtx, func(gtx Context) Dimensions {
+		height := gtx.Dp(th.FieldHeight)
+		width := gtx.Constraints.Max.X
 
 		if gtx.Constraints.Min.X > 0 {
-			w = gtx.Constraints.Min.X
+			width = gtx.Constraints.Min.X
 		}
 
-		size := image.Pt(w, h)
-		r := image.Rectangle{Max: size}
-		RRect(gtx, r, gtx.Dp(th.RadiusSmall), th.Field)
+		size := image.Pt(width, height)
+		area := image.Rectangle{Max: size}
+		RRect(gtx, area, gtx.Dp(th.RadiusSmall), th.Field)
 
 		line := th.FieldLine
 
-		if s.menu.IsOpen() {
+		if choices.menu.IsOpen() {
 			line = th.TextFaint
 		}
 
-		Border(gtx, r, gtx.Dp(th.RadiusSmall), 1, line)
+		Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, line)
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 8, Right: 4}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 8, Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if current.Icon == nil {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
 						return current.Icon.Layout(gtx, 16, th.TextMuted)
 					})
 				}),
-				layout.Flexed(1, func(gtx C) D {
-					gtx.Constraints.Min.Y = h
-					return layout.W.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, TextStyle{}, current.Label)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					gtx.Constraints.Min.Y = height
+					return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, TextStyle{}, current.Label)
 					})
 				}),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					return icons.ExpandMore.Layout(gtx, 18, th.TextMuted)
 				}),
 			)
 		})
 		Cursor(gtx, size, pointer.CursorPointer)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 
-	s.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
-	k.Menu(gtx, &s.menu)
+	choices.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
+	ui.Menu(gtx, &choices.menu)
 	return dims
 }

@@ -24,19 +24,19 @@ type SyncState struct {
 	LastSync time.Time  `json:"lastSync,omitzero"`
 }
 
-func (s SyncState) SignedIn() bool {
-	return s.Account != nil && s.Account.Refresh != ""
+func (syncState SyncState) SignedIn() bool {
+	return syncState.Account != nil && syncState.Account.Refresh != ""
 }
 
-func (s SyncState) Ready() bool {
-	return s.SignedIn() && len(s.Secret) > 0
+func (syncState SyncState) Ready() bool {
+	return syncState.SignedIn() && len(syncState.Secret) > 0
 }
 
-func (v *Vault) Sync() SyncState {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Sync() SyncState {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	state := v.data.Sync
+	state := vault.data.Sync
 	state.Secret = slices.Clone(state.Secret)
 
 	if state.Account != nil {
@@ -47,42 +47,42 @@ func (v *Vault) Sync() SyncState {
 	return state
 }
 
-func (v *Vault) SyncAccount() (Account, bool) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) SyncAccount() (Account, bool) {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	if v.data.Sync.Account == nil {
+	if vault.data.Sync.Account == nil {
 		return Account{}, false
 	}
 
-	return *v.data.Sync.Account, true
+	return *vault.data.Sync.Account, true
 }
 
-func (v *Vault) SetSync(state SyncState) error {
-	return v.update(func(d *Data) {
-		d.Sync = state
+func (vault *Vault) SetSync(state SyncState) error {
+	return vault.update(func(data *Data) {
+		data.Sync = state
 	})
 }
 
 var ErrChangedDuringSync = errors.New("vault: changed while syncing")
 
-func (v *Vault) ApplySynced(merged Data, state SyncState, revision uint64) error {
-	v.mu.RLock()
-	changed := v.rev != revision
-	v.mu.RUnlock()
+func (vault *Vault) ApplySynced(merged Data, state SyncState, revision uint64) error {
+	vault.mu.RLock()
+	changed := vault.rev != revision
+	vault.mu.RUnlock()
 
 	if changed {
 		return ErrChangedDuringSync
 	}
 
-	return v.update(func(d *Data) {
-		d.Hosts = merged.Hosts
-		d.Keys = merged.Keys
-		d.Forwards = merged.Forwards
-		d.Snippets = merged.Snippets
-		d.Triggers = merged.Triggers
-		d.KnownHosts = merged.KnownHosts
-		d.Folders = merged.Folders
-		d.Sync = state
+	return vault.update(func(data *Data) {
+		data.Hosts = merged.Hosts
+		data.Keys = merged.Keys
+		data.Forwards = merged.Forwards
+		data.Snippets = merged.Snippets
+		data.Triggers = merged.Triggers
+		data.KnownHosts = merged.KnownHosts
+		data.Folders = merged.Folders
+		data.Sync = state
 	})
 }

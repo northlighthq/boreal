@@ -74,187 +74,187 @@ type mcpSettings struct {
 	folderOK             bool
 }
 
-func (s *mcpSettings) allFolders(v *vault.Vault) []string {
-	if rev := v.Revision(); !s.folderOK || rev != s.folderRev {
-		s.folderList, s.folderRev, s.folderOK = v.Snapshot().AllFolders(), rev, true
+func (section *mcpSettings) allFolders(store *vault.Vault) []string {
+	if rev := store.Revision(); !section.folderOK || rev != section.folderRev {
+		section.folderList, section.folderRev, section.folderOK = store.Snapshot().AllFolders(), rev, true
 	}
 
-	return s.folderList
+	return section.folderList
 }
 
-func (s *mcpSettings) folder(name string) *widget.Bool {
-	if s.folders == nil {
-		s.folders = map[string]*widget.Bool{}
+func (section *mcpSettings) folder(name string) *widget.Bool {
+	if section.folders == nil {
+		section.folders = map[string]*widget.Bool{}
 	}
 
-	b := s.folders[name]
+	toggle := section.folders[name]
 
-	if b == nil {
-		b = new(widget.Bool)
-		s.folders[name] = b
+	if toggle == nil {
+		toggle = new(widget.Bool)
+		section.folders[name] = toggle
 	}
 
-	return b
+	return toggle
 }
 
-func (s *mcpSettings) sync(p vault.MCPPolicy, folders []string) {
-	s.enabled.Value, s.read.Value, s.write.Value, s.exec.Value = p.Enabled, p.Read, p.Access, p.Execute
-	s.files.Value, s.writes.Value, s.tunnels.Value = p.Files, p.Files && p.WriteFiles, p.Tunnels
-	s.scope.Value = hostsFolders
+func (section *mcpSettings) sync(policy vault.MCPPolicy, folders []string) {
+	section.enabled.Value, section.read.Value, section.write.Value, section.exec.Value = policy.Enabled, policy.Read, policy.Access, policy.Execute
+	section.files.Value, section.writes.Value, section.tunnels.Value = policy.Files, policy.Files && policy.WriteFiles, policy.Tunnels
+	section.scope.Value = hostsFolders
 
-	if p.AllHosts {
-		s.scope.Value = hostsAll
+	if policy.AllHosts {
+		section.scope.Value = hostsAll
 	}
 
-	for _, f := range append([]string{vault.RootFolder}, folders...) {
-		s.folder(f).Value = slices.Contains(p.Folders, f)
+	for _, file := range append([]string{vault.RootFolder}, folders...) {
+		section.folder(file).Value = slices.Contains(policy.Folders, file)
 	}
 }
 
-func (s *mcpSettings) policy(folders []string) vault.MCPPolicy {
-	p := vault.MCPPolicy{Enabled: s.enabled.Value, Read: s.read.Value, Access: s.write.Value, Execute: s.exec.Value, Files: s.files.Value, WriteFiles: s.files.Value && s.writes.Value, Tunnels: s.tunnels.Value, AllHosts: s.scope.Value == hostsAll}
+func (section *mcpSettings) policy(folders []string) vault.MCPPolicy {
+	policy := vault.MCPPolicy{Enabled: section.enabled.Value, Read: section.read.Value, Access: section.write.Value, Execute: section.exec.Value, Files: section.files.Value, WriteFiles: section.files.Value && section.writes.Value, Tunnels: section.tunnels.Value, AllHosts: section.scope.Value == hostsAll}
 
-	for _, f := range append([]string{vault.RootFolder}, folders...) {
-		if s.folder(f).Value {
-			p.Folders = append(p.Folders, f)
+	for _, file := range append([]string{vault.RootFolder}, folders...) {
+		if section.folder(file).Value {
+			policy.Folders = append(policy.Folders, file)
 		}
 	}
 
-	return p
+	return policy
 }
 
-func (s *mcpSettings) save(a base.Host, p vault.MCPPolicy) {
-	if s.saving.busy() {
-		s.queued = &p
+func (section *mcpSettings) save(app base.Host, policy vault.MCPPolicy) {
+	if section.saving.busy() {
+		section.queued = &policy
 		return
 	}
 
-	s.message = ""
-	v := a.Vault()
-	s.saving.run(a, func() error { return v.SetMCP(p) })
+	section.message = ""
+	store := app.Vault()
+	section.saving.run(app, func() error { return store.SetMCP(policy) })
 }
 
-func (s *mcpSettings) settle(a base.Host) {
-	err, ok := s.saving.poll()
+func (section *mcpSettings) settle(app base.Host) {
+	err, ok := section.saving.poll()
 
 	if !ok {
 		return
 	}
 
 	if err != nil {
-		s.message, s.queued = err.Error(), nil
+		section.message, section.queued = err.Error(), nil
 		return
 	}
 
-	if q := s.queued; q != nil {
-		s.queued = nil
-		s.save(a, *q)
+	if policy := section.queued; policy != nil {
+		section.queued = nil
+		section.save(app, *policy)
 	}
 }
 
-func (s *mcpSettings) update(a base.Host, gtx C) {
-	s.settle(a)
-	v := a.Vault()
-	current := v.MCP()
-	folders := s.allFolders(v)
+func (section *mcpSettings) update(app base.Host, gtx Context) {
+	section.settle(app)
+	store := app.Vault()
+	current := store.MCP()
+	folders := section.allFolders(store)
 	changed := false
 
-	for _, b := range []*widget.Bool{&s.enabled, &s.read, &s.write, &s.exec, &s.files, &s.writes, &s.tunnels} {
-		if b.Update(gtx) {
+	for _, toggle := range []*widget.Bool{&section.enabled, &section.read, &section.write, &section.exec, &section.files, &section.writes, &section.tunnels} {
+		if toggle.Update(gtx) {
 			changed = true
 		}
 	}
 
-	if s.scope.Update(gtx) {
+	if section.scope.Update(gtx) {
 		changed = true
 	}
 
-	for _, f := range append([]string{vault.RootFolder}, folders...) {
-		if s.folder(f).Update(gtx) {
+	for _, file := range append([]string{vault.RootFolder}, folders...) {
+		if section.folder(file).Update(gtx) {
 			changed = true
 		}
 	}
 
 	switch {
-	case changed && s.enabled.Value && !current.Enabled:
-		s.confirming, s.ask = true, askEnable
-	case changed && s.exec.Value && !current.Execute:
-		s.confirming, s.ask = true, askExecute
-	case changed && s.files.Value && s.writes.Value && !(current.Files && current.WriteFiles):
-		s.confirming, s.ask = true, askWriteFiles
+	case changed && section.enabled.Value && !current.Enabled:
+		section.confirming, section.ask = true, askEnable
+	case changed && section.exec.Value && !current.Execute:
+		section.confirming, section.ask = true, askExecute
+	case changed && section.files.Value && section.writes.Value && !(current.Files && current.WriteFiles):
+		section.confirming, section.ask = true, askWriteFiles
 	case changed:
-		s.save(a, s.policy(folders))
+		section.save(app, section.policy(folders))
 	}
 
-	if !s.saving.busy() {
-		s.sync(v.MCP(), folders)
+	if !section.saving.busy() {
+		section.sync(store.MCP(), folders)
 	}
 
-	if s.copy.Clicked(gtx) {
+	if section.copy.Clicked(gtx) {
 		gtx.Execute(clipboard.WriteCmd{Type: mimeText, Data: io.NopCloser(strings.NewReader(clientConfig()))})
-		a.Toasts().Success("Copied", "Paste it into your MCP client's settings.")
+		app.Toasts().Success("Copied", "Paste it into your MCP client's settings.")
 	}
 
-	if gtx.Now.Sub(s.loaded) > activityRefresh {
-		s.activity, s.loaded = windgatemcp.Recent(recentActivity), gtx.Now
+	if gtx.Now.Sub(section.loaded) > activityRefresh {
+		section.activity, section.loaded = windgatemcp.Recent(recentActivity), gtx.Now
 	}
 }
 
-func (s *mcpSettings) confirm(a base.Host, gtx C) {
-	k := a.Kit()
+func (section *mcpSettings) confirm(app base.Host, gtx Context) {
+	ui := app.Kit()
 
 	title, body, action := "Turn on MCP?", mcpWarning, "Turn on MCP"
 
-	switch s.ask {
+	switch section.ask {
 	case askExecute:
 		title, body, action = "Let MCP clients run commands?", execWarning, "Allow commands"
 	case askWriteFiles:
 		title, body, action = "Let MCP clients write files?", writeWarning, "Allow writing"
 	}
 
-	if s.confirmOK.Clicked(gtx) {
-		p := a.Vault().MCP()
+	if section.confirmOK.Clicked(gtx) {
+		policy := app.Vault().MCP()
 
-		switch s.ask {
+		switch section.ask {
 		case askExecute:
-			p.Execute = true
+			policy.Execute = true
 		case askWriteFiles:
-			p.Files, p.WriteFiles = true, true
+			policy.Files, policy.WriteFiles = true, true
 		default:
-			p.Enabled = true
+			policy.Enabled = true
 		}
 
-		s.save(a, p)
-		s.confirming = false
+		section.save(app, policy)
+		section.confirming = false
 		return
 	}
 
-	if s.cancel.Clicked(gtx) {
-		s.confirming = false
+	if section.cancel.Clicked(gtx) {
+		section.confirming = false
 		return
 	}
 
-	closed := k.Dialog(gtx, &s.confirmDlg, kit.DialogOpts{
+	closed := ui.Dialog(gtx, &section.confirmDlg, kit.DialogOpts{
 		Title: title,
 		Width: confirmWidth,
-		Body: func(gtx C) D {
+		Body: func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return layout.Inset{Right: 12, Top: 2}.Layout(gtx, func(gtx C) D { return icons.Shield.Layout(gtx, 20, k.Th.Warning) })
+				layout.Rigid(func(gtx Context) Dimensions {
+					return layout.Inset{Right: 12, Top: 2}.Layout(gtx, func(gtx Context) Dimensions { return icons.Shield.Layout(gtx, 20, ui.Th.Warning) })
 				}),
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 12}, body)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Color: ui.Th.TextMuted, MaxLines: 12}, body)
 				}),
 			)
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &s.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &s.confirmOK, kit.Danger, nil, action) },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &section.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &section.confirmOK, kit.Danger, nil, action) },
 		),
 	})
 
 	if closed {
-		s.confirming = false
+		section.confirming = false
 	}
 }
 
@@ -270,65 +270,65 @@ var clientConfig = sync.OnceValue(func() string {
 	}
 
 	cfg := map[string]any{"mcpServers": map[string]any{clientConfigKey: map[string]any{"command": exe, "args": []string{windgatemcp.Command}}}}
-	b, _ := json.MarshalIndent(cfg, "", "  ")
-	return string(b)
+	data, _ := json.MarshalIndent(cfg, "", "  ")
+	return string(data)
 })
 
-func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
-	k := p.k
-	th := k.Th
-	s := &d.mcp
-	v := a.Vault()
+func (dialog *Dialog) mcpPage(app base.Host, page page) []layout.FlexChild {
+	ui := page.ui
+	th := ui.Th
+	section := &dialog.mcp
+	store := app.Vault()
 
 	main := []layout.Widget{
-		p.item("Allow MCP", "Lets an MCP client start Windgate's server with “windgate mcp”. Off by default, and an imported file can never turn it on.", p.toggle(&s.enabled)),
+		page.item("Allow MCP", "Lets an MCP client start Windgate's server with “windgate mcp”. Off by default, and an imported file can never turn it on.", page.toggle(&section.enabled)),
 	}
 
-	if s.message != "" {
-		main = append(main, p.note(s.message, th.Danger))
+	if section.message != "" {
+		main = append(main, page.note(section.message, th.Danger))
 	}
 
-	if s.enabled.Value && v.HasPassword() && !v.OSUnlock() {
-		main = append(main, p.note("Your vault only opens with the master password, which an MCP client can't type. Turn on unlocking with "+vault.OSName+" in Security for MCP to work.", th.Warning))
+	if section.enabled.Value && store.HasPassword() && !store.OSUnlock() {
+		main = append(main, page.note("Your vault only opens with the master password, which an MCP client can't type. Turn on unlocking with "+vault.OSName+" in Security for MCP to work.", th.Warning))
 	}
 
 	children := []layout.FlexChild{
-		p.header(settingsPages[pageMCP].title),
-		p.group("Model Context Protocol", main...),
+		page.header(settingsPages[pageMCP].title),
+		page.group("Model Context Protocol", main...),
 	}
 
 	hosts := []layout.Widget{
-		p.item("Reach", "Every host, or only the folders you pick.", p.segmented(&s.scope, []string{"All hosts", "Chosen folders"})),
+		page.item("Reach", "Every host, or only the folders you pick.", page.segmented(&section.scope, []string{"All hosts", "Chosen folders"})),
 	}
 
-	if s.scope.Value == hostsFolders {
-		folders := append([]string{vault.RootFolder}, s.allFolders(v)...)
+	if section.scope.Value == hostsFolders {
+		folders := append([]string{vault.RootFolder}, section.allFolders(store)...)
 
-		hosts = append(hosts, p.block(func(gtx C) D {
+		hosts = append(hosts, page.block(func(gtx Context) Dimensions {
 			rows := make([]layout.FlexChild, 0, len(folders)+1)
 
-			for i, f := range folders {
-				label := strings.ReplaceAll(f, vault.FolderSep, " › ")
+			for index, folder := range folders {
+				label := strings.ReplaceAll(folder, vault.FolderSep, " › ")
 
-				if f == vault.RootFolder {
+				if folder == vault.RootFolder {
 					label = "Hosts without a folder"
 				}
 
-				rows = append(rows, layout.Rigid(func(gtx C) D {
+				rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
 					in := layout.Inset{}
 
-					if i > 0 {
+					if index > 0 {
 						in.Top = 10
 					}
 
-					return in.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, s.folder(f), label) })
+					return in.Layout(gtx, func(gtx Context) Dimensions { return ui.Checkbox(gtx, section.folder(folder), label) })
 				}))
 			}
 
-			if !v.MCP().Scoped() {
-				rows = append(rows, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Top: 12}.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Warning, MaxLines: 2}, "No folders chosen yet, so MCP clients can't reach any host.")
+			if !store.MCP().Scoped() {
+				rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
+					return layout.Inset{Top: 12}.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Warning, MaxLines: 2}, "No folders chosen yet, so MCP clients can't reach any host.")
 					})
 				}))
 			}
@@ -339,73 +339,75 @@ func (d *Dialog) mcpPage(a base.Host, p page) []layout.FlexChild {
 
 	activity := []layout.Widget{}
 
-	if len(s.activity) == 0 {
-		activity = append(activity, p.note("Nothing yet.", th.TextMuted))
+	if len(section.activity) == 0 {
+		activity = append(activity, page.note("Nothing yet.", th.TextMuted))
 	}
 
-	for i := len(s.activity) - 1; i >= 0; i-- {
-		r := s.activity[i]
-		title := r.Tool
+	for index := len(section.activity) - 1; index >= 0; index-- {
+		record := section.activity[index]
+		title := record.Tool
 
-		if r.Host != "" {
-			title += " · " + r.Host
+		if record.Host != "" {
+			title += " · " + record.Host
 		}
 
-		desc, c := r.Time.Local().Format(timeLayout), th.TextMuted
+		desc, tint := record.Time.Local().Format(timeLayout), th.TextMuted
 
-		if r.Command != "" {
-			desc += " · " + r.Command
+		if record.Command != "" {
+			desc += " · " + record.Command
 		}
 
-		if r.Path != "" {
-			desc += " · " + r.Path
+		if record.Path != "" {
+			desc += " · " + record.Path
 		}
 
-		if r.Tunnel != "" {
-			desc += " · " + r.Tunnel
+		if record.Tunnel != "" {
+			desc += " · " + record.Tunnel
 		}
 
-		if r.Outcome != windgatemcp.OutcomeOK {
-			desc, c = desc+" · "+r.Error, th.Danger
+		if record.Outcome != windgatemcp.OutcomeOK {
+			desc, tint = desc+" · "+record.Error, th.Danger
 		}
 
-		activity = append(activity, p.itemColor(title, desc, c, nil))
+		activity = append(activity, page.itemColor(title, desc, tint, nil))
 	}
 
 	perms := []layout.Widget{
-		p.item("Read", "List hosts, keys and snippets, and see which keys each host accepts.", p.toggle(&s.read)),
-		p.item("Change access", "Add and remove keys in a host's authorized_keys. Windgate backs the file up first and never removes the key it signs in with.", p.toggle(&s.write)),
-		p.itemColor("Run commands", "Run any command or snippet on the hosts below, without a terminal and with a time limit. Every command is logged.", th.Warning, p.toggle(&s.exec)),
-		p.item("Read files", "Browse folders and read files on the hosts below over SFTP.", p.toggle(&s.files)),
+		page.item("Read", "List hosts, keys and snippets, and see which keys each host accepts.", page.toggle(&section.read)),
+		page.item("Change access", "Add and remove keys in a host's authorized_keys. Windgate backs the file up first and never removes the key it signs in with.", page.toggle(&section.write)),
+		page.itemColor("Run commands", "Run any command or snippet on the hosts below, without a terminal and with a time limit. Every command is logged.", th.Warning, page.toggle(&section.exec)),
+		page.item("Read files", "Browse folders and read files on the hosts below over SFTP.", page.toggle(&section.files)),
 	}
 
-	if s.files.Value {
-		perms = append(perms, p.itemColor("Write files", "Create and replace files, never in ~/.ssh. A file is only replaced when the client asks to, and every path is logged.", th.Warning, p.toggle(&s.writes)))
+	if section.files.Value {
+		perms = append(perms, page.itemColor("Write files", "Create and replace files, never in ~/.ssh. A file is only replaced when the client asks to, and every path is logged.", th.Warning, page.toggle(&section.writes)))
 	}
 
-	perms = append(perms, p.item("Start tunnels", "Start and stop the tunnels saved for the hosts below, only those that listen on this computer. They stop after their time limit, when the client disconnects or when you turn this off.", p.toggle(&s.tunnels)))
+	perms = append(perms, page.item("Start tunnels", "Start and stop the tunnels saved for the hosts below, only those that listen on this computer. They stop after their time limit, when the client disconnects or when you turn this off.", page.toggle(&section.tunnels)))
 
-	return append(children, layout.Rigid(func(gtx C) D {
-		return mcpReveal(k, gtx, &s.enabled,
-			p.group("Permissions", perms...),
-			p.group("Hosts", hosts...),
-			p.group("Connect a client",
-				p.note("Add this to your MCP client's configuration:", th.TextMuted),
-				p.block(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
+	return append(children, layout.Rigid(func(gtx Context) Dimensions {
+		return mcpReveal(ui, gtx, &section.enabled,
+			page.group("Permissions", perms...),
+			page.group("Hosts", hosts...),
+			page.group("Connect a client",
+				page.note("Add this to your MCP client's configuration:", th.TextMuted),
+				page.block(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 12}, clientConfig())
 				}),
-				p.block(func(gtx C) D { return k.Button(gtx, &s.copy, kit.Secondary, icons.Copy, "Copy configuration") }),
+				page.block(func(gtx Context) Dimensions {
+					return ui.Button(gtx, &section.copy, kit.Secondary, icons.Copy, "Copy configuration")
+				}),
 			),
-			p.group("Recent activity", activity...),
+			page.group("Recent activity", activity...),
 		)
 	}))
 }
 
-func mcpReveal(k *kit.Kit, gtx C, enabled *widget.Bool, groups ...layout.FlexChild) D {
-	shown := k.Animated(gtx, kit.Key(enabled, mcpRevealKey), kit.B2F(enabled.Value), kit.Slow)
+func mcpReveal(ui *kit.Kit, gtx Context, enabled *widget.Bool, groups ...layout.FlexChild) Dimensions {
+	shown := ui.Animated(gtx, kit.Key(enabled, mcpRevealKey), kit.B2F(enabled.Value), kit.Slow)
 
 	if shown <= mcpRevealHidden {
-		return D{}
+		return Dimensions{}
 	}
 
 	macro := op.Record(gtx.Ops)
@@ -423,5 +425,5 @@ func mcpReveal(k *kit.Kit, gtx C, enabled *widget.Bool, groups ...layout.FlexChi
 	defer paint.PushOpacity(gtx.Ops, shown).Pop()
 	defer op.Offset(image.Pt(0, rise)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
-	return D{Size: image.Pt(dims.Size.X, height)}
+	return Dimensions{Size: image.Pt(dims.Size.X, height)}
 }

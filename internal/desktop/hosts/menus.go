@@ -14,80 +14,80 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
-func (p *Panel) handleMenus(a base.Host, gtx C) {
-	if i, ok := p.menu.Chosen(); ok {
-		p.hostAction(a, gtx, i)
+func (panel *Panel) handleMenus(app base.Host, gtx Context) {
+	if index, ok := panel.menu.Chosen(); ok {
+		panel.hostAction(app, gtx, index)
 	}
 
-	if i, ok := p.moveMenu.Chosen(); ok && i < len(p.moveDest) {
-		a.Vault().MoveHost(p.menuHost.ID, p.moveDest[i])
+	if index, ok := panel.moveMenu.Chosen(); ok && index < len(panel.moveDest) {
+		app.Vault().MoveHost(panel.menuHost.ID, panel.moveDest[index])
 	}
 
-	if i, ok := p.folderMenu.Chosen(); ok {
-		p.folderAction(a, i)
+	if index, ok := panel.folderMenu.Chosen(); ok {
+		panel.folderAction(app, index)
 	}
 }
 
-func (p *Panel) hostAction(a base.Host, gtx C, i int) {
-	h := p.menuHost
+func (panel *Panel) hostAction(app base.Host, gtx Context, index int) {
+	host := panel.menuHost
 
-	switch i {
+	switch index {
 	case hostMenuConnect:
-		a.Connect(h)
+		app.Connect(host)
 	case hostMenuSplit:
-		a.ConnectSplit(h)
+		app.ConnectSplit(host)
 	case hostMenuSFTP:
-		a.OpenSFTP(h)
+		app.OpenSFTP(host)
 	case hostMenuEdit:
-		a.OpenDocked(base.Right, NewEditor(a, h))
+		app.OpenDocked(base.Right, NewEditor(app, host))
 	case hostMenuDuplicate:
-		h.ID = ""
-		h.Label += " (copy)"
-		a.Vault().SaveHost(h)
+		host.ID = ""
+		host.Label += " (copy)"
+		app.Vault().SaveHost(host)
 	case hostMenuMove:
-		p.openMoveMenu(gtx, h)
+		panel.openMoveMenu(gtx, host)
 	case hostMenuCopy:
-		cmd := "ssh " + h.Target()
+		cmd := "ssh " + host.Target()
 
-		if h.Port != 22 && h.Port != 0 {
-			cmd = "ssh -p " + strconv.Itoa(h.Port) + " " + strings.TrimSuffix(h.Target(), ":"+strconv.Itoa(h.Port))
+		if host.Port != 22 && host.Port != 0 {
+			cmd = "ssh -p " + strconv.Itoa(host.Port) + " " + strings.TrimSuffix(host.Target(), ":"+strconv.Itoa(host.Port))
 		}
 
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(cmd))})
-		a.Toasts().Info("Copied", cmd)
+		app.Toasts().Info("Copied", cmd)
 	case hostMenuDelete:
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this host?", "“"+h.Title()+"” and its port forwarding rules will be removed.", "Delete", func() {
-			a.Vault().DeleteHost(h.ID)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this host?", "“"+host.Title()+"” and its port forwarding rules will be removed.", "Delete", func() {
+			app.Vault().DeleteHost(host.ID)
 		}))
 	}
 }
 
-func (p *Panel) openMoveMenu(gtx C, h vault.Host) {
-	current := vault.CleanFolder(h.Group)
-	p.moveDest = append(p.moveDest[:0], "")
+func (panel *Panel) openMoveMenu(gtx Context, host vault.Host) {
+	current := vault.CleanFolder(host.Group)
+	panel.moveDest = append(panel.moveDest[:0], "")
 	items := []kit.MenuItem{{Label: "No folder", Icon: icons.HomeOutline, Disabled: current == ""}}
 
-	for _, f := range p.folders {
-		p.moveDest = append(p.moveDest, f)
-		items = append(items, kit.MenuItem{Label: vault.FolderName(f), Icon: icons.FolderOutline, Disabled: f == current, Depth: strings.Count(f, vault.FolderSep)})
+	for _, folder := range panel.folders {
+		panel.moveDest = append(panel.moveDest, folder)
+		items = append(items, kit.MenuItem{Label: vault.FolderName(folder), Icon: icons.FolderOutline, Disabled: folder == current, Depth: strings.Count(folder, vault.FolderSep)})
 	}
 
-	p.moveMenu.Width = 240
-	p.moveMenu.Open(items, image.Pt(gtx.Dp(24), gtx.Dp(30)))
+	panel.moveMenu.Width = 240
+	panel.moveMenu.Open(items, image.Pt(gtx.Dp(24), gtx.Dp(30)))
 }
 
-func (p *Panel) folderAction(a base.Host, i int) {
-	path := p.menuFolder
+func (panel *Panel) folderAction(app base.Host, index int) {
+	path := panel.menuFolder
 
-	switch i {
+	switch index {
 	case folderMenuNewHost:
-		h := Defaults()
-		h.Group = path
-		a.OpenDocked(base.Right, NewEditor(a, h))
+		host := Defaults()
+		host.Group = path
+		app.OpenDocked(base.Right, NewEditor(app, host))
 	case folderMenuNewFolder:
-		p.newFolder(a, path)
+		panel.newFolder(app, path)
 	case folderMenuRename:
-		p.renameFolder(a, path)
+		panel.renameFolder(app, path)
 	case folderMenuDelete:
 		dest := "the root"
 
@@ -96,8 +96,8 @@ func (p *Panel) folderAction(a base.Host, i int) {
 		}
 
 		msg := "“" + vault.FolderName(path) + "” and its subfolders will be removed. Their hosts move to " + dest + "."
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this folder?", msg, "Delete", func() {
-			a.Vault().DeleteFolder(path)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this folder?", msg, "Delete", func() {
+			app.Vault().DeleteFolder(path)
 		}))
 	}
 }

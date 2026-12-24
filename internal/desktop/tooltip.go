@@ -12,12 +12,12 @@ const (
 	settingsShortcut  = "Ctrl+Alt+S"
 )
 
-func (c *chrome) tooltip(a *App, gtx C, anchor image.Point, label, shortcut string) {
-	a.kit.Tooltip(gtx, anchor, label, shortcut, kit.TipRight)
+func (chrome *chrome) tooltip(app *App, gtx Context, anchor image.Point, label, shortcut string) {
+	app.kit.Tooltip(gtx, anchor, label, shortcut, kit.TipRight)
 }
 
-func (c *chrome) buttonTip(a *App, gtx C, clk *widget.Clickable, size image.Point, label, shortcut string, place kit.TipPlacement) {
+func (chrome *chrome) buttonTip(app *App, gtx Context, clk *widget.Clickable, size image.Point, label, shortcut string, place kit.TipPlacement) {
 	if clk.Hovered() {
-		a.kit.Tooltip(gtx, size, label, shortcut, place)
+		app.kit.Tooltip(gtx, size, label, shortcut, place)
 	}
 }

@@ -18,128 +18,128 @@ type activityItem struct {
 	icon  *icons.Icon
 }
 
-func (t *tools) activity() []activityItem {
+func (tools *tools) activity() []activityItem {
 	return []activityItem{
-		{t.indexOf(t.hosts), icons.LucideServer},
-		{t.indexOf(t.sftp), icons.LucideFolder},
-		{t.indexOf(t.snippets), icons.LucideCode},
-		{t.indexOf(t.keys), icons.LucideKey},
-		{t.indexOf(t.forwards), icons.LucideCable},
-		{t.indexOf(t.known), icons.LucideFingerprint},
+		{tools.indexOf(tools.hosts), icons.LucideServer},
+		{tools.indexOf(tools.sftp), icons.LucideFolder},
+		{tools.indexOf(tools.snippets), icons.LucideCode},
+		{tools.indexOf(tools.keys), icons.LucideKey},
+		{tools.indexOf(tools.forwards), icons.LucideCable},
+		{tools.indexOf(tools.known), icons.LucideFingerprint},
 	}
 }
 
-func (c *chrome) activityBar(a *App, gtx C) D {
-	c.handleNav(a, gtx)
+func (chrome *chrome) activityBar(app *App, gtx Context) Dimensions {
+	chrome.handleNav(app, gtx)
 
 	height := gtx.Constraints.Max.Y
-	width := gtx.Dp(a.th().RailWidth)
+	width := gtx.Dp(app.th().RailWidth)
 	size := image.Pt(width, height)
 	gtx.Constraints = layout.Exact(size)
 
 	top := gtx.Dp(headerHeight)
 
-	if a.trafficLights() {
+	if app.trafficLights() {
 		top += gtx.Dp(macLogoHeight)
 	}
 
 	moveArea(gtx, image.Pt(width, top))
 
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			gtx.Constraints = layout.Exact(image.Pt(width, top))
-			home := homeBox(gtx, a.th())
+			home := homeBox(gtx, app.th())
 			defer op.Offset(image.Pt((width-home.X)/2, top-gtx.Dp(headerHeight)+titleLine(gtx)-home.Y/2)).Push(gtx.Ops).Pop()
-			c.homeButton(a, gtx)
-			return D{Size: image.Pt(width, top)}
+			chrome.homeButton(app, gtx)
+			return Dimensions{Size: image.Pt(width, top)}
 		}),
-		layout.Rigid(kit.Gap(a.th().RailGroupGap)),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(kit.Gap(app.th().RailGroupGap)),
+		layout.Rigid(func(gtx Context) Dimensions {
 			var items []layout.FlexChild
 
-			for _, it := range a.tools.activity() {
-				i := it.index
-				tw := a.tools.list[i]
-				active := a.tools.open[base.Left] == i && a.docked[base.Left] == nil
-				items = append(items, layout.Rigid(func(gtx C) D {
-					return c.activityButton(a, gtx, &a.tools.rows[i], it.icon, tw.Title(), toolShortcut(i), active, false)
+			for _, it := range app.tools.activity() {
+				index := it.index
+				tw := app.tools.list[index]
+				active := app.tools.open[base.Left] == index && app.docked[base.Left] == nil
+				items = append(items, layout.Rigid(func(gtx Context) Dimensions {
+					return chrome.activityButton(app, gtx, &app.tools.rows[index], it.icon, tw.Title(), toolShortcut(index), active, false)
 				}))
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
 		}),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(0, gtx.Constraints.Min.Y)} }),
-		layout.Rigid(func(gtx C) D {
-			label := upgradeLabel(a.Update())
+		layout.Flexed(1, func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(0, gtx.Constraints.Min.Y)} }),
+		layout.Rigid(func(gtx Context) Dimensions {
+			label := upgradeLabel(app.Update())
 
 			if label == "" {
-				return D{}
+				return Dimensions{}
 			}
 
-			return c.activityButton(a, gtx, &c.upgrade, icons.Download, label, "", false, true)
+			return chrome.activityButton(app, gtx, &chrome.upgrade, icons.Download, label, "", false, true)
 		}),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D { return c.avatarButton(a, gtx) })
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions { return chrome.avatarButton(app, gtx) })
 		}),
 	)
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func titleLine(gtx C) int {
+func titleLine(gtx Context) int {
 	return gtx.Dp(titleTop) + gtx.Dp(titleButton)/2
 }
 
-func (c *chrome) homeButton(a *App, gtx C) D {
-	k := a.kit
+func (chrome *chrome) homeButton(app *App, gtx Context) Dimensions {
+	ui := app.kit
 
-	if ev := c.home.Update(gtx); ev.Click {
-		a.ws.show(-1)
+	if ev := chrome.home.Update(gtx); ev.Click {
+		app.ws.show(-1)
 	}
 
-	size := homeBox(gtx, k.Th)
-	g := gtx
-	g.Constraints = layout.Exact(size)
-	k.Row(g, &c.home, kit.RowOpts{Height: homeButtonSize, Plain: true}, func(gtx C) D { return D{} })
+	size := homeBox(gtx, ui.Th)
+	nested := gtx
+	nested.Constraints = layout.Exact(size)
+	ui.Row(nested, &chrome.home, kit.RowOpts{Height: homeButtonSize, Plain: true}, func(gtx Context) Dimensions { return Dimensions{} })
 
-	logoSize := mark.IconSize(k.Th.Name)
-	logo := mark.Size(gtx, k.Th.Name, logoSize)
+	logoSize := mark.IconSize(ui.Th.Name)
+	logo := mark.Size(gtx, ui.Th.Name, logoSize)
 	off := op.Offset(image.Pt((size.X-logo.X)/2, (size.Y-logo.Y)/2)).Push(gtx.Ops)
-	mark.Layout(gtx, k.Th.Name, logoSize)
+	mark.Layout(gtx, ui.Th.Name, logoSize)
 	off.Pop()
 
-	if c.home.Hovered() {
-		c.tooltip(a, gtx, size, "Home", "")
+	if chrome.home.Hovered() {
+		chrome.tooltip(app, gtx, size, "Home", "")
 	}
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func homeBox(gtx C, th *theme.Theme) image.Point {
+func homeBox(gtx Context, th *theme.Theme) image.Point {
 	box := gtx.Dp(homeButtonSize)
 	logo := mark.Size(gtx, th.Name, mark.IconSize(th.Name))
 
 	return image.Pt(max(box, logo.X+gtx.Dp(homeButtonPadding)), box)
 }
 
-func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label, shortcut string, active, lit bool) D {
-	k := a.kit
-	th := a.th()
-	width := gtx.Dp(a.th().RailWidth)
+func (chrome *chrome) activityButton(app *App, gtx Context, row *kit.Row, ic *icons.Icon, label, shortcut string, active, lit bool) Dimensions {
+	ui := app.kit
+	th := app.th()
+	width := gtx.Dp(app.th().RailWidth)
 	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
-	hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
-	on := k.Animated(gtx, kit.Key(r, 10), kit.B2F(active), kit.Fast)
+	hv := ui.Hover(gtx, kit.Key(row, 9), row.Hovered())
+	on := ui.Animated(gtx, kit.Key(row, 10), kit.B2F(active), kit.Fast)
 	fg := kit.Lerp(kit.Lerp(th.TextFaint, th.Text, hv), th.Text, on)
 
 	if lit {
 		fg = th.Accent
 	}
 
-	g := gtx
-	g.Constraints = layout.Exact(size)
-	k.Row(g, r, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
+	nested := gtx
+	nested.Constraints = layout.Exact(size)
+	ui.Row(nested, row, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx Context) Dimensions { return Dimensions{} })
 
 	if bg := kit.Lerp(kit.Fade(th.Hover, hv), th.Selection, on); bg.A > 0 && !th.PlainIcons {
 		box := gtx.Dp(36)
@@ -158,41 +158,41 @@ func (c *chrome) activityButton(a *App, gtx C, r *kit.Row, ic *icons.Icon, label
 	ic.Layout(gtx, 20, fg)
 	off.Pop()
 
-	if !r.Hovered() && c.tipOff == r {
-		c.tipOff = nil
+	if !row.Hovered() && chrome.tipOff == row {
+		chrome.tipOff = nil
 	}
 
-	if r.Hovered() && c.tipOff != r {
-		c.tooltip(a, gtx, size, label, shortcut)
+	if row.Hovered() && chrome.tipOff != row {
+		chrome.tooltip(app, gtx, size, label, shortcut)
 	}
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (c *chrome) handleNav(a *App, gtx C) {
-	if c.search.Clicked(gtx) {
-		a.palette.Show()
+func (chrome *chrome) handleNav(app *App, gtx Context) {
+	if chrome.search.Clicked(gtx) {
+		app.palette.Show()
 	}
 
-	if ev := c.upgrade.Update(gtx); ev.Click {
-		switch a.Update().State {
+	if ev := chrome.upgrade.Update(gtx); ev.Click {
+		switch app.Update().State {
 		case base.UpdateAvailable, base.UpdateFailed:
-			a.DownloadUpdate()
+			app.DownloadUpdate()
 		case base.UpdateReady:
-			a.RestartToUpdate()
+			app.RestartToUpdate()
 		}
 	}
 
-	if ev := c.settings.Update(gtx); ev.Click {
-		c.tipOff = &c.settings
-		a.OpenSettings()
+	if ev := chrome.settings.Update(gtx); ev.Click {
+		chrome.tipOff = &chrome.settings
+		app.OpenSettings()
 	}
 
-	for i := range a.tools.list {
-		if ev := a.tools.rows[i].Update(gtx); ev.Click {
-			c.tipOff = &a.tools.rows[i]
-			a.docked[base.Left] = nil
-			a.tools.toggleIndex(a, i)
+	for index := range app.tools.list {
+		if ev := app.tools.rows[index].Update(gtx); ev.Click {
+			chrome.tipOff = &app.tools.rows[index]
+			app.docked[base.Left] = nil
+			app.tools.toggleIndex(app, index)
 		}
 	}
 }

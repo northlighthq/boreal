@@ -44,8 +44,8 @@ func shortcutFilters() []event.Filter {
 	return filters
 }
 
-func (a *App) handleShortcuts(gtx C) {
-	filters := a.snippetKeys().filters
+func (app *App) handleShortcuts(gtx Context) {
+	filters := app.snippetKeys().filters
 
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -54,65 +54,65 @@ func (a *App) handleShortcuts(gtx C) {
 			return
 		}
 
-		e, ok := ev.(key.Event)
+		keyEvent, ok := ev.(key.Event)
 
 		if !ok {
 			continue
 		}
 
-		if e.State != key.Press || a.modal != nil {
+		if keyEvent.State != key.Press || app.modal != nil {
 			continue
 		}
 
-		if a.runSnippetKey(snippets.Binding{Name: e.Name, Mods: e.Modifiers}.String()) {
+		if app.runSnippetKey(snippets.Binding{Name: keyEvent.Name, Mods: keyEvent.Modifiers}.String()) {
 			continue
 		}
 
-		a.shortcut(e)
+		app.shortcut(keyEvent)
 	}
 }
 
-func (a *App) shortcut(e key.Event) {
-	shift := e.Modifiers.Contain(key.ModShift)
+func (app *App) shortcut(keyEvent key.Event) {
+	shift := keyEvent.Modifiers.Contain(key.ModShift)
 
-	switch e.Name {
+	switch keyEvent.Name {
 	case "P":
-		a.palette.Show()
+		app.palette.Show()
 	case "T":
-		a.NewLocalTab(a.DefaultProfile())
+		app.NewLocalTab(app.DefaultProfile())
 	case "W":
-		a.closeCurrent()
+		app.closeCurrent()
 	case "D":
-		a.ws.split(a, true)
+		app.ws.split(app, true)
 	case "E":
-		a.ws.split(a, false)
+		app.ws.split(app, false)
 	case "N":
-		a.OpenDocked(base.Right, hosts.NewEditor(a, vault.Host{}))
+		app.OpenDocked(base.Right, hosts.NewEditor(app, vault.Host{}))
 	case "L":
-		a.LockVault()
+		app.LockVault()
 	case "B":
-		a.toggleActiveBroadcast()
+		app.toggleActiveBroadcast()
 	case key.NameTab:
 		if shift {
-			a.ws.cycle(-1)
+			app.ws.cycle(-1)
 		} else {
-			a.ws.cycle(1)
+			app.ws.cycle(1)
 		}
 	case key.NamePageDown:
-		a.ws.cycle(1)
+		app.ws.cycle(1)
 	case key.NamePageUp:
-		a.ws.cycle(-1)
+		app.ws.cycle(-1)
 	case "1", "2", "3", "4", "5", "6":
-		a.tools.toggleIndex(a, int(e.Name[0]-'1'))
+		app.tools.toggleIndex(app, int(keyEvent.Name[0]-'1'))
 	case key.NameLeftArrow:
-		a.ws.moveFocus(-1, 0)
+		app.ws.moveFocus(-1, 0)
 	case key.NameRightArrow:
-		a.ws.moveFocus(1, 0)
+		app.ws.moveFocus(1, 0)
 	case key.NameUpArrow:
-		a.ws.moveFocus(0, -1)
+		app.ws.moveFocus(0, -1)
 	case key.NameDownArrow:
-		a.ws.moveFocus(0, 1)
+		app.ws.moveFocus(0, 1)
 	case ",", "S":
-		a.OpenSettings()
+		app.OpenSettings()
 	}
 }

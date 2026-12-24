@@ -53,119 +53,119 @@ type tools struct {
 	sftp     *sftp.Panel
 }
 
-func (t *tools) init(a *App) {
-	t.hosts = hosts.New(a)
-	t.keys = keychain.New(a)
-	t.forwards = forwards.New(a)
-	t.snippets = snippets.New(a)
-	t.known = knownhosts.New(a)
-	t.sftp = sftp.New(a)
+func (tools *tools) init(app *App) {
+	tools.hosts = hosts.New(app)
+	tools.keys = keychain.New(app)
+	tools.forwards = forwards.New(app)
+	tools.snippets = snippets.New(app)
+	tools.known = knownhosts.New(app)
+	tools.sftp = sftp.New(app)
 
-	t.list = []base.Tool{t.hosts, t.keys, t.forwards, t.snippets, t.known, t.sftp}
-	t.rows = make([]kit.Row, len(t.list))
-	t.open = [2]int{-1, -1}
-	t.shown = [2]int{-1, -1}
-	t.width = [2]unit.Dp{unit.Dp(a.settings.SidebarWidth), rightPanelWidth}
+	tools.list = []base.Tool{tools.hosts, tools.keys, tools.forwards, tools.snippets, tools.known, tools.sftp}
+	tools.rows = make([]kit.Row, len(tools.list))
+	tools.open = [2]int{-1, -1}
+	tools.shown = [2]int{-1, -1}
+	tools.width = [2]unit.Dp{unit.Dp(app.settings.SidebarWidth), rightPanelWidth}
 
-	if a.settings.SidebarOpen != sidebarHidden {
-		t.open[base.Left] = 0
+	if app.settings.SidebarOpen != sidebarHidden {
+		tools.open[base.Left] = 0
 	}
 
-	t.refresh(a)
+	tools.refresh(app)
 }
 
-func (t *tools) refresh(a *App) {
-	for _, w := range t.list {
-		w.Refresh()
+func (tools *tools) refresh(app *App) {
+	for _, tool := range tools.list {
+		tool.Refresh()
 	}
 }
 
-func (t *tools) toggleIndex(a *App, i int) {
-	if i < 0 || i >= len(t.list) {
+func (tools *tools) toggleIndex(app *App, index int) {
+	if index < 0 || index >= len(tools.list) {
 		return
 	}
 
-	s := base.Left
+	left := base.Left
 
-	if t.open[s] == i {
-		t.open[s] = -1
-		a.ws.focusActive()
+	if tools.open[left] == index {
+		tools.open[left] = -1
+		app.ws.focusActive()
 	} else {
-		t.open[s] = i
+		tools.open[left] = index
 	}
 
-	t.saveOpen(a)
+	tools.saveOpen(app)
 }
 
-func (t *tools) show(a *App, w base.Tool) {
-	for i, x := range t.list {
-		if x == w {
-			t.open[base.Left] = i
+func (tools *tools) show(app *App, tool base.Tool) {
+	for index, candidate := range tools.list {
+		if candidate == tool {
+			tools.open[base.Left] = index
 		}
 	}
 
-	t.saveOpen(a)
+	tools.saveOpen(app)
 }
 
-func (t *tools) saveOpen(a *App) {
-	a.settings.SidebarOpen = "hosts"
+func (tools *tools) saveOpen(app *App) {
+	app.settings.SidebarOpen = "hosts"
 
-	if t.open[base.Left] < 0 {
-		a.settings.SidebarOpen = sidebarHidden
+	if tools.open[base.Left] < 0 {
+		app.settings.SidebarOpen = sidebarHidden
 	}
 }
 
-func (t *tools) toggleSide(a *App, s base.Side) {
-	if t.open[s] >= 0 {
-		t.open[s] = -1
-		t.saveOpen(a)
-		a.ws.focusActive()
+func (tools *tools) toggleSide(app *App, side base.Side) {
+	if tools.open[side] >= 0 {
+		tools.open[side] = -1
+		tools.saveOpen(app)
+		app.ws.focusActive()
 		return
 	}
 
-	if s == base.Right && a.docked[base.Right] == nil {
+	if side == base.Right && app.docked[base.Right] == nil {
 		return
 	}
 
-	i := t.shown[s]
+	index := tools.shown[side]
 
-	if i < 0 {
-		for j, w := range t.list {
-			if w.Side() == s {
-				i = j
+	if index < 0 {
+		for next, tool := range tools.list {
+			if tool.Side() == side {
+				index = next
 				break
 			}
 		}
 	}
 
-	t.open[s] = i
-	t.saveOpen(a)
+	tools.open[side] = index
+	tools.saveOpen(app)
 }
 
-func (t *tools) panel(a *App, gtx C, s base.Side) D {
-	th := a.th()
-	k := a.kit
+func (tools *tools) panel(app *App, gtx Context, side base.Side) Dimensions {
+	th := app.th()
+	ui := app.kit
 
-	if t.hide[s].Clicked(gtx) {
-		a.undock(s)
-		t.open[s] = -1
-		t.saveOpen(a)
-		a.ws.focusActive()
+	if tools.hide[side].Clicked(gtx) {
+		app.undock(side)
+		tools.open[side] = -1
+		tools.saveOpen(app)
+		app.ws.focusActive()
 	}
 
-	if s == base.Right && a.docked[base.Right] == nil {
-		t.open[s] = -1
+	if side == base.Right && app.docked[base.Right] == nil {
+		tools.open[side] = -1
 
-		if t.leaving[s] == nil {
-			return D{}
+		if tools.leaving[side] == nil {
+			return Dimensions{}
 		}
 	}
 
-	if i := t.open[s]; i >= 0 {
-		t.shown[s] = i
+	if index := tools.open[side]; index >= 0 {
+		tools.shown[side] = index
 	}
 
-	full := gtx.Dp(t.width[s])
+	full := gtx.Dp(tools.width[side])
 
 	if gtx.Constraints.Max.X-full < gtx.Dp(minMainWidth) {
 		full = gtx.Constraints.Max.X
@@ -173,69 +173,69 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 
 	target := float32(0)
 
-	if t.open[s] >= 0 {
+	if tools.open[side] >= 0 {
 		target = float32(full)
 	}
 
-	width := int(k.Animated(gtx, kit.Key(&t.width[s], 0), target, kit.Slow))
+	width := int(ui.Animated(gtx, kit.Key(&tools.width[side], 0), target, kit.Slow))
 
-	if width <= 0 || t.shown[s] < 0 {
-		t.leaving[s] = nil
-		return D{}
+	if width <= 0 || tools.shown[side] < 0 {
+		tools.leaving[side] = nil
+		return Dimensions{}
 	}
 
-	tw := t.list[t.shown[s]]
+	tw := tools.list[tools.shown[side]]
 	height := gtx.Constraints.Max.Y
 
-	if t.swapFrom[s] != t.shown[s]+1 {
-		t.swapFrom[s] = t.shown[s] + 1
-		t.swap[s].Set(0)
+	if tools.swapFrom[side] != tools.shown[side]+1 {
+		tools.swapFrom[side] = tools.shown[side] + 1
+		tools.swap[side].Set(0)
 	}
 
-	fade := t.swap[s].Animate(gtx, 1, kit.Slow)
+	fade := tools.swap[side].Animate(gtx, 1, kit.Slow)
 	outer := image.Pt(width, height)
 
 	defer clip.Rect{Max: outer}.Push(gtx.Ops).Pop()
 
-	if p := float32(width) / float32(full); p < 1 {
-		defer paint.PushOpacity(gtx.Ops, p*p).Pop()
+	if progress := float32(width) / float32(full); progress < 1 {
+		defer paint.PushOpacity(gtx.Ops, progress*progress).Pop()
 	}
 	panel := image.Rect(0, 0, full, height)
 
-	header := func(gtx C) D {
-		return layout.Inset{Left: 12, Right: 4, Top: 6, Bottom: 4}.Layout(gtx, func(gtx C) D {
+	header := func(gtx Context) Dimensions {
+		return layout.Inset{Left: 12, Right: 4, Top: 6, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 			gtx.Constraints.Min.Y = gtx.Dp(26)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, tw.Title())
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, tw.Title())
 				}),
-				layout.Rigid(func(gtx C) D { return tw.Actions(gtx) }),
-				layout.Rigid(func(gtx C) D {
-					return k.IconButtonSized(gtx, &t.hide[s], icons.Close, false, 26, 16, th.TextMuted)
+				layout.Rigid(func(gtx Context) Dimensions { return tw.Actions(gtx) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.IconButtonSized(gtx, &tools.hide[side], icons.Close, false, 26, 16, th.TextMuted)
 				}),
 			)
 		})
 	}
 
-	g := gtx
-	g.Constraints = layout.Exact(panel.Size())
-	layout.Flex{Axis: layout.Vertical}.Layout(g,
-		layout.Flexed(1, func(gtx C) D {
-			return dockInset(a, layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx C) D {
-				if s == base.Right && a.docked[base.Right] != nil {
-					return a.chrome.formIsland(a, gtx, func(gtx C) D {
-						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
-							a.layoutDocked(gtx, base.Right)
-							return D{Size: gtx.Constraints.Max}
+	nested := gtx
+	nested.Constraints = layout.Exact(panel.Size())
+	layout.Flex{Axis: layout.Vertical}.Layout(nested,
+		layout.Flexed(1, func(gtx Context) Dimensions {
+			return dockInset(app, layout.Inset{Left: cardMargin, Right: cardMargin, Bottom: cardMargin}).Layout(gtx, func(gtx Context) Dimensions {
+				if side == base.Right && app.docked[base.Right] != nil {
+					return app.chrome.formIsland(app, gtx, func(gtx Context) Dimensions {
+						return dockedFormInset(app).Layout(gtx, func(gtx Context) Dimensions {
+							app.layoutDocked(gtx, base.Right)
+							return Dimensions{Size: gtx.Constraints.Max}
 						})
 					})
 				}
 
-				if leaving := t.leaving[s]; s == base.Right && leaving != nil {
-					return a.chrome.formIsland(a, gtx, func(gtx C) D {
-						return dockedFormInset(a).Layout(gtx, func(gtx C) D {
+				if leaving := tools.leaving[side]; side == base.Right && leaving != nil {
+					return app.chrome.formIsland(app, gtx, func(gtx Context) Dimensions {
+						return dockedFormInset(app).Layout(gtx, func(gtx Context) Dimensions {
 							leaving.Layout(gtx.Disabled())
-							return D{Size: gtx.Constraints.Max}
+							return Dimensions{Size: gtx.Constraints.Max}
 						})
 					})
 				}
@@ -243,7 +243,7 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 				defer paint.PushOpacity(gtx.Ops, fade).Pop()
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(header),
-					layout.Flexed(1, func(gtx C) D { return tw.Body(gtx) }),
+					layout.Flexed(1, func(gtx Context) Dimensions { return tw.Body(gtx) }),
 				)
 			})
 		}),
@@ -252,29 +252,29 @@ func (t *tools) panel(a *App, gtx C, s base.Side) D {
 	if th.Chrome.Docked {
 		lineX := 0
 
-		if s == base.Left {
+		if side == base.Left {
 			lineX = full - gtx.Dp(dockLine)
 		}
 
-		if s == base.Left || a.docked[base.Right] == nil {
+		if side == base.Left || app.docked[base.Right] == nil {
 			kit.Rect(gtx, image.Rect(lineX, 0, lineX+gtx.Dp(dockLine), height), th.Divider)
 		}
 	}
 
 	edge := full - 1
 
-	if s == base.Right {
+	if side == base.Right {
 		edge = 0
 	}
 
-	t.resize(a, gtx, s)
+	tools.resize(app, gtx, side)
 	grab := gtx.Dp(resizeGrab)
 	area := clip.Rect(image.Rect(edge-grab/2, 0, edge+grab/2, height)).Push(gtx.Ops)
-	t.drag[s].Add(gtx.Ops)
+	tools.drag[side].Add(gtx.Ops)
 	pointer.CursorColResize.Add(gtx.Ops)
 	area.Pop()
 
-	return D{Size: outer}
+	return Dimensions{Size: outer}
 }
 
 const (
@@ -282,101 +282,101 @@ const (
 	dockedFormTop  = unit.Dp(14)
 )
 
-func (t *tools) resize(a *App, gtx C, s base.Side) {
+func (tools *tools) resize(app *App, gtx Context, side base.Side) {
 	for {
-		e, ok := t.drag[s].Update(gtx.Metric, gtx.Source, gesture.Horizontal)
+		pointerEvent, ok := tools.drag[side].Update(gtx.Metric, gtx.Source, gesture.Horizontal)
 
 		if !ok {
 			break
 		}
 
-		switch e.Kind {
+		switch pointerEvent.Kind {
 		case pointer.Press:
-			t.dragX[s] = e.Position.X
+			tools.dragX[side] = pointerEvent.Position.X
 		case pointer.Drag:
-			delta := (e.Position.X - t.dragX[s]) / gtx.Metric.PxPerDp
+			delta := (pointerEvent.Position.X - tools.dragX[side]) / gtx.Metric.PxPerDp
 
-			if s == base.Right {
+			if side == base.Right {
 				delta = -delta
 			} else {
-				t.dragX[s] = e.Position.X
+				tools.dragX[side] = pointerEvent.Position.X
 			}
 
-			w := t.width[s] + unit.Dp(delta)
-			t.width[s] = min(max(w, minPanelWidth), maxPanelWidth)
+			width := tools.width[side] + unit.Dp(delta)
+			tools.width[side] = min(max(width, minPanelWidth), maxPanelWidth)
 
-			if s == base.Left {
-				a.settings.SidebarWidth = float32(t.width[s])
+			if side == base.Left {
+				app.settings.SidebarWidth = float32(tools.width[side])
 			}
 		}
 	}
 }
 
-func (t *tools) indexOf(w base.Tool) int {
-	for i, x := range t.list {
-		if x == w {
-			return i
+func (tools *tools) indexOf(tool base.Tool) int {
+	for index, candidate := range tools.list {
+		if candidate == tool {
+			return index
 		}
 	}
 
 	return -1
 }
 
-func (a *App) OpenDocked(s base.Side, m base.Modal) {
-	d, ok := m.(base.Docker)
+func (app *App) OpenDocked(side base.Side, modal base.Modal) {
+	docker, ok := modal.(base.Docker)
 
 	if !ok {
-		a.Open(m)
+		app.Open(modal)
 		return
 	}
 
-	a.palette.Close()
-	d.Dialog().Docked = true
-	a.docked[s] = m
+	app.palette.Close()
+	docker.Dialog().Docked = true
+	app.docked[side] = modal
 
-	if a.tools.open[s] >= 0 {
+	if app.tools.open[side] >= 0 {
 		return
 	}
 
-	if s == base.Left {
-		a.tools.open[base.Left] = 0
-		a.tools.saveOpen(a)
+	if side == base.Left {
+		app.tools.open[base.Left] = 0
+		app.tools.saveOpen(app)
 		return
 	}
 
-	a.tools.toggleSide(a, base.Right)
+	app.tools.toggleSide(app, base.Right)
 }
 
-func (a *App) OpenIn(w base.Tool, m base.Modal) {
-	a.tools.show(a, w)
-	a.OpenDocked(base.Right, m)
+func (app *App) OpenIn(tool base.Tool, modal base.Modal) {
+	app.tools.show(app, tool)
+	app.OpenDocked(base.Right, modal)
 }
 
-func (a *App) undock(s base.Side) {
-	if s == base.Right && a.docked[s] != nil {
-		a.tools.leaving[s] = a.docked[s]
+func (app *App) undock(side base.Side) {
+	if side == base.Right && app.docked[side] != nil {
+		app.tools.leaving[side] = app.docked[side]
 	}
 
-	a.docked[s] = nil
+	app.docked[side] = nil
 }
 
-func (a *App) layoutDocked(gtx C, s base.Side) bool {
-	m := a.docked[s]
+func (app *App) layoutDocked(gtx Context, side base.Side) bool {
+	modal := app.docked[side]
 
-	if m == nil {
+	if modal == nil {
 		return false
 	}
 
-	if m.Layout(gtx) {
-		a.undock(s)
-		a.ws.focusActive()
+	if modal.Layout(gtx) {
+		app.undock(side)
+		app.ws.focusActive()
 	}
 
 	return true
 }
 
-func dockedFormInset(a *App) layout.Inset {
-	if a.th().Chrome.Docked {
+func dockedFormInset(app *App) layout.Inset {
+	if app.th().Chrome.Docked {
 		return layout.Inset{Left: dockedFormSide, Right: dockedFormSide, Top: dockedFormTop}
 	}
 

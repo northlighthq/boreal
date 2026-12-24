@@ -15,17 +15,17 @@ const (
 	signedOutLabel     = "Sign in to sync"
 )
 
-func (c *chrome) avatarButton(a *App, gtx C) D {
-	k := a.kit
-	th := a.th()
+func (chrome *chrome) avatarButton(app *App, gtx Context) Dimensions {
+	ui := app.kit
+	th := app.th()
 	width := gtx.Dp(th.RailWidth)
 	height := gtx.Dp(th.RailItemHeight)
 	size := image.Pt(width, height)
 
-	hovered := k.Hover(gtx, kit.Key(&c.settings, 9), c.settings.Hovered())
+	hovered := ui.Hover(gtx, kit.Key(&chrome.settings, 9), chrome.settings.Hovered())
 	row := gtx
 	row.Constraints.Min, row.Constraints.Max = size, size
-	k.Row(row, &c.settings, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx C) D { return D{} })
+	ui.Row(row, &chrome.settings, kit.RowOpts{Height: th.RailItemHeight, Plain: true}, func(gtx Context) Dimensions { return Dimensions{} })
 
 	if ring := kit.Fade(th.Selection, hovered); ring.A > 0 {
 		box := gtx.Dp(avatarRingSize)
@@ -35,23 +35,23 @@ func (c *chrome) avatarButton(a *App, gtx C) D {
 
 	px := gtx.Dp(activityAvatarSize)
 	offset := op.Offset(image.Pt((width-px)/2, (height-px)/2)).Push(gtx.Ops)
-	account, _ := a.vault.SyncAccount()
-	c.photo.Layout(gtx, account.Picture, a.settings.AvatarSeed, px)
+	account, _ := app.vault.SyncAccount()
+	chrome.photo.Layout(gtx, account.Picture, app.settings.AvatarSeed, px)
 	offset.Pop()
 
-	if !c.settings.Hovered() && c.tipOff == &c.settings {
-		c.tipOff = nil
+	if !chrome.settings.Hovered() && chrome.tipOff == &chrome.settings {
+		chrome.tipOff = nil
 	}
 
-	if c.settings.Hovered() && c.tipOff != &c.settings {
-		c.tooltip(a, gtx, size, a.profileName()+" · Settings", settingsShortcut)
+	if chrome.settings.Hovered() && chrome.tipOff != &chrome.settings {
+		chrome.tooltip(app, gtx, size, app.profileName()+" · Settings", settingsShortcut)
 	}
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (a *App) profileName() string {
-	account, signedIn := a.vault.SyncAccount()
+func (app *App) profileName() string {
+	account, signedIn := app.vault.SyncAccount()
 
 	if !signedIn || account.Name == "" {
 		return signedOutLabel

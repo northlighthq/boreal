@@ -13,16 +13,16 @@ import (
 
 type memoryStore struct{ raw []byte }
 
-func (m *memoryStore) Load(context.Context) ([]byte, error) {
-	if m.raw == nil {
+func (memoryStore *memoryStore) Load(context.Context) ([]byte, error) {
+	if memoryStore.raw == nil {
 		return nil, cloudsync.ErrNoFile
 	}
 
-	return m.raw, nil
+	return memoryStore.raw, nil
 }
 
-func (m *memoryStore) Save(_ context.Context, sealed []byte) error {
-	m.raw = sealed
+func (memoryStore *memoryStore) Save(_ context.Context, sealed []byte) error {
+	memoryStore.raw = sealed
 	return nil
 }
 
@@ -31,9 +31,9 @@ type editingStore struct {
 	edit func()
 }
 
-func (e editingStore) Load(ctx context.Context) ([]byte, error) {
-	e.edit()
-	return e.memoryStore.Load(ctx)
+func (editingStore editingStore) Load(ctx context.Context) ([]byte, error) {
+	editingStore.edit()
+	return editingStore.memoryStore.Load(ctx)
 }
 
 func TestMain(m *testing.M) {
@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 func device(t *testing.T, store *memoryStore, key cloudsync.Key) (*vault.Vault, *Syncer) {
 	t.Helper()
 
-	v, err := vault.OpenAt(filepath.Join(t.TempDir(), vault.FileName))
+	value, err := vault.OpenAt(filepath.Join(t.TempDir(), vault.FileName))
 
 	if err != nil {
 		t.Fatal(err)
@@ -52,13 +52,13 @@ func device(t *testing.T, store *memoryStore, key cloudsync.Key) (*vault.Vault, 
 
 	account := &vault.Account{Provider: "test", Refresh: "token"}
 
-	if err := v.SetSync(vault.SyncState{Account: account, KDF: key.KDF, Secret: key.Secret}); err != nil {
+	if err := value.SetSync(vault.SyncState{Account: account, KDF: key.KDF, Secret: key.Secret}); err != nil {
 		t.Fatal(err)
 	}
 
-	syncer := New(v, nil)
+	syncer := New(value, nil)
 	syncer.newStore = func(context.Context, string) cloudsync.Store { return store }
-	return v, syncer
+	return value, syncer
 }
 
 func TestSyncCopiesHostsToEveryDevice(t *testing.T) {

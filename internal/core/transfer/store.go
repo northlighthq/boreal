@@ -18,115 +18,115 @@ type Saved struct {
 	Replace bool   `json:"replace,omitempty"`
 }
 
-func (s Saved) Job() *Job {
-	return &Job{Kind: s.Kind, Name: s.Name, Local: s.Local, Remote: s.Remote, HostID: s.HostID, Resume: true, Replace: s.Replace}
+func (saved Saved) Job() *Job {
+	return &Job{Kind: saved.Kind, Name: saved.Name, Local: saved.Local, Remote: saved.Remote, HostID: saved.HostID, Resume: true, Replace: saved.Replace}
 }
 
-func (j *Job) saved() Saved {
-	return Saved{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, HostID: j.HostID, Replace: j.Replace}
+func (job *Job) saved() Saved {
+	return Saved{Kind: job.Kind, Name: job.Name, Local: job.Local, Remote: job.Remote, HostID: job.HostID, Replace: job.Replace}
 }
 
-func (s Saved) discard() {
-	if s.Kind == Download && s.Local != "" {
-		os.Remove(s.Local + PartSuffix)
+func (saved Saved) discard() {
+	if saved.Kind == Download && saved.Local != "" {
+		os.Remove(saved.Local + PartSuffix)
 	}
 }
 
-func (q *Queue) Persist(path string) {
-	q.mu.Lock()
-	q.store = path
+func (queue *Queue) Persist(path string) {
+	queue.mu.Lock()
+	queue.store = path
 
 	if raw, err := os.ReadFile(path); err == nil {
-		json.Unmarshal(raw, &q.pending)
+		json.Unmarshal(raw, &queue.pending)
 	}
 
-	q.mu.Unlock()
-	q.changed()
+	queue.mu.Unlock()
+	queue.changed()
 }
 
-func (q *Queue) Pending() []Saved {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+func (queue *Queue) Pending() []Saved {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
 
-	return append([]Saved(nil), q.pending...)
+	return append([]Saved(nil), queue.pending...)
 }
 
-func (q *Queue) TakePending(hostID string) []Saved {
+func (queue *Queue) TakePending(hostID string) []Saved {
 	if hostID == "" {
 		return nil
 	}
 
-	q.mu.Lock()
+	queue.mu.Lock()
 	var out []Saved
-	kept := q.pending[:0]
+	kept := queue.pending[:0]
 
-	for _, s := range q.pending {
-		if s.HostID == hostID {
-			out = append(out, s)
+	for _, saved := range queue.pending {
+		if saved.HostID == hostID {
+			out = append(out, saved)
 			continue
 		}
 
-		kept = append(kept, s)
+		kept = append(kept, saved)
 	}
 
-	q.pending = kept
-	q.mu.Unlock()
+	queue.pending = kept
+	queue.mu.Unlock()
 
 	if len(out) > 0 {
-		q.save()
+		queue.save()
 	}
 
 	return out
 }
 
-func (q *Queue) Dismiss(s Saved) {
-	q.mu.Lock()
+func (queue *Queue) Dismiss(saved Saved) {
+	queue.mu.Lock()
 
-	for i, p := range q.pending {
-		if p == s {
-			q.pending = append(q.pending[:i], q.pending[i+1:]...)
-			s.discard()
+	for index, pending := range queue.pending {
+		if pending == saved {
+			queue.pending = append(queue.pending[:index], queue.pending[index+1:]...)
+			saved.discard()
 			break
 		}
 	}
 
-	q.mu.Unlock()
-	q.save()
-	q.changed()
+	queue.mu.Unlock()
+	queue.save()
+	queue.changed()
 }
 
-func (q *Queue) save() {
-	q.mu.Lock()
-	path := q.store
-	out := append([]Saved(nil), q.pending...)
+func (queue *Queue) save() {
+	queue.mu.Lock()
+	path := queue.store
+	out := append([]Saved(nil), queue.pending...)
 	seen := map[Saved]struct{}{}
 
-	for _, s := range out {
-		seen[s] = struct{}{}
+	for _, saved := range out {
+		seen[saved] = struct{}{}
 	}
 
-	for _, j := range q.jobs {
-		if j.State() == Done {
-			seen[j.saved()] = struct{}{}
+	for _, job := range queue.jobs {
+		if job.State() == Done {
+			seen[job.saved()] = struct{}{}
 		}
 	}
 
-	for _, j := range q.jobs {
-		if s := j.State(); (s == Done || s == Cancelled) || !resumable(j) {
+	for _, job := range queue.jobs {
+		if state := job.State(); (state == Done || state == Cancelled) || !resumable(job) {
 			continue
 		}
 
-		s := j.saved()
+		saved := job.saved()
 
-		if _, ok := seen[s]; ok {
+		if _, ok := seen[saved]; ok {
 			continue
 		}
 
-		seen[s] = struct{}{}
-		out = append(out, s)
+		seen[saved] = struct{}{}
+		out = append(out, saved)
 	}
 
-	q.mu.Unlock()
+	queue.mu.Unlock()
 
 	if path == "" {
 		return
@@ -142,8 +142,8 @@ func (q *Queue) save() {
 	}
 }
 
-func resumable(j *Job) bool {
-	if j.Transient || j.Writer != nil || j.Local == "" || j.HostID == "" {
+func resumable(job *Job) bool {
+	if job.Transient || job.Writer != nil || job.Local == "" || job.HostID == "" {
 		return false
 	}
 
@@ -153,5 +153,5 @@ func resumable(j *Job) bool {
 		return true
 	}
 
-	return !strings.HasPrefix(strings.ToLower(filepath.Clean(j.Local)), strings.ToLower(tmp)+string(filepath.Separator))
+	return !strings.HasPrefix(strings.ToLower(filepath.Clean(job.Local)), strings.ToLower(tmp)+string(filepath.Separator))
 }

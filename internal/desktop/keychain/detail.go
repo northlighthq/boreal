@@ -29,7 +29,7 @@ const (
 )
 
 type KeyDetail struct {
-	h      base.Host
+	app    base.Host
 	key    vault.Key
 	dlg    kit.Dialog
 	copy   widget.Clickable
@@ -40,78 +40,80 @@ type KeyDetail struct {
 	gone   bool
 }
 
-func NewKeyDetail(h base.Host, key vault.Key) *KeyDetail {
-	return &KeyDetail{h: h, key: key}
+func NewKeyDetail(app base.Host, key vault.Key) *KeyDetail {
+	return &KeyDetail{app: app, key: key}
 }
 
-func (d *KeyDetail) Dialog() *kit.Dialog {
-	return &d.dlg
+func (detail *KeyDetail) Dialog() *kit.Dialog {
+	return &detail.dlg
 }
 
-func (d *KeyDetail) Layout(gtx C) bool {
-	a := d.h
-	k := a.Kit()
+func (detail *KeyDetail) Layout(gtx Context) bool {
+	app := detail.app
+	ui := app.Kit()
 
-	d.refresh()
+	detail.refresh()
 
-	if d.copy.Clicked(gtx) {
-		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(d.key.Public))})
-		a.Toasts().Info("Public key copied", "Paste it into ~/.ssh/authorized_keys on the server.")
+	if detail.copy.Clicked(gtx) {
+		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(detail.key.Public))})
+		app.Toasts().Info("Public key copied", "Paste it into ~/.ssh/authorized_keys on the server.")
 	}
 
-	if d.cert.Clicked(gtx) {
-		d.toggleCertificate(a)
+	if detail.cert.Clicked(gtx) {
+		detail.toggleCertificate(app)
 	}
 
-	if d.remove.Clicked(gtx) {
-		key := d.key
-		a.Open(dialogs.NewConfirm(k, "Delete this key?", "“"+key.Label+"” will be removed from the vault. Hosts that use it will sign in with the agent instead.", "Delete", func() {
-			a.Vault().DeleteKey(key.ID)
+	if detail.remove.Clicked(gtx) {
+		key := detail.key
+		app.Open(dialogs.NewConfirm(ui, "Delete this key?", "“"+key.Label+"” will be removed from the vault. Hosts that use it will sign in with the agent instead.", "Delete", func() {
+			app.Vault().DeleteKey(key.ID)
 		}))
 	}
 
-	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
-		Title:    d.key.Label,
-		Subtitle: keyKind(d.key),
+	return ui.Dialog(gtx, &detail.dlg, kit.DialogOpts{
+		Title:    detail.key.Label,
+		Subtitle: keyKind(detail.key),
 		Width:    detailWidth,
-		Body: func(gtx C) D {
+		Body: func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return d.facts(k, gtx) }),
+				layout.Rigid(func(gtx Context) Dimensions { return detail.facts(ui, gtx) }),
 				layout.Rigid(kit.Gap(detailGroupGap)),
-				layout.Rigid(func(gtx C) D { return d.publicKey(k, gtx) }),
+				layout.Rigid(func(gtx Context) Dimensions { return detail.publicKey(ui, gtx) }),
 				layout.Rigid(kit.Gap(detailGroupGap)),
-				layout.Rigid(func(gtx C) D { return d.usedBy(a, k, gtx) }),
+				layout.Rigid(func(gtx Context) Dimensions { return detail.usedBy(app, ui, gtx) }),
 			)
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.remove, kit.Ghost, icons.Delete, "Delete") },
-			func(gtx C) D { return k.Button(gtx, &d.copy, kit.Primary, icons.Copy, "Copy public key") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &detail.remove, kit.Ghost, icons.Delete, "Delete") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &detail.copy, kit.Primary, icons.Copy, "Copy public key")
+			},
 		),
-	}) || d.gone
+	}) || detail.gone
 }
 
-func (d *KeyDetail) refresh() {
-	v := d.h.Vault()
-	rev := v.Revision()
+func (detail *KeyDetail) refresh() {
+	store := detail.app.Vault()
+	rev := store.Revision()
 
-	if rev == d.rev && d.rev != 0 {
+	if rev == detail.rev && detail.rev != 0 {
 		return
 	}
 
-	d.rev = rev
-	snapshot := v.Snapshot()
-	d.gone = true
+	detail.rev = rev
+	snapshot := store.Snapshot()
+	detail.gone = true
 
 	for _, key := range snapshot.Keys {
-		if key.ID == d.key.ID {
-			d.key, d.gone = key, false
+		if key.ID == detail.key.ID {
+			detail.key, detail.gone = key, false
 		}
 	}
 
-	d.users = d.users[:0]
+	detail.users = detail.users[:0]
 
 	for _, host := range snapshot.Hosts {
-		if host.KeyID != d.key.ID {
+		if host.KeyID != detail.key.ID {
 			continue
 		}
 
@@ -121,102 +123,104 @@ func (d *KeyDetail) refresh() {
 			name = host.Address
 		}
 
-		d.users = append(d.users, name)
+		detail.users = append(detail.users, name)
 	}
 }
 
-func (d *KeyDetail) toggleCertificate(a base.Host) {
-	if d.key.Certificate == "" {
-		go attachCertificate(a, d.key)
+func (detail *KeyDetail) toggleCertificate(app base.Host) {
+	if detail.key.Certificate == "" {
+		go attachCertificate(app, detail.key)
 		return
 	}
 
-	key := d.key
+	key := detail.key
 	key.Certificate = ""
-	a.Vault().SaveKey(key)
-	a.Toasts().Info("Certificate removed", key.Label)
+	app.Vault().SaveKey(key)
+	app.Toasts().Info("Certificate removed", key.Label)
 }
 
-func (d *KeyDetail) facts(k *kit.Kit, gtx C) D {
-	th := k.Th
+func (detail *KeyDetail) facts(ui *kit.Kit, gtx Context) Dimensions {
+	th := ui.Th
 	certificate := "None"
 	certAction := "Attach…"
 
-	if d.key.Certificate != "" {
+	if detail.key.Certificate != "" {
 		certificate, certAction = "Attached", "Remove"
 	}
 
 	created := "Unknown"
 
-	if !d.key.Created.IsZero() {
-		created = d.key.Created.Local().Format(detailDateLayout)
+	if !detail.key.Created.IsZero() {
+		created = detail.key.Created.Local().Format(detailDateLayout)
 	}
 
-	return detailCard(k, gtx, "Details",
-		detailRow(k, "Type", func(gtx C) D { return k.Badge(gtx, keyKind(d.key), th.TextMuted) }),
-		detailRow(k, "Fingerprint", func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 2}, sshx.Fingerprint(d.key.Public))
+	return detailCard(ui, gtx, "Details",
+		detailRow(ui, "Type", func(gtx Context) Dimensions { return ui.Badge(gtx, keyKind(detail.key), th.TextMuted) }),
+		detailRow(ui, "Fingerprint", func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: 2}, sshx.Fingerprint(detail.key.Public))
 		}),
-		detailRow(k, "Created", func(gtx C) D { return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, created) }),
-		detailRow(k, "Certificate", func(gtx C) D {
+		detailRow(ui, "Created", func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, created) }),
+		detailRow(ui, "Certificate", func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, certificate) }),
-				layout.Rigid(func(gtx C) D { return k.Button(gtx, &d.cert, kit.Ghost, nil, certAction) }),
+				layout.Flexed(1, func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, certificate) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &detail.cert, kit.Ghost, nil, certAction) }),
 			)
 		}),
 	)
 }
 
-func (d *KeyDetail) publicKey(k *kit.Kit, gtx C) D {
-	th := k.Th
+func (detail *KeyDetail) publicKey(ui *kit.Kit, gtx Context) Dimensions {
+	th := ui.Th
 
-	return detailCard(k, gtx, "Public key", func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: detailKeyLines, Color: th.TextMuted}, d.key.Public)
+	return detailCard(ui, gtx, "Public key", func(gtx Context) Dimensions {
+		return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Mono: true, MaxLines: detailKeyLines, Color: th.TextMuted}, detail.key.Public)
 	})
 }
 
-func (d *KeyDetail) usedBy(a base.Host, k *kit.Kit, gtx C) D {
-	th := k.Th
+func (detail *KeyDetail) usedBy(app base.Host, ui *kit.Kit, gtx Context) Dimensions {
+	th := ui.Th
 	var rows []layout.Widget
 
-	for _, name := range d.users {
-		rows = append(rows, func(gtx C) D {
+	for _, name := range detail.users {
+		rows = append(rows, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icons.LucideMonitor.Layout(gtx, 14, th.TextMuted) }),
+				layout.Rigid(func(gtx Context) Dimensions { return icons.LucideMonitor.Layout(gtx, 14, th.TextMuted) }),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, MaxLines: 1}, name) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, MaxLines: 1}, name)
+				}),
 			)
 		})
 	}
 
 	if len(rows) == 0 {
-		rows = append(rows, func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No host signs in with this key yet.")
+		rows = append(rows, func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No host signs in with this key yet.")
 		})
 	}
 
-	return detailCard(k, gtx, "Used by", rows...)
+	return detailCard(ui, gtx, "Used by", rows...)
 }
 
-func detailCard(k *kit.Kit, gtx C, title string, rows ...layout.Widget) D {
-	th := k.Th
+func detailCard(ui *kit.Kit, gtx Context, title string, rows ...layout.Widget) Dimensions {
+	th := ui.Th
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 2, Bottom: 8}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 2, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
 			})
 		}),
 	}
 
-	children = append(children, layout.Rigid(func(gtx C) D {
+	children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return k.Raised(gtx, func(gtx C) D {
-			return layout.UniformInset(detailCardPad).Layout(gtx, func(gtx C) D {
+		return ui.Raised(gtx, func(gtx Context) Dimensions {
+			return layout.UniformInset(detailCardPad).Layout(gtx, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				items := make([]layout.FlexChild, 0, 2*len(rows))
 
-				for i, row := range rows {
-					if i > 0 {
+				for index, row := range rows {
+					if index > 0 {
 						items = append(items, layout.Rigid(kit.Gap(detailRowGap)))
 					}
 
@@ -231,17 +235,17 @@ func detailCard(k *kit.Kit, gtx C, title string, rows ...layout.Widget) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func detailRow(k *kit.Kit, label string, value layout.Widget) layout.Widget {
-	th := k.Th
+func detailRow(ui *kit.Kit, label string, value layout.Widget) layout.Widget {
+	th := ui.Th
 
-	return func(gtx C) D {
+	return func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Dp(detailLabelWidth)
 				gtx.Constraints.Max.X = gtx.Constraints.Min.X
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, label)
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, label)
 			}),
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = 0
 				return value(gtx)
 			}),

@@ -27,7 +27,7 @@ func sftpPair(t *testing.T) (*sftp.Client, string) {
 
 	go srv.Serve()
 
-	c, err := sftp.NewClientPipe(cr, cw)
+	client, err := sftp.NewClientPipe(cr, cw)
 
 	if err != nil {
 		t.Fatal(err)
@@ -36,15 +36,15 @@ func sftpPair(t *testing.T) (*sftp.Client, string) {
 	t.Cleanup(func() {
 		srv.Close()
 		cr.Close()
-		c.Close()
+		client.Close()
 	})
 
-	return c, home
+	return client, home
 }
 
 func TestRemoteReplaceCreatesBacksUpAndDetectsChanges(t *testing.T) {
-	c, home := sftpPair(t)
-	files := Remote(c)
+	client, home := sftpPair(t)
+	files := Remote(client)
 
 	got, err := files.Read()
 
@@ -58,16 +58,16 @@ func TestRemoteReplaceCreatesBacksUpAndDetectsChanges(t *testing.T) {
 
 	path := filepath.Join(home, sshDir, authorizedName)
 
-	if b, _ := os.ReadFile(path); string(b) != "first\n" {
-		t.Fatalf("written = %q", b)
+	if data, _ := os.ReadFile(path); string(data) != "first\n" {
+		t.Fatalf("written = %q", data)
 	}
 
 	if err := files.Replace([]byte("first\n"), []byte("second\n")); err != nil {
 		t.Fatal(err)
 	}
 
-	if b, _ := os.ReadFile(path + backupSuffix); string(b) != "first\n" {
-		t.Fatalf("backup = %q", b)
+	if data, _ := os.ReadFile(path + backupSuffix); string(data) != "first\n" {
+		t.Fatalf("backup = %q", data)
 	}
 
 	if _, err := os.Stat(path + tmpSuffix); !errors.Is(err, os.ErrNotExist) {
@@ -80,25 +80,25 @@ func TestRemoteReplaceCreatesBacksUpAndDetectsChanges(t *testing.T) {
 		t.Fatalf("err = %v, want ErrChanged", err)
 	}
 
-	if b, _ := os.ReadFile(path); string(b) != "edited by someone else\n" {
-		t.Fatalf("a concurrent edit was overwritten: %q", b)
+	if data, _ := os.ReadFile(path); string(data) != "edited by someone else\n" {
+		t.Fatalf("a concurrent edit was overwritten: %q", data)
 	}
 }
 
 func TestRemoteRefusesHugeFiles(t *testing.T) {
-	c, home := sftpPair(t)
+	client, home := sftpPair(t)
 	dir := filepath.Join(home, sshDir)
 	os.MkdirAll(dir, 0o700)
 	os.WriteFile(filepath.Join(dir, authorizedName), make([]byte, maxFileSize+1), 0o600)
 
-	if _, err := Remote(c).Read(); !errors.Is(err, ErrTooBig) {
+	if _, err := Remote(client).Read(); !errors.Is(err, ErrTooBig) {
 		t.Fatalf("huge file: err = %v", err)
 	}
 }
 
 func TestRemoteRefusesLinks(t *testing.T) {
-	c, home := sftpPair(t)
-	files := Remote(c)
+	client, home := sftpPair(t)
+	files := Remote(client)
 	dir := filepath.Join(home, sshDir)
 	os.MkdirAll(dir, 0o700)
 	path := filepath.Join(dir, authorizedName)

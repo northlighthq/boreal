@@ -72,66 +72,66 @@ func Start(opts Options) (PTY, error) {
 		return nil, fmt.Errorf("pty: start %q: %w", exe, err)
 	}
 
-	p := &unixPTY{master: master, cmd: cmd, done: make(chan struct{})}
+	pty := &unixPTY{master: master, cmd: cmd, done: make(chan struct{})}
 
-	go p.reap()
+	go pty.reap()
 
-	return p, nil
+	return pty, nil
 }
 
-func (p *unixPTY) reap() {
-	err := p.cmd.Wait()
-	p.code = p.cmd.ProcessState.ExitCode()
+func (pty *unixPTY) reap() {
+	err := pty.cmd.Wait()
+	pty.code = pty.cmd.ProcessState.ExitCode()
 
 	var exit *exec.ExitError
 
 	if err != nil && !errors.As(err, &exit) {
-		p.err = err
+		pty.err = err
 	}
 
-	close(p.done)
+	close(pty.done)
 }
 
-func (p *unixPTY) Read(b []byte) (int, error) {
-	n, err := p.master.Read(b)
+func (pty *unixPTY) Read(data []byte) (int, error) {
+	count, err := pty.master.Read(data)
 
 	if errors.Is(err, syscall.EIO) {
 		err = io.EOF
 	}
 
-	return n, err
+	return count, err
 }
 
-func (p *unixPTY) Write(b []byte) (int, error) {
-	return p.master.Write(b)
+func (pty *unixPTY) Write(data []byte) (int, error) {
+	return pty.master.Write(data)
 }
 
-func (p *unixPTY) Resize(cols, rows int) error {
-	return setSize(p.master, max(cols, 1), max(rows, 1))
+func (pty *unixPTY) Resize(cols, rows int) error {
+	return setSize(pty.master, max(cols, 1), max(rows, 1))
 }
 
-func (p *unixPTY) Wait() (int, error) {
-	<-p.done
-	return p.code, p.err
+func (pty *unixPTY) Wait() (int, error) {
+	<-pty.done
+	return pty.code, pty.err
 }
 
-func (p *unixPTY) Close() error {
-	p.closeOnce.Do(func() {
-		p.master.Close()
+func (pty *unixPTY) Close() error {
+	pty.closeOnce.Do(func() {
+		pty.master.Close()
 
 		select {
-		case <-p.done:
+		case <-pty.done:
 		default:
-			syscall.Kill(-p.cmd.Process.Pid, syscall.SIGHUP)
+			syscall.Kill(-pty.cmd.Process.Pid, syscall.SIGHUP)
 		}
 	})
 	return nil
 }
 
-func setSize(f *os.File, cols, rows int) error {
+func setSize(file *os.File, cols, rows int) error {
 	ws := &unix.Winsize{Col: uint16(cols), Row: uint16(rows)}
 
-	if err := unix.IoctlSetWinsize(int(f.Fd()), unix.TIOCSWINSZ, ws); err != nil {
+	if err := unix.IoctlSetWinsize(int(file.Fd()), unix.TIOCSWINSZ, ws); err != nil {
 		return fmt.Errorf("pty: resize: %w", err)
 	}
 

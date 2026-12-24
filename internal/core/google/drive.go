@@ -36,8 +36,8 @@ func NewDrive(ctx context.Context, refresh string) *Drive {
 	return &Drive{client: Client(ctx, refresh)}
 }
 
-func (d *Drive) Load(ctx context.Context) ([]byte, error) {
-	id, err := d.find(ctx)
+func (drive *Drive) Load(ctx context.Context) ([]byte, error) {
+	id, err := drive.find(ctx)
 
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (d *Drive) Load(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 
-	response, err := d.client.Do(request)
+	response, err := drive.client.Do(request)
 
 	if err != nil {
 		return nil, fmt.Errorf("google: download: %w", err)
@@ -68,15 +68,15 @@ func (d *Drive) Load(ctx context.Context) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(response.Body, maxSyncFile))
 }
 
-func (d *Drive) Save(ctx context.Context, sealed []byte) error {
-	id, err := d.find(ctx)
+func (drive *Drive) Save(ctx context.Context, sealed []byte) error {
+	id, err := drive.find(ctx)
 
 	if err != nil {
 		return err
 	}
 
 	if id != "" {
-		return d.send(ctx, http.MethodPatch, uploadURL+"/"+url.PathEscape(id)+"?uploadType=media", octetStream, bytes.NewReader(sealed))
+		return drive.send(ctx, http.MethodPatch, uploadURL+"/"+url.PathEscape(id)+"?uploadType=media", octetStream, bytes.NewReader(sealed))
 	}
 
 	body, contentType, err := createBody(sealed)
@@ -85,12 +85,12 @@ func (d *Drive) Save(ctx context.Context, sealed []byte) error {
 		return err
 	}
 
-	return d.send(ctx, http.MethodPost, uploadURL+"?uploadType=multipart&fields=id", contentType, body)
+	return drive.send(ctx, http.MethodPost, uploadURL+"?uploadType=multipart&fields=id", contentType, body)
 }
 
-func (d *Drive) find(ctx context.Context) (string, error) {
-	if d.fileID != "" {
-		return d.fileID, nil
+func (drive *Drive) find(ctx context.Context) (string, error) {
+	if drive.fileID != "" {
+		return drive.fileID, nil
 	}
 
 	query := url.Values{
@@ -103,18 +103,18 @@ func (d *Drive) find(ctx context.Context) (string, error) {
 		Files []driveFile `json:"files"`
 	}
 
-	if err := getJSON(ctx, d.client, filesURL+"?"+query.Encode(), &listing); err != nil {
+	if err := getJSON(ctx, drive.client, filesURL+"?"+query.Encode(), &listing); err != nil {
 		return "", fmt.Errorf("google: list: %w", err)
 	}
 
 	if len(listing.Files) > 0 {
-		d.fileID = listing.Files[0].ID
+		drive.fileID = listing.Files[0].ID
 	}
 
-	return d.fileID, nil
+	return drive.fileID, nil
 }
 
-func (d *Drive) send(ctx context.Context, method, target, contentType string, body io.Reader) error {
+func (drive *Drive) send(ctx context.Context, method, target, contentType string, body io.Reader) error {
 	request, err := http.NewRequestWithContext(ctx, method, target, body)
 
 	if err != nil {
@@ -122,7 +122,7 @@ func (d *Drive) send(ctx context.Context, method, target, contentType string, bo
 	}
 
 	request.Header.Set("Content-Type", contentType)
-	response, err := d.client.Do(request)
+	response, err := drive.client.Do(request)
 
 	if err != nil {
 		return fmt.Errorf("google: upload: %w", err)
@@ -137,7 +137,7 @@ func (d *Drive) send(ctx context.Context, method, target, contentType string, bo
 	var created driveFile
 
 	if err := json.NewDecoder(response.Body).Decode(&created); err == nil && created.ID != "" {
-		d.fileID = created.ID
+		drive.fileID = created.ID
 	}
 
 	return nil

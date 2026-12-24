@@ -12,21 +12,21 @@ import (
 const testPassword = "a long enough password"
 
 func TestRoundTrip(t *testing.T) {
-	d := vault.Data{Hosts: []vault.Host{{ID: "h1", Address: "example.com"}}}
-	raw, err := Export(d, Selection{Hosts: true}, testPassword)
+	data := vault.Data{Hosts: []vault.Host{{ID: "h1", Address: "example.com"}}}
+	raw, err := Export(data, Selection{Hosts: true}, testPassword)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var f file
+	var saved file
 
-	if err := json.Unmarshal(raw, &f); err != nil {
+	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
 
-	if f.Format != fileFormat || f.Version != fileVersion {
-		t.Fatalf("wrote %s v%d", f.Format, f.Version)
+	if saved.Format != fileFormat || saved.Version != fileVersion {
+		t.Fatalf("wrote %s v%d", saved.Format, saved.Version)
 	}
 
 	got, err := Import(raw, testPassword)

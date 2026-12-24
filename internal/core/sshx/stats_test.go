@@ -28,18 +28,18 @@ PRETTY_NAME="Ubuntu 24.04.1 LTS"
 `
 
 func TestParseStats(t *testing.T) {
-	r, err := parseStats([]byte(sampleStats))
+	raw, err := parseStats([]byte(sampleStats))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if r.stats.Cores != 2 || r.stats.MemTotal != 8040256*1024 || r.stats.Hostname != "web-01" || r.stats.OS != "Ubuntu 24.04.1 LTS" {
-		t.Fatalf("unexpected stats: %+v", r.stats)
+	if raw.stats.Cores != 2 || raw.stats.MemTotal != 8040256*1024 || raw.stats.Hostname != "web-01" || raw.stats.OS != "Ubuntu 24.04.1 LTS" {
+		t.Fatalf("unexpected stats: %+v", raw.stats)
 	}
 
-	if r.rx != 98765432 || r.tx != 12345678 {
-		t.Fatalf("unexpected network totals: rx %d tx %d", r.rx, r.tx)
+	if raw.rx != 98765432 || raw.tx != 12345678 {
+		t.Fatalf("unexpected network totals: rx %d tx %d", raw.rx, raw.tx)
 	}
 }
 
@@ -55,17 +55,17 @@ func FuzzParseStats(f *testing.F) {
 	f.Add([]byte("cpu 1 2 3\n:x\n x: 1 2 3 4 5 6 7 8 9\n1.0 2.0\n"))
 
 	f.Fuzz(func(t *testing.T, out []byte) {
-		r, err := parseStats(out)
+		raw, err := parseStats(out)
 
 		if err != nil {
 			return
 		}
 
-		if r.stats.MemUsed > r.stats.MemTotal || r.stats.SwapUsed > r.stats.SwapTotal {
-			t.Fatalf("used exceeds total: %+v", r.stats)
+		if raw.stats.MemUsed > raw.stats.MemTotal || raw.stats.SwapUsed > raw.stats.SwapTotal {
+			t.Fatalf("used exceeds total: %+v", raw.stats)
 		}
 
-		if len([]rune(r.stats.OS)) > maxStatsText || len([]rune(r.stats.Kernel)) > maxStatsText || len([]rune(r.stats.Hostname)) > maxStatsText {
+		if len([]rune(raw.stats.OS)) > maxStatsText || len([]rune(raw.stats.Kernel)) > maxStatsText || len([]rune(raw.stats.Hostname)) > maxStatsText {
 			t.Fatal("text not clipped")
 		}
 	})

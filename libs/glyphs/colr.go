@@ -20,22 +20,22 @@ const (
 type colorFn func(x, y float32) color.NRGBA
 
 type painter struct {
-	f     *face
+	face  *face
 	dst   *image.RGBA
 	depth int
 }
 
-func (c *Cache) renderColor(f *face, gid font.GID, paint tables.PaintTable, span float32) *Glyph {
-	ext, _ := f.FontHExtents()
+func (cache *Cache) renderColor(face *face, gid font.GID, paint tables.PaintTable, span float32) *Glyph {
+	ext, _ := face.FontHExtents()
 	emH := float32(ext.Ascender - ext.Descender)
 
 	if emH <= 0 {
-		emH = f.upem
+		emH = face.upem
 	}
 
-	cellH := float32(c.m.CellH)
+	cellH := float32(cache.metrics.CellH)
 	scale := cellH * emojiScale / emH
-	adv := f.HorizontalAdvance(gid) * scale
+	adv := face.HorizontalAdvance(gid) * scale
 
 	if adv > span && adv > 0 {
 		scale *= span / adv
@@ -45,209 +45,209 @@ func (c *Cache) renderColor(f *face, gid font.GID, paint tables.PaintTable, span
 	top := (cellH - emH*scale) / 2
 	baseline := top + float32(ext.Ascender)*scale
 
-	m := identity().translate((span-adv)/2, baseline).mul(affine{a: scale, d: -scale})
+	matrix := identity().translate((span-adv)/2, baseline).mul(affine{a: scale, d: -scale})
 
-	w := int(math.Ceil(float64(span))) + 2
-	h := c.m.CellH + 2
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	p := &painter{f: f, dst: dst}
-	p.paint(paint, m.translate(0, 0), rgba(0xff, 0xff, 0xff, 0xff))
+	width := int(math.Ceil(float64(span))) + 2
+	height := cache.metrics.CellH + 2
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	brush := &painter{face: face, dst: dst}
+	brush.paint(paint, matrix.translate(0, 0), rgba(0xff, 0xff, 0xff, 0xff))
 
 	return &Glyph{Color: dst, Off: image.Point{}}
 }
 
-func (p *painter) paletteColor(idx uint16, alpha tables.Fixed214, fg color.NRGBA) color.NRGBA {
-	c := fg
+func (painter *painter) paletteColor(idx uint16, alpha tables.Fixed214, fg color.NRGBA) color.NRGBA {
+	tint := fg
 
-	if idx != foregroundIndex && len(p.f.CPAL) > 0 && int(idx) < len(p.f.CPAL[0]) {
-		rec := p.f.CPAL[0][idx]
-		c = rgba(rec.Red, rec.Green, rec.Blue, rec.Alpha)
+	if idx != foregroundIndex && len(painter.face.CPAL) > 0 && int(idx) < len(painter.face.CPAL[0]) {
+		rec := painter.face.CPAL[0][idx]
+		tint = rgba(rec.Red, rec.Green, rec.Blue, rec.Alpha)
 	}
 
-	c.A = uint8(float32(c.A) * f214(alpha))
-	return c
+	tint.A = uint8(float32(tint.A) * f214(alpha))
+	return tint
 }
 
-func f214(v tables.Fixed214) float32 {
-	return float32(v) / (1 << 14)
+func f214(coord tables.Fixed214) float32 {
+	return float32(coord) / (1 << 14)
 }
 
-func (p *painter) paint(t tables.PaintTable, m affine, fg color.NRGBA) {
-	if p.depth > maxPaintDepth || t == nil {
+func (painter *painter) paint(table tables.PaintTable, matrix affine, fg color.NRGBA) {
+	if painter.depth > maxPaintDepth || table == nil {
 		return
 	}
 
-	p.depth++
-	defer func() { p.depth-- }()
+	painter.depth++
+	defer func() { painter.depth-- }()
 
-	switch v := t.(type) {
+	switch value := table.(type) {
 	case tables.PaintColrLayersResolved:
-		for _, l := range v {
-			col := p.paletteColor(l.PaletteIndex, 1<<14, fg)
-			p.fillGlyph(font.GID(l.GlyphID), m, func(float32, float32) color.NRGBA { return col })
+		for _, layer := range value {
+			col := painter.paletteColor(layer.PaletteIndex, 1<<14, fg)
+			painter.fillGlyph(font.GID(layer.GlyphID), matrix, func(float32, float32) color.NRGBA { return col })
 		}
 	case tables.PaintColrLayers:
-		layers, err := p.f.COLR.LayerList.Resolve(v)
+		layers, err := painter.face.COLR.LayerList.Resolve(value)
 
 		if err != nil {
 			return
 		}
 
-		for _, l := range layers {
-			p.paint(l, m, fg)
+		for _, table := range layers {
+			painter.paint(table, matrix, fg)
 		}
 	case tables.PaintGlyph:
-		src := p.source(v.Paint, m, fg)
-		p.fillGlyph(font.GID(v.GlyphID), m, src)
+		src := painter.source(value.Paint, matrix, fg)
+		painter.fillGlyph(font.GID(value.GlyphID), matrix, src)
 	case tables.PaintColrGlyph:
-		if sub, ok := p.f.COLR.Search(tables.GlyphID(v.GlyphID)); ok {
-			p.paint(sub, m, fg)
+		if sub, ok := painter.face.COLR.Search(tables.GlyphID(value.GlyphID)); ok {
+			painter.paint(sub, matrix, fg)
 		}
 	case tables.PaintComposite:
-		p.paint(v.BackdropPaint, m, fg)
-		p.paint(v.SourcePaint, m, fg)
+		painter.paint(value.BackdropPaint, matrix, fg)
+		painter.paint(value.SourcePaint, matrix, fg)
 	default:
-		if child, n, ok := transformOf(t); ok {
-			p.paint(child, m.mul(n), fg)
+		if child, inner, ok := transformOf(table); ok {
+			painter.paint(child, matrix.mul(inner), fg)
 		}
 	}
 }
 
-func (p *painter) source(t tables.PaintTable, m affine, fg color.NRGBA) colorFn {
-	solid := func(c color.NRGBA) colorFn {
-		return func(float32, float32) color.NRGBA { return c }
+func (painter *painter) source(table tables.PaintTable, matrix affine, fg color.NRGBA) colorFn {
+	solid := func(tint color.NRGBA) colorFn {
+		return func(float32, float32) color.NRGBA { return tint }
 	}
 
-	switch v := t.(type) {
+	switch value := table.(type) {
 	case tables.PaintSolid:
-		return solid(p.paletteColor(v.PaletteIndex, v.Alpha, fg))
+		return solid(painter.paletteColor(value.PaletteIndex, value.Alpha, fg))
 	case tables.PaintVarSolid:
-		return solid(p.paletteColor(v.PaletteIndex, v.Alpha, fg))
+		return solid(painter.paletteColor(value.PaletteIndex, value.Alpha, fg))
 	case tables.PaintLinearGradient:
-		return p.linear(v.ColorLine, v.X0, v.Y0, v.X1, v.Y1, m, fg)
+		return painter.linear(value.ColorLine, value.X0, value.Y0, value.X1, value.Y1, matrix, fg)
 	case tables.PaintVarLinearGradient:
-		return p.linear(varLine(v.ColorLine), v.X0, v.Y0, v.X1, v.Y1, m, fg)
+		return painter.linear(varLine(value.ColorLine), value.X0, value.Y0, value.X1, value.Y1, matrix, fg)
 	case tables.PaintRadialGradient:
-		return p.radial(v.ColorLine, v.X1, v.Y1, v.Radius1, m, fg)
+		return painter.radial(value.ColorLine, value.X1, value.Y1, value.Radius1, matrix, fg)
 	case tables.PaintVarRadialGradient:
-		return p.radial(varLine(v.ColorLine), v.X1, v.Y1, v.Radius1, m, fg)
+		return painter.radial(varLine(value.ColorLine), value.X1, value.Y1, value.Radius1, matrix, fg)
 	case tables.PaintSweepGradient:
-		return p.stopsAt(v.ColorLine, fg, 0.5)
+		return painter.stopsAt(value.ColorLine, fg, 0.5)
 	}
 
-	if child, n, ok := transformOf(t); ok {
-		return p.source(child, m.mul(n), fg)
+	if child, inner, ok := transformOf(table); ok {
+		return painter.source(child, matrix.mul(inner), fg)
 	}
 
 	return solid(fg)
 }
 
-func varLine(l tables.VarColorLine) tables.ColorLine {
-	out := tables.ColorLine{Extend: l.Extend, ColorStops: make([]tables.ColorStop, len(l.ColorStops))}
+func varLine(varColorLine tables.VarColorLine) tables.ColorLine {
+	out := tables.ColorLine{Extend: varColorLine.Extend, ColorStops: make([]tables.ColorStop, len(varColorLine.ColorStops))}
 
-	for i, s := range l.ColorStops {
-		out.ColorStops[i] = tables.ColorStop{StopOffset: s.StopOffset, PaletteIndex: s.PaletteIndex, Alpha: s.Alpha}
+	for index, varColorStop := range varColorLine.ColorStops {
+		out.ColorStops[index] = tables.ColorStop{StopOffset: varColorStop.StopOffset, PaletteIndex: varColorStop.PaletteIndex, Alpha: varColorStop.Alpha}
 	}
 
 	return out
 }
 
-func (p *painter) colorAt(l tables.ColorLine, t float32, fg color.NRGBA) color.NRGBA {
-	stops := l.ColorStops
+func (painter *painter) colorAt(line tables.ColorLine, progress float32, fg color.NRGBA) color.NRGBA {
+	stops := line.ColorStops
 
 	if len(stops) == 0 {
 		return fg
 	}
 
-	sort.SliceStable(stops, func(i, j int) bool { return stops[i].StopOffset < stops[j].StopOffset })
-	t = min(max(t, 0), 1)
+	sort.SliceStable(stops, func(index, next int) bool { return stops[index].StopOffset < stops[next].StopOffset })
+	progress = min(max(progress, 0), 1)
 
 	first := stops[0]
 
-	if t <= f214(first.StopOffset) {
-		return p.paletteColor(first.PaletteIndex, first.Alpha, fg)
+	if progress <= f214(first.StopOffset) {
+		return painter.paletteColor(first.PaletteIndex, first.Alpha, fg)
 	}
 
-	for i := 1; i < len(stops); i++ {
-		a, b := stops[i-1], stops[i]
-		ta, tb := f214(a.StopOffset), f214(b.StopOffset)
+	for index := 1; index < len(stops); index++ {
+		first, second := stops[index-1], stops[index]
+		ta, tb := f214(first.StopOffset), f214(second.StopOffset)
 
-		if t > tb {
+		if progress > tb {
 			continue
 		}
 
-		ca := p.paletteColor(a.PaletteIndex, a.Alpha, fg)
-		cb := p.paletteColor(b.PaletteIndex, b.Alpha, fg)
-		k := float32(0)
+		ca := painter.paletteColor(first.PaletteIndex, first.Alpha, fg)
+		cb := painter.paletteColor(second.PaletteIndex, second.Alpha, fg)
+		factor := float32(0)
 
 		if tb > ta {
-			k = (t - ta) / (tb - ta)
+			factor = (progress - ta) / (tb - ta)
 		}
 
-		return lerp(ca, cb, k)
+		return lerp(ca, cb, factor)
 	}
 
 	last := stops[len(stops)-1]
-	return p.paletteColor(last.PaletteIndex, last.Alpha, fg)
+	return painter.paletteColor(last.PaletteIndex, last.Alpha, fg)
 }
 
-func (p *painter) stopsAt(l tables.ColorLine, fg color.NRGBA, t float32) colorFn {
-	c := p.colorAt(l, t, fg)
-	return func(float32, float32) color.NRGBA { return c }
+func (painter *painter) stopsAt(line tables.ColorLine, fg color.NRGBA, progress float32) colorFn {
+	tint := painter.colorAt(line, progress, fg)
+	return func(float32, float32) color.NRGBA { return tint }
 }
 
-func (p *painter) linear(l tables.ColorLine, x0, y0, x1, y1 int16, m affine, fg color.NRGBA) colorFn {
-	inv := m.invert()
+func (painter *painter) linear(line tables.ColorLine, x0, y0, x1, y1 int16, matrix affine, fg color.NRGBA) colorFn {
+	inv := matrix.invert()
 	ax, ay := float32(x0), float32(y0)
 	dx, dy := float32(x1)-ax, float32(y1)-ay
 	den := dx*dx + dy*dy
 
 	if den == 0 {
-		return p.stopsAt(l, fg, 0)
+		return painter.stopsAt(line, fg, 0)
 	}
 
 	return func(px, py float32) color.NRGBA {
 		x, y := inv.apply(px, py)
-		t := ((x-ax)*dx + (y-ay)*dy) / den
-		return p.colorAt(l, t, fg)
+		progress := ((x-ax)*dx + (y-ay)*dy) / den
+		return painter.colorAt(line, progress, fg)
 	}
 }
 
-func (p *painter) radial(l tables.ColorLine, cx, cy int16, r uint16, m affine, fg color.NRGBA) colorFn {
-	inv := m.invert()
+func (painter *painter) radial(line tables.ColorLine, cx, cy int16, row uint16, matrix affine, fg color.NRGBA) colorFn {
+	inv := matrix.invert()
 
-	if r == 0 {
-		return p.stopsAt(l, fg, 1)
+	if row == 0 {
+		return painter.stopsAt(line, fg, 1)
 	}
 
 	return func(px, py float32) color.NRGBA {
 		x, y := inv.apply(px, py)
 		dx, dy := x-float32(cx), y-float32(cy)
-		t := float32(math.Sqrt(float64(dx*dx+dy*dy))) / float32(r)
-		return p.colorAt(l, t, fg)
+		progress := float32(math.Sqrt(float64(dx*dx+dy*dy))) / float32(row)
+		return painter.colorAt(line, progress, fg)
 	}
 }
 
-func (p *painter) fillGlyph(gid font.GID, m affine, src colorFn) {
-	outline, ok := p.f.GlyphDataOutline(gid)
+func (painter *painter) fillGlyph(gid font.GID, matrix affine, src colorFn) {
+	outline, ok := painter.face.GlyphDataOutline(gid)
 
 	if !ok {
 		return
 	}
 
-	mask, off := rasterize([]ot.Segment(outline.Segments), m)
+	mask, off := rasterize([]ot.Segment(outline.Segments), matrix)
 
 	if mask == nil {
 		return
 	}
 
-	b := p.dst.Bounds()
+	area := painter.dst.Bounds()
 	mw, mh := mask.Rect.Dx(), mask.Rect.Dy()
 
 	for y := 0; y < mh; y++ {
 		dy := off.Y + y
 
-		if dy < b.Min.Y || dy >= b.Max.Y {
+		if dy < area.Min.Y || dy >= area.Max.Y {
 			continue
 		}
 
@@ -260,45 +260,45 @@ func (p *painter) fillGlyph(gid font.GID, m affine, src colorFn) {
 
 			dx := off.X + x
 
-			if dx < b.Min.X || dx >= b.Max.X {
+			if dx < area.Min.X || dx >= area.Max.X {
 				continue
 			}
 
-			c := src(float32(dx)+0.5, float32(dy)+0.5)
-			a := uint32(c.A) * uint32(cov) / 255
-			blendPremul(p.dst, dx, dy, c, a)
+			tint := src(float32(dx)+0.5, float32(dy)+0.5)
+			start := uint32(tint.A) * uint32(cov) / 255
+			blendPremul(painter.dst, dx, dy, tint, start)
 		}
 	}
 }
 
-func blendPremul(dst *image.RGBA, x, y int, c color.NRGBA, a uint32) {
-	if a == 0 {
+func blendPremul(dst *image.RGBA, x, y int, tint color.NRGBA, start uint32) {
+	if start == 0 {
 		return
 	}
 
-	i := dst.PixOffset(x, y)
-	pix := dst.Pix[i : i+4 : i+4]
-	ia := 255 - a
-	pix[0] = uint8((uint32(c.R)*a + uint32(pix[0])*ia) / 255)
-	pix[1] = uint8((uint32(c.G)*a + uint32(pix[1])*ia) / 255)
-	pix[2] = uint8((uint32(c.B)*a + uint32(pix[2])*ia) / 255)
-	pix[3] = uint8(a + uint32(pix[3])*ia/255)
+	index := dst.PixOffset(x, y)
+	pix := dst.Pix[index : index+4 : index+4]
+	ia := 255 - start
+	pix[0] = uint8((uint32(tint.R)*start + uint32(pix[0])*ia) / 255)
+	pix[1] = uint8((uint32(tint.G)*start + uint32(pix[1])*ia) / 255)
+	pix[2] = uint8((uint32(tint.B)*start + uint32(pix[2])*ia) / 255)
+	pix[3] = uint8(start + uint32(pix[3])*ia/255)
 }
 
-func lerp(a, b color.NRGBA, k float32) color.NRGBA {
-	l := func(x, y uint8) uint8 { return uint8(float32(x) + (float32(y)-float32(x))*k) }
-	return color.NRGBA{R: l(a.R, b.R), G: l(a.G, b.G), B: l(a.B, b.B), A: l(a.A, b.A)}
+func lerp(first, second color.NRGBA, factor float32) color.NRGBA {
+	blend := func(x, y uint8) uint8 { return uint8(float32(x) + (float32(y)-float32(x))*factor) }
+	return color.NRGBA{R: blend(first.R, second.R), G: blend(first.G, second.G), B: blend(first.B, second.B), A: blend(first.A, second.A)}
 }
 
-func transformOf(t tables.PaintTable) (tables.PaintTable, affine, bool) {
-	around := func(cx, cy int16, n affine) affine {
+func transformOf(table tables.PaintTable) (tables.PaintTable, affine, bool) {
+	around := func(cx, cy int16, matrix affine) affine {
 		x, y := float32(cx), float32(cy)
-		return identity().translate(x, y).mul(n).translate(-x, -y)
+		return identity().translate(x, y).mul(matrix).translate(-x, -y)
 	}
 	rot := func(angle tables.Fixed214) affine {
-		r := float64(f214(angle)) * math.Pi
-		s, c := float32(math.Sin(r)), float32(math.Cos(r))
-		return affine{a: c, b: s, c: -s, d: c}
+		radius := float64(f214(angle)) * math.Pi
+		scale, center := float32(math.Sin(radius)), float32(math.Cos(radius))
+		return affine{a: center, b: scale, c: -scale, d: center}
 	}
 	skew := func(ax, ay tables.Fixed214) affine {
 		tx := float32(math.Tan(float64(f214(ax)) * math.Pi))
@@ -306,49 +306,49 @@ func transformOf(t tables.PaintTable) (tables.PaintTable, affine, bool) {
 		return affine{a: 1, b: ty, c: -tx, d: 1}
 	}
 
-	switch v := t.(type) {
+	switch value := table.(type) {
 	case tables.PaintTransform:
-		tr := v.Transform
-		return v.Paint, affine{a: tr.Xx, b: tr.Yx, c: tr.Xy, d: tr.Yy, e: tr.Dx, f: tr.Dy}, true
+		tr := value.Transform
+		return value.Paint, affine{a: tr.Xx, b: tr.Yx, c: tr.Xy, d: tr.Yy, e: tr.Dx, f: tr.Dy}, true
 	case tables.PaintVarTransform:
-		tr := v.Transform
-		return v.Paint, affine{a: tr.Xx, b: tr.Yx, c: tr.Xy, d: tr.Yy, e: tr.Dx, f: tr.Dy}, true
+		tr := value.Transform
+		return value.Paint, affine{a: tr.Xx, b: tr.Yx, c: tr.Xy, d: tr.Yy, e: tr.Dx, f: tr.Dy}, true
 	case tables.PaintTranslate:
-		return v.Paint, identity().translate(float32(v.Dx), float32(v.Dy)), true
+		return value.Paint, identity().translate(float32(value.Dx), float32(value.Dy)), true
 	case tables.PaintVarTranslate:
-		return v.Paint, identity().translate(float32(v.Dx), float32(v.Dy)), true
+		return value.Paint, identity().translate(float32(value.Dx), float32(value.Dy)), true
 	case tables.PaintScale:
-		return v.Paint, affine{a: f214(v.ScaleX), d: f214(v.ScaleY)}, true
+		return value.Paint, affine{a: f214(value.ScaleX), d: f214(value.ScaleY)}, true
 	case tables.PaintVarScale:
-		return v.Paint, affine{a: f214(v.ScaleX), d: f214(v.ScaleY)}, true
+		return value.Paint, affine{a: f214(value.ScaleX), d: f214(value.ScaleY)}, true
 	case tables.PaintScaleAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, affine{a: f214(v.ScaleX), d: f214(v.ScaleY)}), true
+		return value.Paint, around(value.CenterX, value.CenterY, affine{a: f214(value.ScaleX), d: f214(value.ScaleY)}), true
 	case tables.PaintVarScaleAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, affine{a: f214(v.ScaleX), d: f214(v.ScaleY)}), true
+		return value.Paint, around(value.CenterX, value.CenterY, affine{a: f214(value.ScaleX), d: f214(value.ScaleY)}), true
 	case tables.PaintScaleUniform:
-		return v.Paint, affine{a: f214(v.Scale), d: f214(v.Scale)}, true
+		return value.Paint, affine{a: f214(value.Scale), d: f214(value.Scale)}, true
 	case tables.PaintVarScaleUniform:
-		return v.Paint, affine{a: f214(v.Scale), d: f214(v.Scale)}, true
+		return value.Paint, affine{a: f214(value.Scale), d: f214(value.Scale)}, true
 	case tables.PaintScaleUniformAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, affine{a: f214(v.Scale), d: f214(v.Scale)}), true
+		return value.Paint, around(value.CenterX, value.CenterY, affine{a: f214(value.Scale), d: f214(value.Scale)}), true
 	case tables.PaintVarScaleUniformAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, affine{a: f214(v.Scale), d: f214(v.Scale)}), true
+		return value.Paint, around(value.CenterX, value.CenterY, affine{a: f214(value.Scale), d: f214(value.Scale)}), true
 	case tables.PaintRotate:
-		return v.Paint, rot(v.Angle), true
+		return value.Paint, rot(value.Angle), true
 	case tables.PaintVarRotate:
-		return v.Paint, rot(v.Angle), true
+		return value.Paint, rot(value.Angle), true
 	case tables.PaintRotateAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, rot(v.Angle)), true
+		return value.Paint, around(value.CenterX, value.CenterY, rot(value.Angle)), true
 	case tables.PaintVarRotateAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, rot(v.Angle)), true
+		return value.Paint, around(value.CenterX, value.CenterY, rot(value.Angle)), true
 	case tables.PaintSkew:
-		return v.Paint, skew(v.XSkewAngle, v.YSkewAngle), true
+		return value.Paint, skew(value.XSkewAngle, value.YSkewAngle), true
 	case tables.PaintVarSkew:
-		return v.Paint, skew(v.XSkewAngle, v.YSkewAngle), true
+		return value.Paint, skew(value.XSkewAngle, value.YSkewAngle), true
 	case tables.PaintSkewAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, skew(v.XSkewAngle, v.YSkewAngle)), true
+		return value.Paint, around(value.CenterX, value.CenterY, skew(value.XSkewAngle, value.YSkewAngle)), true
 	case tables.PaintVarSkewAroundCenter:
-		return v.Paint, around(v.CenterX, v.CenterY, skew(v.XSkewAngle, v.YSkewAngle)), true
+		return value.Paint, around(value.CenterX, value.CenterY, skew(value.XSkewAngle, value.YSkewAngle)), true
 	}
 
 	return nil, affine{}, false

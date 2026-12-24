@@ -7,40 +7,40 @@ import (
 	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
-func Defang(d *vault.Data) []string {
+func Defang(data *vault.Data) []string {
 	var touched []string
 
-	for i := range d.Hosts {
-		h := &d.Hosts[i]
+	for index := range data.Hosts {
+		host := &data.Hosts[index]
 
-		remote := !sshx.LocalAgentPath(h.Agent)
+		remote := !sshx.LocalAgentPath(host.Agent)
 
-		if h.ProxyCommand == "" && h.StartupCommand == "" && !h.ForwardAgent && !remote {
+		if host.ProxyCommand == "" && host.StartupCommand == "" && !host.ForwardAgent && !remote {
 			continue
 		}
 
-		h.ProxyCommand, h.StartupCommand, h.ForwardAgent = "", "", false
+		host.ProxyCommand, host.StartupCommand, host.ForwardAgent = "", "", false
 
 		if remote {
-			h.Agent = ""
+			host.Agent = ""
 		}
-		touched = append(touched, h.Title())
+		touched = append(touched, host.Title())
 	}
 
-	for i := range d.Forwards {
-		f := &d.Forwards[i]
+	for index := range data.Forwards {
+		forward := &data.Forwards[index]
 
-		if !f.OnStart && sshx.Loopback(f.BindAddr) {
+		if !forward.OnStart && sshx.Loopback(forward.BindAddr) {
 			continue
 		}
 
-		f.OnStart = false
+		forward.OnStart = false
 
-		if !sshx.Loopback(f.BindAddr) {
-			f.BindAddr = ""
+		if !sshx.Loopback(forward.BindAddr) {
+			forward.BindAddr = ""
 		}
 
-		touched = append(touched, f.Label)
+		touched = append(touched, forward.Label)
 	}
 
 	return touched

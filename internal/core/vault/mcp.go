@@ -19,20 +19,20 @@ type MCPPolicy struct {
 	Folders    []string `json:"folders,omitempty"`
 }
 
-func (p MCPPolicy) Allows(h Host) bool {
-	if !p.Enabled {
+func (policy MCPPolicy) Allows(host Host) bool {
+	if !policy.Enabled {
 		return false
 	}
 
-	if p.AllHosts {
+	if policy.AllHosts {
 		return true
 	}
 
-	for _, f := range p.Folders {
+	for _, folder := range policy.Folders {
 		switch {
-		case f == RootFolder && h.Group == "":
+		case folder == RootFolder && host.Group == "":
 			return true
-		case f != RootFolder && f != "" && (h.Group == f || strings.HasPrefix(h.Group, f+FolderSep)):
+		case folder != RootFolder && folder != "" && (host.Group == folder || strings.HasPrefix(host.Group, folder+FolderSep)):
 			return true
 		}
 	}
@@ -40,23 +40,23 @@ func (p MCPPolicy) Allows(h Host) bool {
 	return false
 }
 
-func (p MCPPolicy) Scoped() bool {
-	return p.AllHosts || len(p.Folders) > 0
+func (policy MCPPolicy) Scoped() bool {
+	return policy.AllHosts || len(policy.Folders) > 0
 }
 
-func (v *Vault) MCP() MCPPolicy {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) MCP() MCPPolicy {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	p := v.data.MCP
-	p.Folders = slices.Clone(p.Folders)
-	return p
+	policy := vault.data.MCP
+	policy.Folders = slices.Clone(policy.Folders)
+	return policy
 }
 
-func (v *Vault) SetMCP(p MCPPolicy) error {
-	p.Folders = slices.Compact(slices.Sorted(slices.Values(p.Folders)))
+func (vault *Vault) SetMCP(policy MCPPolicy) error {
+	policy.Folders = slices.Compact(slices.Sorted(slices.Values(policy.Folders)))
 
-	return v.update(func(d *Data) {
-		d.MCP = p
+	return vault.update(func(data *Data) {
+		data.MCP = policy
 	})
 }

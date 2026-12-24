@@ -27,8 +27,8 @@ type Conflict struct {
 	Remote json.RawMessage
 }
 
-func (c Conflict) LocalDeleted() bool  { return c.Local == nil }
-func (c Conflict) RemoteDeleted() bool { return c.Remote == nil }
+func (conflict Conflict) LocalDeleted() bool  { return conflict.Local == nil }
+func (conflict Conflict) RemoteDeleted() bool { return conflict.Remote == nil }
 
 type kind[T any] struct {
 	name     string
@@ -38,15 +38,15 @@ type kind[T any] struct {
 }
 
 var (
-	hostKind = kind[vault.Host]{name: KindHost, id: func(h vault.Host) string { return h.ID }, title: vault.Host.Title, identity: func(h vault.Host) vault.Host {
-		h.LastUsed = time.Time{}
-		return h
+	hostKind = kind[vault.Host]{name: KindHost, id: func(host vault.Host) string { return host.ID }, title: vault.Host.Title, identity: func(host vault.Host) vault.Host {
+		host.LastUsed = time.Time{}
+		return host
 	}}
-	keyKind       = kind[vault.Key]{name: KindKey, id: func(k vault.Key) string { return k.ID }, title: func(k vault.Key) string { return k.Label }}
-	forwardKind   = kind[vault.Forward]{name: KindForward, id: func(f vault.Forward) string { return f.ID }, title: func(f vault.Forward) string { return f.Label }}
-	snippetKind   = kind[vault.Snippet]{name: KindSnippet, id: func(s vault.Snippet) string { return s.ID }, title: func(s vault.Snippet) string { return s.Label }}
-	triggerKind   = kind[vault.Trigger]{name: KindTrigger, id: func(t vault.Trigger) string { return t.ID }, title: func(t vault.Trigger) string { return t.Pattern }}
-	knownHostKind = kind[vault.KnownHost]{name: KindKnownHost, id: func(k vault.KnownHost) string { return k.Host }, title: func(k vault.KnownHost) string { return k.Host }}
+	keyKind       = kind[vault.Key]{name: KindKey, id: func(key vault.Key) string { return key.ID }, title: func(key vault.Key) string { return key.Label }}
+	forwardKind   = kind[vault.Forward]{name: KindForward, id: func(forward vault.Forward) string { return forward.ID }, title: func(forward vault.Forward) string { return forward.Label }}
+	snippetKind   = kind[vault.Snippet]{name: KindSnippet, id: func(snippet vault.Snippet) string { return snippet.ID }, title: func(snippet vault.Snippet) string { return snippet.Label }}
+	triggerKind   = kind[vault.Trigger]{name: KindTrigger, id: func(trigger vault.Trigger) string { return trigger.ID }, title: func(trigger vault.Trigger) string { return trigger.Pattern }}
+	knownHostKind = kind[vault.KnownHost]{name: KindKnownHost, id: func(knownHost vault.KnownHost) string { return knownHost.Host }, title: func(knownHost vault.KnownHost) string { return knownHost.Host }}
 )
 
 func Merge(base, local, remote vault.Data, device string) (vault.Data, []Conflict) {
@@ -92,35 +92,35 @@ func Resolve(data vault.Data, conflict Conflict, useRemote bool) (vault.Data, er
 	return data, err
 }
 
-func mergeKind[T any](k kind[T], base, local, remote []T, device string, conflicts []Conflict) ([]T, []Conflict) {
-	baseByID := index(k, base)
-	remoteByID := index(k, remote)
-	localByID := index(k, local)
+func mergeKind[T any](kind kind[T], base, local, remote []T, device string, conflicts []Conflict) ([]T, []Conflict) {
+	baseByID := index(kind, base)
+	remoteByID := index(kind, remote)
+	localByID := index(kind, local)
 	var merged []T
 
 	for _, item := range local {
-		id := k.id(item)
+		id := kind.id(item)
 		remoteItem, inRemote := remoteByID[id]
 		baseItem, inBase := baseByID[id]
 
 		switch {
-		case inRemote && k.same(item, remoteItem):
+		case inRemote && kind.same(item, remoteItem):
 			merged = append(merged, item)
-		case !inRemote && inBase && k.same(item, baseItem):
+		case !inRemote && inBase && kind.same(item, baseItem):
 		case !inRemote && !inBase:
 			merged = append(merged, item)
-		case inRemote && inBase && k.same(item, baseItem):
+		case inRemote && inBase && kind.same(item, baseItem):
 			merged = append(merged, remoteItem)
-		case inRemote && inBase && k.same(remoteItem, baseItem):
+		case inRemote && inBase && kind.same(remoteItem, baseItem):
 			merged = append(merged, item)
 		default:
 			merged = append(merged, item)
-			conflicts = append(conflicts, k.conflict(id, &item, lookup(remoteByID, id), device))
+			conflicts = append(conflicts, kind.conflict(id, &item, lookup(remoteByID, id), device))
 		}
 	}
 
 	for _, item := range remote {
-		id := k.id(item)
+		id := kind.id(item)
 
 		if _, inLocal := localByID[id]; inLocal {
 			continue
@@ -131,18 +131,18 @@ func mergeKind[T any](k kind[T], base, local, remote []T, device string, conflic
 		switch {
 		case !inBase:
 			merged = append(merged, item)
-		case k.same(item, baseItem):
+		case kind.same(item, baseItem):
 		default:
-			conflicts = append(conflicts, k.conflict(id, nil, &item, device))
+			conflicts = append(conflicts, kind.conflict(id, nil, &item, device))
 		}
 	}
 
 	return merged, conflicts
 }
 
-func (k kind[T]) same(left, right T) bool {
-	if k.identity != nil {
-		left, right = k.identity(left), k.identity(right)
+func (kind kind[T]) same(left, right T) bool {
+	if kind.identity != nil {
+		left, right = kind.identity(left), kind.identity(right)
 	}
 
 	leftJSON, _ := json.Marshal(left)
@@ -150,24 +150,24 @@ func (k kind[T]) same(left, right T) bool {
 	return bytes.Equal(leftJSON, rightJSON)
 }
 
-func (k kind[T]) conflict(id string, local, remote *T, device string) Conflict {
-	conflict := Conflict{Kind: k.name, ID: id, Device: device}
+func (kind kind[T]) conflict(id string, local, remote *T, device string) Conflict {
+	conflict := Conflict{Kind: kind.name, ID: id, Device: device}
 
 	if local != nil {
-		conflict.Title = k.title(*local)
+		conflict.Title = kind.title(*local)
 		conflict.Local, _ = json.Marshal(*local)
 	}
 
 	if remote != nil {
-		conflict.Title = k.title(*remote)
+		conflict.Title = kind.title(*remote)
 		conflict.Remote, _ = json.Marshal(*remote)
 	}
 
 	return conflict
 }
 
-func apply[T any](k kind[T], items []T, id string, chosen json.RawMessage) ([]T, error) {
-	position := slices.IndexFunc(items, func(item T) bool { return k.id(item) == id })
+func apply[T any](kind kind[T], items []T, id string, chosen json.RawMessage) ([]T, error) {
+	position := slices.IndexFunc(items, func(item T) bool { return kind.id(item) == id })
 
 	if chosen == nil {
 		if position < 0 {
@@ -191,11 +191,11 @@ func apply[T any](k kind[T], items []T, id string, chosen json.RawMessage) ([]T,
 	return items, nil
 }
 
-func index[T any](k kind[T], items []T) map[string]T {
+func index[T any](kind kind[T], items []T) map[string]T {
 	byID := make(map[string]T, len(items))
 
 	for _, item := range items {
-		byID[k.id(item)] = item
+		byID[kind.id(item)] = item
 	}
 
 	return byID

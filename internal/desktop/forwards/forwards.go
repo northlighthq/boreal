@@ -29,7 +29,7 @@ const (
 
 type Panel struct {
 	enter kit.Entrance
-	h     base.Host
+	app   base.Host
 
 	add      widget.Clickable
 	emptyAdd widget.Clickable
@@ -53,20 +53,20 @@ type fwdRow struct {
 	toggle widget.Bool
 }
 
-func (p *Panel) Title() string     { return "Port Forwarding" }
-func (p *Panel) Icon() *icons.Icon { return icons.ArrowsOutline }
-func (p *Panel) Side() base.Side   { return base.Right }
-func (p *Panel) Shortcut() string  { return "Alt+3" }
+func (panel *Panel) Title() string     { return "Port Forwarding" }
+func (panel *Panel) Icon() *icons.Icon { return icons.ArrowsOutline }
+func (panel *Panel) Side() base.Side   { return base.Right }
+func (panel *Panel) Shortcut() string  { return "Alt+3" }
 
-func (p *Panel) Refresh() {
-	a := p.h
-	d := a.Vault().Snapshot()
-	p.rules = d.Forwards
-	p.items = group(p.rules)
-	p.hosts = map[string]vault.Host{}
+func (panel *Panel) Refresh() {
+	app := panel.app
+	data := app.Vault().Snapshot()
+	panel.rules = data.Forwards
+	panel.items = group(panel.rules)
+	panel.hosts = map[string]vault.Host{}
 
-	for _, h := range d.Hosts {
-		p.hosts[h.ID] = h
+	for _, host := range data.Hosts {
+		panel.hosts[host.ID] = host
 	}
 }
 
@@ -75,11 +75,11 @@ func group(rules []vault.Forward) []item {
 	byProfile := map[string][]int{}
 	var names []string
 
-	for i := range rules {
-		name := rules[i].Profile
+	for index := range rules {
+		name := rules[index].Profile
 
 		if name == "" {
-			out = append(out, item{rule: &rules[i]})
+			out = append(out, item{rule: &rules[index]})
 			continue
 		}
 
@@ -87,103 +87,105 @@ func group(rules []vault.Forward) []item {
 			names = append(names, name)
 		}
 
-		byProfile[name] = append(byProfile[name], i)
+		byProfile[name] = append(byProfile[name], index)
 	}
 
-	sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
+	sort.Slice(names, func(index, next int) bool { return strings.ToLower(names[index]) < strings.ToLower(names[next]) })
 
 	for _, name := range names {
 		out = append(out, item{profile: name})
 
-		for _, i := range byProfile[name] {
-			out = append(out, item{rule: &rules[i]})
+		for _, index := range byProfile[name] {
+			out = append(out, item{rule: &rules[index]})
 		}
 	}
 
 	return out
 }
 
-func (p *Panel) profileRules(name string) []vault.Forward {
+func (panel *Panel) profileRules(name string) []vault.Forward {
 	var out []vault.Forward
 
-	for _, r := range p.rules {
-		if r.Profile == name {
-			out = append(out, r)
+	for _, forward := range panel.rules {
+		if forward.Profile == name {
+			out = append(out, forward)
 		}
 	}
 
 	return out
 }
 
-func (p *Panel) Actions(gtx C) D {
-	a := p.h
+func (panel *Panel) Actions(gtx Context) Dimensions {
+	app := panel.app
 
-	if p.add.Clicked(gtx) {
-		a.OpenIn(p, NewEditor(a, vault.Forward{Kind: vault.ForwardLocal}))
+	if panel.add.Clicked(gtx) {
+		app.OpenIn(panel, NewEditor(app, vault.Forward{Kind: vault.ForwardLocal}))
 	}
 
-	return a.Kit().IconButtonSized(gtx, &p.add, icons.Add, false, 26, 18, a.Kit().Th.TextMuted)
+	return app.Kit().IconButtonSized(gtx, &panel.add, icons.Add, false, 26, 18, app.Kit().Th.TextMuted)
 }
 
-func (p *Panel) Body(gtx C) D {
-	defer p.enter.Ready()
+func (panel *Panel) Body(gtx Context) Dimensions {
+	defer panel.enter.Ready()
 
-	a := p.h
-	k := a.Kit()
-	th := a.Kit().Th
+	app := panel.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if p.rows == nil {
-		p.rows = map[string]*fwdRow{}
+	if panel.rows == nil {
+		panel.rows = map[string]*fwdRow{}
 	}
 
-	p.handleMenu(a)
+	panel.handleMenu(app)
 
-	if len(p.rules) == 0 {
-		if p.emptyAdd.Clicked(gtx) {
-			a.OpenIn(p, NewEditor(a, vault.Forward{Kind: vault.ForwardLocal}))
+	if len(panel.rules) == 0 {
+		if panel.emptyAdd.Clicked(gtx) {
+			app.OpenIn(panel, NewEditor(app, vault.Forward{Kind: vault.ForwardLocal}))
 		}
 
-		return a.Kit().EmptyState(gtx, icons.Forward, "No rules",
+		return app.Kit().EmptyState(gtx, icons.Forward, "No rules",
 			"Create local or remote tunnels, or a SOCKS5 proxy, through your hosts.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New rule") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &panel.emptyAdd, kit.Secondary, icons.Add, "New rule")
+			},
 		)
 	}
 
-	shown := kit.Track(&p.enter, p.items, item.key)
-	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, shown[i].key(), func(gtx C) D {
-			if shown[i].rule == nil {
-				return p.profileHeader(gtx, shown[i].profile)
+	shown := kit.Track(&panel.enter, panel.items, item.key)
+	dims := ui.List(gtx, &panel.list, len(shown), func(gtx Context, index int) Dimensions {
+		return panel.enter.Layout(gtx, shown[index].key(), func(gtx Context) Dimensions {
+			if shown[index].rule == nil {
+				return panel.profileHeader(gtx, shown[index].profile)
 			}
 
-			r := *shown[i].rule
-			fr := p.rows[r.ID]
+			forward := *shown[index].rule
+			fr := panel.rows[forward.ID]
 
 			if fr == nil {
 				fr = &fwdRow{}
-				p.rows[r.ID] = fr
+				panel.rows[forward.ID] = fr
 			}
 
-			st, running := a.Tunnels().State(r.ID)
+			st, running := app.Tunnels().State(forward.ID)
 			fr.toggle.Value = running && (st.Tunnel != nil || st.Starting)
 
 			if fr.toggle.Update(gtx) {
 				if fr.toggle.Value {
-					a.Tunnels().Start(r)
+					app.Tunnels().Start(forward)
 				} else {
-					a.Tunnels().Stop(r.ID)
+					app.Tunnels().Stop(forward.ID)
 				}
 			}
 
 			if ev := fr.row.Update(gtx); ev.Context {
-				p.pick = r
+				panel.pick = forward
 				toggle := "Start"
 
 				if running {
 					toggle = "Stop"
 				}
 
-				p.menu.Open([]kit.MenuItem{
+				panel.menu.Open([]kit.MenuItem{
 					fwdMenuToggle: {Label: toggle, Icon: icons.Play},
 					fwdMenuEdit:   {Label: "Edit…", Icon: icons.Edit},
 					fwdMenuSep:    kit.Separator(),
@@ -191,7 +193,7 @@ func (p *Panel) Body(gtx C) D {
 				}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
 			}
 
-			host := p.hosts[r.HostID].Title()
+			host := panel.hosts[forward.HostID].Title()
 			status, color := "Stopped", th.TextFaint
 
 			switch {
@@ -201,80 +203,80 @@ func (p *Panel) Body(gtx C) D {
 				status, color = "Active", th.Accent
 			}
 
-			return k.Row(gtx, &fr.row, kit.RowOpts{Height: 74}, func(gtx C) D {
+			return ui.Row(gtx, &fr.row, kit.RowOpts{Height: 74}, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
+							layout.Rigid(func(gtx Context) Dimensions {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx C) D {
-										return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, tunnel.Label(r))
+									layout.Flexed(1, func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, tunnel.Label(forward))
 									}),
-									layout.Rigid(func(gtx C) D {
-										return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, kindLabels[r.Kind], th.TextMuted) })
+									layout.Rigid(func(gtx Context) Dimensions {
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, kindLabels[forward.Kind], th.TextMuted) })
 									}),
 								)
 							}),
 							layout.Rigid(kit.Gap(4)),
-							layout.Rigid(func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, route(r))
+							layout.Rigid(func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, route(forward))
 							}),
 							layout.Rigid(kit.Gap(4)),
-							layout.Rigid(func(gtx C) D {
+							layout.Rigid(func(gtx Context) Dimensions {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Rigid(func(gtx C) D { return kit.Dot(gtx, color, 6) }),
+									layout.Rigid(func(gtx Context) Dimensions { return kit.Dot(gtx, color, 6) }),
 									layout.Rigid(kit.Gap(6)),
-									layout.Rigid(func(gtx C) D {
-										return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, status+" · via "+host)
+									layout.Rigid(func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, status+" · via "+host)
 									}),
 								)
 							}),
 						)
 					}),
 					layout.Rigid(kit.Gap(12)),
-					layout.Rigid(func(gtx C) D { return k.Toggle(gtx, &fr.toggle) }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Toggle(gtx, &fr.toggle) }),
 				)
 			})
 		})
 	})
 
-	k.Menu(gtx, &p.menu)
+	ui.Menu(gtx, &panel.menu)
 	return dims
 }
 
-func (p *Panel) profileHeader(gtx C, name string) D {
-	a := p.h
-	k := a.Kit()
-	th := k.Th
+func (panel *Panel) profileHeader(gtx Context, name string) Dimensions {
+	app := panel.app
+	ui := app.Kit()
+	th := ui.Th
 
-	if p.groups == nil {
-		p.groups = map[string]*widget.Clickable{}
+	if panel.groups == nil {
+		panel.groups = map[string]*widget.Clickable{}
 	}
 
-	btn := p.groups[name]
+	btn := panel.groups[name]
 
 	if btn == nil {
 		btn = &widget.Clickable{}
-		p.groups[name] = btn
+		panel.groups[name] = btn
 	}
 
-	rules := p.profileRules(name)
+	rules := panel.profileRules(name)
 	active, auto := 0, true
 
-	for _, r := range rules {
-		if st, ok := a.Tunnels().State(r.ID); ok && (st.Tunnel != nil || st.Starting) {
+	for _, forward := range rules {
+		if st, ok := app.Tunnels().State(forward.ID); ok && (st.Tunnel != nil || st.Starting) {
 			active++
 		}
 
-		auto = auto && r.OnStart
+		auto = auto && forward.OnStart
 	}
 
 	if btn.Clicked(gtx) {
-		for _, r := range rules {
+		for _, forward := range rules {
 			if active > 0 {
-				a.Tunnels().Stop(r.ID)
+				app.Tunnels().Stop(forward.ID)
 			} else {
-				a.Tunnels().Start(r)
+				app.Tunnels().Start(forward)
 			}
 		}
 	}
@@ -291,44 +293,46 @@ func (p *Panel) profileHeader(gtx C, name string) D {
 		label = "Stop all"
 	}
 
-	return layout.Inset{Top: 14, Bottom: 6, Left: 4, Right: 4}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: 14, Bottom: 6, Left: 4, Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.SemiBold, MaxLines: 1}, name) }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Weight: font.SemiBold, MaxLines: 1}, name)
+					}),
 					layout.Rigid(kit.Gap(2)),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, detail)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextMuted, MaxLines: 1}, detail)
 					}),
 				)
 			}),
-			layout.Rigid(func(gtx C) D { return k.Button(gtx, btn, kit.Secondary, nil, label) }),
+			layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, btn, kit.Secondary, nil, label) }),
 		)
 	})
 }
 
-func (p *Panel) handleMenu(a base.Host) {
-	i, ok := p.menu.Chosen()
+func (panel *Panel) handleMenu(app base.Host) {
+	index, ok := panel.menu.Chosen()
 
 	if !ok {
 		return
 	}
 
-	r := p.pick
+	forward := panel.pick
 
-	switch i {
+	switch index {
 	case fwdMenuToggle:
-		if _, running := a.Tunnels().State(r.ID); running {
-			a.Tunnels().Stop(r.ID)
+		if _, running := app.Tunnels().State(forward.ID); running {
+			app.Tunnels().Stop(forward.ID)
 		} else {
-			a.Tunnels().Start(r)
+			app.Tunnels().Start(forward)
 		}
 	case fwdMenuEdit:
-		a.OpenIn(p, NewEditor(a, r))
+		app.OpenIn(panel, NewEditor(app, forward))
 	case fwdMenuDelete:
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this rule?", "“"+tunnel.Label(r)+"” will stop forwarding and be removed.", "Delete", func() {
-			a.Tunnels().Stop(r.ID)
-			a.Vault().DeleteForward(r.ID)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this rule?", "“"+tunnel.Label(forward)+"” will stop forwarding and be removed.", "Delete", func() {
+			app.Tunnels().Stop(forward.ID)
+			app.Vault().DeleteForward(forward.ID)
 		}))
 	}
 }
@@ -336,7 +340,7 @@ func (p *Panel) handleMenu(a base.Host) {
 var forwardKinds = []string{vault.ForwardLocal, vault.ForwardRemote, vault.ForwardDynamic}
 
 type Editor struct {
-	h       base.Host
+	app     base.Host
 	rule    vault.Forward
 	dlg     kit.Dialog
 	kind    kit.Segmented
@@ -351,90 +355,90 @@ type Editor struct {
 	invalid                                       bool
 }
 
-func NewEditor(a base.Host, r vault.Forward) *Editor {
-	e := &Editor{h: a, rule: r}
-	dialogs.SingleLine(&e.label, &e.bindAddr, &e.bindPort, &e.destHost, &e.destPort, &e.profile)
-	e.bindPort.Filter = "0123456789"
-	e.destPort.Filter = "0123456789"
+func NewEditor(app base.Host, forward vault.Forward) *Editor {
+	editor := &Editor{app: app, rule: forward}
+	dialogs.SingleLine(&editor.label, &editor.bindAddr, &editor.bindPort, &editor.destHost, &editor.destPort, &editor.profile)
+	editor.bindPort.Filter = "0123456789"
+	editor.destPort.Filter = "0123456789"
 
-	e.label.SetText(r.Label)
-	e.profile.SetText(r.Profile)
-	e.onStart.Value = r.OnStart
-	e.bindAddr.SetText(r.BindAddr)
+	editor.label.SetText(forward.Label)
+	editor.profile.SetText(forward.Profile)
+	editor.onStart.Value = forward.OnStart
+	editor.bindAddr.SetText(forward.BindAddr)
 
-	if r.BindPort > 0 {
-		e.bindPort.SetText(strconv.Itoa(r.BindPort))
+	if forward.BindPort > 0 {
+		editor.bindPort.SetText(strconv.Itoa(forward.BindPort))
 	}
 
-	e.destHost.SetText(r.DestHost)
+	editor.destHost.SetText(forward.DestHost)
 
-	if r.DestPort > 0 {
-		e.destPort.SetText(strconv.Itoa(r.DestPort))
+	if forward.DestPort > 0 {
+		editor.destPort.SetText(strconv.Itoa(forward.DestPort))
 	}
 
-	for i, k := range forwardKinds {
-		if k == r.Kind {
-			e.kind.Value = i
+	for index, forwardKind := range forwardKinds {
+		if forwardKind == forward.Kind {
+			editor.kind.Value = index
 		}
 	}
 
-	for _, h := range a.Vault().Snapshot().Hosts {
-		e.hostIDs = append(e.hostIDs, h.ID)
-		e.names = append(e.names, h.Title())
+	for _, host := range app.Vault().Snapshot().Hosts {
+		editor.hostIDs = append(editor.hostIDs, host.ID)
+		editor.names = append(editor.names, host.Title())
 
-		if h.ID == r.HostID {
-			e.host.Value = len(e.hostIDs) - 1
+		if host.ID == forward.HostID {
+			editor.host.Value = len(editor.hostIDs) - 1
 		}
 	}
 
-	return e
+	return editor
 }
 
-func (e *Editor) submit(a base.Host) bool {
-	if len(e.hostIDs) == 0 {
+func (editor *Editor) submit(app base.Host) bool {
+	if len(editor.hostIDs) == 0 {
 		return false
 	}
 
-	r := e.rule
-	r.Kind = forwardKinds[e.kind.Value]
-	r.HostID = e.hostIDs[e.host.Value]
-	r.Label = strings.TrimSpace(e.label.Text())
-	r.BindAddr = strings.TrimSpace(e.bindAddr.Text())
-	r.BindPort, _ = strconv.Atoi(e.bindPort.Text())
-	r.DestHost = strings.TrimSpace(e.destHost.Text())
-	r.DestPort, _ = strconv.Atoi(e.destPort.Text())
-	r.Profile = strings.TrimSpace(e.profile.Text())
-	r.OnStart = e.onStart.Value
+	forward := editor.rule
+	forward.Kind = forwardKinds[editor.kind.Value]
+	forward.HostID = editor.hostIDs[editor.host.Value]
+	forward.Label = strings.TrimSpace(editor.label.Text())
+	forward.BindAddr = strings.TrimSpace(editor.bindAddr.Text())
+	forward.BindPort, _ = strconv.Atoi(editor.bindPort.Text())
+	forward.DestHost = strings.TrimSpace(editor.destHost.Text())
+	forward.DestPort, _ = strconv.Atoi(editor.destPort.Text())
+	forward.Profile = strings.TrimSpace(editor.profile.Text())
+	forward.OnStart = editor.onStart.Value
 
-	if r.BindPort <= 0 || (r.Kind != vault.ForwardDynamic && (r.DestHost == "" || r.DestPort <= 0)) {
-		e.invalid = true
+	if forward.BindPort <= 0 || (forward.Kind != vault.ForwardDynamic && (forward.DestHost == "" || forward.DestPort <= 0)) {
+		editor.invalid = true
 		return false
 	}
 
-	if r.Kind == vault.ForwardDynamic {
-		r.DestHost, r.DestPort = "", 0
+	if forward.Kind == vault.ForwardDynamic {
+		forward.DestHost, forward.DestPort = "", 0
 	}
 
-	a.Vault().SaveForward(r)
+	app.Vault().SaveForward(forward)
 	return true
 }
 
-func (e *Editor) Layout(gtx C) bool {
-	a := e.h
-	k := a.Kit()
-	th := a.Kit().Th
+func (editor *Editor) Layout(gtx Context) bool {
+	app := editor.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if e.save.Clicked(gtx) && e.submit(a) {
+	if editor.save.Clicked(gtx) && editor.submit(app) {
 		return true
 	}
 
-	if e.cancel.Clicked(gtx) {
+	if editor.cancel.Clicked(gtx) {
 		return true
 	}
 
 	title := "New rule"
 
-	if e.rule.ID != "" {
+	if editor.rule.ID != "" {
 		title = "Edit rule"
 	}
 
@@ -444,109 +448,113 @@ func (e *Editor) Layout(gtx C) bool {
 		"Local SOCKS5 proxy that reaches the Internet through the server (ssh -D).",
 	}
 
-	row := func(label string, w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 14}.Layout(gtx, func(gtx C) D {
-				return k.FormRow(gtx, label, dialogs.LabelWidth, w)
+	row := func(label string, content layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 14}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.FormRow(gtx, label, dialogs.LabelWidth, content)
 			})
 		})
 	}
 
 	port := func(ed *widget.Editor, hint string) layout.Widget {
-		return func(gtx C) D {
+		return func(gtx Context) Dimensions {
 			gtx.Constraints.Min.X = gtx.Dp(90)
 			gtx.Constraints.Max.X = gtx.Dp(90)
-			return k.Field(gtx, ed, kit.FieldOpts{Hint: hint, Invalid: e.invalid && ed.Text() == ""})
+			return ui.Field(gtx, ed, kit.FieldOpts{Hint: hint, Invalid: editor.invalid && ed.Text() == ""})
 		}
 	}
 
 	children := []layout.FlexChild{
-		row("Type", func(gtx C) D { return k.Segmented(gtx, &e.kind, []string{"Local", "Remote", "Dynamic"}) }),
-		layout.Rigid(func(gtx C) D {
+		row("Type", func(gtx Context) Dimensions {
+			return ui.Segmented(gtx, &editor.kind, []string{"Local", "Remote", "Dynamic"})
+		}),
+		layout.Rigid(func(gtx Context) Dimensions {
 			in := layout.Inset{Left: dialogs.LabelWidth, Bottom: 14}
 
-			if k.Narrow() {
+			if ui.Narrow() {
 				in = layout.Inset{Top: -4, Bottom: 14}
 			}
 
-			return in.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 4}, descs[e.kind.Value])
+			return in.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 4}, descs[editor.kind.Value])
 			})
 		}),
-		row("Host", func(gtx C) D {
-			if len(e.names) == 0 {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "No saved hosts yet. Save one first, then add the rule here.")
+		row("Host", func(gtx Context) Dimensions {
+			if len(editor.names) == 0 {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, "No saved hosts yet. Save one first, then add the rule here.")
 			}
 
-			return k.Select(gtx, &e.host, e.names)
+			return ui.Select(gtx, &editor.host, editor.names)
 		}),
-		row("Name", func(gtx C) D { return k.Field(gtx, &e.label, kit.FieldOpts{Hint: "Production Postgres"}) }),
-		row("Listen on", func(gtx C) D {
+		row("Name", func(gtx Context) Dimensions {
+			return ui.Field(gtx, &editor.label, kit.FieldOpts{Hint: "Production Postgres"})
+		}),
+		row("Listen on", func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D { return k.Field(gtx, &e.bindAddr, kit.FieldOpts{Hint: "127.0.0.1"}) }),
+				layout.Flexed(1, func(gtx Context) Dimensions { return ui.Field(gtx, &editor.bindAddr, kit.FieldOpts{Hint: "127.0.0.1"}) }),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(func(gtx C) D { return k.Muted(gtx, ":") }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Muted(gtx, ":") }),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(port(&e.bindPort, "5432")),
+				layout.Rigid(port(&editor.bindPort, "5432")),
 			)
 		}),
 	}
 
-	if e.kind.Value != 1 && !sshx.Loopback(strings.TrimSpace(e.bindAddr.Text())) {
-		children = append(children, row("", func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 3},
+	if editor.kind.Value != 1 && !sshx.Loopback(strings.TrimSpace(editor.bindAddr.Text())) {
+		children = append(children, row("", func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 3},
 				"Other devices on your network can use this tunnel. A SOCKS tunnel has no password, so anyone who reaches it can browse through the server.")
 		}))
 	}
 
-	if e.kind.Value != 2 {
-		children = append(children, row("Destination", func(gtx C) D {
+	if editor.kind.Value != 2 {
+		children = append(children, row("Destination", func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					return k.Field(gtx, &e.destHost, kit.FieldOpts{Hint: "localhost", Invalid: e.invalid && e.destHost.Text() == ""})
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					return ui.Field(gtx, &editor.destHost, kit.FieldOpts{Hint: "localhost", Invalid: editor.invalid && editor.destHost.Text() == ""})
 				}),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(func(gtx C) D { return k.Muted(gtx, ":") }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Muted(gtx, ":") }),
 				layout.Rigid(kit.Gap(8)),
-				layout.Rigid(port(&e.destPort, "5432")),
+				layout.Rigid(port(&editor.destPort, "5432")),
 			)
 		}))
 	}
 
 	children = append(children,
-		row("Profile", func(gtx C) D {
-			return k.Field(gtx, &e.profile, kit.FieldOpts{Hint: "Staging databases"})
+		row("Profile", func(gtx Context) Dimensions {
+			return ui.Field(gtx, &editor.profile, kit.FieldOpts{Hint: "Staging databases"})
 		}),
-		row("", func(gtx C) D {
-			return k.Checkbox(gtx, &e.onStart, "Start when the host connects, through the same connection")
+		row("", func(gtx Context) Dimensions {
+			return ui.Checkbox(gtx, &editor.onStart, "Start when the host connects, through the same connection")
 		}),
 	)
 
-	return k.Dialog(gtx, &e.dlg, kit.DialogOpts{
+	return ui.Dialog(gtx, &editor.dlg, kit.DialogOpts{
 		Title:    title,
 		Subtitle: "Send traffic for a port through one of your SSH hosts.",
 		Width:    560,
-		Body: func(gtx C) D {
+		Body: func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &e.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &e.save, kit.Primary, nil, "Save") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &editor.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &editor.save, kit.Primary, nil, "Save") },
 		),
 	})
 }
 
-func (e *Editor) Dialog() *kit.Dialog {
-	return &e.dlg
+func (editor *Editor) Dialog() *kit.Dialog {
+	return &editor.dlg
 }
 
-func New(h base.Host) *Panel {
-	return &Panel{h: h}
+func New(app base.Host) *Panel {
+	return &Panel{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )
 
 var kindLabels = map[string]string{
@@ -555,18 +563,18 @@ var kindLabels = map[string]string{
 	vault.ForwardDynamic: "SOCKS",
 }
 
-func route(r vault.Forward) string {
-	bind := r.BindAddr
+func route(forward vault.Forward) string {
+	bind := forward.BindAddr
 
 	if bind == "" {
 		bind = defaultBind
 	}
 
-	if r.Kind == vault.ForwardDynamic {
-		return fmt.Sprintf("%s:%d", bind, r.BindPort)
+	if forward.Kind == vault.ForwardDynamic {
+		return fmt.Sprintf("%s:%d", bind, forward.BindPort)
 	}
 
-	return fmt.Sprintf("%s:%d → %s:%d", bind, r.BindPort, r.DestHost, r.DestPort)
+	return fmt.Sprintf("%s:%d → %s:%d", bind, forward.BindPort, forward.DestHost, forward.DestPort)
 }
 
 const defaultBind = "127.0.0.1"

@@ -73,118 +73,118 @@ type chrome struct {
 	close      widget.Clickable
 }
 
-func (c *chrome) shell(a *App, gtx C) D {
-	th := a.th()
+func (chrome *chrome) shell(app *App, gtx Context) Dimensions {
+	th := app.th()
 	kit.Fill(gtx, th.Window)
 
 	left := 0
 	size := gtx.Constraints.Max
 	dims := layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			d := c.activityBar(a, gtx)
-			left += d.Size.X
-			return d
+		layout.Rigid(func(gtx Context) Dimensions {
+			dims := chrome.activityBar(app, gtx)
+			left += dims.Size.X
+			return dims
 		}),
-		layout.Rigid(func(gtx C) D {
-			d := c.sidebar(a, gtx)
-			left += d.Size.X
-			return d
+		layout.Rigid(func(gtx Context) Dimensions {
+			dims := chrome.sidebar(app, gtx)
+			left += dims.Size.X
+			return dims
 		}),
-		layout.Flexed(1, func(gtx C) D { return c.main(a, gtx) }),
+		layout.Flexed(1, func(gtx Context) Dimensions { return chrome.main(app, gtx) }),
 	)
-	a.palette.Area = image.Rect(left, gtx.Dp(headerHeight), size.X, size.Y)
+	app.palette.Area = image.Rect(left, gtx.Dp(headerHeight), size.X, size.Y)
 	return dims
 }
 
-func (c *chrome) card(a *App, gtx C) D {
-	th := a.th()
+func (chrome *chrome) card(app *App, gtx Context) Dimensions {
+	th := app.th()
 	size := gtx.Constraints.Max
-	r := image.Rectangle{Max: size}
+	area := image.Rectangle{Max: size}
 	radius := gtx.Dp(th.RadiusLarge)
-	body := func(gtx C) D {
+	body := func(gtx Context) Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return a.ws.layout(a, gtx) }),
-			layout.Rigid(func(gtx C) D { return c.statusBar(a, gtx) }),
+			layout.Flexed(1, func(gtx Context) Dimensions { return app.ws.layout(app, gtx) }),
+			layout.Rigid(func(gtx Context) Dimensions { return chrome.statusBar(app, gtx) }),
 		)
 	}
 
 	if th.Chrome.Docked {
 		sheet := clip.RRect{Rect: image.Rect(0, 0, size.X+radius, size.Y+radius), NW: radius}
 
-		if a.docked[base.Right] != nil && a.tools.open[base.Right] >= 0 {
+		if app.docked[base.Right] != nil && app.tools.open[base.Right] >= 0 {
 			sheet = clip.RRect{Rect: image.Rect(0, 0, size.X, size.Y+radius), NW: radius, NE: radius}
 		}
 
-		c.sheetSize = size
+		chrome.sheetSize = size
 		fill := th.Editor
 
-		if a.showingTerminal() {
+		if app.showingTerminal() {
 			fill = th.Background
 		}
 
-		if !a.showingTerminal() || !a.termImage.loaded {
+		if !app.showingTerminal() || !app.termImage.loaded {
 			paint.FillShape(gtx.Ops, fill, sheet.Op(gtx.Ops))
 		}
 		content := sheet.Push(gtx.Ops)
 
-		if a.showingTerminal() {
-			a.paintTermImage(gtx, size, gtx.Dp(headerHeight))
+		if app.showingTerminal() {
+			app.paintTermImage(gtx, size, gtx.Dp(headerHeight))
 		}
 
 		gtx.Constraints = layout.Exact(size)
 		body(gtx)
 		content.Pop()
 		paint.FillShape(gtx.Ops, th.Divider, clip.Stroke{Path: sheet.Path(gtx.Ops), Width: float32(gtx.Dp(dockLine))}.Op())
-		return D{Size: size}
+		return Dimensions{Size: size}
 	}
 
-	kit.RRect(gtx, r, radius, th.Editor)
-	content := clip.UniformRRect(r, radius).Push(gtx.Ops)
+	kit.RRect(gtx, area, radius, th.Editor)
+	content := clip.UniformRRect(area, radius).Push(gtx.Ops)
 
-	if a.showingTerminal() {
-		a.paintTermImage(gtx, size, 0)
+	if app.showingTerminal() {
+		app.paintTermImage(gtx, size, 0)
 	}
 
 	gtx.Constraints = layout.Exact(size)
 	body(gtx)
 	content.Pop()
-	kit.Border(gtx, r, radius, 1, th.Border)
-	return D{Size: size}
+	kit.Border(gtx, area, radius, 1, th.Border)
+	return Dimensions{Size: size}
 }
 
-func (c *chrome) main(a *App, gtx C) D {
+func (chrome *chrome) main(app *App, gtx Context) Dimensions {
 	size := gtx.Constraints.Max
 	hh := gtx.Dp(headerHeight)
 
 	rec := op.Record(gtx.Ops)
 	hg := gtx
 	hg.Constraints = layout.Exact(image.Pt(size.X, hh))
-	c.header(a, hg)
+	chrome.header(app, hg)
 	header := rec.Stop()
 
 	off := op.Offset(image.Pt(0, hh)).Push(gtx.Ops)
 	bg := gtx
 	bg.Constraints = layout.Exact(image.Pt(size.X, size.Y-hh))
 	layout.Flex{}.Layout(bg,
-		layout.Flexed(1, func(gtx C) D {
+		layout.Flexed(1, func(gtx Context) Dimensions {
 			in := layout.Inset{Bottom: cardMargin, Right: cardMargin}
 
-			if a.tools.open[base.Right] >= 0 {
+			if app.tools.open[base.Right] >= 0 {
 				in.Right = 0
 			}
 
-			return dockInset(a, in).Layout(gtx, func(gtx C) D { return c.card(a, gtx) })
+			return dockInset(app, in).Layout(gtx, func(gtx Context) Dimensions { return chrome.card(app, gtx) })
 		}),
-		layout.Rigid(func(gtx C) D { return a.tools.panel(a, gtx, base.Right) }),
+		layout.Rigid(func(gtx Context) Dimensions { return app.tools.panel(app, gtx, base.Right) }),
 	)
 	off.Pop()
 
 	header.Add(gtx.Ops)
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func dockInset(a *App, inset layout.Inset) layout.Inset {
-	if a.th().Chrome.Docked {
+func dockInset(app *App, inset layout.Inset) layout.Inset {
+	if app.th().Chrome.Docked {
 		return layout.Inset{}
 	}
 

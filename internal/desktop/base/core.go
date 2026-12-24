@@ -21,8 +21,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 type Side int
@@ -33,7 +33,7 @@ const (
 )
 
 type Modal interface {
-	Layout(gtx C) bool
+	Layout(gtx Context) bool
 }
 
 type Choice struct {
@@ -57,8 +57,8 @@ type Tool interface {
 	Icon() *icons.Icon
 	Side() Side
 	Shortcut() string
-	Actions(gtx C) D
-	Body(gtx C) D
+	Actions(gtx Context) Dimensions
+	Body(gtx Context) Dimensions
 	Refresh()
 }
 
@@ -71,24 +71,24 @@ type Host interface {
 	Transfers() *transfer.Queue
 	CloudSync() *accountsync.Syncer
 	Invalidate()
-	TitleBar(gtx C) D
+	TitleBar(gtx Context) Dimensions
 
 	Settings() config.Settings
-	UpdateSettings(s config.Settings)
-	PreviewTheme(s config.Settings) *theme.Theme
+	UpdateSettings(settings config.Settings)
+	PreviewTheme(settings config.Settings) *theme.Theme
 	SetTheme(name string)
 	Profiles() []shell.Profile
 	DefaultProfile() shell.Profile
 
-	Open(m Modal)
-	OpenDocked(s Side, m Modal)
-	OpenIn(t Tool, m Modal)
-	CloseDocked(s Side)
-	ShowTool(t Tool)
+	Open(modal Modal)
+	OpenDocked(side Side, modal Modal)
+	OpenIn(tool Tool, modal Modal)
+	CloseDocked(side Side)
+	ShowTool(tool Tool)
 	ShowPalette()
 	AskPassword(title, message string) (string, bool)
 	AskTrustHosts(hosts []vault.KnownHost) bool
-	AskChoice(c Choice) (action int, all, ok bool)
+	AskChoice(choice Choice) (action int, all, ok bool)
 	AskKeyPassphrase(message string) (pass string, remember bool, ok bool)
 	RememberPassphrase(keyID, pass string)
 	LockVault()
@@ -100,15 +100,15 @@ type Host interface {
 	DragOut(files []dragdrop.VirtualFile)
 	OpenURL(url string)
 
-	Connect(h vault.Host)
-	ConnectSplit(h vault.Host)
-	OpenSFTP(h vault.Host)
+	Connect(host vault.Host)
+	ConnectSplit(host vault.Host)
+	OpenSFTP(host vault.Host)
 	QuickConnect(target string) bool
-	NewLocalTab(p shell.Profile)
+	NewLocalTab(profile shell.Profile)
 	ImportSSHConfig()
 	ImportBitvise()
-	RunSnippet(s vault.Snippet, execute bool)
-	RunSnippetOn(s vault.Snippet, hostIDs []string)
+	RunSnippet(snippet vault.Snippet, execute bool)
+	RunSnippetOn(snippet vault.Snippet, hostIDs []string)
 	ActiveSession() *session.Session
 
 	Update() UpdateInfo
@@ -136,20 +136,20 @@ type UpdateInfo struct {
 	Err      string
 }
 
-func (i UpdateInfo) Label() string {
-	switch i.State {
+func (updateInfo UpdateInfo) Label() string {
+	switch updateInfo.State {
 	case UpdateChecking:
 		return "Checking for updates…"
 	case UpdateCurrent:
 		return "Windgate is up to date."
 	case UpdateAvailable:
-		return "Version " + i.Version + " is available."
+		return "Version " + updateInfo.Version + " is available."
 	case UpdateDownloading:
-		return "Downloading version " + i.Version + "… " + strconv.Itoa(int(i.Progress*100)) + "%"
+		return "Downloading version " + updateInfo.Version + "… " + strconv.Itoa(int(updateInfo.Progress*100)) + "%"
 	case UpdateReady:
-		return "Version " + i.Version + " is ready. It installs when Windgate closes."
+		return "Version " + updateInfo.Version + " is ready. It installs when Windgate closes."
 	case UpdateFailed:
-		return "Couldn't update. " + i.Err
+		return "Couldn't update. " + updateInfo.Err
 	}
 
 	return ""

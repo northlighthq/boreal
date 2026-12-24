@@ -18,40 +18,40 @@ import (
 
 var closeHover = color.NRGBA{R: 0xc4, G: 0x2b, B: 0x1c, A: 0xff}
 
-func (c *chrome) header(a *App, gtx C) D {
-	th := a.th()
-	k := a.kit
-	c.handleHeader(a, gtx)
+func (chrome *chrome) header(app *App, gtx Context) Dimensions {
+	th := app.th()
+	ui := app.kit
+	chrome.handleHeader(app, gtx)
 
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(headerHeight))
 	gtx.Constraints = layout.Exact(size)
 	moveArea(gtx, size)
 
-	pane := a.ws.activePane()
+	pane := app.ws.activePane()
 	icon := func(clk *widget.Clickable, ic *icons.Icon, label, shortcut string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			dims := k.IconButtonSized(gtx, clk, ic, false, titleButton, titleIcon, th.TextMuted)
-			c.buttonTip(a, gtx, clk, dims.Size, label, shortcut, kit.TipBelowEnd)
+		return layout.Rigid(func(gtx Context) Dimensions {
+			dims := ui.IconButtonSized(gtx, clk, ic, false, titleButton, titleIcon, th.TextMuted)
+			chrome.buttonTip(app, gtx, clk, dims.Size, label, shortcut, kit.TipBelowEnd)
 			return dims
 		})
 	}
 
 	children := []layout.FlexChild{}
-	c.stripX = 0
+	chrome.stripX = 0
 	leading := func(child layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
 			dims := child(gtx)
-			c.stripX += dims.Size.X
+			chrome.stripX += dims.Size.X
 			return dims
 		})
 	}
 
-	if a.tools.open[base.Left] < 0 {
+	if app.tools.open[base.Left] < 0 {
 		children = append(children,
-			leading(a.trafficLightsGap),
-			leading(func(gtx C) D {
-				dims := k.IconButtonSized(gtx, &c.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
-				c.buttonTip(a, gtx, &c.sideToggle, dims.Size, "Show sidebar", "", kit.TipBelowStart)
+			leading(app.trafficLightsGap),
+			leading(func(gtx Context) Dimensions {
+				dims := ui.IconButtonSized(gtx, &chrome.sideToggle, icons.SidebarLeftOpen, false, titleButton, titleIcon, th.TextMuted)
+				chrome.buttonTip(app, gtx, &chrome.sideToggle, dims.Size, "Show sidebar", "", kit.TipBelowStart)
 				return dims
 			}),
 			leading(kit.Gap(8)),
@@ -59,185 +59,185 @@ func (c *chrome) header(a *App, gtx C) D {
 	}
 
 	children = append(children,
-		layout.Flexed(1, func(gtx C) D { return c.tabStrip(a, gtx) }),
+		layout.Flexed(1, func(gtx Context) Dimensions { return chrome.tabStrip(app, gtx) }),
 		layout.Rigid(kit.Gap(8)),
 	)
 
 	if pane != nil {
-		children = append(children, icon(&c.splitR, icons.SplitRight, "Split right", "Ctrl+Shift+D"), icon(&c.splitD, icons.SplitDown, "Split down", "Ctrl+Shift+E"))
+		children = append(children, icon(&chrome.splitR, icons.SplitRight, "Split right", "Ctrl+Shift+D"), icon(&chrome.splitD, icons.SplitDown, "Split down", "Ctrl+Shift+E"))
 	}
 
-	if a.docked[base.Right] != nil {
+	if app.docked[base.Right] != nil {
 		panelIcon := icons.SidebarRightOpen
 
-		if a.tools.open[base.Right] >= 0 {
+		if app.tools.open[base.Right] >= 0 {
 			panelIcon = icons.SidebarRightClose
 		}
 
-		children = append(children, icon(&c.toolPanel, panelIcon, "Toggle side panel", ""))
+		children = append(children, icon(&chrome.toolPanel, panelIcon, "Toggle side panel", ""))
 	}
 
 	children = append(children,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if titlebar.Native {
-				return D{}
+				return Dimensions{}
 			}
 
 			size := image.Pt(gtx.Dp(17), gtx.Dp(16))
 			kit.Rect(gtx, image.Rect(gtx.Dp(8), 0, gtx.Dp(9), size.Y), th.Divider)
-			return D{Size: size}
+			return Dimensions{Size: size}
 		}),
-		layout.Rigid(func(gtx C) D { return c.windowControls(a, gtx) }),
+		layout.Rigid(func(gtx Context) Dimensions { return chrome.windowControls(app, gtx) }),
 	)
 
 	left := unit.Dp(12)
 
-	if a.tools.open[base.Left] < 0 {
+	if app.tools.open[base.Left] < 0 {
 		left = 0
 	}
 
-	layout.Inset{Left: left, Right: 8, Top: headerHeight - tabHeight}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: left, Right: 8, Top: headerHeight - tabHeight}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.Y = gtx.Dp(tabHeight)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (c *chrome) handleHeader(a *App, gtx C) {
-	if c.minimize.Clicked(gtx) {
-		a.win.Perform(system.ActionMinimize)
+func (chrome *chrome) handleHeader(app *App, gtx Context) {
+	if chrome.minimize.Clicked(gtx) {
+		app.win.Perform(system.ActionMinimize)
 	}
 
-	if c.maximize.Clicked(gtx) {
-		if a.maximized {
-			a.win.Perform(system.ActionUnmaximize)
+	if chrome.maximize.Clicked(gtx) {
+		if app.maximized {
+			app.win.Perform(system.ActionUnmaximize)
 		} else {
-			a.win.Perform(system.ActionMaximize)
+			app.win.Perform(system.ActionMaximize)
 		}
 	}
 
-	if c.close.Clicked(gtx) {
-		a.win.Perform(system.ActionClose)
+	if chrome.close.Clicked(gtx) {
+		app.win.Perform(system.ActionClose)
 	}
 
-	if c.splitR.Clicked(gtx) {
-		a.ws.split(a, true)
+	if chrome.splitR.Clicked(gtx) {
+		app.ws.split(app, true)
 	}
 
-	if c.splitD.Clicked(gtx) {
-		a.ws.split(a, false)
+	if chrome.splitD.Clicked(gtx) {
+		app.ws.split(app, false)
 	}
 
-	if c.toolPanel.Clicked(gtx) {
-		a.tools.toggleSide(a, base.Right)
+	if chrome.toolPanel.Clicked(gtx) {
+		app.tools.toggleSide(app, base.Right)
 	}
 }
 
-func (c *chrome) searchBar(a *App, gtx C) D {
-	k := a.kit
-	th := a.th()
+func (chrome *chrome) searchBar(app *App, gtx Context) Dimensions {
+	ui := app.kit
+	th := app.th()
 
-	return c.search.Layout(gtx, func(gtx C) D {
-		w := gtx.Constraints.Max.X
-		h := gtx.Dp(32)
-		size := image.Pt(w, h)
-		r := image.Rectangle{Max: size}
+	return chrome.search.Layout(gtx, func(gtx Context) Dimensions {
+		width := gtx.Constraints.Max.X
+		height := gtx.Dp(32)
+		size := image.Pt(width, height)
+		area := image.Rectangle{Max: size}
 		radius := gtx.Dp(th.RadiusSmall)
 
-		hv := k.Hover(gtx, kit.Key(&c.search, 0), c.search.Hovered())
+		hv := ui.Hover(gtx, kit.Key(&chrome.search, 0), chrome.search.Hovered())
 		fill := kit.Lerp(kit.Fade(th.Hover, 1.4), th.Selection, hv)
 
 		if th.SearchOutlined {
 			fill = kit.Lerp(th.Field, th.Selection, hv)
 		}
-		kit.RRect(gtx, r, radius, fill)
+		kit.RRect(gtx, area, radius, fill)
 
 		if th.SearchOutlined {
-			kit.Border(gtx, r, radius, 1, kit.Lerp(th.FieldLine, th.TextFaint, hv))
+			kit.Border(gtx, area, radius, 1, kit.Lerp(th.FieldLine, th.TextFaint, hv))
 		}
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icons.Search.Layout(gtx, 16, th.TextMuted) }),
+				layout.Rigid(func(gtx Context) Dimensions { return icons.Search.Layout(gtx, 16, th.TextMuted) }),
 				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D {
-					gtx.Constraints.Min.Y = h
-					return layout.W.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 1}, "Search…")
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					gtx.Constraints.Min.Y = height
+					return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 1}, "Search…")
 					})
 				}),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, keys.Label("Ctrl+Shift+P"))
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, keys.Label("Ctrl+Shift+P"))
 				}),
 			)
 		})
 		kit.Cursor(gtx, size, pointer.CursorPointer)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }
 
-func (c *chrome) windowButton(a *App, gtx C, clk *widget.Clickable, ic *icons.Icon, isClose bool) D {
-	th := a.th()
+func (chrome *chrome) windowButton(app *App, gtx Context, clk *widget.Clickable, ic *icons.Icon, isClose bool) Dimensions {
+	th := app.th()
 
-	return clk.Layout(gtx, func(gtx C) D {
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
 		size := image.Pt(gtx.Dp(windowButtonWidth), gtx.Dp(32))
-		r := image.Rectangle{Max: size}
+		area := image.Rectangle{Max: size}
 		radius := gtx.Dp(th.RadiusSmall)
 		fg := th.TextMuted
 
 		switch {
 		case isClose && clk.Hovered():
-			kit.RRect(gtx, r, radius, closeHover)
+			kit.RRect(gtx, area, radius, closeHover)
 			fg = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 		case clk.Hovered():
-			kit.RRect(gtx, r, radius, th.Hover)
+			kit.RRect(gtx, area, radius, th.Hover)
 			fg = th.Text
 		}
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, 16, fg) })
-		return D{Size: size}
+		layout.Center.Layout(gtx, func(gtx Context) Dimensions { return ic.Layout(gtx, 16, fg) })
+		return Dimensions{Size: size}
 	})
 }
 
-func (a *App) trafficLights() bool {
-	return titlebar.Native && !a.fullscreen
+func (app *App) trafficLights() bool {
+	return titlebar.Native && !app.fullscreen
 }
 
-func (a *App) trafficLightsGap(gtx C) D {
-	if !a.trafficLights() {
-		return D{}
+func (app *App) trafficLightsGap(gtx Context) Dimensions {
+	if !app.trafficLights() {
+		return Dimensions{}
 	}
 
-	return D{Size: image.Pt(gtx.Dp(titlebar.Width), 0)}
+	return Dimensions{Size: image.Pt(gtx.Dp(titlebar.Width), 0)}
 }
 
-func (c *chrome) windowControls(a *App, gtx C) D {
+func (chrome *chrome) windowControls(app *App, gtx Context) Dimensions {
 	if titlebar.Native {
-		return D{}
+		return Dimensions{}
 	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			dims := c.windowButton(a, gtx, &c.minimize, icons.Minimize, false)
-			c.buttonTip(a, gtx, &c.minimize, dims.Size, "Minimize", "", kit.TipBelowEnd)
+		layout.Rigid(func(gtx Context) Dimensions {
+			dims := chrome.windowButton(app, gtx, &chrome.minimize, icons.Minimize, false)
+			chrome.buttonTip(app, gtx, &chrome.minimize, dims.Size, "Minimize", "", kit.TipBelowEnd)
 			return dims
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			ic := icons.Maximize
 
-			if a.maximized {
+			if app.maximized {
 				ic = icons.Restore
 			}
 
-			dims := c.windowButton(a, gtx, &c.maximize, ic, false)
-			c.buttonTip(a, gtx, &c.maximize, dims.Size, maximizeLabel(a.maximized), "", kit.TipBelowEnd)
+			dims := chrome.windowButton(app, gtx, &chrome.maximize, ic, false)
+			chrome.buttonTip(app, gtx, &chrome.maximize, dims.Size, maximizeLabel(app.maximized), "", kit.TipBelowEnd)
 			return dims
 		}),
-		layout.Rigid(func(gtx C) D {
-			dims := c.windowButton(a, gtx, &c.close, icons.WindowClose, true)
-			c.buttonTip(a, gtx, &c.close, dims.Size, "Close", "", kit.TipBelowEnd)
+		layout.Rigid(func(gtx Context) Dimensions {
+			dims := chrome.windowButton(app, gtx, &chrome.close, icons.WindowClose, true)
+			chrome.buttonTip(app, gtx, &chrome.close, dims.Size, "Close", "", kit.TipBelowEnd)
 			return dims
 		}),
 	)

@@ -50,29 +50,29 @@ type wrapped struct {
 	Version int        `json:"version,omitempty"`
 }
 
-func (e envelope) dataAAD() []byte {
-	if e.Format == legacyFormat {
+func (envelope envelope) dataAAD() []byte {
+	if envelope.Format == legacyFormat {
 		return legacyDataAAD
 	}
 
 	return dataAAD
 }
 
-func (w *wrapped) aads() [][]byte {
-	if w.Version < fileVersion {
+func (wrapped *wrapped) aads() [][]byte {
+	if wrapped.Version < fileVersion {
 		return [][]byte{legacyKeyAAD, keyAAD}
 	}
 
 	return [][]byte{keyAAD}
 }
 
-func openWrapped(kek []byte, w *wrapped) ([]byte, error) {
+func openWrapped(kek []byte, wrapped *wrapped) ([]byte, error) {
 	var err error
 
-	for _, aad := range w.aads() {
+	for _, aad := range wrapped.aads() {
 		var key []byte
 
-		if key, err = secure.Open(kek, w.Key, aad); err == nil {
+		if key, err = secure.Open(kek, wrapped.Key, aad); err == nil {
 			return key, nil
 		}
 	}
@@ -81,11 +81,11 @@ func openWrapped(kek []byte, w *wrapped) ([]byte, error) {
 }
 
 func OpenAt(path string) (*Vault, error) {
-	v := &Vault{path: path, data: Data{Version: version}}
+	vault := &Vault{path: path, data: Data{Version: version}}
 	raw, err := os.ReadFile(path)
 
 	if errors.Is(err, fs.ErrNotExist) {
-		return v, v.create()
+		return vault, vault.create()
 	}
 
 	if err != nil {
@@ -95,18 +95,18 @@ func OpenAt(path string) (*Vault, error) {
 	var env envelope
 
 	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) || json.Unmarshal(raw, &env) != nil || (env.Format != fileFormat && env.Format != legacyFormat) {
-		return v, v.migrate(raw)
+		return vault, vault.migrate(raw)
 	}
 
 	if env.Format == fileFormat && env.Version > fileVersion {
 		return nil, ErrNewerVersion
 	}
 
-	v.env = env
+	vault.env = env
 
 	if env.OS == nil {
-		v.locked = true
-		return v, nil
+		vault.locked = true
+		return vault, nil
 	}
 
 	key, err := unprotect(env.OS)
@@ -116,95 +116,95 @@ func OpenAt(path string) (*Vault, error) {
 			return nil, ErrNeedUnlock
 		}
 
-		v.locked = true
-		return v, nil
+		vault.locked = true
+		return vault, nil
 	}
 
-	if err := v.unlockWith(key); err != nil {
+	if err := vault.unlockWith(key); err != nil {
 		return nil, err
 	}
 
-	v.reprotect()
-	return v, nil
+	vault.reprotect()
+	return vault, nil
 }
 
-func (v *Vault) create() error {
-	v.key = secure.NewKey()
-	v.env = envelope{Format: fileFormat, Version: fileVersion}
+func (vault *Vault) create() error {
+	vault.key = secure.NewKey()
+	vault.env = envelope{Format: fileFormat, Version: fileVersion}
 
-	if osKey, err := protect(v.key); err == nil {
-		v.env.OS = osKey
+	if osKey, err := protect(vault.key); err == nil {
+		vault.env.OS = osKey
 	}
 
 	return nil
 }
 
-func (v *Vault) reprotect() {
-	if v.env.Password != nil || !plainOS(v.env.OS) {
+func (vault *Vault) reprotect() {
+	if vault.env.Password != nil || !plainOS(vault.env.OS) {
 		return
 	}
 
-	osKey, err := protect(v.key)
+	osKey, err := protect(vault.key)
 
 	if err != nil {
 		return
 	}
 
-	prev := v.env.OS
-	v.env.OS = osKey
+	prev := vault.env.OS
+	vault.env.OS = osKey
 
-	if v.save() != nil {
+	if vault.save() != nil {
 		forget(osKey)
-		v.env.OS = prev
+		vault.env.OS = prev
 	}
 }
 
-func (v *Vault) exposed() bool {
-	return v.env.Password == nil && (v.env.OS == nil || plainOS(v.env.OS))
+func (vault *Vault) exposed() bool {
+	return vault.env.Password == nil && (vault.env.OS == nil || plainOS(vault.env.OS))
 }
 
-func (v *Vault) NeedsPassword() bool {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) NeedsPassword() bool {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	return !v.locked && v.exposed()
+	return !vault.locked && vault.exposed()
 }
 
-func (v *Vault) migrate(old []byte) error {
+func (vault *Vault) migrate(old []byte) error {
 	plain, err := unprotect(old)
 
 	if err != nil {
 		return err
 	}
 
-	if err := json.Unmarshal(plain, &v.data); err != nil {
+	if err := json.Unmarshal(plain, &vault.data); err != nil {
 		return err
 	}
 
 	secure.Wipe(plain)
 
-	if err := v.create(); err != nil {
+	if err := vault.create(); err != nil {
 		return err
 	}
 
-	if err := v.save(); err != nil && !errors.Is(err, ErrNeedPassword) {
+	if err := vault.save(); err != nil && !errors.Is(err, ErrNeedPassword) {
 		return err
 	}
 
 	return nil
 }
 
-func (v *Vault) unlockWith(key []byte) error {
-	var d Data
+func (vault *Vault) unlockWith(key []byte) error {
+	var data Data
 
-	if len(v.env.Data) > 0 {
-		plain, err := secure.Open(key, v.env.Data, v.env.dataAAD())
+	if len(vault.env.Data) > 0 {
+		plain, err := secure.Open(key, vault.env.Data, vault.env.dataAAD())
 
 		if err != nil {
 			return err
 		}
 
-		err = json.Unmarshal(plain, &d)
+		err = json.Unmarshal(plain, &data)
 		secure.Wipe(plain)
 
 		if err != nil {
@@ -212,41 +212,41 @@ func (v *Vault) unlockWith(key []byte) error {
 		}
 	}
 
-	if d.Version == 0 {
-		d.Version = version
+	if data.Version == 0 {
+		data.Version = version
 	}
 
-	v.key, v.data, v.locked = key, d, false
-	v.rev++
-	v.upgrade()
+	vault.key, vault.data, vault.locked = key, data, false
+	vault.rev++
+	vault.upgrade()
 	return nil
 }
 
-func (v *Vault) upgrade() {
-	if v.env.Format != legacyFormat {
+func (vault *Vault) upgrade() {
+	if vault.env.Format != legacyFormat {
 		return
 	}
 
-	prev := v.env
-	v.env.Format, v.env.Version = fileFormat, fileVersion
+	prev := vault.env
+	vault.env.Format, vault.env.Version = fileFormat, fileVersion
 
 	if prev.OS != nil {
-		osKey, err := protect(v.key)
+		osKey, err := protect(vault.key)
 
 		if err != nil {
-			v.env = prev
+			vault.env = prev
 			return
 		}
 
-		v.env.OS = osKey
+		vault.env.OS = osKey
 	}
 
-	if err := v.save(); err != nil {
+	if err := vault.save(); err != nil {
 		if prev.OS != nil {
-			forget(v.env.OS)
+			forget(vault.env.OS)
 		}
 
-		v.env = prev
+		vault.env = prev
 		return
 	}
 
@@ -255,79 +255,79 @@ func (v *Vault) upgrade() {
 	}
 }
 
-func (v *Vault) save() error {
-	if v.locked {
+func (vault *Vault) save() error {
+	if vault.locked {
 		return ErrLocked
 	}
 
-	if v.env.OS == nil && v.env.Password == nil {
+	if vault.env.OS == nil && vault.env.Password == nil {
 		return ErrNeedPassword
 	}
 
-	plain, err := json.Marshal(v.data)
+	plain, err := json.Marshal(vault.data)
 
 	if err != nil {
 		return err
 	}
 
-	sealed, err := secure.Seal(v.key, plain, v.env.dataAAD())
+	sealed, err := secure.Seal(vault.key, plain, vault.env.dataAAD())
 	secure.Wipe(plain)
 
 	if err != nil {
 		return err
 	}
 
-	v.env.Data = sealed
-	raw, err := json.Marshal(v.env)
+	vault.env.Data = sealed
+	raw, err := json.Marshal(vault.env)
 
 	if err != nil {
 		return err
 	}
 
-	return config.WriteAtomic(v.path, raw)
+	return config.WriteAtomic(vault.path, raw)
 }
 
-func (v *Vault) Locked() bool {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Locked() bool {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	return v.locked
+	return vault.locked
 }
 
-func (v *Vault) HasPassword() bool {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) HasPassword() bool {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	return v.env.Password != nil
+	return vault.env.Password != nil
 }
 
-func (v *Vault) OSUnlock() bool {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) OSUnlock() bool {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	return v.env.OS != nil
+	return vault.env.OS != nil
 }
 
-func (v *Vault) Unlock(password string) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) Unlock(password string) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if !v.locked {
+	if !vault.locked {
 		return nil
 	}
 
-	if v.env.Password == nil {
+	if vault.env.Password == nil {
 		return ErrNoPassword
 	}
 
-	legacy := v.env.Password.Version < fileVersion
-	key, err := v.passwordKey(password)
+	legacy := vault.env.Password.Version < fileVersion
+	key, err := vault.passwordKey(password)
 
 	if err != nil {
 		return err
 	}
 
-	if err := v.unlockWith(key); err != nil {
+	if err := vault.unlockWith(key); err != nil {
 		return err
 	}
 
@@ -335,32 +335,32 @@ func (v *Vault) Unlock(password string) error {
 		return nil
 	}
 
-	return v.save()
+	return vault.save()
 }
 
-func (v *Vault) UnlockOS() error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) UnlockOS() error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if !v.locked {
+	if !vault.locked {
 		return nil
 	}
 
-	if v.env.OS == nil {
+	if vault.env.OS == nil {
 		return ErrNeedUnlock
 	}
 
-	key, err := unprotect(v.env.OS)
+	key, err := unprotect(vault.env.OS)
 
 	if err != nil {
 		return ErrNeedUnlock
 	}
 
-	return v.unlockWith(key)
+	return vault.unlockWith(key)
 }
 
-func (v *Vault) passwordKey(password string) ([]byte, error) {
-	kek, err := v.env.Password.KDF.Key(password)
+func (vault *Vault) passwordKey(password string) ([]byte, error) {
+	kek, err := vault.env.Password.KDF.Key(password)
 
 	if err != nil {
 		return nil, err
@@ -368,14 +368,14 @@ func (v *Vault) passwordKey(password string) ([]byte, error) {
 
 	defer secure.Wipe(kek)
 
-	w := v.env.Password
-	key, err := openWrapped(kek, w)
+	wrapping := vault.env.Password
+	key, err := openWrapped(kek, wrapping)
 
 	if err != nil {
 		return nil, ErrWrongPassword
 	}
 
-	if w.Version >= fileVersion {
+	if wrapping.Version >= fileVersion {
 		return key, nil
 	}
 
@@ -385,39 +385,39 @@ func (v *Vault) passwordKey(password string) ([]byte, error) {
 		return key, nil
 	}
 
-	v.env.Password = &wrapped{KDF: w.KDF, Key: sealed, Version: fileVersion}
+	vault.env.Password = &wrapped{KDF: wrapping.KDF, Key: sealed, Version: fileVersion}
 	return key, nil
 }
 
-func (v *Vault) Lock() error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) Lock() error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if v.env.Password == nil && v.env.OS == nil {
+	if vault.env.Password == nil && vault.env.OS == nil {
 		return ErrNoPassword
 	}
 
-	if v.locked {
+	if vault.locked {
 		return nil
 	}
 
-	secure.Wipe(v.key)
-	v.key, v.data, v.locked = nil, Data{Version: version}, true
-	v.rev++
+	secure.Wipe(vault.key)
+	vault.key, vault.data, vault.locked = nil, Data{Version: version}, true
+	vault.rev++
 	go debug.FreeOSMemory()
 	return nil
 }
 
-func (v *Vault) SetPassword(current, next string) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) SetPassword(current, next string) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if v.locked {
+	if vault.locked {
 		return ErrLocked
 	}
 
-	if v.env.Password != nil {
-		key, err := v.passwordKey(current)
+	if vault.env.Password != nil {
+		key, err := vault.passwordKey(current)
 
 		if err != nil {
 			return err
@@ -426,45 +426,45 @@ func (v *Vault) SetPassword(current, next string) error {
 		secure.Wipe(key)
 	}
 
-	keepOS := v.env.OS != nil && !plainOS(v.env.OS)
+	keepOS := vault.env.OS != nil && !plainOS(vault.env.OS)
 
 	if next == "" {
-		return v.rekey(true, "")
+		return vault.rekey(true, "")
 	}
 
-	return v.rekey(keepOS, next)
+	return vault.rekey(keepOS, next)
 }
 
-func (v *Vault) SetOSUnlock(on bool) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) SetOSUnlock(on bool) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if v.locked {
+	if vault.locked {
 		return ErrLocked
 	}
 
-	if !on && v.env.Password == nil {
+	if !on && vault.env.Password == nil {
 		return ErrNoPassword
 	}
 
-	if on == (v.env.OS != nil && !plainOS(v.env.OS)) {
+	if on == (vault.env.OS != nil && !plainOS(vault.env.OS)) {
 		return nil
 	}
 
 	if on {
-		osKey, err := protect(v.key)
+		osKey, err := protect(vault.key)
 
 		if err != nil {
 			return err
 		}
 
-		old := v.env.OS
-		v.env.OS = osKey
-		v.rev++
+		old := vault.env.OS
+		vault.env.OS = osKey
+		vault.rev++
 
-		if err := v.save(); err != nil {
+		if err := vault.save(); err != nil {
 			forget(osKey)
-			v.env.OS = old
+			vault.env.OS = old
 			return err
 		}
 
@@ -472,12 +472,12 @@ func (v *Vault) SetOSUnlock(on bool) error {
 		return nil
 	}
 
-	old := v.env.OS
-	v.env.OS = nil
-	v.rev++
+	old := vault.env.OS
+	vault.env.OS = nil
+	vault.rev++
 
-	if err := v.save(); err != nil {
-		v.env.OS = old
+	if err := vault.save(); err != nil {
+		vault.env.OS = old
 		return err
 	}
 
@@ -485,10 +485,10 @@ func (v *Vault) SetOSUnlock(on bool) error {
 	return nil
 }
 
-func (v *Vault) rekey(withOS bool, password string) error {
-	prevEnv, prevKey := v.env, v.key
+func (vault *Vault) rekey(withOS bool, password string) error {
+	prevEnv, prevKey := vault.env, vault.key
 	key := secure.NewKey()
-	var w *wrapped
+	var wrapping *wrapped
 
 	if password != "" {
 		kdf := secure.NewKDF(vaultKDFTime, vaultKDFMemory)
@@ -505,14 +505,14 @@ func (v *Vault) rekey(withOS bool, password string) error {
 			return err
 		}
 
-		w = &wrapped{KDF: kdf, Key: sealed, Version: fileVersion}
+		wrapping = &wrapped{KDF: kdf, Key: sealed, Version: fileVersion}
 	}
 
-	return v.commit(prevEnv, prevKey, key, withOS, w)
+	return vault.commit(prevEnv, prevKey, key, withOS, wrapping)
 }
 
-func (v *Vault) commit(prevEnv envelope, prevKey, key []byte, withOS bool, w *wrapped) error {
-	next := envelope{Format: fileFormat, Version: fileVersion, Password: w}
+func (vault *Vault) commit(prevEnv envelope, prevKey, key []byte, withOS bool, wrapped *wrapped) error {
+	next := envelope{Format: fileFormat, Version: fileVersion, Password: wrapped}
 
 	if withOS {
 		osKey, err := protect(key)
@@ -528,15 +528,15 @@ func (v *Vault) commit(prevEnv envelope, prevKey, key []byte, withOS bool, w *wr
 		return ErrNoKeyring
 	}
 
-	v.env, v.key = next, key
-	v.rev++
+	vault.env, vault.key = next, key
+	vault.rev++
 
-	if err := v.save(); err != nil {
+	if err := vault.save(); err != nil {
 		if next.OS != nil {
 			forget(next.OS)
 		}
 
-		v.env, v.key = prevEnv, prevKey
+		vault.env, vault.key = prevEnv, prevKey
 		return err
 	}
 

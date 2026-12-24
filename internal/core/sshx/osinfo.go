@@ -49,8 +49,8 @@ var kernelNames = map[string]string{
 	"Linux":   osGeneric,
 }
 
-func DetectOS(c *Client) (string, error) {
-	sess, err := c.NewSession()
+func DetectOS(client *Client) (string, error) {
+	sess, err := client.NewSession()
 
 	if err != nil {
 		return "", err
@@ -100,8 +100,8 @@ func parseOS(out string) string {
 		return name
 	}
 
-	for _, l := range strings.Fields(like) {
-		if name, ok := osNames[l]; ok {
+	for _, field := range strings.Fields(like) {
+		if name, ok := osNames[field]; ok {
 			return name
 		}
 	}

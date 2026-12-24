@@ -66,8 +66,8 @@ const (
 	SFTPNever   = "never"
 )
 
-func (h Host) OpensSFTP(byDefault bool) bool {
-	switch h.SFTP {
+func (host Host) OpensSFTP(byDefault bool) bool {
+	switch host.SFTP {
 	case SFTPAlways:
 		return true
 	case SFTPNever:
@@ -77,26 +77,26 @@ func (h Host) OpensSFTP(byDefault bool) bool {
 	return byDefault
 }
 
-func (h Host) Title() string {
-	if h.Label != "" {
-		return h.Label
+func (host Host) Title() string {
+	if host.Label != "" {
+		return host.Label
 	}
 
-	return h.Address
+	return host.Address
 }
 
-func (h Host) Target() string {
-	s := h.Address
+func (host Host) Target() string {
+	address := host.Address
 
-	if h.Username != "" {
-		s = h.Username + "@" + s
+	if host.Username != "" {
+		address = host.Username + "@" + address
 	}
 
-	if h.Port != 0 && h.Port != 22 {
-		s += ":" + itoa(h.Port)
+	if host.Port != 0 && host.Port != 22 {
+		address += ":" + itoa(host.Port)
 	}
 
-	return s
+	return address
 }
 
 type Key struct {
@@ -152,12 +152,12 @@ type Trigger struct {
 	HostID  string `json:"hostId,omitempty"`
 }
 
-func (t Trigger) Compile() (*regexp.Regexp, error) {
-	if strings.TrimSpace(t.Pattern) == "" {
+func (trigger Trigger) Compile() (*regexp.Regexp, error) {
+	if strings.TrimSpace(trigger.Pattern) == "" {
 		return nil, ErrEmptyPattern
 	}
 
-	return regexp.Compile("(?i)" + t.Pattern)
+	return regexp.Compile("(?i)" + trigger.Pattern)
 }
 
 type KnownHost struct {
@@ -206,251 +206,251 @@ func Open() (*Vault, error) {
 	return OpenAt(filepath.Join(dir, FileName))
 }
 
-func (v *Vault) Revision() uint64 {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Revision() uint64 {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	return v.rev
+	return vault.rev
 }
 
-func (v *Vault) Snapshot() Data {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Snapshot() Data {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
 	return Data{
-		Version:    v.data.Version,
-		Hosts:      slices.Clone(v.data.Hosts),
-		Keys:       slices.Clone(v.data.Keys),
-		Forwards:   slices.Clone(v.data.Forwards),
-		Snippets:   slices.Clone(v.data.Snippets),
-		Triggers:   slices.Clone(v.data.Triggers),
-		KnownHosts: slices.Clone(v.data.KnownHosts),
-		Folders:    slices.Clone(v.data.Folders),
+		Version:    vault.data.Version,
+		Hosts:      slices.Clone(vault.data.Hosts),
+		Keys:       slices.Clone(vault.data.Keys),
+		Forwards:   slices.Clone(vault.data.Forwards),
+		Snippets:   slices.Clone(vault.data.Snippets),
+		Triggers:   slices.Clone(vault.data.Triggers),
+		KnownHosts: slices.Clone(vault.data.KnownHosts),
+		Folders:    slices.Clone(vault.data.Folders),
 	}
 }
 
-func (v *Vault) update(fn func(d *Data)) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+func (vault *Vault) update(fn func(data *Data)) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
 
-	if v.locked {
+	if vault.locked {
 		return ErrLocked
 	}
 
-	if v.env.OS == nil && v.env.Password == nil {
+	if vault.env.OS == nil && vault.env.Password == nil {
 		return ErrNeedPassword
 	}
 
-	fn(&v.data)
-	v.rev++
-	return v.save()
+	fn(&vault.data)
+	vault.rev++
+	return vault.save()
 }
 
 func NewID() string {
-	var b [8]byte
-	rand.Read(b[:])
-	return hex.EncodeToString(b[:])
+	var data [8]byte
+	rand.Read(data[:])
+	return hex.EncodeToString(data[:])
 }
 
-func (v *Vault) Host(id string) (Host, bool) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Host(id string) (Host, bool) {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	for _, h := range v.data.Hosts {
-		if h.ID == id {
-			return h, true
+	for _, host := range vault.data.Hosts {
+		if host.ID == id {
+			return host, true
 		}
 	}
 
 	return Host{}, false
 }
 
-func (v *Vault) SaveHost(h Host) (Host, error) {
-	if h.ID == "" {
-		h.ID = NewID()
-		h.Created = time.Now()
+func (vault *Vault) SaveHost(host Host) (Host, error) {
+	if host.ID == "" {
+		host.ID = NewID()
+		host.Created = time.Now()
 	}
 
-	if h.Port == 0 {
-		h.Port = 22
+	if host.Port == 0 {
+		host.Port = 22
 	}
 
-	err := v.update(func(d *Data) {
-		d.Hosts = upsert(d.Hosts, h, func(x Host) string { return x.ID })
+	err := vault.update(func(data *Data) {
+		data.Hosts = upsert(data.Hosts, host, func(host Host) string { return host.ID })
 	})
-	return h, err
+	return host, err
 }
 
-func (v *Vault) SetHostOS(id, os string) error {
-	if h, ok := v.Host(id); !ok || h.OS == os {
+func (vault *Vault) SetHostOS(id, os string) error {
+	if host, ok := vault.Host(id); !ok || host.OS == os {
 		return nil
 	}
 
-	return v.update(func(d *Data) {
-		for i := range d.Hosts {
-			if d.Hosts[i].ID == id {
-				d.Hosts[i].OS = os
+	return vault.update(func(data *Data) {
+		for index := range data.Hosts {
+			if data.Hosts[index].ID == id {
+				data.Hosts[index].OS = os
 			}
 		}
 	})
 }
 
-func (v *Vault) DeleteHost(id string) error {
-	return v.update(func(d *Data) {
-		d.Hosts = slices.DeleteFunc(d.Hosts, func(h Host) bool { return h.ID == id })
-		d.Forwards = slices.DeleteFunc(d.Forwards, func(f Forward) bool { return f.HostID == id })
+func (vault *Vault) DeleteHost(id string) error {
+	return vault.update(func(data *Data) {
+		data.Hosts = slices.DeleteFunc(data.Hosts, func(host Host) bool { return host.ID == id })
+		data.Forwards = slices.DeleteFunc(data.Forwards, func(forward Forward) bool { return forward.HostID == id })
 
-		for i := range d.Hosts {
-			if d.Hosts[i].JumpID == id {
-				d.Hosts[i].JumpID = ""
+		for index := range data.Hosts {
+			if data.Hosts[index].JumpID == id {
+				data.Hosts[index].JumpID = ""
 			}
 		}
 	})
 }
 
-func (v *Vault) TouchHost(id string) error {
-	return v.update(func(d *Data) {
-		for i := range d.Hosts {
-			if d.Hosts[i].ID == id {
-				d.Hosts[i].LastUsed = time.Now()
+func (vault *Vault) TouchHost(id string) error {
+	return vault.update(func(data *Data) {
+		for index := range data.Hosts {
+			if data.Hosts[index].ID == id {
+				data.Hosts[index].LastUsed = time.Now()
 			}
 		}
 	})
 }
 
-func (v *Vault) Key(id string) (Key, bool) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) Key(id string) (Key, bool) {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	for _, k := range v.data.Keys {
-		if k.ID == id {
-			return k, true
+	for _, key := range vault.data.Keys {
+		if key.ID == id {
+			return key, true
 		}
 	}
 
 	return Key{}, false
 }
 
-func (v *Vault) SaveKey(k Key) (Key, error) {
-	if k.ID == "" {
-		k.ID = NewID()
-		k.Created = time.Now()
+func (vault *Vault) SaveKey(key Key) (Key, error) {
+	if key.ID == "" {
+		key.ID = NewID()
+		key.Created = time.Now()
 	}
 
-	err := v.update(func(d *Data) {
-		d.Keys = upsert(d.Keys, k, func(x Key) string { return x.ID })
+	err := vault.update(func(data *Data) {
+		data.Keys = upsert(data.Keys, key, func(key Key) string { return key.ID })
 	})
-	return k, err
+	return key, err
 }
 
-func (v *Vault) DeleteKey(id string) error {
-	return v.update(func(d *Data) {
-		d.Keys = slices.DeleteFunc(d.Keys, func(k Key) bool { return k.ID == id })
+func (vault *Vault) DeleteKey(id string) error {
+	return vault.update(func(data *Data) {
+		data.Keys = slices.DeleteFunc(data.Keys, func(key Key) bool { return key.ID == id })
 
-		for i := range d.Hosts {
-			if d.Hosts[i].KeyID == id {
-				d.Hosts[i].KeyID = ""
-				d.Hosts[i].Auth = AuthAgent
+		for index := range data.Hosts {
+			if data.Hosts[index].KeyID == id {
+				data.Hosts[index].KeyID = ""
+				data.Hosts[index].Auth = AuthAgent
 			}
 		}
 	})
 }
 
-func (v *Vault) SaveForward(f Forward) (Forward, error) {
-	if f.ID == "" {
-		f.ID = NewID()
+func (vault *Vault) SaveForward(forward Forward) (Forward, error) {
+	if forward.ID == "" {
+		forward.ID = NewID()
 	}
 
-	err := v.update(func(d *Data) {
-		d.Forwards = upsert(d.Forwards, f, func(x Forward) string { return x.ID })
+	err := vault.update(func(data *Data) {
+		data.Forwards = upsert(data.Forwards, forward, func(forward Forward) string { return forward.ID })
 	})
-	return f, err
+	return forward, err
 }
 
-func (v *Vault) DeleteForward(id string) error {
-	return v.update(func(d *Data) {
-		d.Forwards = slices.DeleteFunc(d.Forwards, func(f Forward) bool { return f.ID == id })
+func (vault *Vault) DeleteForward(id string) error {
+	return vault.update(func(data *Data) {
+		data.Forwards = slices.DeleteFunc(data.Forwards, func(forward Forward) bool { return forward.ID == id })
 	})
 }
 
-func (v *Vault) SaveSnippet(s Snippet) (Snippet, error) {
-	if s.ID == "" {
-		s.ID = NewID()
+func (vault *Vault) SaveSnippet(snippet Snippet) (Snippet, error) {
+	if snippet.ID == "" {
+		snippet.ID = NewID()
 	}
 
-	err := v.update(func(d *Data) {
-		d.Snippets = upsert(d.Snippets, s, func(x Snippet) string { return x.ID })
+	err := vault.update(func(data *Data) {
+		data.Snippets = upsert(data.Snippets, snippet, func(snippet Snippet) string { return snippet.ID })
 	})
-	return s, err
+	return snippet, err
 }
 
-func (v *Vault) DeleteSnippet(id string) error {
-	return v.update(func(d *Data) {
-		d.Snippets = slices.DeleteFunc(d.Snippets, func(s Snippet) bool { return s.ID == id })
+func (vault *Vault) DeleteSnippet(id string) error {
+	return vault.update(func(data *Data) {
+		data.Snippets = slices.DeleteFunc(data.Snippets, func(snippet Snippet) bool { return snippet.ID == id })
 	})
 }
 
-func (v *Vault) SetTriggers(list []Trigger) error {
+func (vault *Vault) SetTriggers(list []Trigger) error {
 	list = slices.Clone(list)
 
-	for i := range list {
-		if list[i].ID == "" {
-			list[i].ID = NewID()
+	for index := range list {
+		if list[index].ID == "" {
+			list[index].ID = NewID()
 		}
 	}
 
-	return v.update(func(d *Data) {
-		d.Triggers = list
+	return vault.update(func(data *Data) {
+		data.Triggers = list
 	})
 }
 
-func (v *Vault) KnownHost(host string) (KnownHost, bool) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+func (vault *Vault) KnownHost(host string) (KnownHost, bool) {
+	vault.mu.RLock()
+	defer vault.mu.RUnlock()
 
-	for _, k := range v.data.KnownHosts {
-		if k.Host == host {
-			return k, true
+	for _, knownHost := range vault.data.KnownHosts {
+		if knownHost.Host == host {
+			return knownHost, true
 		}
 	}
 
 	return KnownHost{}, false
 }
 
-func (v *Vault) TrustHost(k KnownHost) error {
-	k.Added = time.Now()
-	return v.update(func(d *Data) {
-		d.KnownHosts = upsert(d.KnownHosts, k, func(x KnownHost) string { return x.Host })
+func (vault *Vault) TrustHost(knownHost KnownHost) error {
+	knownHost.Added = time.Now()
+	return vault.update(func(data *Data) {
+		data.KnownHosts = upsert(data.KnownHosts, knownHost, func(knownHost KnownHost) string { return knownHost.Host })
 	})
 }
 
-func (v *Vault) ForgetHost(host string) error {
-	return v.update(func(d *Data) {
-		d.KnownHosts = slices.DeleteFunc(d.KnownHosts, func(k KnownHost) bool { return k.Host == host })
+func (vault *Vault) ForgetHost(host string) error {
+	return vault.update(func(data *Data) {
+		data.KnownHosts = slices.DeleteFunc(data.KnownHosts, func(knownHost KnownHost) bool { return knownHost.Host == host })
 	})
 }
 
-func (d Data) Groups() []string {
+func (data Data) Groups() []string {
 	seen := map[string]struct{}{}
 	var out []string
 
-	for _, h := range d.Hosts {
-		if _, ok := seen[h.Group]; ok || h.Group == "" {
+	for _, host := range data.Hosts {
+		if _, ok := seen[host.Group]; ok || host.Group == "" {
 			continue
 		}
 
-		seen[h.Group] = struct{}{}
-		out = append(out, h.Group)
+		seen[host.Group] = struct{}{}
+		out = append(out, host.Group)
 	}
 
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i]) < strings.ToLower(out[j]) })
+	sort.Slice(out, func(index, next int) bool { return strings.ToLower(out[index]) < strings.ToLower(out[next]) })
 	return out
 }
 
 func upsert[T any](list []T, item T, id func(T) string) []T {
-	for i := range list {
-		if id(list[i]) == id(item) {
-			list[i] = item
+	for index := range list {
+		if id(list[index]) == id(item) {
+			list[index] = item
 			return list
 		}
 	}
@@ -458,29 +458,29 @@ func upsert[T any](list []T, item T, id func(T) string) []T {
 	return append(list, item)
 }
 
-func itoa(n int) string {
-	if n == 0 {
+func itoa(count int) string {
+	if count == 0 {
 		return "0"
 	}
 
-	var b [20]byte
-	i := len(b)
-	neg := n < 0
+	var data [20]byte
+	index := len(data)
+	neg := count < 0
 
 	if neg {
-		n = -n
+		count = -count
 	}
 
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
+	for count > 0 {
+		index--
+		data[index] = byte('0' + count%10)
+		count /= 10
 	}
 
 	if neg {
-		i--
-		b[i] = '-'
+		index--
+		data[index] = '-'
 	}
 
-	return string(b[i:])
+	return string(data[index:])
 }

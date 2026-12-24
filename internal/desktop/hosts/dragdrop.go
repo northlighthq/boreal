@@ -19,22 +19,22 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/base"
 )
 
-func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Widget, label string, ic *icons.Icon) D {
-	moved := d.Dragging() && d.Pos().X*d.Pos().X+d.Pos().Y*d.Pos().Y > float32(gtx.Dp(dragThreshold)*gtx.Dp(dragThreshold))
+func (panel *Panel) draggable(app base.Host, gtx Context, draggable *widget.Draggable, row layout.Widget, label string, ic *icons.Icon) Dimensions {
+	moved := draggable.Dragging() && draggable.Pos().X*draggable.Pos().X+draggable.Pos().Y*draggable.Pos().Y > float32(gtx.Dp(dragThreshold)*gtx.Dp(dragThreshold))
 
-	if d.Dragging() {
-		p.moved = moved
+	if draggable.Dragging() {
+		panel.moved = moved
 	}
 
 	if moved {
-		p.dragNow = true
+		panel.dragNow = true
 	}
 
-	at := p.pressAt[d]
+	at := panel.pressAt[draggable]
 
 	if at == nil {
 		at = new(f32.Point)
-		p.pressAt[d] = at
+		panel.pressAt[draggable] = at
 	}
 
 	for {
@@ -44,19 +44,19 @@ func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Wi
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok {
-			*at = e.Position
+		if pointerEvent, ok := ev.(pointer.Event); ok {
+			*at = pointerEvent.Position
 		}
 	}
 
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
-	dims := d.Layout(gtx, row, func(gtx C) D {
+	dims := draggable.Layout(gtx, row, func(gtx Context) Dimensions {
 		if !moved {
-			return D{}
+			return Dimensions{}
 		}
 
 		defer op.Offset(at.Round().Add(image.Pt(gtx.Dp(14), gtx.Dp(12)))).Push(gtx.Ops).Pop()
-		return p.ghost(a, gtx, label, ic)
+		return panel.ghost(app, gtx, label, ic)
 	})
 	area := clip.Rect{Max: dims.Size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, at)
@@ -64,27 +64,27 @@ func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Wi
 	return dims
 }
 
-func (p *Panel) ghost(a base.Host, gtx C, label string, ic *icons.Icon) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) ghost(app base.Host, gtx Context, label string, ic *icons.Icon) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 	gtx.Constraints.Min = image.Point{}
-	return k.Surface(gtx, kit.SurfaceOpts{Radius: th.RadiusSmall, Fill: th.Popup, Shadow: true}, func(gtx C) D {
-		return layout.Inset{Left: 8, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
+	return ui.Surface(gtx, kit.SurfaceOpts{Radius: th.RadiusSmall, Fill: th.Popup, Shadow: true}, func(gtx Context) Dimensions {
+		return layout.Inset{Left: 8, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 14, th.TextMuted) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 14, th.TextMuted) }),
 				layout.Rigid(kit.Gap(6)),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, label) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, label) }),
 			)
 		})
 	})
 }
 
-func (p *Panel) dropArea(a base.Host, gtx C, tag *bool, size image.Point) {
-	if p.dragging && p.over[tag] {
-		th := a.Kit().Th
-		r := image.Rect(gtx.Dp(6), 1, size.X-gtx.Dp(6), size.Y-1)
-		kit.RRect(gtx, r, gtx.Dp(th.RadiusSmall), kit.Fade(th.Text, 0.06))
-		kit.Border(gtx, r, gtx.Dp(th.RadiusSmall), 1, th.FieldLine)
+func (panel *Panel) dropArea(app base.Host, gtx Context, tag *bool, size image.Point) {
+	if panel.dragging && panel.over[tag] {
+		th := app.Kit().Th
+		area := image.Rect(gtx.Dp(6), 1, size.X-gtx.Dp(6), size.Y-1)
+		kit.RRect(gtx, area, gtx.Dp(th.RadiusSmall), kit.Fade(th.Text, 0.06))
+		kit.Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, th.FieldLine)
 	}
 
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
@@ -92,7 +92,7 @@ func (p *Panel) dropArea(a base.Host, gtx C, tag *bool, size image.Point) {
 	event.Op(gtx.Ops, tag)
 }
 
-func (p *Panel) acceptDrop(a base.Host, gtx C, tag *bool, folder string) {
+func (panel *Panel) acceptDrop(app base.Host, gtx Context, tag *bool, folder string) {
 	for {
 		ev, ok := gtx.Event(
 			transfer.TargetFilter{Target: tag, Type: hostMime},
@@ -104,29 +104,29 @@ func (p *Panel) acceptDrop(a base.Host, gtx C, tag *bool, folder string) {
 			return
 		}
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case pointer.Event:
-			p.over[tag] = e.Kind == pointer.Enter
+			panel.over[tag] = value.Kind == pointer.Enter
 		case transfer.CancelEvent:
-			p.over[tag] = false
+			panel.over[tag] = false
 		case transfer.DataEvent:
-			p.over[tag] = false
-			rc := e.Open()
-			b, _ := io.ReadAll(rc)
+			panel.over[tag] = false
+			rc := value.Open()
+			data, _ := io.ReadAll(rc)
 			rc.Close()
 
-			if p.moved {
-				p.moved = false
-				p.drop(a, e.Type, string(b), folder)
+			if panel.moved {
+				panel.moved = false
+				panel.drop(app, value.Type, string(data), folder)
 			}
 		}
 	}
 }
 
-func (p *Panel) drop(a base.Host, mime, value, folder string) {
+func (panel *Panel) drop(app base.Host, mime, value, folder string) {
 	switch mime {
 	case hostMime:
-		a.Vault().MoveHost(value, folder)
+		app.Vault().MoveHost(value, folder)
 	case folderMime:
 		if folder == value || vault.FolderParent(value) == folder {
 			return
@@ -134,11 +134,11 @@ func (p *Panel) drop(a base.Host, mime, value, folder string) {
 
 		to := vault.CleanFolder(folder + vault.FolderSep + vault.FolderName(value))
 
-		if slices.Contains(p.folders, to) {
-			a.Toasts().Error("Folder already exists", "A folder named “"+vault.FolderName(to)+"” already exists there.")
+		if slices.Contains(panel.folders, to) {
+			app.Toasts().Error("Folder already exists", "A folder named “"+vault.FolderName(to)+"” already exists there.")
 			return
 		}
 
-		a.Vault().RenameFolder(value, to)
+		app.Vault().RenameFolder(value, to)
 	}
 }

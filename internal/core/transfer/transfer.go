@@ -64,46 +64,46 @@ type Job struct {
 	onDone func(*Job)
 }
 
-func (j *Job) Progress() (done, total int64) {
-	return j.done.Load(), j.total.Load()
+func (job *Job) Progress() (done, total int64) {
+	return job.done.Load(), job.total.Load()
 }
 
-func (j *Job) Files() int64 {
-	return j.files.Load()
+func (job *Job) Files() int64 {
+	return job.files.Load()
 }
 
-func (j *Job) State() State {
-	return State(j.state.Load())
+func (job *Job) State() State {
+	return State(job.state.Load())
 }
 
-func (j *Job) Err() error {
-	j.errMu.Lock()
-	defer j.errMu.Unlock()
-	return j.err
+func (job *Job) Err() error {
+	job.errMu.Lock()
+	defer job.errMu.Unlock()
+	return job.err
 }
 
 type errCloser interface {
 	CloseWithError(err error) error
 }
 
-func (j *Job) closeWriter(err error) {
-	if j.Writer == nil {
+func (job *Job) closeWriter(err error) {
+	if job.Writer == nil {
 		return
 	}
 
-	j.closed.Do(func() {
-		if ec, ok := j.Writer.(errCloser); ok && err != nil {
+	job.closed.Do(func() {
+		if ec, ok := job.Writer.(errCloser); ok && err != nil {
 			ec.CloseWithError(err)
 			return
 		}
 
-		j.Writer.Close()
+		job.Writer.Close()
 	})
 }
 
-func (j *Job) Finished() bool {
-	s := j.State()
-	return s == Done || s == Failed || s == Cancelled
+func (job *Job) Finished() bool {
+	state := job.State()
+	return state == Done || state == Failed || state == Cancelled
 }
 
 type Queue struct {
@@ -124,183 +124,183 @@ func New(changed func()) *Queue {
 	return &Queue{slots: make(chan struct{}, parallel), changed: changed}
 }
 
-func (q *Queue) Jobs() []*Job {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+func (queue *Queue) Jobs() []*Job {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
 
-	return append([]*Job(nil), q.jobs...)
+	return append([]*Job(nil), queue.jobs...)
 }
 
-func (q *Queue) Active() int {
-	n := 0
+func (queue *Queue) Active() int {
+	count := 0
 
-	for _, j := range q.Jobs() {
-		if !j.Finished() {
-			n++
+	for _, job := range queue.Jobs() {
+		if !job.Finished() {
+			count++
 		}
 	}
 
-	return n
+	return count
 }
 
-func (q *Queue) Add(client *sftp.Client, j *Job, onDone func(*Job)) *Job {
-	q.mu.Lock()
-	q.next++
-	j.ID = q.next
-	j.client = client
-	j.onDone = onDone
-	j.ctx, j.cancel = context.WithCancel(context.Background())
-	q.jobs = append(q.jobs, j)
-	q.mu.Unlock()
+func (queue *Queue) Add(client *sftp.Client, job *Job, onDone func(*Job)) *Job {
+	queue.mu.Lock()
+	queue.next++
+	job.ID = queue.next
+	job.client = client
+	job.onDone = onDone
+	job.ctx, job.cancel = context.WithCancel(context.Background())
+	queue.jobs = append(queue.jobs, job)
+	queue.mu.Unlock()
 
-	go q.run(j)
-	q.save()
-	q.changed()
-	return j
+	go queue.run(job)
+	queue.save()
+	queue.changed()
+	return job
 }
 
-func (q *Queue) Cancel(id int) {
-	for _, j := range q.Jobs() {
-		if j.ID == id && !j.Finished() {
-			j.cancel()
+func (queue *Queue) Cancel(id int) {
+	for _, job := range queue.Jobs() {
+		if job.ID == id && !job.Finished() {
+			job.cancel()
 		}
 	}
 }
 
-func (q *Queue) ClearFinished() {
-	q.mu.Lock()
-	live := q.jobs[:0]
+func (queue *Queue) ClearFinished() {
+	queue.mu.Lock()
+	live := queue.jobs[:0]
 	var stale []Saved
 	busy := map[Saved]struct{}{}
 
-	for _, j := range q.jobs {
-		if !j.Finished() {
-			live = append(live, j)
-			busy[j.saved()] = struct{}{}
+	for _, job := range queue.jobs {
+		if !job.Finished() {
+			live = append(live, job)
+			busy[job.saved()] = struct{}{}
 			continue
 		}
 
-		if j.State() == Failed && resumable(j) {
-			stale = append(stale, j.saved())
+		if job.State() == Failed && resumable(job) {
+			stale = append(stale, job.saved())
 		}
 	}
 
-	for _, s := range stale {
-		if _, ok := busy[s]; !ok {
-			s.discard()
+	for _, saved := range stale {
+		if _, ok := busy[saved]; !ok {
+			saved.discard()
 		}
 	}
 
-	q.jobs = live
-	q.mu.Unlock()
-	q.save()
-	q.changed()
+	queue.jobs = live
+	queue.mu.Unlock()
+	queue.save()
+	queue.changed()
 }
 
-func (q *Queue) run(j *Job) {
+func (queue *Queue) run(job *Job) {
 	select {
-	case q.slots <- struct{}{}:
-	case <-j.ctx.Done():
-		j.finish(Cancelled, ErrCancelled)
-		q.save()
-		q.changed()
+	case queue.slots <- struct{}{}:
+	case <-job.ctx.Done():
+		job.finish(Cancelled, ErrCancelled)
+		queue.save()
+		queue.changed()
 		return
 	}
 
-	defer func() { <-q.slots }()
+	defer func() { <-queue.slots }()
 
-	j.state.Store(int32(Running))
-	q.changed()
+	job.state.Store(int32(Running))
+	queue.changed()
 
 	stop := make(chan struct{})
 
 	go func() {
-		t := time.NewTicker(200 * time.Millisecond)
-		defer t.Stop()
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
 
 		for {
 			select {
 			case <-stop:
 				return
-			case <-t.C:
-				q.changed()
+			case <-ticker.C:
+				queue.changed()
 			}
 		}
 	}()
 
 	var err error
 
-	if j.Kind == Upload {
-		err = j.upload()
+	if job.Kind == Upload {
+		err = job.upload()
 	} else {
-		err = j.download()
+		err = job.download()
 	}
 
 	close(stop)
 
 	switch {
 	case err == nil:
-		j.finish(Done, nil)
-	case j.ctx.Err() != nil:
-		j.finish(Cancelled, ErrCancelled)
+		job.finish(Done, nil)
+	case job.ctx.Err() != nil:
+		job.finish(Cancelled, ErrCancelled)
 	default:
-		j.finish(Failed, err)
+		job.finish(Failed, err)
 	}
 
-	q.save()
-	q.changed()
+	queue.save()
+	queue.changed()
 }
 
-func (j *Job) finish(s State, err error) {
-	j.errMu.Lock()
-	j.err = err
-	j.errMu.Unlock()
-	j.closeWriter(err)
-	j.state.Store(int32(s))
+func (job *Job) finish(state State, err error) {
+	job.errMu.Lock()
+	job.err = err
+	job.errMu.Unlock()
+	job.closeWriter(err)
+	job.state.Store(int32(state))
 
-	if j.onDone != nil {
-		j.onDone(j)
+	if job.onDone != nil {
+		job.onDone(job)
 	}
 }
 
 type counter struct {
-	ctx context.Context
-	n   *atomic.Int64
-	r   io.Reader
+	ctx    context.Context
+	count  *atomic.Int64
+	reader io.Reader
 }
 
-func (c counter) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+func (counter counter) Read(data []byte) (int, error) {
+	if err := counter.ctx.Err(); err != nil {
 		return 0, err
 	}
 
-	n, err := c.r.Read(p)
-	c.n.Add(int64(n))
-	return n, err
+	count, err := counter.reader.Read(data)
+	counter.count.Add(int64(count))
+	return count, err
 }
 
-func (j *Job) copy(dst io.Writer, src io.Reader) error {
-	_, err := io.Copy(dst, counter{ctx: j.ctx, n: &j.done, r: src})
+func (job *Job) copy(dst io.Writer, src io.Reader) error {
+	_, err := io.Copy(dst, counter{ctx: job.ctx, count: &job.done, reader: src})
 	return err
 }
 
-func (j *Job) upload() error {
-	info, err := os.Stat(j.Local)
+func (job *Job) upload() error {
+	info, err := os.Stat(job.Local)
 
 	if err != nil {
 		return err
 	}
 
 	if !info.IsDir() {
-		j.total.Store(info.Size())
-		return j.uploadFile(j.Local, j.Remote)
+		job.total.Store(info.Size())
+		return job.uploadFile(job.Local, job.Remote)
 	}
 
 	var size int64
 
-	filepath.WalkDir(j.Local, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			if fi, err := d.Info(); err == nil {
+	filepath.WalkDir(job.Local, func(location string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			if fi, err := entry.Info(); err == nil {
 				size += fi.Size()
 			}
 		}
@@ -308,29 +308,29 @@ func (j *Job) upload() error {
 		return nil
 	})
 
-	j.total.Store(size)
+	job.total.Store(size)
 
-	return filepath.WalkDir(j.Local, func(p string, d fs.DirEntry, err error) error {
+	return filepath.WalkDir(job.Local, func(location string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if err := j.ctx.Err(); err != nil {
+		if err := job.ctx.Err(); err != nil {
 			return err
 		}
 
-		rel, _ := filepath.Rel(j.Local, p)
-		dst := path.Join(j.Remote, filepath.ToSlash(rel))
+		rel, _ := filepath.Rel(job.Local, location)
+		dst := path.Join(job.Remote, filepath.ToSlash(rel))
 
-		if d.IsDir() {
-			return j.client.MkdirAll(dst)
+		if entry.IsDir() {
+			return job.client.MkdirAll(dst)
 		}
 
-		return j.uploadFile(p, dst)
+		return job.uploadFile(location, dst)
 	})
 }
 
-func (j *Job) uploadFile(src, dst string) error {
+func (job *Job) uploadFile(src, dst string) error {
 	in, err := os.Open(src)
 
 	if err != nil {
@@ -339,34 +339,34 @@ func (j *Job) uploadFile(src, dst string) error {
 
 	defer in.Close()
 
-	if j.Resume && !j.Replace {
-		if offset, out := reopen(j.client, in, dst); out != nil {
-			return j.resumeFile(in, out, offset)
+	if job.Resume && !job.Replace {
+		if offset, out := reopen(job.client, in, dst); out != nil {
+			return job.resumeFile(in, out, offset)
 		}
 	}
 
-	err = j.replaceFile(in, dst)
+	err = job.replaceFile(in, dst)
 
 	if errors.Is(err, errInPlace) {
-		err = j.writeFile(in, dst)
+		err = job.writeFile(in, dst)
 	}
 
 	if err != nil {
 		return err
 	}
 
-	j.files.Add(1)
+	job.files.Add(1)
 	return nil
 }
 
-func reopen(c *sftp.Client, in *os.File, dst string) (int64, *sftp.File) {
-	offset := remoteResume(c, in, dst)
+func reopen(client *sftp.Client, in *os.File, dst string) (int64, *sftp.File) {
+	offset := remoteResume(client, in, dst)
 
 	if offset == 0 {
 		return 0, nil
 	}
 
-	out, err := c.OpenFile(dst, os.O_WRONLY)
+	out, err := client.OpenFile(dst, os.O_WRONLY)
 
 	if err != nil {
 		return 0, nil
@@ -380,12 +380,12 @@ func reopen(c *sftp.Client, in *os.File, dst string) (int64, *sftp.File) {
 	return offset, out
 }
 
-func (j *Job) resumeFile(in *os.File, out *sftp.File, offset int64) error {
+func (job *Job) resumeFile(in *os.File, out *sftp.File, offset int64) error {
 	_, err := in.Seek(offset, io.SeekStart)
 
 	if err == nil {
-		j.done.Add(offset)
-		err = j.copy(out, in)
+		job.done.Add(offset)
+		err = job.copy(out, in)
 	}
 
 	if cerr := out.Close(); err == nil {
@@ -396,12 +396,12 @@ func (j *Job) resumeFile(in *os.File, out *sftp.File, offset int64) error {
 		return err
 	}
 
-	j.files.Add(1)
+	job.files.Add(1)
 	return nil
 }
 
-func (j *Job) writeFile(in *os.File, dst string) error {
-	if err := j.ctx.Err(); err != nil {
+func (job *Job) writeFile(in *os.File, dst string) error {
+	if err := job.ctx.Err(); err != nil {
 		return err
 	}
 
@@ -409,46 +409,46 @@ func (j *Job) writeFile(in *os.File, dst string) error {
 		return err
 	}
 
-	_, err := j.client.Lstat(dst)
+	_, err := job.client.Lstat(dst)
 	created := errors.Is(err, os.ErrNotExist)
-	out, err := j.client.Create(dst)
+	out, err := job.client.Create(dst)
 
 	if err != nil {
 		return err
 	}
 
-	err = j.copy(out, in)
+	err = job.copy(out, in)
 
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 
-	if err != nil && created && j.ctx.Err() != nil {
-		j.client.Remove(dst)
+	if err != nil && created && job.ctx.Err() != nil {
+		job.client.Remove(dst)
 	}
 
 	return err
 }
 
-func (j *Job) download() error {
-	info, err := j.client.Stat(j.Remote)
+func (job *Job) download() error {
+	info, err := job.client.Stat(job.Remote)
 
 	if err != nil {
 		return err
 	}
 
 	if !info.IsDir() {
-		j.total.Store(info.Size())
+		job.total.Store(info.Size())
 
-		if j.Writer != nil {
-			return j.downloadTo(j.Remote, j.Writer)
+		if job.Writer != nil {
+			return job.downloadTo(job.Remote, job.Writer)
 		}
 
-		return j.downloadFile(j.Remote, j.Local, info.Size())
+		return job.downloadFile(job.Remote, job.Local, info.Size())
 	}
 
 	var size int64
-	walk := j.client.Walk(j.Remote)
+	walk := job.client.Walk(job.Remote)
 
 	for walk.Step() {
 		if walk.Err() == nil && !walk.Stat().IsDir() {
@@ -456,19 +456,19 @@ func (j *Job) download() error {
 		}
 	}
 
-	j.total.Store(size)
-	walk = j.client.Walk(j.Remote)
+	job.total.Store(size)
+	walk = job.client.Walk(job.Remote)
 
 	for walk.Step() {
 		if err := walk.Err(); err != nil {
 			return err
 		}
 
-		if err := j.ctx.Err(); err != nil {
+		if err := job.ctx.Err(); err != nil {
 			return err
 		}
 
-		dst, ok := localPath(j.Local, j.Remote, walk.Path())
+		dst, ok := localPath(job.Local, job.Remote, walk.Path())
 
 		if !ok {
 			return errOutsideFolder
@@ -482,11 +482,11 @@ func (j *Job) download() error {
 			continue
 		}
 
-		if j.complete(dst, walk.Stat().Size()) {
+		if job.complete(dst, walk.Stat().Size()) {
 			continue
 		}
 
-		if err := j.downloadFile(walk.Path(), dst, walk.Stat().Size()); err != nil {
+		if err := job.downloadFile(walk.Path(), dst, walk.Stat().Size()); err != nil {
 			return err
 		}
 	}
@@ -494,8 +494,8 @@ func (j *Job) download() error {
 	return nil
 }
 
-func (j *Job) complete(dst string, size int64) bool {
-	if !j.Resume {
+func (job *Job) complete(dst string, size int64) bool {
+	if !job.Resume {
 		return false
 	}
 
@@ -505,18 +505,18 @@ func (j *Job) complete(dst string, size int64) bool {
 		return false
 	}
 
-	j.done.Add(size)
-	j.files.Add(1)
+	job.done.Add(size)
+	job.files.Add(1)
 	return true
 }
 
-func (j *Job) downloadFile(src, dst string, size int64) error {
+func (job *Job) downloadFile(src, dst string, size int64) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
 
 	part := dst + PartSuffix
-	in, err := j.client.Open(src)
+	in, err := job.client.Open(src)
 
 	if err != nil {
 		return err
@@ -542,8 +542,8 @@ func (j *Job) downloadFile(src, dst string, size int64) error {
 		return err
 	}
 
-	j.done.Add(offset)
-	err = j.copy(out, in)
+	job.done.Add(offset)
+	err = job.copy(out, in)
 
 	if cerr := out.Close(); err == nil {
 		err = cerr
@@ -554,19 +554,19 @@ func (j *Job) downloadFile(src, dst string, size int64) error {
 	}
 
 	if err != nil {
-		if j.ctx.Err() != nil {
+		if job.ctx.Err() != nil {
 			os.Remove(part)
 		}
 
 		return err
 	}
 
-	j.files.Add(1)
+	job.files.Add(1)
 	return nil
 }
 
-func (j *Job) downloadTo(src string, w io.Writer) error {
-	in, err := j.client.Open(src)
+func (job *Job) downloadTo(src string, writer io.Writer) error {
+	in, err := job.client.Open(src)
 
 	if err != nil {
 		return err
@@ -574,10 +574,10 @@ func (j *Job) downloadTo(src string, w io.Writer) error {
 
 	defer in.Close()
 
-	if err := j.copy(w, in); err != nil {
+	if err := job.copy(writer, in); err != nil {
 		return err
 	}
 
-	j.files.Add(1)
+	job.files.Add(1)
 	return nil
 }

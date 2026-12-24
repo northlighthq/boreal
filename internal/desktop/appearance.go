@@ -7,52 +7,52 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/backdrop"
 )
 
-func (a *App) SetTheme(name string) {
-	a.settings.Theme = name
-	a.kit.SetTheme(a.buildTheme())
-	a.ws.applyTheme(a)
-	config.Save(a.settings)
+func (app *App) SetTheme(name string) {
+	app.settings.Theme = name
+	app.kit.SetTheme(app.buildTheme())
+	app.ws.applyTheme(app)
+	config.Save(app.settings)
 }
 
-func (a *App) buildTheme() *theme.Theme {
-	return a.PreviewTheme(a.settings)
+func (app *App) buildTheme() *theme.Theme {
+	return app.PreviewTheme(app.settings)
 }
 
-func (a *App) PreviewTheme(s config.Settings) *theme.Theme {
-	built := theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+func (app *App) PreviewTheme(settings config.Settings) *theme.Theme {
+	built := theme.Build(settings.Theme, theme.Options{Accent: settings.Accent, Density: settings.Density, Corners: settings.Corners, Terminal: settings.TermScheme})
 
-	if s.Backdrop != config.BackdropNone && backdrop.Supported() {
-		built.Translucent(percent(s.FrameOpacity), percent(s.TermOpacity))
+	if settings.Backdrop != config.BackdropNone && backdrop.Supported() {
+		built.Translucent(percent(settings.FrameOpacity), percent(settings.TermOpacity))
 	}
 
-	if s.TermImage != "" {
-		built.TerminalVeil(percent(s.TermImageDim))
+	if settings.TermImage != "" {
+		built.TerminalVeil(percent(settings.TermImageDim))
 	}
 
 	return built
 }
 
-func (a *App) applyBackdrop() {
-	view, kind := a.view, a.settings.Backdrop
+func (app *App) applyBackdrop() {
+	view, kind := app.view, app.settings.Backdrop
 
 	if view == 0 || !backdrop.Supported() {
 		return
 	}
 
-	go a.win.Run(func() { backdrop.Apply(view, kind) })
+	go app.win.Run(func() { backdrop.Apply(view, kind) })
 }
 
 func percent(value int) float32 {
 	return float32(min(max(value, config.MinOpacity), config.MaxOpacity)) / config.MaxOpacity
 }
 
-func (a *App) applySettings() {
-	a.loadTermImage()
+func (app *App) applySettings() {
+	app.loadTermImage()
 
-	if g, err := fonts.Glyphs(a.settings.TerminalFont); err == nil {
-		a.glyphs = g
+	if set, err := fonts.Glyphs(app.settings.TerminalFont); err == nil {
+		app.glyphs = set
 	}
 
-	a.ws.applySettings(a)
-	config.Save(a.settings)
+	app.ws.applySettings(app)
+	config.Save(app.settings)
 }

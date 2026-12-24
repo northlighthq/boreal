@@ -21,48 +21,48 @@ const (
 	quietActionsGap = unit.Dp(12)
 )
 
-func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...layout.Widget) D {
-	th := k.Th
+func (ui *Kit) EmptyState(gtx Context, ic *icons.Icon, title, hint string, actions ...layout.Widget) Dimensions {
+	th := ui.Th
 
 	if th.CenteredEmpty {
-		return k.centeredEmpty(gtx, ic, title, hint, actions)
+		return ui.centeredEmpty(gtx, ic, title, hint, actions)
 	}
 
 	inset := layout.Inset{Top: emptyTop, Left: 24, Right: 24}
 	tile := unit.Dp(emptyTile)
 	tileFill, iconColor := th.Hover, th.TextMuted
 
-	return inset.Layout(gtx, func(gtx C) D {
+	return inset.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 
-		return layout.N.Layout(gtx, func(gtx C) D {
+		return layout.N.Layout(gtx, func(gtx Context) Dimensions {
 			gtx.Constraints.Min = image.Point{}
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(280))
 
 			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					side := gtx.Dp(tile)
-					r := image.Rectangle{Max: image.Pt(side, side)}
+					area := image.Rectangle{Max: image.Pt(side, side)}
 
 					if th.PlainIcons {
-						gtx.Constraints = layout.Exact(r.Max)
-						return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, emptyIconLarge, iconColor) })
+						gtx.Constraints = layout.Exact(area.Max)
+						return layout.Center.Layout(gtx, func(gtx Context) Dimensions { return ic.Layout(gtx, emptyIconLarge, iconColor) })
 					}
 
-					RRect(gtx, r, gtx.Dp(th.RadiusLarge), tileFill)
-					Border(gtx, r, gtx.Dp(th.RadiusLarge), 1, th.Border)
-					gtx.Constraints = layout.Exact(r.Max)
-					return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, 22, iconColor) })
+					RRect(gtx, area, gtx.Dp(th.RadiusLarge), tileFill)
+					Border(gtx, area, gtx.Dp(th.RadiusLarge), 1, th.Border)
+					gtx.Constraints = layout.Exact(area.Max)
+					return layout.Center.Layout(gtx, func(gtx Context) Dimensions { return ic.Layout(gtx, 22, iconColor) })
 				}),
 				layout.Rigid(Gap(14)),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, TextStyle{Weight: font.SemiBold}, title) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, TextStyle{Weight: font.SemiBold}, title) }),
 			}
 
 			if hint != "" {
 				children = append(children,
 					layout.Rigid(Gap(6)),
-					layout.Rigid(func(gtx C) D {
-						return k.Label(gtx, TextStyle{Color: th.TextMuted, Size: th.TextSizeSmall, MaxLines: 4, Align: text.Middle}, hint)
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Label(gtx, TextStyle{Color: th.TextMuted, Size: th.TextSizeSmall, MaxLines: 4, Align: text.Middle}, hint)
 					}),
 				)
 			}
@@ -70,8 +70,8 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 			if len(actions) > 0 {
 				row := make([]layout.FlexChild, 0, 2*len(actions))
 
-				for i, act := range actions {
-					if i > 0 {
+				for index, act := range actions {
+					if index > 0 {
 						row = append(row, layout.Rigid(Gap(8)))
 					}
 
@@ -80,7 +80,7 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 
 				children = append(children,
 					layout.Rigid(Gap(18)),
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions {
 						wide := gtx
 						wide.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
 						rec := op.Record(gtx.Ops)
@@ -102,12 +102,12 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 
 						stack := make([]layout.FlexChild, 0, 2*len(actions))
 
-						for i, act := range actions {
-							if i > 0 {
+						for index, act := range actions {
+							if index > 0 {
 								stack = append(stack, layout.Rigid(Gap(8)))
 							}
 
-							stack = append(stack, layout.Rigid(func(gtx C) D {
+							stack = append(stack, layout.Rigid(func(gtx Context) Dimensions {
 								gtx.Constraints.Min.X = min(widest, gtx.Constraints.Max.X)
 								return act(gtx)
 							}))
@@ -123,33 +123,33 @@ func (k *Kit) EmptyState(gtx C, ic *icons.Icon, title, hint string, actions ...l
 	})
 }
 
-func (k *Kit) centeredEmpty(gtx C, _ *icons.Icon, title, hint string, actions []layout.Widget) D {
-	th := k.Th
+func (ui *Kit) centeredEmpty(gtx Context, _ *icons.Icon, title, hint string, actions []layout.Widget) Dimensions {
+	th := ui.Th
 
-	return layout.Inset{Left: 12, Right: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: 12, Right: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, Weight: font.Medium}, title)
 			}),
 		}
 
 		if hint != "" {
 			children = append(children,
 				layout.Rigid(Gap(4)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 3}, hint)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, MaxLines: 3}, hint)
 				}),
 			)
 		}
 
-		for i, act := range actions {
+		for index, act := range actions {
 			gap := Gap(6)
 
-			if i == 0 {
+			if index == 0 {
 				gap = Gap(quietActionsGap)
 			}
 
-			children = append(children, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
+			children = append(children, layout.Rigid(gap), layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = 0
 				return act(gtx)
 			}))

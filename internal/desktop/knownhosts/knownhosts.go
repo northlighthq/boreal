@@ -18,7 +18,7 @@ import (
 
 type Panel struct {
 	enter kit.Entrance
-	h     base.Host
+	app   base.Host
 
 	list   kit.ScrollList
 	menu   kit.Menu
@@ -28,110 +28,110 @@ type Panel struct {
 	forget map[string]*widget.Clickable
 }
 
-func (p *Panel) Title() string     { return "Known Hosts" }
-func (p *Panel) Icon() *icons.Icon { return icons.ShieldOutline }
-func (p *Panel) Side() base.Side   { return base.Right }
-func (p *Panel) Shortcut() string  { return "Alt+5" }
+func (panel *Panel) Title() string     { return "Known Hosts" }
+func (panel *Panel) Icon() *icons.Icon { return icons.ShieldOutline }
+func (panel *Panel) Side() base.Side   { return base.Right }
+func (panel *Panel) Shortcut() string  { return "Alt+5" }
 
-func (p *Panel) Refresh() {
-	a := p.h
-	p.known = a.Vault().Snapshot().KnownHosts
+func (panel *Panel) Refresh() {
+	app := panel.app
+	panel.known = app.Vault().Snapshot().KnownHosts
 }
 
-func (p *Panel) Actions(gtx C) D {
-	return D{}
+func (panel *Panel) Actions(gtx Context) Dimensions {
+	return Dimensions{}
 }
 
-func (p *Panel) Body(gtx C) D {
-	defer p.enter.Ready()
+func (panel *Panel) Body(gtx Context) Dimensions {
+	defer panel.enter.Ready()
 
-	a := p.h
-	k := a.Kit()
-	th := a.Kit().Th
+	app := panel.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if p.rows == nil {
-		p.rows = map[string]*kit.Row{}
+	if panel.rows == nil {
+		panel.rows = map[string]*kit.Row{}
 	}
 
-	if i, ok := p.menu.Chosen(); ok && i == 0 {
-		host := p.pick.Host
-		a.Open(dialogs.NewConfirm(a.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
-			a.Vault().ForgetHost(host)
+	if index, ok := panel.menu.Chosen(); ok && index == 0 {
+		host := panel.pick.Host
+		app.Open(dialogs.NewConfirm(app.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
+			app.Vault().ForgetHost(host)
 		}))
 	}
 
-	if len(p.known) == 0 {
-		return a.Kit().EmptyState(gtx, icons.Fingerprint, "No verified servers",
+	if len(panel.known) == 0 {
+		return app.Kit().EmptyState(gtx, icons.Fingerprint, "No verified servers",
 			"Servers show up here once you accept their fingerprint.")
 	}
 
-	shown := kit.Track(&p.enter, p.known, func(known vault.KnownHost) string { return known.Host })
-	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, shown[i].Host, func(gtx C) D {
-			kh := shown[i]
-			r := p.rows[kh.Host]
+	shown := kit.Track(&panel.enter, panel.known, func(known vault.KnownHost) string { return known.Host })
+	dims := ui.List(gtx, &panel.list, len(shown), func(gtx Context, index int) Dimensions {
+		return panel.enter.Layout(gtx, shown[index].Host, func(gtx Context) Dimensions {
+			kh := shown[index]
+			row := panel.rows[kh.Host]
 
-			if r == nil {
-				r = &kit.Row{}
-				p.rows[kh.Host] = r
+			if row == nil {
+				row = &kit.Row{}
+				panel.rows[kh.Host] = row
 			}
 
-			if ev := r.Update(gtx); ev.Context {
-				p.pick = kh
-				p.menu.Open([]kit.MenuItem{{Label: "Forget", Icon: icons.Delete, Danger: true}}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
+			if ev := row.Update(gtx); ev.Context {
+				panel.pick = kh
+				panel.menu.Open([]kit.MenuItem{{Label: "Forget", Icon: icons.Delete, Danger: true}}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
 			}
 
-			if p.forget == nil {
-				p.forget = map[string]*widget.Clickable{}
+			if panel.forget == nil {
+				panel.forget = map[string]*widget.Clickable{}
 			}
 
-			fg := p.forget[kh.Host]
+			fg := panel.forget[kh.Host]
 
 			if fg == nil {
 				fg = &widget.Clickable{}
-				p.forget[kh.Host] = fg
+				panel.forget[kh.Host] = fg
 			}
 
 			if fg.Clicked(gtx) {
 				host := kh.Host
-				a.Open(dialogs.NewConfirm(a.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
-					a.Vault().ForgetHost(host)
+				app.Open(dialogs.NewConfirm(app.Kit(), "Forget this host?", "You'll be asked to confirm again the next time you connect to "+host+".", "Forget", func() {
+					app.Vault().ForgetHost(host)
 				}))
 			}
 
-			return k.Row(gtx, r, kit.RowOpts{Height: 62}, func(gtx C) D {
+			return ui.Row(gtx, row, kit.RowOpts{Height: 62}, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icons.Shield.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(func(gtx Context) Dimensions { return icons.Shield.Layout(gtx, 18, th.TextMuted) }),
 					layout.Rigid(kit.Gap(10)),
-					layout.Flexed(1, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
+							layout.Rigid(func(gtx Context) Dimensions {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx C) D { return hostLabel(k, gtx, kh.Host) }),
-									layout.Rigid(func(gtx C) D {
-										return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
+									layout.Flexed(1, func(gtx Context) Dimensions { return hostLabel(ui, gtx, kh.Host) }),
+									layout.Rigid(func(gtx Context) Dimensions {
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, keyTypeLabel(kh.KeyType), th.TextMuted) })
 									}),
 								)
 							}),
 							layout.Rigid(kit.Gap(4)),
-							layout.Rigid(func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, kh.Fingerprint)
+							layout.Rigid(func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, kh.Fingerprint)
 							}),
 						)
 					}),
-					layout.Rigid(func(gtx C) D {
-						if !(r.Hovered() || fg.Hovered()) {
-							return D{}
+					layout.Rigid(func(gtx Context) Dimensions {
+						if !(row.Hovered() || fg.Hovered()) {
+							return Dimensions{}
 						}
 
-						return k.IconButtonSized(gtx, fg, icons.Delete, false, 26, 15, th.TextMuted)
+						return ui.IconButtonSized(gtx, fg, icons.Delete, false, 26, 15, th.TextMuted)
 					}),
 				)
 			})
 		})
 	})
 
-	k.Menu(gtx, &p.menu)
+	ui.Menu(gtx, &panel.menu)
 	return dims
 }
 
@@ -147,8 +147,8 @@ func splitPort(address string) (string, string) {
 	return name, port
 }
 
-func hostLabel(k *kit.Kit, gtx C, address string) D {
-	th := k.Th
+func hostLabel(ui *kit.Kit, gtx Context, address string) Dimensions {
+	th := ui.Th
 	name, port := splitPort(address)
 	suffix := ""
 
@@ -159,17 +159,17 @@ func hostLabel(k *kit.Kit, gtx C, address string) D {
 	reserve := gtx.Dp(portReserve) * len([]rune(suffix)) / portReserveChars
 
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			gtx.Constraints.Min.X = 0
 			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-reserve, 0)
-			return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, name)
+			return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, name)
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if suffix == "" {
-				return D{}
+				return Dimensions{}
 			}
 
-			return k.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 1}, suffix)
+			return ui.Label(gtx, kit.TextStyle{Color: th.TextMuted, MaxLines: 1}, suffix)
 		}),
 	)
 }
@@ -192,11 +192,11 @@ func keyTypeLabel(keyType string) string {
 	return strings.ToUpper(strings.TrimPrefix(keyType, "ssh-"))
 }
 
-func New(h base.Host) *Panel {
-	return &Panel{h: h}
+func New(app base.Host) *Panel {
+	return &Panel{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )

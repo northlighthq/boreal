@@ -19,11 +19,11 @@ func data(hosts ...vault.Host) vault.Data {
 	return vault.Data{Hosts: hosts}
 }
 
-func addresses(d vault.Data) map[string]string {
+func addresses(data vault.Data) map[string]string {
 	byID := map[string]string{}
 
-	for _, h := range d.Hosts {
-		byID[h.ID] = h.Address
+	for _, host := range data.Hosts {
+		byID[host.ID] = host.Address
 	}
 
 	return byID
@@ -132,16 +132,16 @@ func TestMergeFolders(t *testing.T) {
 
 type memoryStore struct{ raw []byte }
 
-func (m *memoryStore) Load(context.Context) ([]byte, error) {
-	if m.raw == nil {
+func (memoryStore *memoryStore) Load(context.Context) ([]byte, error) {
+	if memoryStore.raw == nil {
 		return nil, ErrNoFile
 	}
 
-	return m.raw, nil
+	return memoryStore.raw, nil
 }
 
-func (m *memoryStore) Save(_ context.Context, sealed []byte) error {
-	m.raw = sealed
+func (memoryStore *memoryStore) Save(_ context.Context, sealed []byte) error {
+	memoryStore.raw = sealed
 	return nil
 }
 

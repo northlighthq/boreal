@@ -6,7 +6,7 @@ import (
 )
 
 func TestFill(t *testing.T) {
-	v := Values{Host: "10.0.0.5", User: "deploy", Port: "2222", Label: "web-01"}
+	values := Values{Host: "10.0.0.5", User: "deploy", Port: "2222", Label: "web-01"}
 	answers := map[string]string{"Branch": "main"}
 
 	cases := []struct {
@@ -22,9 +22,9 @@ func TestFill(t *testing.T) {
 		{"{{{host}}}", "{10.0.0.5}"},
 	}
 
-	for _, c := range cases {
-		if got := Fill(c.in, v, answers); got != c.want {
-			t.Errorf("Fill(%q) = %q, want %q", c.in, got, c.want)
+	for _, test := range cases {
+		if got := Fill(test.in, values, answers); got != test.want {
+			t.Errorf("Fill(%q) = %q, want %q", test.in, got, test.want)
 		}
 	}
 }

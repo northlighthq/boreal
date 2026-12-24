@@ -8,35 +8,35 @@ import (
 )
 
 func TestWindowsHelloSetting(t *testing.T) {
-	v, err := vault.OpenAt(filepath.Join(t.TempDir(), "vault.dat"))
+	store, err := vault.OpenAt(filepath.Join(t.TempDir(), "vault.dat"))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !v.OSUnlock() {
+	if !store.OSUnlock() {
 		t.Skip("no system key store here")
 	}
 
-	a := &App{vault: v}
-	a.autoLock.helloReady.Store(true)
-	a.settings.WindowsHello = true
+	app := &App{vault: store}
+	app.autoLock.helloReady.Store(true)
+	app.settings.WindowsHello = true
 
-	if !a.canHello() || !a.CanLock() {
+	if !app.canHello() || !app.CanLock() {
 		t.Fatal("Windows Hello should unlock and allow locking when it's on")
 	}
 
-	a.settings.WindowsHello = false
+	app.settings.WindowsHello = false
 
-	if a.canHello() {
+	if app.canHello() {
 		t.Fatal("Windows Hello should not be offered when it's off")
 	}
 
-	if a.CanLock() {
+	if app.CanLock() {
 		t.Fatal("without Windows Hello or a password, Windgate must not lock: it couldn't open again")
 	}
 
-	if !v.OSUnlock() {
+	if !store.OSUnlock() {
 		t.Fatal("turning Windows Hello off must not change how the vault is stored")
 	}
 }

@@ -27,7 +27,7 @@ const (
 
 type Panel struct {
 	enter kit.Entrance
-	h     base.Host
+	app   base.Host
 
 	add      widget.Clickable
 	emptyAdd widget.Clickable
@@ -39,78 +39,80 @@ type Panel struct {
 	menuSnip vault.Snippet
 }
 
-func (p *Panel) Title() string     { return "Snippets" }
-func (p *Panel) Icon() *icons.Icon { return icons.CodeOutline }
-func (p *Panel) Side() base.Side   { return base.Right }
-func (p *Panel) Shortcut() string  { return "Alt+4" }
+func (panel *Panel) Title() string     { return "Snippets" }
+func (panel *Panel) Icon() *icons.Icon { return icons.CodeOutline }
+func (panel *Panel) Side() base.Side   { return base.Right }
+func (panel *Panel) Shortcut() string  { return "Alt+4" }
 
-func (p *Panel) Refresh() {
-	a := p.h
-	p.snippets = a.Vault().Snapshot().Snippets
+func (panel *Panel) Refresh() {
+	app := panel.app
+	panel.snippets = app.Vault().Snapshot().Snippets
 }
 
-func (p *Panel) Actions(gtx C) D {
-	a := p.h
+func (panel *Panel) Actions(gtx Context) Dimensions {
+	app := panel.app
 
-	if p.add.Clicked(gtx) {
-		a.OpenIn(p, NewEditor(a, vault.Snippet{}))
+	if panel.add.Clicked(gtx) {
+		app.OpenIn(panel, NewEditor(app, vault.Snippet{}))
 	}
 
-	return a.Kit().IconButtonSized(gtx, &p.add, icons.Add, false, 26, 18, a.Kit().Th.TextMuted)
+	return app.Kit().IconButtonSized(gtx, &panel.add, icons.Add, false, 26, 18, app.Kit().Th.TextMuted)
 }
 
-func (p *Panel) Body(gtx C) D {
-	defer p.enter.Ready()
+func (panel *Panel) Body(gtx Context) Dimensions {
+	defer panel.enter.Ready()
 
-	a := p.h
-	k := a.Kit()
-	th := a.Kit().Th
+	app := panel.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if p.rows == nil {
-		p.rows = map[string]*kit.Row{}
-		p.run = map[string]*widget.Clickable{}
+	if panel.rows == nil {
+		panel.rows = map[string]*kit.Row{}
+		panel.run = map[string]*widget.Clickable{}
 	}
 
-	p.handleMenu(a)
+	panel.handleMenu(app)
 
-	if len(p.snippets) == 0 {
-		if p.emptyAdd.Clicked(gtx) {
-			a.OpenIn(p, NewEditor(a, vault.Snippet{}))
+	if len(panel.snippets) == 0 {
+		if panel.emptyAdd.Clicked(gtx) {
+			app.OpenIn(panel, NewEditor(app, vault.Snippet{}))
 		}
 
-		return a.Kit().EmptyState(gtx, icons.Snippet, "No snippets",
+		return app.Kit().EmptyState(gtx, icons.Snippet, "No snippets",
 			"Save commands you run often and launch them in any session with one click.",
-			func(gtx C) D { return k.Button(gtx, &p.emptyAdd, kit.Secondary, icons.Add, "New snippet") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &panel.emptyAdd, kit.Secondary, icons.Add, "New snippet")
+			},
 		)
 	}
 
-	shown := kit.Track(&p.enter, p.snippets, func(snippet vault.Snippet) string { return snippet.ID })
-	dims := k.List(gtx, &p.list, len(shown), func(gtx C, i int) D {
-		return p.enter.Layout(gtx, shown[i].ID, func(gtx C) D {
-			s := shown[i]
-			r := p.rows[s.ID]
+	shown := kit.Track(&panel.enter, panel.snippets, func(snippet vault.Snippet) string { return snippet.ID })
+	dims := ui.List(gtx, &panel.list, len(shown), func(gtx Context, index int) Dimensions {
+		return panel.enter.Layout(gtx, shown[index].ID, func(gtx Context) Dimensions {
+			snippet := shown[index]
+			row := panel.rows[snippet.ID]
 
-			if r == nil {
-				r = &kit.Row{}
-				p.rows[s.ID] = r
-				p.run[s.ID] = &widget.Clickable{}
+			if row == nil {
+				row = &kit.Row{}
+				panel.rows[snippet.ID] = row
+				panel.run[snippet.ID] = &widget.Clickable{}
 			}
 
-			run := p.run[s.ID]
+			run := panel.run[snippet.ID]
 
 			if run.Clicked(gtx) {
-				a.RunSnippet(s, true)
+				app.RunSnippet(snippet, true)
 			}
 
-			ev := r.Update(gtx)
+			ev := row.Update(gtx)
 
 			if ev.DoubleClick {
-				a.RunSnippet(s, true)
+				app.RunSnippet(snippet, true)
 			}
 
 			if ev.Context {
-				p.menuSnip = s
-				p.menu.Open([]kit.MenuItem{
+				panel.menuSnip = snippet
+				panel.menu.Open([]kit.MenuItem{
 					snipMenuRun:    {Label: "Run", Icon: icons.Play},
 					snipMenuPaste:  {Label: "Paste without running", Icon: icons.Paste},
 					snipMenuRunOn:  {Label: "Run on hosts…", Icon: icons.Server},
@@ -121,158 +123,158 @@ func (p *Panel) Body(gtx C) D {
 				}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
 			}
 
-			return k.Row(gtx, r, kit.RowOpts{Height: 62}, func(gtx C) D {
+			return ui.Row(gtx, row, kit.RowOpts{Height: 62}, func(gtx Context) Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icons.Snippet.Layout(gtx, 18, th.TextMuted) }),
+					layout.Rigid(func(gtx Context) Dimensions { return icons.Snippet.Layout(gtx, 18, th.TextMuted) }),
 					layout.Rigid(kit.Gap(10)),
-					layout.Flexed(1, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								hint := s.Shortcut
+							layout.Rigid(func(gtx Context) Dimensions {
+								hint := snippet.Shortcut
 
 								if hint == "" {
-									hint = s.Trigger
+									hint = snippet.Trigger
 								}
 
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx C) D {
-										return k.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, s.Label)
+									layout.Flexed(1, func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Weight: font.Medium, MaxLines: 1}, snippet.Label)
 									}),
-									layout.Rigid(func(gtx C) D {
+									layout.Rigid(func(gtx Context) Dimensions {
 										if hint == "" {
-											return D{}
+											return Dimensions{}
 										}
 
-										return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return k.Badge(gtx, hint, th.TextMuted) })
+										return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return ui.Badge(gtx, hint, th.TextMuted) })
 									}),
 								)
 							}),
 							layout.Rigid(kit.Gap(4)),
-							layout.Rigid(func(gtx C) D {
-								preview := strings.ReplaceAll(s.Command, "\n", " · ")
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, preview)
+							layout.Rigid(func(gtx Context) Dimensions {
+								preview := strings.ReplaceAll(snippet.Command, "\n", " · ")
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall - 1, Color: th.TextFaint, Mono: true, MaxLines: 1}, preview)
 							}),
 						)
 					}),
-					layout.Rigid(func(gtx C) D {
-						if !r.Hovered() && !run.Hovered() {
-							return D{}
+					layout.Rigid(func(gtx Context) Dimensions {
+						if !row.Hovered() && !run.Hovered() {
+							return Dimensions{}
 						}
 
-						return k.IconButtonSized(gtx, run, icons.Play, false, 22, 16, th.TextMuted)
+						return ui.IconButtonSized(gtx, run, icons.Play, false, 22, 16, th.TextMuted)
 					}),
 				)
 			})
 		})
 	})
 
-	k.Menu(gtx, &p.menu)
+	ui.Menu(gtx, &panel.menu)
 	return dims
 }
 
-func (p *Panel) handleMenu(a base.Host) {
-	i, ok := p.menu.Chosen()
+func (panel *Panel) handleMenu(app base.Host) {
+	index, ok := panel.menu.Chosen()
 
 	if !ok {
 		return
 	}
 
-	s := p.menuSnip
+	snippet := panel.menuSnip
 
-	switch i {
+	switch index {
 	case snipMenuRun:
-		a.RunSnippet(s, true)
+		app.RunSnippet(snippet, true)
 	case snipMenuPaste:
-		a.RunSnippet(s, false)
+		app.RunSnippet(snippet, false)
 	case snipMenuRunOn:
-		a.Open(NewHostPicker(a, s))
+		app.Open(NewHostPicker(app, snippet))
 	case snipMenuEdit:
-		a.OpenIn(p, NewEditor(a, s))
+		app.OpenIn(panel, NewEditor(app, snippet))
 	case snipMenuDelete:
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this snippet?", "“"+s.Label+"” will be removed from your snippets.", "Delete", func() {
-			a.Vault().DeleteSnippet(s.ID)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this snippet?", "“"+snippet.Label+"” will be removed from your snippets.", "Delete", func() {
+			app.Vault().DeleteSnippet(snippet.ID)
 		}))
 	}
 }
 
-func NewEditor(a base.Host, s vault.Snippet) *dialogs.Form {
+func NewEditor(app base.Host, snippet vault.Snippet) *dialogs.Form {
 	title := "New snippet"
 
-	if s.ID != "" {
+	if snippet.ID != "" {
 		title = "Edit snippet"
 	}
 
-	cmd := dialogs.NewField("Command", "sudo systemctl restart nginx", s.Command)
+	cmd := dialogs.NewField("Command", "sudo systemctl restart nginx", snippet.Command)
 	cmd.Multi = true
 	cmd.Mono = true
 
-	shortcut := dialogs.NewField("Shortcut", "Ctrl+Alt+F or F23 (optional)", s.Shortcut)
-	trigger := dialogs.NewField("Trigger", ";;firewall (optional)", s.Trigger)
+	shortcut := dialogs.NewField("Shortcut", "Ctrl+Alt+F or F23 (optional)", snippet.Shortcut)
+	trigger := dialogs.NewField("Trigger", ";;firewall (optional)", snippet.Trigger)
 	trigger.Mono = true
 
-	f := dialogs.NewForm(a.Kit(), title, "Save", dialogs.NewField("Name", "Restart nginx", s.Label), cmd, shortcut, trigger)
-	f.Width = 520
-	f.Subtitle = "Run it from the snippets panel, its shortcut, or by typing its trigger in a terminal. Use {{host}}, {{user}}, {{port}} and {{label}} for the host's details, and {{ask:Question}} to be asked when it runs."
-	f.OnOK = func(v []string) bool {
-		s.Label = strings.TrimSpace(v[0])
-		s.Command = strings.TrimSpace(v[1])
-		s.Shortcut = ""
-		s.Trigger = strings.TrimSpace(v[3])
+	form := dialogs.NewForm(app.Kit(), title, "Save", dialogs.NewField("Name", "Restart nginx", snippet.Label), cmd, shortcut, trigger)
+	form.Width = 520
+	form.Subtitle = "Run it from the snippets panel, its shortcut, or by typing its trigger in a terminal. Use {{host}}, {{user}}, {{port}} and {{label}} for the host's details, and {{ask:Question}} to be asked when it runs."
+	form.OnOK = func(values []string) bool {
+		snippet.Label = strings.TrimSpace(values[0])
+		snippet.Command = strings.TrimSpace(values[1])
+		snippet.Shortcut = ""
+		snippet.Trigger = strings.TrimSpace(values[3])
 
-		if s.Command == "" {
+		if snippet.Command == "" {
 			return false
 		}
 
-		if raw := strings.TrimSpace(v[2]); raw != "" {
-			b, err := ParseShortcut(raw)
+		if raw := strings.TrimSpace(values[2]); raw != "" {
+			binding, err := ParseShortcut(raw)
 
 			if err != nil {
-				a.Toasts().Error("Shortcut not saved", err.Error())
+				app.Toasts().Error("Shortcut not saved", err.Error())
 				return false
 			}
 
-			s.Shortcut = b.String()
+			snippet.Shortcut = binding.String()
 		}
 
-		if s.Trigger != "" && !ValidTrigger(s.Trigger) {
-			a.Toasts().Error("Trigger not saved", errBadTrigger.Error())
+		if snippet.Trigger != "" && !ValidTrigger(snippet.Trigger) {
+			app.Toasts().Error("Trigger not saved", errBadTrigger.Error())
 			return false
 		}
 
-		if other, ok := clash(a.Vault().Snapshot().Snippets, s); ok {
-			a.Toasts().Error("Already in use", "“"+other.Label+"” uses the same shortcut or trigger.")
+		if other, ok := clash(app.Vault().Snapshot().Snippets, snippet); ok {
+			app.Toasts().Error("Already in use", "“"+other.Label+"” uses the same shortcut or trigger.")
 			return false
 		}
 
-		if s.Label == "" {
-			s.Label = strings.SplitN(s.Command, "\n", 2)[0]
+		if snippet.Label == "" {
+			snippet.Label = strings.SplitN(snippet.Command, "\n", 2)[0]
 		}
 
-		a.Vault().SaveSnippet(s)
+		app.Vault().SaveSnippet(snippet)
 		return true
 	}
-	return f
+	return form
 }
 
-func clash(list []vault.Snippet, s vault.Snippet) (vault.Snippet, bool) {
-	for _, o := range list {
-		if o.ID == s.ID {
+func clash(list []vault.Snippet, snippet vault.Snippet) (vault.Snippet, bool) {
+	for _, saved := range list {
+		if saved.ID == snippet.ID {
 			continue
 		}
 
-		if s.Shortcut != "" && o.Shortcut == s.Shortcut || s.Trigger != "" && o.Trigger == s.Trigger {
-			return o, true
+		if snippet.Shortcut != "" && saved.Shortcut == snippet.Shortcut || snippet.Trigger != "" && saved.Trigger == snippet.Trigger {
+			return saved, true
 		}
 	}
 
 	return vault.Snippet{}, false
 }
 
-func New(h base.Host) *Panel {
-	return &Panel{h: h}
+func New(app base.Host) *Panel {
+	return &Panel{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )

@@ -21,15 +21,15 @@ type Shell struct {
 	stdout io.Reader
 }
 
-func OpenShell(c *Client, cols, rows int, h vault.Host) (*Shell, error) {
-	sess, err := c.NewSession()
+func OpenShell(client *Client, cols, rows int, host vault.Host) (*Shell, error) {
+	sess, err := client.NewSession()
 
 	if err != nil {
 		return nil, err
 	}
 
-	if h.ForwardAgent {
-		if err := c.forwardAgent(sess, h.Agent); err != nil {
+	if host.ForwardAgent {
+		if err := client.forwardAgent(sess, host.Agent); err != nil {
 			sess.Close()
 			return nil, err
 		}
@@ -65,7 +65,7 @@ func OpenShell(c *Client, cols, rows int, h vault.Host) (*Shell, error) {
 
 	sess.Stderr = io.Discard
 
-	if err := start(sess, h); err != nil {
+	if err := start(sess, host); err != nil {
 		sess.Close()
 		return nil, err
 	}
@@ -73,12 +73,12 @@ func OpenShell(c *Client, cols, rows int, h vault.Host) (*Shell, error) {
 	return &Shell{sess: sess, stdin: stdin, stdout: stdout}, nil
 }
 
-func start(sess *ssh.Session, h vault.Host) error {
-	if h.Tmux == "" {
+func start(sess *ssh.Session, host vault.Host) error {
+	if host.Tmux == "" {
 		return sess.Shell()
 	}
 
-	return sess.Start(TmuxCommand(h.Tmux, h.StartupCommand))
+	return sess.Start(TmuxCommand(host.Tmux, host.StartupCommand))
 }
 
 func TmuxCommand(name, startup string) string {
@@ -94,46 +94,46 @@ func TmuxCommand(name, startup string) string {
 	return "exec sh -c " + shellQuote(script)
 }
 
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+func shellQuote(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }
 
-func (s *Shell) Read(p []byte) (int, error) {
-	return s.stdout.Read(p)
+func (shell *Shell) Read(data []byte) (int, error) {
+	return shell.stdout.Read(data)
 }
 
-func (s *Shell) Write(p []byte) (int, error) {
-	return s.stdin.Write(p)
+func (shell *Shell) Write(data []byte) (int, error) {
+	return shell.stdin.Write(data)
 }
 
-func (s *Shell) Resize(cols, rows int) error {
-	return s.sess.WindowChange(rows, cols)
+func (shell *Shell) Resize(cols, rows int) error {
+	return shell.sess.WindowChange(rows, cols)
 }
 
-func (s *Shell) Close() error {
-	return s.sess.Close()
+func (shell *Shell) Close() error {
+	return shell.sess.Close()
 }
 
-func (c *Client) forwardAgent(sess *ssh.Session, want string) error {
-	c.agentOnce.Do(func() {
+func (client *Client) forwardAgent(sess *ssh.Session, want string) error {
+	client.agentOnce.Do(func() {
 		ag, closeAgent, err := dialAgent(want)
 
 		if err != nil {
-			c.agentErr = fmt.Errorf("agent forwarding: %w", err)
+			client.agentErr = fmt.Errorf("agent forwarding: %w", err)
 			return
 		}
 
-		if err := agent.ForwardToAgent(c.Client, ag); err != nil {
+		if err := agent.ForwardToAgent(client.Client, ag); err != nil {
 			closeAgent()
-			c.agentErr = fmt.Errorf("agent forwarding: %w", err)
+			client.agentErr = fmt.Errorf("agent forwarding: %w", err)
 			return
 		}
 
-		c.agentClose = closeAgent
+		client.agentClose = closeAgent
 	})
 
-	if c.agentErr != nil {
-		return c.agentErr
+	if client.agentErr != nil {
+		return client.agentErr
 	}
 
 	return agent.RequestAgentForwarding(sess)

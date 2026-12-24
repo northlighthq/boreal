@@ -42,9 +42,9 @@ func fontDirs() []string {
 		shared = "/usr/local/share:/usr/share"
 	}
 
-	for _, d := range strings.Split(shared, ":") {
-		if d != "" {
-			dirs = append(dirs, filepath.Join(d, "fonts"))
+	for _, folder := range strings.Split(shared, ":") {
+		if folder != "" {
+			dirs = append(dirs, filepath.Join(folder, "fonts"))
 		}
 	}
 
