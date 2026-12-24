@@ -1,0 +1,85 @@
+workflows:
+  iphone:
+    name: iPhone app
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 27.2
+    scripts:
+      - name: Install Go and XcodeGen
+        script: |
+          #!/bin/bash
+          set -e
+          brew install --quiet go xcodegen
+      - name: Generate the project
+        script: |
+          #!/bin/bash
+          set -e
+          cd ios && xcodegen generate
+      - name: Build for the iPhone
+        script: |
+          #!/bin/bash
+          set -e
+          set -o pipefail
+          xcodebuild build -project ios/Windgate.xcodeproj -scheme Windgate -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee device.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+      - name: Pack the unsigned app
+        script: |
+          #!/bin/bash
+          set -e
+          mkdir -p dist/Payload
+          cp -R build-device/Build/Products/Release-iphoneos/Windgate.app dist/Payload/
+          cd dist && zip -qry windgate-unsigned.ipa Payload
+      - name: Start an SSH server to connect to
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          set -e
+          sudo sysadminctl -addUser demo -fullName Demo -password demo -home /Users/demo
+          sudo createhomedir -c -u demo > /dev/null || true
+          printf "PROMPT='%%F{green}demo@windgate%%f %%F{blue}%%~%%f %%# '\nalias ls='ls -G'\n" | sudo tee /Users/demo/.zshrc > /dev/null
+          sudo mkdir -p /Users/demo/projects /Users/demo/logs
+          sudo chown -R demo /Users/demo
+          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist || true
+          sleep 2
+          nc -z 127.0.0.1 22 && echo "ssh is listening"
+      - name: Start the simulator
+        script: |
+          #!/bin/bash
+          set -e
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | test("^iPhone.*Pro$"))] | last | .udid')
+          echo "DEVICE=$device" >> "$CM_ENV"
+          xcrun simctl boot "$device"
+      - name: Build for the simulator
+        script: |
+          #!/bin/bash
+          set -e
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/Windgate.xcodeproj -scheme Windgate \
+            -destination "id=$DEVICE" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|Undefined|ld:' | sort -u
+      - name: Take the screenshots
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          set -e
+          xcrun simctl bootstatus "$DEVICE"
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 tour.mp4 &
+          video=$!
+          status=0
+          xcodebuild test-without-building -project ios/Windgate.xcodeproj -scheme Windgate \
+            -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO \
+            -resultBundlePath tour.xcresult > test.log 2>&1 || status=$?
+          kill -INT $video && wait $video || true
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path screenshots || true
+          grep -E 'error:|passed|failed' test.log | cut -c1-300 | head -40
+          exit $status
+    artifacts:
+      - dist/windgate-unsigned.ipa
+      - screenshots/**
+      - tour.mp4
+      - "*.log"
+      - ios/Windgate.xcodeproj/project.pbxproj
