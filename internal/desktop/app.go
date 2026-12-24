@@ -57,6 +57,7 @@ const (
 	minWidth     = 640
 	minHeight    = 420
 	transferFile = "transfers.json"
+	editsDir     = "edits"
 )
 
 type App struct {
@@ -153,7 +154,13 @@ func Run(args []string) error {
 	if dir, err := config.Dir(); err == nil {
 		a.transfers.Persist(filepath.Join(dir, transferFile))
 	}
+
 	a.tools.init(a)
+
+	if dir, err := config.Dir(); err == nil {
+		a.tools.sftp.RestoreEdits(filepath.Join(dir, editsDir))
+	}
+
 	a.ws.onShow = a.hideSettings
 	a.started = time.Now()
 	a.welcome = welcome.New(a)
@@ -247,6 +254,7 @@ func (a *App) shutdown() {
 
 	a.stopTaskbar()
 	a.saveTabs()
+	a.tools.sftp.Close()
 	a.ws.closeAll()
 	a.tunnels.StopAll()
 	config.Save(a.settings)

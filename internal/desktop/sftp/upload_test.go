@@ -10,6 +10,7 @@ import (
 	"github.com/pkg/sftp"
 
 	"github.com/northlighthq/windgate/internal/common/toast"
+	"github.com/northlighthq/windgate/internal/core/edits"
 	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/core/transfer"
 	"github.com/northlighthq/windgate/internal/desktop/base"
@@ -58,7 +59,9 @@ func remote(t *testing.T) (*Panel, *fakeHost, *sftpConn) {
 	})
 
 	h := &fakeHost{queue: transfer.New(nil)}
-	return &Panel{h: h}, h, &sftpConn{hostID: "host", client: &sshx.SFTP{Client: client}}
+	drafts := edits.Open(t.TempDir())
+	t.Cleanup(drafts.Close)
+	return &Panel{h: h, drafts: drafts}, h, &sftpConn{hostID: "host", client: &sshx.SFTP{Client: client}}
 }
 
 func put(t *testing.T, c *sftpConn, name, text string) {
