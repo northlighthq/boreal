@@ -69,7 +69,7 @@ struct TerminalScreen: View {
             VStack {
                 Spacer()
                 Button("Reconnect", systemImage: "arrow.clockwise") { store.reconnect(id) }
-                    .buttonStyle(.glassProminent)
+                    .mainAction()
                     .controlSize(.large)
                     .padding()
             }
@@ -89,7 +89,7 @@ struct TerminalScreen: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Try Again") { store.reconnect(id) }
-                .buttonStyle(.glassProminent)
+                .mainAction()
         }
         .multilineTextAlignment(.center)
         .padding(28)

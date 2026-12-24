@@ -42,6 +42,7 @@ struct PasswordEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { change(to: next, repeated) }
+                        .mainAction()
                         .disabled(working || next.isEmpty)
                 }
             }
@@ -106,6 +107,7 @@ struct BiometricSetup: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm, action: enable)
+                        .mainAction()
                         .disabled(working || password.isEmpty)
                 }
             }

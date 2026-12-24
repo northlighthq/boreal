@@ -31,6 +31,7 @@ struct RootView: View {
                 HostSearchView()
             }
         }
+        .tint(Color.primary)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: store.latestSession != nil && !store.showsTerminal) {
             if let session = store.latestSession {

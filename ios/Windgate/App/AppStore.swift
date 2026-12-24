@@ -124,6 +124,10 @@ final class AppStore {
         return dark ? Self.darkTheme : Self.lightTheme
     }
 
+    func isConnected(_ host: Host) -> Bool {
+        sessions.contains { $0.hostId == host.id && $0.state == .connected }
+    }
+
     func session(_ id: String) -> Session? {
         sessions.first { $0.id == id }
     }

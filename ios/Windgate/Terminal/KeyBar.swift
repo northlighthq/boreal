@@ -47,8 +47,10 @@ private struct KeyButton: View {
         Button(action: press) {
             label
                 .font(.callout.weight(.medium))
-                .foregroundStyle(latched ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                .frame(minWidth: 44, minHeight: 44)
+                .foregroundStyle(latched ? Color(uiColor: .systemBackground) : Color.primary)
+                .frame(minWidth: 44, minHeight: 36)
+                .background(latched ? Color.primary : Color.clear, in: .capsule)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonRepeatBehavior(.enabled)

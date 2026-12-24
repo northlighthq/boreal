@@ -18,6 +18,14 @@ extension Color {
     }
 }
 
+extension View {
+    func mainAction() -> some View {
+        buttonStyle(.glassProminent)
+            .tint(Color.primary)
+            .foregroundStyle(Color(uiColor: .systemBackground))
+    }
+}
+
 extension SessionPhase {
     var tint: Color {
         switch self {

@@ -20,6 +20,7 @@ struct LockView: View {
             .padding(32)
             .frame(maxWidth: 440)
         }
+        .tint(Color.primary)
     }
 
     @ViewBuilder
@@ -53,7 +54,7 @@ private struct UnlockForm: View {
                 Text("Unlock")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .mainAction()
             .controlSize(.large)
             .disabled(working || password.isEmpty)
 
@@ -125,7 +126,7 @@ private struct SetupForm: View {
                 Text("Continue")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .mainAction()
             .controlSize(.large)
         }
     }
@@ -143,7 +144,7 @@ private struct UnreadableVault: View {
                 Text("Try Again")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .mainAction()
             .controlSize(.large)
 
             if store.canReset {

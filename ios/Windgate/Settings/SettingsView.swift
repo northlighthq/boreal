@@ -31,6 +31,7 @@ struct SettingsView: View {
                         Text("Underline").tag(CursorShape.underline.rawValue)
                     }
                     Toggle("Blinking Cursor", isOn: $store.preferences.cursorBlink)
+                        .tint(.green)
                     NavigationLink {
                         SnippetsView()
                     } label: {
@@ -64,6 +65,7 @@ struct SettingsView: View {
             if store.hasPassword {
                 if BiometricStore.isAvailable {
                     Toggle("Unlock with \(BiometricStore.name)", isOn: biometrics)
+                        .tint(.green)
                 }
 
                 Picker("Lock When Away", selection: $store.preferences.lockAfterMinutes) {
@@ -77,6 +79,7 @@ struct SettingsView: View {
             }
 
             Toggle("Hide IP Addresses", isOn: $store.preferences.hideAddresses)
+                .tint(.green)
         } header: {
             Text("Privacy")
         } footer: {
@@ -236,6 +239,7 @@ private struct SnippetEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm, action: save)
+                        .mainAction()
                 }
             }
         }

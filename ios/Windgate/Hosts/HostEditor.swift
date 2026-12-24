@@ -29,6 +29,7 @@ struct HostEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm, action: save)
+                        .mainAction()
                         .disabled(draft.address.isEmpty)
                 }
             }
@@ -79,6 +80,7 @@ struct HostEditor: View {
 
                 if hasPassword {
                     Toggle("Forget the Saved Password", isOn: $clearsPassword)
+                        .tint(.green)
                 }
             }
 

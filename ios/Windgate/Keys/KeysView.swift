@@ -52,7 +52,7 @@ struct KeysView: View {
             Text("Sign in without typing a password. Generate a key here and add its public half to the server, or import one you already use.")
         } actions: {
             Button("Generate a Key") { sheet = .generate }
-                .buttonStyle(.glassProminent)
+                .mainAction()
         }
     }
 }
@@ -157,6 +157,7 @@ struct KeyEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm, action: save)
+                        .mainAction()
                         .disabled(working || (imports && text.isEmpty))
                 }
             }

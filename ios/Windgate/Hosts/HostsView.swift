@@ -1,12 +1,22 @@
 import SwiftUI
 
 struct HostsView: View {
+    private static let recentLimit = 3
+
     @Environment(AppStore.self) private var store
     @State private var editing: HostDraft?
 
     var body: some View {
         NavigationStack {
             List {
+                if !recent.isEmpty {
+                    Section("Recent") {
+                        ForEach(recent) { host in
+                            HostRow(host: host, recent: true, edit: { editing = HostDraft(host) })
+                        }
+                    }
+                }
+
                 ForEach(groups, id: \.name) { group in
                     Section(group.name) {
                         ForEach(group.hosts) { host in
@@ -20,6 +30,15 @@ struct HostsView: View {
             }
             .navigationTitle("Hosts")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Mark()
+                        .fill(Color.primary)
+                        .aspectRatio(Mark.aspectRatio, contentMode: .fit)
+                        .frame(width: 40)
+                        .accessibilityHidden(true)
+                }
+                .sharedBackgroundVisibility(.hidden)
+
                 ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button("Add Host", systemImage: "plus") { editing = HostDraft() }
                 }
@@ -32,17 +51,35 @@ struct HostsView: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("No Hosts", systemImage: "server.rack")
+            VStack(spacing: 24) {
+                Mark()
+                    .fill(Color.primary)
+                    .aspectRatio(Mark.aspectRatio, contentMode: .fit)
+                    .frame(width: 112)
+                    .accessibilityHidden(true)
+                Text("Welcome to Windgate")
+            }
         } description: {
-            Text("Add a server to connect to it with one tap.")
+            Text("Add your first server and connect to it with one tap.")
         } actions: {
             Button("Add Host") { editing = HostDraft() }
-                .buttonStyle(.glassProminent)
+                .mainAction()
         }
     }
 
+    private var recent: [Host] {
+        guard store.hosts.count > Self.recentLimit else { return [] }
+
+        return Array(store.hosts
+            .filter { $0.lastUsed != nil }
+            .sorted { ($0.lastUsed ?? .distantPast) > ($1.lastUsed ?? .distantPast) }
+            .prefix(Self.recentLimit))
+    }
+
     private var groups: [(name: String, hosts: [Host])] {
-        Dictionary(grouping: store.hosts, by: \.folder)
+        let shown = Set(recent.map(\.id))
+
+        return Dictionary(grouping: store.hosts.filter { !shown.contains($0.id) }, by: \.folder)
             .map { (name: $0.key, hosts: $0.value) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -50,6 +87,7 @@ struct HostsView: View {
 
 struct HostRow: View {
     let host: Host
+    var recent = false
     let edit: () -> Void
 
     @Environment(AppStore.self) private var store
@@ -58,9 +96,7 @@ struct HostRow: View {
     var body: some View {
         Button { store.connect(host) } label: {
             HStack(spacing: 12) {
-                Image(systemName: "apple.terminal")
-                    .foregroundStyle(.tint)
-                    .frame(width: 28)
+                HostBadge(initials: host.initials, filled: recent, connected: store.isConnected(host))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.title)
@@ -80,11 +116,13 @@ struct HostRow: View {
                 }
             }
         }
+        .accessibilityValue(store.isConnected(host) ? "Connected" : "")
         .accessibilityHint("Connects to this server")
         .swipeActions(edge: .trailing) {
             Button("Delete", systemImage: "trash") { deleting = true }
                 .tint(.red)
             Button("Edit", systemImage: "pencil", action: edit)
+                .tint(.gray)
         }
         .contextMenu {
             Button("Connect", systemImage: "bolt.horizontal") { store.connect(host) }
@@ -96,6 +134,34 @@ struct HostRow: View {
         } message: {
             Text("Its open sessions close and its saved password is erased.")
         }
+    }
+}
+
+struct HostBadge: View {
+    let initials: String
+    let filled: Bool
+    let connected: Bool
+
+    var body: some View {
+        Text(initials)
+            .font(.footnote.bold())
+            .foregroundStyle(filled ? Color(uiColor: .systemBackground) : Color.primary)
+            .frame(width: 38, height: 38)
+            .background(filled ? Color.primary : Color.clear, in: .rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(filled ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.separator), lineWidth: 1.5)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if connected {
+                    Circle()
+                        .fill(.green)
+                        .stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 2)
+                        .frame(width: 12, height: 12)
+                        .offset(x: 3, y: 3)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
