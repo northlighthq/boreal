@@ -104,7 +104,7 @@ func (c *Cache) Get(r rune, style Style, cells int) *Glyph {
 }
 
 func (c *Cache) render(r rune, style Style, cells int) *Glyph {
-	f, gid, _ := c.set.find(r, style, cells == 2 && r >= 0x2190)
+	f, gid := c.set.find(r, style, cells == 2 && r >= 0x2190)
 	return c.renderFace(f, gid, style, cells)
 }
 
