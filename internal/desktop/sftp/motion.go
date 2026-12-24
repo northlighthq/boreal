@@ -11,7 +11,6 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
 	"github.com/northlighthq/windgate/internal/core/transfer"
 )
 
@@ -46,12 +45,4 @@ func poppedCheck(gtx C, size unit.Dp, c color.NRGBA, since time.Duration) D {
 	}
 
 	return icons.Check.Layout(gtx, size, kit.Fade(c, at*2))
-}
-
-func fillColor(th *theme.Theme) color.NRGBA {
-	if th.Colorful() {
-		return th.Accent
-	}
-
-	return th.Text
 }
