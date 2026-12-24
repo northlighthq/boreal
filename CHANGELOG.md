@@ -43,7 +43,7 @@ SFTP gets a new panel with safer transfers, Windgate uses much less memory and p
 - Retrying an upload that replaces a file sends the whole file, instead of sometimes reporting success without the changes.
 - Cancelling an upload removes the unfinished file it left on the server.
 - Changes made right before closing settings are no longer lost.
-- The website link in Settings › About works again, now that Windgate has moved to github.com/windgatesh.
+- Settings › About and the update check use the new address, github.com/windgatesh, and About no longer links to the website.
 - Settings no longer stay on top when you go Home, switch tabs with Ctrl+Tab, open a terminal or connect to a host.
 - Ctrl+Shift+W closes settings when they are in front, instead of the terminal hidden below.
 - After unlocking, the keyboard goes back to the terminal.
