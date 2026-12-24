@@ -8,7 +8,8 @@ All notable changes to Windgate (formerly Boreal) are listed here. Versions foll
 - A first Android app (Android 9 and later) shares the desktop app's vault format, SSH and terminal. It has hosts, keys, snippets, settings and several sessions at once.
 - Open sessions stay connected while you switch apps, with a notification showing how many are open.
 - The terminal has a key bar with Esc, Tab, Ctrl, Alt, arrows, Home, End, page keys, F1–F12, Ins and Del. You can scroll it with a flick, copy what's on screen and paste.
-- In landscape with the keyboard open, the terminal hides its title bar to keep more lines visible.
+- In landscape with the keyboard open, the terminal takes the whole screen to keep more lines visible.
+- TalkBack reads the lists, buttons, fields, key bar and the text on the terminal.
 - The vault locks again after Windgate has been in the background for the time you choose in Settings.
 - Fields for keys, commands and addresses turn off autocorrect and suggestions.
 

@@ -20,7 +20,8 @@ there carry `//go:build linux && !android`.
 ## Screens
 
 - Every screen implements `nav.Screen`. Optional interfaces add a subtitle (`ui.Subtitled`), top bar
-  actions (`ui.Actionable`) or a full screen layout without bars (`ui.FullScreen`).
+  actions (`ui.Actionable`), a full screen layout without bars (`ui.FullScreen`) or hide the system bars
+  while there is little room (`ui.Immersive`).
 - Root screens use the large title and the bottom navigation. Pushed screens get a back arrow and
   hide the bottom navigation.
 - Creating or editing something opens a full screen with its own back arrow, never a side panel or
@@ -34,6 +35,8 @@ there carry `//go:build linux && !android`.
 - Nothing depends on hover or right click. Extra actions go in a `⋮` button that opens a sheet.
 - Pressed states replace hover: rows and buttons darken while the finger is down.
 - Keyboard shortcuts and their hints (`Ctrl+Shift+P`) never appear in the mobile UI.
+- Every icon button gets a name for TalkBack: `ui.IconButton` and `ui.Action` ask for it. Custom
+  controls call `ui.Named` or `ui.Choice`. Check it with `adb shell uiautomator dump`.
 - Text fields use the right keyboard: `key.HintNumeric` for ports, `HintURL` for addresses,
   `HintPassword` for secrets.
 
