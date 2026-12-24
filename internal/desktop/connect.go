@@ -20,6 +20,7 @@ import (
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/sshx"
 	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/northlighthq/windgate/internal/desktop/base"
 	"github.com/northlighthq/windgate/internal/platform/shell"
 )
 
@@ -247,6 +248,7 @@ const (
 	promptSecret = iota
 	promptHostKey
 	promptTrustHosts
+	promptChoice
 )
 
 const trustHostsShown = 6
@@ -255,6 +257,7 @@ type promptReply struct {
 	ok       bool
 	text     string
 	remember bool
+	action   int
 }
 
 type prompt struct {
@@ -266,6 +269,8 @@ type prompt struct {
 	keep    widget.Bool
 	hostKey sshx.HostKeyInfo
 	hosts   []vault.KnownHost
+	choice  base.Choice
+	actions []widget.Clickable
 	reply   chan promptReply
 	owner   *int
 
@@ -351,6 +356,12 @@ func (p *prompt) handle(gtx C) bool {
 
 	if p.cancel.Clicked(gtx) {
 		return p.answer(a, promptReply{})
+	}
+
+	for i := range p.actions {
+		if p.actions[i].Clicked(gtx) {
+			return p.answer(a, promptReply{ok: true, action: i, remember: p.keep.Value})
+		}
 	}
 
 	for {
@@ -472,9 +483,51 @@ func (p *prompt) opts(gtx C) kit.DialogOpts {
 			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Skip them") },
 			func(gtx C) D { return k.Button(gtx, &p.ok, kit.Primary, icons.Shield, "Trust these servers") },
 		)
+
+	case promptChoice:
+		opts.Title = p.choice.Title
+		opts.Body = func(gtx C) D { return p.choiceBody(gtx) }
+		opts.Footer = kit.Buttons(p.choiceButtons()...)
 	}
 
 	return opts
+}
+
+func (p *prompt) choiceBody(gtx C) D {
+	k := p.a.kit
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 6}, p.choice.Message)
+		}),
+		layout.Rigid(func(gtx C) D {
+			if p.choice.All == "" {
+				return D{}
+			}
+
+			return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, &p.keep, p.choice.All) })
+		}),
+	)
+}
+
+func (p *prompt) choiceButtons() []kit.W {
+	out := make([]kit.W, len(p.choice.Actions))
+
+	for i, action := range p.choice.Actions {
+		kind := kit.Secondary
+
+		if action.Danger {
+			kind = kit.Danger
+		}
+
+		if i == 0 {
+			kind = kit.Ghost
+		}
+
+		out[i] = func(gtx C) D { return p.a.kit.Button(gtx, &p.actions[i], kind, nil, action.Label) }
+	}
+
+	return out
 }
 
 func (p *prompt) trustHostsBody(gtx C) D {
@@ -504,6 +557,11 @@ func (p *prompt) trustHostsBody(gtx C) D {
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+func (a *App) AskChoice(c base.Choice) (action int, all, ok bool) {
+	r := a.ask(&prompt{kind: promptChoice, choice: c, actions: make([]widget.Clickable, len(c.Actions))})
+	return r.action, r.remember, r.ok
 }
 
 func (a *App) AskTrustHosts(hosts []vault.KnownHost) bool {

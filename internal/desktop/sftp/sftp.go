@@ -19,6 +19,7 @@ import (
 
 	"github.com/northlighthq/windgate/internal/common/icons"
 	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/northlighthq/windgate/internal/core/edits"
 	"github.com/northlighthq/windgate/internal/core/format"
 	"github.com/northlighthq/windgate/internal/core/session"
 	"github.com/northlighthq/windgate/internal/core/sshx"
@@ -42,6 +43,7 @@ type sftpConn struct {
 	mu      sync.Mutex
 	client  *sshx.SFTP
 	owner   *sshx.Client
+	session *session.Session
 	cwd     string
 	home    string
 	target  string
@@ -99,6 +101,11 @@ type Panel struct {
 	clear                                       widget.Clickable
 	dismiss                                     []widget.Clickable
 	drags                                       map[string]*dragTrack
+
+	drafts    *edits.Store
+	draftRows map[string]*draftRow
+	retryMu   sync.Mutex
+	retries   map[string]struct{}
 }
 
 func (p *Panel) Title() string     { return "SFTP" }
@@ -114,10 +121,14 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 		return nil, nil
 	}
 
+	return p.connect(a, s), s
+}
+
+func (p *Panel) connect(a base.Host, s *session.Session) *sftpConn {
 	client := s.Client()
 
 	if client == nil {
-		return nil, s
+		return nil
 	}
 
 	p.connsMu.Lock()
@@ -130,7 +141,7 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 
 	if c != nil && c.owner == client {
 		p.connsMu.Unlock()
-		return c, s
+		return c
 	}
 
 	previous := ""
@@ -139,7 +150,7 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 		previous, _, _, _ = c.snapshot()
 	}
 
-	c = &sftpConn{owner: client, loading: true, hostID: s.HostID}
+	c = &sftpConn{owner: client, loading: true, hostID: s.HostID, session: s}
 	p.conns[s.ID] = c
 	p.connsMu.Unlock()
 
@@ -154,12 +165,13 @@ func (p *Panel) conn(a base.Host) (*sftpConn, *session.Session) {
 		if err == nil {
 			p.load(a, c, p.start(a, c, sc, s, previous))
 			p.resumePending(a, c)
+			p.adoptEdits(a)
 		}
 
 		a.Invalidate()
 	}()
 
-	return c, s
+	return c
 }
 
 func (p *Panel) start(a base.Host, c *sftpConn, client *sshx.SFTP, s *session.Session, previous string) string {
@@ -453,7 +465,7 @@ func (p *Panel) handle(a base.Host, gtx C, c *sftpConn, cwd string, entries []ss
 				go p.downloadFile(a, c, full)
 			}
 		case sftpMenuEdit:
-			p.edit(a, c, full, cwd)
+			go p.edit(a, c, full)
 		case sftpMenuDownload:
 			p.downloadEntries(a, c, cwd, p.picks)
 		case sftpMenuCopyPath:

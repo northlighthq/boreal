@@ -24,7 +24,6 @@ import (
 )
 
 const (
-	editPoll    = time.Second
 	maxJobsShow = 6
 )
 
@@ -64,7 +63,7 @@ func (p *Panel) enqueue(a base.Host, c *sftpConn, j *transfer.Job, reload string
 				break
 			}
 
-			retry := &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, Resume: true}
+			retry := &transfer.Job{Kind: j.Kind, Name: j.Name, Local: j.Local, Remote: j.Remote, Resume: true, Replace: j.Replace}
 			a.Toasts().ErrorAction("Transfer failed: "+j.Name, j.Err().Error(), "Retry", func() {
 				p.enqueue(a, c, retry, reload, after)
 				a.Invalidate()
@@ -87,11 +86,6 @@ func size(n, files int64) string {
 	}
 
 	return format.Size(n)
-}
-
-func (p *Panel) uploadPath(a base.Host, c *sftpConn, local, cwd string) {
-	name := filepath.Base(local)
-	p.enqueue(a, c, &transfer.Job{Kind: transfer.Upload, Name: name, Local: local, Remote: path.Join(cwd, name)}, cwd, nil)
 }
 
 func (p *Panel) UploadDropped(sessID string, paths []string) {
@@ -118,9 +112,7 @@ func (p *Panel) UploadDropped(sessID string, paths []string) {
 
 	cwd, _, _, _ := c.snapshot()
 
-	for _, local := range paths {
-		p.uploadPath(a, c, local, cwd)
-	}
+	p.uploadPaths(a, c, paths, cwd)
 }
 
 func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
@@ -129,6 +121,8 @@ func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
 	if err != nil {
 		return
 	}
+
+	var locals []string
 
 	for _, f := range files {
 		named, ok := f.(*os.File)
@@ -139,8 +133,10 @@ func (p *Panel) uploadFiles(a base.Host, c *sftpConn, cwd string) {
 			continue
 		}
 
-		p.uploadPath(a, c, named.Name(), cwd)
+		locals = append(locals, named.Name())
 	}
+
+	p.uploadPaths(a, c, locals, cwd)
 }
 
 func (p *Panel) downloadFile(a base.Host, c *sftpConn, src string) {
@@ -208,72 +204,6 @@ func unique(p string) string {
 	}
 }
 
-func (p *Panel) edit(a base.Host, c *sftpConn, src, cwd string) {
-	dir, err := os.MkdirTemp("", "windgate-edit-")
-
-	if err != nil {
-		a.Toasts().Error("Couldn't edit", err.Error())
-		return
-	}
-
-	name := transfer.SafeName(path.Base(src))
-	local := filepath.Join(dir, name)
-
-	p.enqueue(a, c, &transfer.Job{Kind: transfer.Download, Name: name, Remote: src, Local: local}, "", func(*transfer.Job) {
-		info, err := os.Stat(local)
-
-		if err != nil {
-			return
-		}
-
-		if err := open.Edit(local); err != nil {
-			a.Toasts().Error("Couldn't open "+name, err.Error())
-			return
-		}
-
-		a.Toasts().Info("Editing "+name, "Save it in your editor and Windgate uploads it back.")
-		go p.watch(a, c, local, src, cwd, info.ModTime())
-	})
-}
-
-func (p *Panel) watch(a base.Host, c *sftpConn, local, remote, cwd string, last time.Time) {
-	defer os.RemoveAll(filepath.Dir(local))
-
-	closed := make(chan struct{})
-
-	go func() {
-		c.owner.Wait()
-		close(closed)
-	}()
-
-	tick := time.NewTicker(editPoll)
-	defer tick.Stop()
-
-	for {
-		select {
-		case <-closed:
-			return
-		case <-tick.C:
-		}
-
-		info, err := os.Stat(local)
-
-		if err != nil {
-			return
-		}
-
-		if !info.ModTime().After(last) {
-			continue
-		}
-
-		last = info.ModTime()
-		name := path.Base(remote)
-		p.enqueue(a, c, &transfer.Job{Kind: transfer.Upload, Name: name, Local: local, Remote: remote}, cwd, func(*transfer.Job) {
-			a.Toasts().Success("Saved "+name, "Uploaded your changes to the server.")
-		})
-	}
-}
-
 func (p *Panel) transfers(a base.Host, gtx C) D {
 	k := a.Kit()
 	th := k.Th
@@ -281,7 +211,9 @@ func (p *Panel) transfers(a base.Host, gtx C) D {
 	jobs := q.Jobs()
 	pending := q.Pending()
 
-	if len(jobs) == 0 && len(pending) == 0 {
+	unsaved := p.unsaved()
+
+	if len(jobs) == 0 && len(pending) == 0 && len(unsaved) == 0 {
 		return D{}
 	}
 
@@ -349,6 +281,10 @@ func (p *Panel) transfers(a base.Host, gtx C) D {
 		}
 
 		rows = append(rows, layout.Rigid(func(gtx C) D { return p.pendingRow(a, gtx, s, &p.dismiss[i]) }))
+	}
+
+	for _, d := range unsaved {
+		rows = append(rows, layout.Rigid(func(gtx C) D { return p.draftRow(a, gtx, d) }))
 	}
 
 	return layout.Inset{Left: 8, Right: 8, Top: 8, Bottom: 4}.Layout(gtx, func(gtx C) D {
