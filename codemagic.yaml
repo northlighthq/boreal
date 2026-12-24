@@ -2,7 +2,7 @@ workflows:
   iphone:
     name: iPhone app
     instance_type: mac_mini_m2
-    max_build_duration: 45
+    max_build_duration: 15
     environment:
       xcode: 27.2
     scripts:
@@ -31,6 +31,27 @@ workflows:
           mkdir -p dist/Payload
           cp -R build-device/Build/Products/Release-iphoneos/Windgate.app dist/Payload/
           cd dist && zip -qry windgate-unsigned.ipa Payload
+    artifacts:
+      - dist/windgate-unsigned.ipa
+      - device.log
+
+  screenshots:
+    name: iPhone screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: 27.2
+    scripts:
+      - name: Install Go and XcodeGen
+        script: |
+          #!/bin/bash
+          set -e
+          brew install --quiet go xcodegen
+      - name: Generate the project
+        script: |
+          #!/bin/bash
+          set -e
+          cd ios && xcodegen generate
       - name: Start the simulator
         script: |
           #!/bin/bash
@@ -51,7 +72,5 @@ workflows:
         ignore_failure: true
         script: bash ios/tour.sh
     artifacts:
-      - dist/windgate-unsigned.ipa
       - screenshots/**
       - "*.log"
-      - ios/Windgate.xcodeproj/project.pbxproj
