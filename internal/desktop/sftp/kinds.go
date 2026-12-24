@@ -44,9 +44,9 @@ func init() {
 func entryStyle(th *theme.Theme, e sshx.Entry) (*icons.Icon, color.NRGBA) {
 	switch {
 	case e.Folder() && !th.Colorful():
-		return icons.Folder, th.TextMuted
+		return icons.FolderFilled, th.TextMuted
 	case e.Folder():
-		return icons.Folder, th.Accent
+		return icons.FolderFilled, th.Accent
 	}
 
 	ext := strings.ToLower(strings.TrimPrefix(path.Ext(e.Name), "."))
