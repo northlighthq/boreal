@@ -13,9 +13,9 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func skString(b []byte) []byte {
-	out := binary.BigEndian.AppendUint32(nil, uint32(len(b)))
-	return append(out, b...)
+func skString(data []byte) []byte {
+	out := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
+	return append(out, data...)
 }
 
 func skPEM(cipher string) ([]byte, []byte) {
@@ -49,14 +49,14 @@ func skPEM(cipher string) ([]byte, []byte) {
 
 func TestParseSK(t *testing.T) {
 	data, pubBlob := skPEM(cipherNone)
-	k, err := parseSK(data)
+	skKey, err := parseSK(data)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if k.application != "ssh:" || k.flags != 0x05 || string(k.handle) != "handle" || string(k.pub.Marshal()) != string(pubBlob) {
-		t.Fatalf("unexpected key %+v", k)
+	if skKey.application != "ssh:" || skKey.flags != 0x05 || string(skKey.handle) != "handle" || string(skKey.pub.Marshal()) != string(pubBlob) {
+		t.Fatalf("unexpected key %+v", skKey)
 	}
 
 	imported, err := ImportKey("yubikey", data, "")
@@ -112,26 +112,26 @@ func TestSKSignatureVerifies(t *testing.T) {
 	}{
 		{
 			blob: ssh.Marshal(struct{ Type, Key, App string }{ssh.KeyAlgoSKED25519, string(edPub), "ssh:"}),
-			sign: func(m []byte) []byte { return ed25519.Sign(edPriv, m) },
+			sign: func(message []byte) []byte { return ed25519.Sign(edPriv, message) },
 		},
 		{
 			blob: ssh.Marshal(struct{ Type, Curve, Key, App string }{ssh.KeyAlgoSKECDSA256, "nistp256", string(point.Bytes()), "ssh:"}),
-			sign: func(m []byte) []byte {
-				h := sha256.Sum256(m)
-				sig, _ := ecdsa.SignASN1(rand.Reader, ecPriv, h[:])
+			sign: func(message []byte) []byte {
+				digest := sha256.Sum256(message)
+				sig, _ := ecdsa.SignASN1(rand.Reader, ecPriv, digest[:])
 				return sig
 			},
 		},
 	}
 
-	for _, c := range cases {
-		pub, err := ssh.ParsePublicKey(c.blob)
+	for _, test := range cases {
+		pub, err := ssh.ParsePublicKey(test.blob)
 
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		auth, raw := authenticatorSign(t, "ssh:", data, c.sign)
+		auth, raw := authenticatorSign(t, "ssh:", data, test.sign)
 		sig, err := skSignature(pub.Type(), auth, raw)
 
 		if err != nil {

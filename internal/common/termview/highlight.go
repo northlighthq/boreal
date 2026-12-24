@@ -14,56 +14,56 @@ type Mark struct {
 	Color vt.Color
 }
 
-func (v *View) SetMarks(marks []Mark) {
-	v.marks = marks
-	v.cache.invalidate()
+func (view *View) SetMarks(marks []Mark) {
+	view.marks = marks
+	view.cache.invalidate()
 }
 
-func plain(c vt.Cell) bool {
-	return c.Fg.Kind() == vt.ColorDefault && c.Bg.Kind() == vt.ColorDefault && c.Attr&(vt.AttrInverse|vt.AttrInvisible) == 0 && c.Link == 0
+func plain(cell vt.Cell) bool {
+	return cell.Fg.Kind() == vt.ColorDefault && cell.Bg.Kind() == vt.ColorDefault && cell.Attr&(vt.AttrInverse|vt.AttrInvisible) == 0 && cell.Link == 0
 }
 
-func (v *View) highlight(cells []vt.Cell) []vt.Cell {
-	if (!v.set.Highlight && len(v.marks) == 0) || v.frame.AltScreen {
+func (view *View) highlight(cells []vt.Cell) []vt.Cell {
+	if (!view.set.Highlight && len(view.marks) == 0) || view.frame.AltScreen {
 		return cells
 	}
 
-	text, hasPlain := v.rowText(cells)
-	v.found = v.found[:0]
+	text, hasPlain := view.rowText(cells)
+	view.found = view.found[:0]
 
-	if v.set.Highlight && hasPlain {
-		v.found = findPatterns(v.found, text)
+	if view.set.Highlight && hasPlain {
+		view.found = findPatterns(view.found, text)
 	}
 
-	if len(v.found) == 0 && len(v.marks) == 0 {
+	if len(view.found) == 0 && len(view.marks) == 0 {
 		return cells
 	}
 
-	v.colored = append(v.colored[:0], cells...)
+	view.colored = append(view.colored[:0], cells...)
 
-	for _, found := range v.found {
-		for column := v.columns[found.start]; column < v.columns[found.end]; column++ {
-			if plain(v.colored[column]) {
-				v.colored[column].Fg = found.color
+	for _, found := range view.found {
+		for column := view.columns[found.start]; column < view.columns[found.end]; column++ {
+			if plain(view.colored[column]) {
+				view.colored[column].Fg = found.color
 			}
 		}
 	}
 
-	for _, mark := range v.marks {
-		v.paintMark(mark, text)
+	for _, mark := range view.marks {
+		view.paintMark(mark, text)
 	}
 
-	return v.colored
+	return view.colored
 }
 
-func (v *View) rowText(cells []vt.Cell) (text string, hasPlain bool) {
+func (view *View) rowText(cells []vt.Cell) (text string, hasPlain bool) {
 	end := len(cells)
 
 	for end > 0 && (cells[end-1].Rune == 0 || cells[end-1].Rune == ' ') {
 		end--
 	}
 
-	v.columns, v.text = v.columns[:0], v.text[:0]
+	view.columns, view.text = view.columns[:0], view.text[:0]
 
 	for column, cell := range cells[:end] {
 		letter := cell.Rune
@@ -73,25 +73,25 @@ func (v *View) rowText(cells []vt.Cell) (text string, hasPlain bool) {
 		}
 
 		hasPlain = hasPlain || (letter > ' ' && plain(cell))
-		v.text = utf8.AppendRune(v.text, letter)
+		view.text = utf8.AppendRune(view.text, letter)
 
-		for len(v.columns) < len(v.text) {
-			v.columns = append(v.columns, column)
+		for len(view.columns) < len(view.text) {
+			view.columns = append(view.columns, column)
 		}
 	}
 
-	v.columns = append(v.columns, end)
-	return string(v.text), hasPlain
+	view.columns = append(view.columns, end)
+	return string(view.text), hasPlain
 }
 
-func (v *View) paintMark(mark Mark, text string) {
+func (view *View) paintMark(mark Mark, text string) {
 	for _, match := range mark.Re.FindAllStringIndex(text, -1) {
 		if match[0] == match[1] {
 			continue
 		}
 
-		for column := v.columns[match[0]]; column < v.columns[match[1]]; column++ {
-			cell := &v.colored[column]
+		for column := view.columns[match[0]]; column < view.columns[match[1]]; column++ {
+			cell := &view.colored[column]
 			cell.Fg, cell.Bg = markInk, mark.Color
 			cell.Attr &^= vt.AttrInverse | vt.AttrInvisible
 		}

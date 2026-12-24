@@ -34,13 +34,13 @@ type keyCheck struct {
 	changed bool
 }
 
-func (k *keyCheck) reject(i sshx.HostKeyInfo) bool {
-	k.changed = k.changed || i.Changed
+func (check *keyCheck) reject(hostKeyInfo sshx.HostKeyInfo) bool {
+	check.changed = check.changed || hostKeyInfo.Changed
 	return false
 }
 
-func (k *keyCheck) err() error {
-	if k.changed {
+func (check *keyCheck) err() error {
+	if check.changed {
 		return errHostKeyMoved
 	}
 
@@ -50,17 +50,17 @@ func (k *keyCheck) err() error {
 type View interface {
 	Policy() vault.MCPPolicy
 	Data() vault.Data
-	Files(ctx context.Context, h vault.Host) (access.Files, io.Closer, error)
-	AgentKeys(h vault.Host) []string
-	Run(ctx context.Context, h vault.Host, cmd string, timeout time.Duration) (sshx.RunResult, error)
-	Browse(ctx context.Context, h vault.Host) (remotefs.FS, io.Closer, error)
-	Forward(ctx context.Context, h vault.Host, f vault.Forward) (Tunnel, error)
+	Files(ctx context.Context, host vault.Host) (access.Files, io.Closer, error)
+	AgentKeys(host vault.Host) []string
+	Run(ctx context.Context, host vault.Host, cmd string, timeout time.Duration) (sshx.RunResult, error)
+	Browse(ctx context.Context, host vault.Host) (remotefs.FS, io.Closer, error)
+	Forward(ctx context.Context, host vault.Host, forward vault.Forward) (Tunnel, error)
 }
 
 type Backend func() (View, error)
 
 type live struct {
-	v        *vault.Vault
+	vault    *vault.Vault
 	settings config.Settings
 }
 
@@ -75,26 +75,26 @@ func Live() (View, error) {
 		return nil, ErrNoVault
 	}
 
-	v, err := vault.Open()
+	store, err := vault.Open()
 
 	switch {
 	case errors.Is(err, vault.ErrNeedUnlock):
 		return nil, ErrPassword
 	case err != nil:
 		return nil, err
-	case v.Locked():
+	case store.Locked():
 		return nil, ErrPassword
 	}
 
-	return &live{v: v, settings: config.Load()}, nil
+	return &live{vault: store, settings: config.Load()}, nil
 }
 
-func (l *live) Policy() vault.MCPPolicy { return l.v.MCP() }
+func (live *live) Policy() vault.MCPPolicy { return live.vault.MCP() }
 
-func (l *live) Data() vault.Data { return l.v.Snapshot() }
+func (live *live) Data() vault.Data { return live.vault.Snapshot() }
 
-func (l *live) AgentKeys(h vault.Host) []string {
-	info, err := sshx.InspectAgent(h.Agent)
+func (live *live) AgentKeys(host vault.Host) []string {
+	info, err := sshx.InspectAgent(host.Agent)
 
 	if err != nil {
 		return nil
@@ -102,173 +102,173 @@ func (l *live) AgentKeys(h vault.Host) []string {
 
 	out := make([]string, 0, len(info.Keys))
 
-	for _, k := range info.Keys {
-		out = append(out, k.Fingerprint)
+	for _, agentKey := range info.Keys {
+		out = append(out, agentKey.Fingerprint)
 	}
 
 	return out
 }
 
-func (l *live) target(h vault.Host, depth int) (sshx.Target, error) {
-	t := sshx.Target{Host: h}
+func (live *live) target(host vault.Host, depth int) (sshx.Target, error) {
+	target := sshx.Target{Host: host}
 
-	if h.Auth == vault.AuthKey && h.KeyID != "" {
-		if k, ok := l.v.Key(h.KeyID); ok {
-			t.Key = &k
+	if host.Auth == vault.AuthKey && host.KeyID != "" {
+		if key, ok := live.vault.Key(host.KeyID); ok {
+			target.Key = &key
 		}
 	}
 
-	if h.JumpID != "" && h.JumpID != h.ID && depth < maxJumpDepth {
-		if j, ok := l.v.Host(h.JumpID); ok {
-			if !l.v.MCP().Allows(j) {
-				return t, errUnsharedJump
+	if host.JumpID != "" && host.JumpID != host.ID && depth < maxJumpDepth {
+		if jump, ok := live.vault.Host(host.JumpID); ok {
+			if !live.vault.MCP().Allows(jump) {
+				return target, errUnsharedJump
 			}
 
-			jt, err := l.target(j, depth+1)
+			jt, err := live.target(jump, depth+1)
 
 			if err != nil {
-				return t, err
+				return target, err
 			}
 
-			t.Jump = &jt
+			target.Jump = &jt
 		}
 	}
 
-	return t, nil
+	return target, nil
 }
 
 type closers []io.Closer
 
-func (c closers) Close() error {
-	for i := len(c) - 1; i >= 0; i-- {
-		c[i].Close()
+func (closers closers) Close() error {
+	for index := len(closers) - 1; index >= 0; index-- {
+		closers[index].Close()
 	}
 
 	return nil
 }
 
-func (l *live) connect(ctx context.Context, h vault.Host) (*sshx.Client, error) {
+func (live *live) connect(ctx context.Context, host vault.Host) (*sshx.Client, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 
 	var keys keyCheck
-	hooks := sshx.Hooks{ConfirmHostKey: keys.reject, KnownHosts: sshx.SystemHosts{Read: l.settings.SystemKnownHosts}}
-	t, err := l.target(h, 0)
+	hooks := sshx.Hooks{ConfirmHostKey: keys.reject, KnownHosts: sshx.SystemHosts{Read: live.settings.SystemKnownHosts}}
+	target, err := live.target(host, 0)
 
 	if err != nil {
 		return nil, err
 	}
 
-	c, err := sshx.Dial(ctx, t, l.v, hooks, 0)
+	client, err := sshx.Dial(ctx, target, live.vault, hooks, 0)
 
 	if errors.Is(err, sshx.ErrHostKeyRejected) {
 		return nil, keys.err()
 	}
 
 	if err != nil {
-		title, hint := sshx.Explain(err, h.Port)
+		title, hint := sshx.Explain(err, host.Port)
 		return nil, errors.New(title + ". " + hint)
 	}
 
-	return c, nil
+	return client, nil
 }
 
-func (l *live) Run(ctx context.Context, h vault.Host, cmd string, timeout time.Duration) (sshx.RunResult, error) {
-	c, err := l.connect(ctx, h)
+func (live *live) Run(ctx context.Context, host vault.Host, cmd string, timeout time.Duration) (sshx.RunResult, error) {
+	client, err := live.connect(ctx, host)
 
 	if err != nil {
 		return sshx.RunResult{}, err
 	}
 
-	defer c.Close()
+	defer client.Close()
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return c.Run(ctx, cmd, sshx.MaxRunOutput)
+	return client.Run(ctx, cmd, sshx.MaxRunOutput)
 }
 
-func (l *live) Files(ctx context.Context, h vault.Host) (access.Files, io.Closer, error) {
-	c, err := l.connect(ctx, h)
+func (live *live) Files(ctx context.Context, host vault.Host) (access.Files, io.Closer, error) {
+	client, err := live.connect(ctx, host)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	s, err := sshx.OpenSFTP(c)
+	files, err := sshx.OpenSFTP(client)
 
 	if err != nil {
-		c.Close()
+		client.Close()
 		return nil, nil, errors.New("the server doesn't offer SFTP, which Windgate needs to edit authorized_keys")
 	}
 
-	return access.Remote(s.Client), closers{c, s}, nil
+	return access.Remote(files.Client), closers{client, files}, nil
 }
 
-func (l *live) Browse(ctx context.Context, h vault.Host) (remotefs.FS, io.Closer, error) {
-	c, err := l.connect(ctx, h)
+func (live *live) Browse(ctx context.Context, host vault.Host) (remotefs.FS, io.Closer, error) {
+	client, err := live.connect(ctx, host)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
-	s, err := sshx.OpenSFTP(c)
+	files, err := sshx.OpenSFTP(client)
 
 	if err != nil {
-		c.Close()
+		client.Close()
 		return nil, nil, errors.New("the server doesn't offer SFTP, which Windgate needs to work with files")
 	}
 
-	return remotefs.New(s.Client), closers{c, s}, nil
+	return remotefs.New(files.Client), closers{client, files}, nil
 }
 
 type liveTunnel struct {
 	*sshx.Tunnel
-	c    *sshx.Client
-	done chan struct{}
-	once sync.Once
+	client *sshx.Client
+	done   chan struct{}
+	once   sync.Once
 }
 
-func (t *liveTunnel) Done() <-chan struct{} { return t.done }
+func (tunnel *liveTunnel) Done() <-chan struct{} { return tunnel.done }
 
-func (t *liveTunnel) Close() error {
-	err := t.Tunnel.Close()
-	t.c.Close()
-	t.once.Do(func() { close(t.done) })
+func (tunnel *liveTunnel) Close() error {
+	err := tunnel.Tunnel.Close()
+	tunnel.client.Close()
+	tunnel.once.Do(func() { close(tunnel.done) })
 	return err
 }
 
-func (l *live) Forward(ctx context.Context, h vault.Host, f vault.Forward) (Tunnel, error) {
-	c, err := l.connect(ctx, h)
+func (live *live) Forward(ctx context.Context, host vault.Host, forward vault.Forward) (Tunnel, error) {
+	client, err := live.connect(ctx, host)
 
 	if err != nil {
 		return nil, err
 	}
 
-	tun, err := sshx.StartForward(c, f)
+	tun, err := sshx.StartForward(client, forward)
 
 	if err != nil {
-		c.Close()
+		client.Close()
 		return nil, fmt.Errorf("couldn't start the tunnel: %w", err)
 	}
 
-	t := &liveTunnel{Tunnel: tun, c: c, done: make(chan struct{})}
+	tunnel := &liveTunnel{Tunnel: tun, client: client, done: make(chan struct{})}
 
 	go func() {
 		select {
 		case <-tun.Done():
-		case <-wait(c):
+		case <-wait(client):
 		}
 
-		t.Close()
+		tunnel.Close()
 	}()
 
-	return t, nil
+	return tunnel, nil
 }
 
-func wait(c *sshx.Client) <-chan struct{} {
+func wait(client *sshx.Client) <-chan struct{} {
 	done := make(chan struct{})
 
 	go func() {
-		c.Wait()
+		client.Wait()
 		close(done)
 	}()
 

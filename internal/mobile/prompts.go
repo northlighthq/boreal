@@ -20,20 +20,20 @@ type reply struct {
 	text string
 }
 
-func (a *App) hooks() sshx.Hooks {
+func (app *App) hooks() sshx.Hooks {
 	return sshx.Hooks{
-		ConfirmHostKey: a.confirmHostKey,
+		ConfirmHostKey: app.confirmHostKey,
 		AskPassword: func(prompt string) (string, bool) {
-			return a.askSecret("Password", prompt, "Password")
+			return app.askSecret("Password", prompt, "Password")
 		},
-		KeyPassphrase: func(k vault.Key) (string, bool) {
-			return a.askSecret("Key passphrase", "Enter the passphrase for "+k.Label+".", "Passphrase")
+		KeyPassphrase: func(stored vault.Key) (string, bool) {
+			return app.askSecret("Key passphrase", "Enter the passphrase for "+stored.Label+".", "Passphrase")
 		},
 	}
 }
 
-func (a *App) confirmHostKey(info sshx.HostKeyInfo) bool {
-	d := &ui.Dialog{
+func (app *App) confirmHostKey(info sshx.HostKeyInfo) bool {
+	dialog := &ui.Dialog{
 		Title:   "Trust " + info.Host + "?",
 		Message: "This is the first time you connect to this server. Check that its fingerprint matches before you continue.",
 		Detail:  info.KeyType + "\n" + info.Fingerprint,
@@ -42,21 +42,21 @@ func (a *App) confirmHostKey(info sshx.HostKeyInfo) bool {
 	}
 
 	if info.Changed {
-		d.Title = "The server key changed"
-		d.Message = "The key of " + info.Host + " isn't the one Windgate saved. Someone could be intercepting the connection. Only continue if you know the server was reinstalled."
-		d.Detail = "Before: " + info.OldFingerprint + "\nNow: " + info.Fingerprint
-		d.Confirm = "Trust the new key"
-		d.Danger = true
+		dialog.Title = "The server key changed"
+		dialog.Message = "The key of " + info.Host + " isn't the one Windgate saved. Someone could be intercepting the connection. Only continue if you know the server was reinstalled."
+		dialog.Detail = "Before: " + info.OldFingerprint + "\nNow: " + info.Fingerprint
+		dialog.Confirm = "Trust the new key"
+		dialog.Danger = true
 	}
 
-	return a.wait(d).ok
+	return app.wait(dialog).ok
 }
 
-func (a *App) askSecret(title, message, hint string) (string, bool) {
+func (app *App) askSecret(title, message, hint string) (string, bool) {
 	ed := new(widget.Editor)
 	ui.SetupField(ed, key.HintPassword, true)
 
-	r := a.wait(&ui.Dialog{
+	reply := app.wait(&ui.Dialog{
 		Title:   title,
 		Message: message,
 		Field:   ed,
@@ -65,17 +65,17 @@ func (a *App) askSecret(title, message, hint string) (string, bool) {
 		Cancel:  "Cancel",
 	})
 
-	return r.text, r.ok
+	return reply.text, reply.ok
 }
 
-func (a *App) wait(d *ui.Dialog) reply {
+func (app *App) wait(dialog *ui.Dialog) reply {
 	ch := make(chan reply, 1)
-	d.Reply = func(ok bool, text string) { ch <- reply{ok: ok, text: text} }
-	a.Ask(d)
+	dialog.Reply = func(ok bool, text string) { ch <- reply{ok: ok, text: text} }
+	app.Ask(dialog)
 	return <-ch
 }
 
-func (a *App) guardPaste(view *termview.View, title, text string) bool {
+func (app *App) guardPaste(view *termview.View, title, text string) bool {
 	trimmed := strings.TrimRight(text, "\r\n")
 	lines := strings.Count(trimmed, "\n") + 1
 
@@ -89,7 +89,7 @@ func (a *App) guardPaste(view *termview.View, title, text string) bool {
 		preview = append(preview[:pastePreview], "…")
 	}
 
-	a.Ask(&ui.Dialog{
+	app.Ask(&ui.Dialog{
 		Title:   "Paste " + strconv.Itoa(lines) + " lines?",
 		Message: "Each line runs on " + title + " as soon as it arrives.",
 		Detail:  strings.Join(preview, "\n"),

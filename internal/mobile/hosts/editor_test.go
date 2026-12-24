@@ -20,34 +20,34 @@ func TestAuthFor(t *testing.T) {
 		{name: "password", choice: authPassword, wantAuth: vault.AuthPassword, wantPass: "secret"},
 	}
 
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			auth, key, pass := authFor(c.keep, c.choice, "k1", "secret")
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			auth, key, pass := authFor(test.keep, test.choice, "k1", "secret")
 
-			if auth != c.wantAuth || key != c.wantKey || pass != c.wantPass {
-				t.Fatalf("authFor = %q, %q, %q; want %q, %q, %q", auth, key, pass, c.wantAuth, c.wantKey, c.wantPass)
+			if auth != test.wantAuth || key != test.wantKey || pass != test.wantPass {
+				t.Fatalf("authFor = %q, %q, %q; want %q, %q, %q", auth, key, pass, test.wantAuth, test.wantKey, test.wantPass)
 			}
 		})
 	}
 }
 
 func TestKeepsAgent(t *testing.T) {
-	e := NewEditor(nil, vault.Host{ID: "1", Auth: vault.AuthAgent, Agent: "~/.1password/agent.sock"})
+	editor := NewEditor(nil, vault.Host{ID: "1", Auth: vault.AuthAgent, Agent: "~/.1password/agent.sock"})
 
-	if !e.keepsAgent() {
+	if !editor.keepsAgent() {
 		t.Fatal("an untouched agent host should keep the agent")
 	}
 
-	e.password.SetText("typed")
+	editor.password.SetText("typed")
 
-	if e.keepsAgent() {
+	if editor.keepsAgent() {
 		t.Fatal("typing a password should switch the host to it")
 	}
 
-	e.password.SetText("")
-	e.authSet = true
+	editor.password.SetText("")
+	editor.authSet = true
 
-	if e.keepsAgent() {
+	if editor.keepsAgent() {
 		t.Fatal("picking a method should switch the host to it")
 	}
 
@@ -57,47 +57,47 @@ func TestKeepsAgent(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
-	e := NewEditor(nil, vault.Host{})
-	e.address.SetText("db.example.com")
+	editor := NewEditor(nil, vault.Host{})
+	editor.address.SetText("db.example.com")
 
-	if e.addressError() || e.userError() {
+	if editor.addressError() || editor.userError() {
 		t.Fatal("a plain address and empty user are fine")
 	}
 
-	e.address.SetText("db example.com")
+	editor.address.SetText("db example.com")
 
-	if !e.addressError() {
+	if !editor.addressError() {
 		t.Fatal("an address with a space is invalid")
 	}
 
-	e.user.SetText("ad user")
+	editor.user.SetText("ad user")
 
-	if !e.userError() {
+	if !editor.userError() {
 		t.Fatal("a username with a space is invalid")
 	}
 
 	saved := []vault.Key{{ID: "k1"}}
-	e.auth.Value = authKey
+	editor.auth.Value = authKey
 
-	if !e.keyError(saved) {
+	if !editor.keyError(saved) {
 		t.Fatal("key sign-in needs a chosen key")
 	}
 
-	e.keyID = "gone"
+	editor.keyID = "gone"
 
-	if !e.keyError(saved) {
+	if !editor.keyError(saved) {
 		t.Fatal("a deleted key doesn't count as chosen")
 	}
 
-	e.keyID = "k1"
+	editor.keyID = "k1"
 
-	if e.keyError(saved) {
+	if editor.keyError(saved) {
 		t.Fatal("a saved key is a valid choice")
 	}
 
-	e.auth.Value = authPassword
+	editor.auth.Value = authPassword
 
-	if e.keyError(nil) {
+	if editor.keyError(nil) {
 		t.Fatal("password sign-in needs no key")
 	}
 }

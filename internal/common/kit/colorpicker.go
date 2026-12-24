@@ -35,44 +35,44 @@ type ColorPicker struct {
 	changed    bool
 }
 
-func (p *ColorPicker) Set(c color.NRGBA) {
-	p.hue, p.saturation, p.value = toHSV(c)
+func (picker *ColorPicker) Set(tint color.NRGBA) {
+	picker.hue, picker.saturation, picker.value = toHSV(tint)
 }
 
-func (p *ColorPicker) Color() color.NRGBA {
-	return fromHSV(p.hue, p.saturation, p.value)
+func (picker *ColorPicker) Color() color.NRGBA {
+	return fromHSV(picker.hue, picker.saturation, picker.value)
 }
 
-func (p *ColorPicker) Changed() bool {
-	changed := p.changed
-	p.changed = false
+func (picker *ColorPicker) Changed() bool {
+	changed := picker.changed
+	picker.changed = false
 	return changed
 }
 
-func (k *Kit) ColorPicker(gtx C, p *ColorPicker) D {
+func (ui *Kit) ColorPicker(gtx Context, picker *ColorPicker) Dimensions {
 	width, height, strip, gap := gtx.Dp(pickerWidth), gtx.Dp(pickerHeight), gtx.Dp(hueHeight), gtx.Dp(pickerGap)
-	p.handle(gtx, &p.square, image.Pt(width, height), func(position f32.Point) {
-		p.saturation = clamp01(position.X / float32(width))
-		p.value = 1 - clamp01(position.Y/float32(height))
+	picker.handle(gtx, &picker.square, image.Pt(width, height), func(position f32.Point) {
+		picker.saturation = clamp01(position.X / float32(width))
+		picker.value = 1 - clamp01(position.Y/float32(height))
 	})
 
-	radius := gtx.Dp(k.Th.RadiusSmall)
+	radius := gtx.Dp(ui.Th.RadiusSmall)
 	square := image.Rectangle{Max: image.Pt(width, height)}
-	k.paintSquare(gtx, square, radius, p.hue)
-	knob(gtx, f32.Pt(p.saturation*float32(width), (1-p.value)*float32(height)), p.Color())
+	ui.paintSquare(gtx, square, radius, picker.hue)
+	knob(gtx, f32.Pt(picker.saturation*float32(width), (1-picker.value)*float32(height)), picker.Color())
 
 	below := op.Offset(image.Pt(0, height+gap)).Push(gtx.Ops)
-	p.handle(gtx, &p.strip, image.Pt(width, strip), func(position f32.Point) {
-		p.hue = clamp01(position.X/float32(width)) * fullCircle
+	picker.handle(gtx, &picker.strip, image.Pt(width, strip), func(position f32.Point) {
+		picker.hue = clamp01(position.X/float32(width)) * fullCircle
 	})
 	paintHueStrip(gtx, image.Rectangle{Max: image.Pt(width, strip)}, strip/2)
-	knob(gtx, f32.Pt(p.hue/fullCircle*float32(width), float32(strip)/2), fromHSV(p.hue, 1, 1))
+	knob(gtx, f32.Pt(picker.hue/fullCircle*float32(width), float32(strip)/2), fromHSV(picker.hue, 1, 1))
 	below.Pop()
 
-	return D{Size: image.Pt(width, height+gap+strip)}
+	return Dimensions{Size: image.Pt(width, height+gap+strip)}
 }
 
-func (p *ColorPicker) handle(gtx C, tag *bool, size image.Point, apply func(f32.Point)) {
+func (picker *ColorPicker) handle(gtx Context, tag *bool, size image.Point, apply func(f32.Point)) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Drag})
 
@@ -82,7 +82,7 @@ func (p *ColorPicker) handle(gtx C, tag *bool, size image.Point, apply func(f32.
 
 		if pointerEvent, isPointer := ev.(pointer.Event); isPointer {
 			apply(pointerEvent.Position)
-			p.changed = true
+			picker.changed = true
 		}
 	}
 
@@ -92,7 +92,7 @@ func (p *ColorPicker) handle(gtx C, tag *bool, size image.Point, apply func(f32.
 	area.Pop()
 }
 
-func (k *Kit) paintSquare(gtx C, box image.Rectangle, radius int, hue float32) {
+func (ui *Kit) paintSquare(gtx Context, box image.Rectangle, radius int, hue float32) {
 	defer clip.UniformRRect(box, radius).Push(gtx.Ops).Pop()
 	paint.ColorOp{Color: fromHSV(hue, 1, 1)}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
@@ -104,7 +104,7 @@ func (k *Kit) paintSquare(gtx C, box image.Rectangle, radius int, hue float32) {
 	paint.PaintOp{}.Add(gtx.Ops)
 }
 
-func paintHueStrip(gtx C, box image.Rectangle, radius int) {
+func paintHueStrip(gtx Context, box image.Rectangle, radius int) {
 	defer clip.UniformRRect(box, radius).Push(gtx.Ops).Pop()
 	segment := float32(box.Dx()) / hueSegments
 
@@ -120,15 +120,15 @@ func paintHueStrip(gtx C, box image.Rectangle, radius int) {
 	}
 }
 
-func knob(gtx C, center f32.Point, fill color.NRGBA) {
+func knob(gtx Context, center f32.Point, fill color.NRGBA) {
 	radius := float32(gtx.Dp(knobRadius))
 	circle := clip.Ellipse{Min: image.Pt(int(center.X-radius), int(center.Y-radius)), Max: image.Pt(int(center.X+radius), int(center.Y+radius))}
 	paint.FillShape(gtx.Ops, fill, circle.Op(gtx.Ops))
 	paint.FillShape(gtx.Ops, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, clip.Stroke{Path: circle.Path(gtx.Ops), Width: float32(gtx.Dp(knobStroke))}.Op())
 }
 
-func toHSV(c color.NRGBA) (hue, saturation, value float32) {
-	red, green, blue := float32(c.R)/0xff, float32(c.G)/0xff, float32(c.B)/0xff
+func toHSV(tint color.NRGBA) (hue, saturation, value float32) {
+	red, green, blue := float32(tint.R)/0xff, float32(tint.G)/0xff, float32(tint.B)/0xff
 	highest := max(red, green, blue)
 	lowest := min(red, green, blue)
 	spread := highest - lowest

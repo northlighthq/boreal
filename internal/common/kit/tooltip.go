@@ -38,21 +38,21 @@ type tooltipState struct {
 	show  Anim
 }
 
-func (k *Kit) Tooltip(gtx C, anchor image.Point, label, shortcut string, place TipPlacement) {
-	if k.tip.label != label || gtx.Now.Sub(k.tip.seen) > tooltipGap {
-		k.tip.label, k.tip.since = label, gtx.Now
-		k.tip.show.Set(0)
+func (ui *Kit) Tooltip(gtx Context, anchor image.Point, label, shortcut string, place TipPlacement) {
+	if ui.tip.label != label || gtx.Now.Sub(ui.tip.seen) > tooltipGap {
+		ui.tip.label, ui.tip.since = label, gtx.Now
+		ui.tip.show.Set(0)
 	}
 
-	k.tip.seen = gtx.Now
+	ui.tip.seen = gtx.Now
 
-	if wait := k.tip.since.Add(tooltipDelay); gtx.Now.Before(wait) {
+	if wait := ui.tip.since.Add(tooltipDelay); gtx.Now.Before(wait) {
 		gtx.Execute(op.InvalidateCmd{At: wait})
 		return
 	}
 
-	th := k.Th
-	shown := k.tip.show.Animate(gtx, 1, Fast)
+	th := ui.Th
+	shown := ui.tip.show.Animate(gtx, 1, Fast)
 	fill := th.Popup
 
 	if th.Chrome.Glass {
@@ -60,20 +60,20 @@ func (k *Kit) Tooltip(gtx C, anchor image.Point, label, shortcut string, place T
 	}
 
 	rec := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tooltipMaxWidth), gtx.Dp(tooltipMaxHeight))}
-	macro := op.Record(g.Ops)
-	text := layout.Inset{Left: 10, Right: 8, Top: 6, Bottom: 6}.Layout(g, func(gtx C) D {
+	nested := gtx
+	nested.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tooltipMaxWidth), gtx.Dp(tooltipMaxHeight))}
+	macro := op.Record(nested.Ops)
+	text := layout.Inset{Left: 10, Right: 8, Top: 6, Bottom: 6}.Layout(nested, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.Text, Weight: font.Medium}, label)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, TextStyle{Size: th.TextSizeSmall, Color: th.Text, Weight: font.Medium}, label)
 			}),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				if shortcut == "" {
-					return D{}
+					return Dimensions{}
 				}
 
-				return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return k.Shortcut(gtx, shortcut) })
+				return layout.Inset{Left: 10}.Layout(gtx, func(gtx Context) Dimensions { return ui.Shortcut(gtx, shortcut) })
 			}),
 		)
 	})

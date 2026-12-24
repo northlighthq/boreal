@@ -6,45 +6,45 @@ type line struct {
 }
 
 func newLine(cols int, bg Color) line {
-	l := line{cells: make([]Cell, cols)}
-	l.clear(0, cols, bg)
-	return l
+	row := line{cells: make([]Cell, cols)}
+	row.clear(0, cols, bg)
+	return row
 }
 
-func (l *line) clear(from, to int, bg Color) {
-	to = min(to, len(l.cells))
+func (row *line) clear(from, to int, bg Color) {
+	to = min(to, len(row.cells))
 
-	for i := max(from, 0); i < to; i++ {
-		l.cells[i] = blank(bg)
+	for index := max(from, 0); index < to; index++ {
+		row.cells[index] = blank(bg)
 	}
 }
 
-func (l *line) reset(cols int, bg Color) {
-	if cap(l.cells) < cols {
-		l.cells = make([]Cell, cols)
+func (row *line) reset(cols int, bg Color) {
+	if cap(row.cells) < cols {
+		row.cells = make([]Cell, cols)
 	}
 
-	l.cells = l.cells[:cols]
-	l.wrapped = false
-	l.clear(0, cols, bg)
+	row.cells = row.cells[:cols]
+	row.wrapped = false
+	row.clear(0, cols, bg)
 }
 
-func (l *line) resize(cols int) {
-	old := len(l.cells)
+func (row *line) resize(cols int) {
+	old := len(row.cells)
 
 	if cols <= old {
-		l.cells = l.cells[:cols]
+		row.cells = row.cells[:cols]
 		return
 	}
 
-	if cap(l.cells) < cols {
+	if cap(row.cells) < cols {
 		cells := make([]Cell, cols)
-		copy(cells, l.cells)
-		l.cells = cells
+		copy(cells, row.cells)
+		row.cells = cells
 	}
 
-	l.cells = l.cells[:cols]
-	l.clear(old, cols, DefaultColor)
+	row.cells = row.cells[:cols]
+	row.clear(old, cols, DefaultColor)
 }
 
 type buffer struct {
@@ -52,11 +52,11 @@ type buffer struct {
 }
 
 func newBuffer(cols, rows int) *buffer {
-	b := &buffer{lines: make([]line, rows)}
+	second := &buffer{lines: make([]line, rows)}
 
-	for i := range b.lines {
-		b.lines[i] = newLine(cols, DefaultColor)
+	for index := range second.lines {
+		second.lines[index] = newLine(cols, DefaultColor)
 	}
 
-	return b
+	return second
 }

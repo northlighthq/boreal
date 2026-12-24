@@ -40,7 +40,7 @@ var thumbLines = [][]struct {
 	{{ansiYellow, 22}, {-1, 28}},
 }
 
-func (d *Dialog) schemeColors(index int, names []string) (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
+func (dialog *Dialog) schemeColors(index int, names []string) (background, foreground color.NRGBA, ansi [16]color.NRGBA) {
 	if bg, fg, palette, ok := theme.SchemePreview(names[index]); ok {
 		for slot, value := range palette {
 			ansi[slot] = rgb(value)
@@ -49,26 +49,26 @@ func (d *Dialog) schemeColors(index int, names []string) (background, foreground
 		return rgb(bg), rgb(fg), ansi
 	}
 
-	if d.schemes.themeColors == nil {
-		d.schemes.themeColors = theme.Build(d.s.Theme, theme.Options{})
+	if dialog.schemes.themeColors == nil {
+		dialog.schemes.themeColors = theme.Build(dialog.saved.Theme, theme.Options{})
 	}
 
-	colors := d.schemes.themeColors
+	colors := dialog.schemes.themeColors
 	return colors.Background, colors.Foreground, colors.ANSI
 }
 
-func (d *Dialog) schemeGrid(p page) layout.Widget {
-	return p.block(func(gtx C) D {
-		k := p.k
+func (dialog *Dialog) schemeGrid(page page) layout.Widget {
+	return page.block(func(gtx Context) Dimensions {
+		ui := page.ui
 		names := theme.Schemes()
 
-		for len(d.thumbs) < len(names) {
-			d.thumbs = append(d.thumbs, widget.Clickable{})
+		for len(dialog.thumbs) < len(names) {
+			dialog.thumbs = append(dialog.thumbs, widget.Clickable{})
 		}
 
 		for index := range names {
-			if d.thumbs[index].Clicked(gtx) {
-				d.scheme.Value = index
+			if dialog.thumbs[index].Clicked(gtx) {
+				dialog.scheme.Value = index
 			}
 		}
 
@@ -76,31 +76,31 @@ func (d *Dialog) schemeGrid(p page) layout.Widget {
 		columns := max((gtx.Constraints.Max.X+gap)/(cardWidth+gap), 1)
 		cardWidth = (gtx.Constraints.Max.X - gap*(columns-1)) / columns
 		lift := gtx.Dp(thumbLift) + gtx.Dp(thumbTopRoom)
-		cardHeight := gtx.Dp(thumbHeight) + gtx.Dp(thumbLabelGap) + gtx.Sp(k.Th.TextSizeSmall)*3/2
+		cardHeight := gtx.Dp(thumbHeight) + gtx.Dp(thumbLabelGap) + gtx.Sp(ui.Th.TextSizeSmall)*3/2
 		rows := (len(names) + columns - 1) / columns
 
 		for index, name := range names {
 			column, row := index%columns, index/columns
 			offset := op.Offset(image.Pt(column*(cardWidth+gap), lift+row*(cardHeight+gap))).Push(gtx.Ops)
-			d.schemeThumb(k, gtx, index, names, name, cardWidth)
+			dialog.schemeThumb(ui, gtx, index, names, name, cardWidth)
 			offset.Pop()
 		}
 
-		return D{Size: image.Pt(gtx.Constraints.Max.X, lift+rows*(cardHeight+gap)-gap)}
+		return Dimensions{Size: image.Pt(gtx.Constraints.Max.X, lift+rows*(cardHeight+gap)-gap)}
 	})
 }
 
-func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name string, width int) {
-	th := k.Th
+func (dialog *Dialog) schemeThumb(ui *kit.Kit, gtx Context, index int, names []string, name string, width int) {
+	th := ui.Th
 	height := gtx.Dp(thumbHeight)
-	background, foreground, ansi := d.schemeColors(index, names)
-	selected := index == d.scheme.Value
-	click := &d.thumbs[index]
+	background, foreground, ansi := dialog.schemeColors(index, names)
+	selected := index == dialog.scheme.Value
+	click := &dialog.thumbs[index]
 
 	gtx.Constraints = layout.Exact(image.Pt(width, height+gtx.Dp(thumbLabelGap)+gtx.Sp(th.TextSizeSmall)*3/2))
-	click.Layout(gtx, func(gtx C) D {
-		hover := k.Hover(gtx, kit.Key(click, 0), click.Hovered())
-		chosen := k.Animated(gtx, kit.Key(click, 1), kit.B2F(selected), kit.Normal)
+	click.Layout(gtx, func(gtx Context) Dimensions {
+		hover := ui.Hover(gtx, kit.Key(click, 0), click.Hovered())
+		chosen := ui.Animated(gtx, kit.Key(click, 1), kit.B2F(selected), kit.Normal)
 		lift := op.Offset(image.Pt(0, -int(float32(gtx.Dp(thumbLift))*max(hover, chosen)))).Push(gtx.Ops)
 		radius := gtx.Dp(th.Radius)
 		box := image.Rect(0, 0, width, height)
@@ -143,10 +143,10 @@ func (d *Dialog) schemeThumb(k *kit.Kit, gtx C, index int, names []string, name 
 		}
 
 		offset := op.Offset(image.Pt(0, height+gtx.Dp(thumbLabelGap))).Push(gtx.Ops)
-		k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: label, MaxLines: 1}, name)
+		ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: label, MaxLines: 1}, name)
 		offset.Pop()
 
 		kit.Cursor(gtx, gtx.Constraints.Max, pointer.CursorPointer)
-		return D{Size: gtx.Constraints.Max}
+		return Dimensions{Size: gtx.Constraints.Max}
 	})
 }

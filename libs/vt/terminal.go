@@ -16,27 +16,27 @@ const (
 
 type Option func(*Terminal)
 
-func WithScrollback(n int) Option {
-	return func(t *Terminal) {
-		t.sb.max = max(n, 0)
+func WithScrollback(count int) Option {
+	return func(terminal *Terminal) {
+		terminal.sb.max = max(count, 0)
 	}
 }
 
 func WithReply(fn func([]byte)) Option {
-	return func(t *Terminal) {
-		t.reply = fn
+	return func(terminal *Terminal) {
+		terminal.reply = fn
 	}
 }
 
 func WithTitle(fn func(string)) Option {
-	return func(t *Terminal) {
-		t.onTitle = fn
+	return func(terminal *Terminal) {
+		terminal.onTitle = fn
 	}
 }
 
 func WithBell(fn func()) Option {
-	return func(t *Terminal) {
-		t.onBell = fn
+	return func(terminal *Terminal) {
+		terminal.onBell = fn
 	}
 }
 
@@ -109,7 +109,7 @@ type Terminal struct {
 func New(cols, rows int, opts ...Option) *Terminal {
 	cols, rows = max(cols, 1), max(rows, 1)
 
-	t := &Terminal{
+	terminal := &Terminal{
 		cols:  cols,
 		rows:  rows,
 		sb:    scrollback{max: defaultScrollback},
@@ -117,162 +117,162 @@ func New(cols, rows int, opts ...Option) *Terminal {
 	}
 
 	for _, opt := range opts {
-		opt(t)
+		opt(terminal)
 	}
 
-	t.parser = parser.New(t)
-	t.reset()
-	return t
+	terminal.parser = parser.New(terminal)
+	terminal.reset()
+	return terminal
 }
 
-func (t *Terminal) reset() {
-	t.primary = newBuffer(t.cols, t.rows)
-	t.alt = newBuffer(t.cols, t.rows)
-	t.screen = t.primary
-	t.cur = cursor{}
-	t.saved = [2]cursor{}
-	t.top, t.bot = 0, t.rows-1
-	t.modes = modes{autowrap: true}
-	t.cursorShow = true
-	t.cursorSty = CursorBlock
-	t.cursorBlnk = false
-	t.cursorSet = false
-	t.resetTabs()
+func (terminal *Terminal) reset() {
+	terminal.primary = newBuffer(terminal.cols, terminal.rows)
+	terminal.alt = newBuffer(terminal.cols, terminal.rows)
+	terminal.screen = terminal.primary
+	terminal.cur = cursor{}
+	terminal.saved = [2]cursor{}
+	terminal.top, terminal.bot = 0, terminal.rows-1
+	terminal.modes = modes{autowrap: true}
+	terminal.cursorShow = true
+	terminal.cursorSty = CursorBlock
+	terminal.cursorBlnk = false
+	terminal.cursorSet = false
+	terminal.resetTabs()
 }
 
-func (t *Terminal) resetTabs() {
-	t.tabs = make([]bool, t.cols)
+func (terminal *Terminal) resetTabs() {
+	terminal.tabs = make([]bool, terminal.cols)
 
-	for i := tabWidth; i < t.cols; i += tabWidth {
-		t.tabs[i] = true
+	for index := tabWidth; index < terminal.cols; index += tabWidth {
+		terminal.tabs[index] = true
 	}
 }
 
-func (t *Terminal) Write(p []byte) (int, error) {
-	for rest := p; len(rest) > 0; {
-		n := min(len(rest), writeChunk)
-		err := t.feed(rest[:n])
-		t.gen.Add(1)
+func (terminal *Terminal) Write(data []byte) (int, error) {
+	for rest := data; len(rest) > 0; {
+		count := min(len(rest), writeChunk)
+		err := terminal.feed(rest[:count])
+		terminal.gen.Add(1)
 
 		if err != nil {
-			return len(p) - len(rest), err
+			return len(data) - len(rest), err
 		}
 
-		rest = rest[n:]
+		rest = rest[count:]
 	}
 
-	return len(p), nil
+	return len(data), nil
 }
 
-func (t *Terminal) feed(p []byte) (err error) {
-	t.mu.Lock()
+func (terminal *Terminal) feed(data []byte) (err error) {
+	terminal.mu.Lock()
 
 	defer func() {
-		if r := recover(); r != nil {
-			t.parser = parser.New(t)
-			t.reset()
-			err = fmt.Errorf("vt: %v", r)
+		if cause := recover(); cause != nil {
+			terminal.parser = parser.New(terminal)
+			terminal.reset()
+			err = fmt.Errorf("vt: %v", cause)
 		}
 
-		t.mu.Unlock()
+		terminal.mu.Unlock()
 	}()
 
-	t.parser.Feed(p)
+	terminal.parser.Feed(data)
 	return nil
 }
 
-func (t *Terminal) Generation() uint64 {
-	return t.gen.Load()
+func (terminal *Terminal) Generation() uint64 {
+	return terminal.gen.Load()
 }
 
-func (t *Terminal) Size() (cols, rows int) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Size() (cols, rows int) {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
-	return t.cols, t.rows
+	return terminal.cols, terminal.rows
 }
 
-func (t *Terminal) Resize(cols, rows int) {
+func (terminal *Terminal) Resize(cols, rows int) {
 	cols, rows = max(cols, 1), max(rows, 1)
 
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
-	if cols == t.cols && rows == t.rows {
+	if cols == terminal.cols && rows == terminal.rows {
 		return
 	}
 
-	if cols != t.cols {
-		cur := &t.cur
+	if cols != terminal.cols {
+		cur := &terminal.cur
 
-		if t.screen == t.alt {
-			cur = &t.saved[0]
+		if terminal.screen == terminal.alt {
+			cur = &terminal.saved[0]
 		}
 
-		t.reflow(cols, rows, cur)
-		t.cols = cols
+		terminal.reflow(cols, rows, cur)
+		terminal.cols = cols
 	} else {
-		t.resizeBuffer(t.primary, cols, rows, true)
+		terminal.resizeBuffer(terminal.primary, cols, rows, true)
 	}
 
-	t.resizeBuffer(t.alt, cols, rows, false)
+	terminal.resizeBuffer(terminal.alt, cols, rows, false)
 
-	t.cols, t.rows = cols, rows
-	t.top, t.bot = 0, rows-1
-	t.resetTabs()
+	terminal.cols, terminal.rows = cols, rows
+	terminal.top, terminal.bot = 0, rows-1
+	terminal.resetTabs()
 
-	t.cur.x = min(t.cur.x, cols-1)
-	t.cur.y = min(t.cur.y, rows-1)
-	t.cur.pendingWrap = false
+	terminal.cur.x = min(terminal.cur.x, cols-1)
+	terminal.cur.y = min(terminal.cur.y, rows-1)
+	terminal.cur.pendingWrap = false
 
-	for i := range t.saved {
-		t.saved[i].x = min(t.saved[i].x, cols-1)
-		t.saved[i].y = min(t.saved[i].y, rows-1)
+	for index := range terminal.saved {
+		terminal.saved[index].x = min(terminal.saved[index].x, cols-1)
+		terminal.saved[index].y = min(terminal.saved[index].y, rows-1)
 	}
 
-	t.gen.Add(1)
+	terminal.gen.Add(1)
 }
 
-func (t *Terminal) resizeBuffer(b *buffer, cols, rows int, isPrimary bool) {
-	active := b == t.screen
+func (terminal *Terminal) resizeBuffer(buffer *buffer, cols, rows int, isPrimary bool) {
+	active := buffer == terminal.screen
 
-	for i := range b.lines {
-		b.lines[i].resize(cols)
+	for index := range buffer.lines {
+		buffer.lines[index].resize(cols)
 	}
 
-	if rows < len(b.lines) {
+	if rows < len(buffer.lines) {
 		shift := 0
 
 		if active {
-			shift = max(t.cur.y-rows+1, 0)
+			shift = max(terminal.cur.y-rows+1, 0)
 		}
 
-		for i := 0; i < shift; i++ {
+		for index := 0; index < shift; index++ {
 			if isPrimary {
-				t.sb.push(b.lines[i])
+				terminal.sb.push(buffer.lines[index])
 			}
 		}
 
-		b.lines = b.lines[shift : shift+rows]
+		buffer.lines = buffer.lines[shift : shift+rows]
 
 		if active {
-			t.cur.y -= shift
+			terminal.cur.y -= shift
 		}
 
 		return
 	}
 
-	for len(b.lines) < rows {
+	for len(buffer.lines) < rows {
 		if isPrimary && active {
-			if l, ok := t.sb.pop(); ok {
-				l.resize(cols)
-				b.lines = append([]line{l}, b.lines...)
-				t.cur.y++
+			if row, ok := terminal.sb.pop(); ok {
+				row.resize(cols)
+				buffer.lines = append([]line{row}, buffer.lines...)
+				terminal.cur.y++
 				continue
 			}
 		}
 
-		b.lines = append(b.lines, newLine(cols, DefaultColor))
+		buffer.lines = append(buffer.lines, newLine(cols, DefaultColor))
 	}
 }
 
@@ -287,71 +287,71 @@ type Frame struct {
 	AltScreen  bool
 }
 
-func (f *Frame) Row(y int) []Cell {
-	return f.Cells[y*f.Cols : (y+1)*f.Cols]
+func (frame *Frame) Row(y int) []Cell {
+	return frame.Cells[y*frame.Cols : (y+1)*frame.Cols]
 }
 
-func (t *Terminal) Snapshot(f *Frame, offset int) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Snapshot(frame *Frame, offset int) {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
 	sbLen := 0
 
-	if t.screen == t.primary {
-		sbLen = t.sb.len()
+	if terminal.screen == terminal.primary {
+		sbLen = terminal.sb.len()
 	}
 
 	offset = min(max(offset, 0), sbLen)
 
-	f.Cols, f.Rows = t.cols, t.rows
-	f.Title = t.title
-	f.Scrollback = sbLen
-	f.Offset = offset
-	f.TopLine = t.sb.dropped + sbLen - offset
-	f.AltScreen = t.screen == t.alt
+	frame.Cols, frame.Rows = terminal.cols, terminal.rows
+	frame.Title = terminal.title
+	frame.Scrollback = sbLen
+	frame.Offset = offset
+	frame.TopLine = terminal.sb.dropped + sbLen - offset
+	frame.AltScreen = terminal.screen == terminal.alt
 
-	n := t.cols * t.rows
+	count := terminal.cols * terminal.rows
 
-	if cap(f.Cells) < n {
-		f.Cells = make([]Cell, n)
+	if cap(frame.Cells) < count {
+		frame.Cells = make([]Cell, count)
 	}
 
-	f.Cells = f.Cells[:n]
+	frame.Cells = frame.Cells[:count]
 
-	for y := 0; y < t.rows; y++ {
+	for y := 0; y < terminal.rows; y++ {
 		var src []Cell
 		idx := y - offset
 
 		if idx < 0 {
-			t.unpacked = t.sb.unpackInto(t.unpacked, sbLen+idx).cells
-			src = t.unpacked
+			terminal.unpacked = terminal.sb.unpackInto(terminal.unpacked, sbLen+idx).cells
+			src = terminal.unpacked
 		} else {
-			src = t.screen.lines[idx].cells
+			src = terminal.screen.lines[idx].cells
 		}
 
-		dst := f.Row(y)
-		c := copy(dst, src)
+		dst := frame.Row(y)
+		count := copy(dst, src)
 
-		for x := c; x < len(dst); x++ {
+		for x := count; x < len(dst); x++ {
 			dst[x] = blank(DefaultColor)
 		}
 	}
 
-	f.Cursor = Cursor{
-		X:       t.cur.x,
-		Y:       t.cur.y + offset,
-		Visible: t.cursorShow && t.cur.y+offset < t.rows,
-		Style:   t.cursorSty,
-		Blink:   t.cursorBlnk,
-		Custom:  t.cursorSet,
+	frame.Cursor = Cursor{
+		X:       terminal.cur.x,
+		Y:       terminal.cur.y + offset,
+		Visible: terminal.cursorShow && terminal.cur.y+offset < terminal.rows,
+		Style:   terminal.cursorSty,
+		Blink:   terminal.cursorBlnk,
+		Custom:  terminal.cursorSet,
 	}
 }
 
-func (t *Terminal) Title() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Title() string {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
-	return t.title
+	return terminal.title
 }
 
 type Modes struct {
@@ -364,17 +364,17 @@ type Modes struct {
 	AltScreen      bool
 }
 
-func (t *Terminal) Modes() Modes {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (terminal *Terminal) Modes() Modes {
+	terminal.mu.Lock()
+	defer terminal.mu.Unlock()
 
 	return Modes{
-		CursorKeysApp:  t.modes.cursorKeysApp,
-		KeypadApp:      t.modes.keypadApp,
-		BracketedPaste: t.modes.bracketedPaste,
-		FocusEvents:    t.modes.focusEvents,
-		Mouse:          t.modes.mouse,
-		MouseSGR:       t.modes.mouseSGR,
-		AltScreen:      t.screen == t.alt,
+		CursorKeysApp:  terminal.modes.cursorKeysApp,
+		KeypadApp:      terminal.modes.keypadApp,
+		BracketedPaste: terminal.modes.bracketedPaste,
+		FocusEvents:    terminal.modes.focusEvents,
+		Mouse:          terminal.modes.mouse,
+		MouseSGR:       terminal.modes.mouseSGR,
+		AltScreen:      terminal.screen == terminal.alt,
 	}
 }

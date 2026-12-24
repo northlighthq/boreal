@@ -12,12 +12,12 @@ var reservedNames = map[string]bool{
 }
 
 func SafeName(name string) string {
-	name = strings.Map(func(r rune) rune {
-		if r < 0x20 || strings.ContainsRune(`<>:"/\|?*`, r) {
+	name = strings.Map(func(letter rune) rune {
+		if letter < 0x20 || strings.ContainsRune(`<>:"/\|?*`, letter) {
 			return '_'
 		}
 
-		return r
+		return letter
 	}, name)
 	name = strings.TrimRight(name, ". ")
 
@@ -41,9 +41,9 @@ func localPath(root, remoteRoot, remote string) (string, bool) {
 
 	parts := []string{root}
 
-	for _, p := range strings.Split(rest, "/") {
-		if p != "" {
-			parts = append(parts, SafeName(p))
+	for _, path := range strings.Split(rest, "/") {
+		if path != "" {
+			parts = append(parts, SafeName(path))
 		}
 	}
 

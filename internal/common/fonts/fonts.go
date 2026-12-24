@@ -103,18 +103,18 @@ func Glyphs(family string) (*glyphs.Set, error) {
 	glyphMu.Lock()
 	defer glyphMu.Unlock()
 
-	if s := glyphSets[family]; s != nil {
-		return s, nil
+	if set := glyphSets[family]; set != nil {
+		return set, nil
 	}
 
-	s, err := glyphs.NewSet(source, paths)
+	set, err := glyphs.NewSet(source, paths)
 
 	if err != nil {
 		return nil, err
 	}
 
-	glyphSets[family] = s
-	return s, nil
+	glyphSets[family] = set
+	return set, nil
 }
 
 var systemUIFiles = []string{"segoeui.ttf", "seguisb.ttf"}
@@ -131,13 +131,13 @@ func systemUI() []font.FontFace {
 	var faces []font.FontFace
 
 	for _, name := range systemUIFiles {
-		b, err := os.ReadFile(filepath.Join(dir, name))
+		data, err := os.ReadFile(filepath.Join(dir, name))
 
 		if err != nil {
 			continue
 		}
 
-		fs, err := opentype.ParseCollection(b)
+		fs, err := opentype.ParseCollection(data)
 
 		if err != nil {
 			continue
@@ -153,13 +153,13 @@ func embedded(names []string) []font.FontFace {
 	var faces []font.FontFace
 
 	for _, name := range names {
-		b, err := data.ReadFile("data/" + name)
+		raw, err := data.ReadFile("data/" + name)
 
 		if err != nil {
 			continue
 		}
 
-		fs, err := opentype.ParseCollection(b)
+		fs, err := opentype.ParseCollection(raw)
 
 		if err != nil {
 			continue

@@ -20,10 +20,10 @@ const (
 	defaultSSHPort   = 22
 )
 
-func (a *App) ImportBitvise() { go a.importBitvise() }
+func (app *App) ImportBitvise() { go app.importBitvise() }
 
-func (a *App) importBitvise() {
-	files, err := a.Explorer().ChooseFiles(bitviseExtension)
+func (app *App) importBitvise() {
+	files, err := app.Explorer().ChooseFiles(bitviseExtension)
 
 	if err != nil || len(files) == 0 {
 		return
@@ -31,14 +31,14 @@ func (a *App) importBitvise() {
 
 	existing := map[string]struct{}{}
 
-	for _, host := range a.vault.Snapshot().Hosts {
+	for _, host := range app.vault.Snapshot().Hosts {
 		existing[host.Label] = struct{}{}
 	}
 
 	added, failed := 0, []string{}
 
 	for _, file := range files {
-		label, imported, ok := a.importBitviseFile(file, existing)
+		label, imported, ok := app.importBitviseFile(file, existing)
 		file.Close()
 
 		if !ok {
@@ -57,10 +57,10 @@ func (a *App) importBitvise() {
 		message += " Couldn't read: " + strings.Join(failed, ", ") + "."
 	}
 
-	a.toasts.Success("Import complete", message)
+	app.toasts.Success("Import complete", message)
 }
 
-func (a *App) importBitviseFile(file io.ReadCloser, existing map[string]struct{}) (string, bool, bool) {
+func (app *App) importBitviseFile(file io.ReadCloser, existing map[string]struct{}) (string, bool, bool) {
 	label := bitviseLabel
 
 	if named, ok := file.(*os.File); ok {
@@ -83,7 +83,7 @@ func (a *App) importBitviseFile(file io.ReadCloser, existing map[string]struct{}
 		port = defaultSSHPort
 	}
 
-	saved, err := a.vault.SaveHost(vault.Host{
+	saved, err := app.vault.SaveHost(vault.Host{
 		Label:    label,
 		Address:  profile.Host,
 		Port:     port,
@@ -98,7 +98,7 @@ func (a *App) importBitviseFile(file io.ReadCloser, existing map[string]struct{}
 	existing[label] = struct{}{}
 
 	for _, forward := range bitviseForwards(profile, saved.ID) {
-		a.vault.SaveForward(forward)
+		app.vault.SaveForward(forward)
 	}
 
 	return label, true, true

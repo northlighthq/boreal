@@ -9,77 +9,77 @@ import (
 
 const maxWord = 64
 
-func (v *View) typeText(text string) {
-	if v.Transform != nil {
-		text = v.Transform(text)
+func (view *View) typeText(text string) {
+	if view.Transform != nil {
+		text = view.Transform(text)
 	}
 
-	if v.Expand == nil {
-		v.send([]byte(text))
+	if view.Expand == nil {
+		view.send([]byte(text))
 		return
 	}
 
 	var out []byte
 
-	for _, r := range text {
+	for _, letter := range text {
 		switch {
-		case r == ' ' || r == '\t':
-			if exp, ok := v.expandWord(); ok {
-				v.send(out)
-				v.send(exp)
+		case letter == ' ' || letter == '\t':
+			if exp, ok := view.expandWord(); ok {
+				view.send(out)
+				view.send(exp)
 				out = nil
 				continue
 			}
 
-			v.word = v.word[:0]
-		case r < ' ' || r == 0x7f:
-			v.word = v.word[:0]
-		case len(v.word) < maxWord:
-			v.word = append(v.word, r)
+			view.word = view.word[:0]
+		case letter < ' ' || letter == 0x7f:
+			view.word = view.word[:0]
+		case len(view.word) < maxWord:
+			view.word = append(view.word, letter)
 		default:
-			v.word = v.word[:0]
+			view.word = view.word[:0]
 		}
 
-		out = append(out, string(r)...)
+		out = append(out, string(letter)...)
 	}
 
-	v.send(out)
+	view.send(out)
 }
 
-func (v *View) expandWord() ([]byte, bool) {
-	if v.Expand == nil || len(v.word) < 2 {
+func (view *View) expandWord() ([]byte, bool) {
+	if view.Expand == nil || len(view.word) < 2 {
 		return nil, false
 	}
 
-	cmd, ok := v.Expand(string(v.word))
+	cmd, ok := view.Expand(string(view.word))
 
 	if !ok {
 		return nil, false
 	}
 
-	erase := bytes.Repeat(input.EncodeKey(input.KeyBackspace, 0, v.modes), len(v.word))
-	v.word = v.word[:0]
+	erase := bytes.Repeat(input.EncodeKey(input.KeyBackspace, 0, view.modes), len(view.word))
+	view.word = view.word[:0]
 	return append(erase, cmd...), true
 }
 
-func (v *View) trackKey(e key.Event) bool {
+func (view *View) trackKey(keyEvent key.Event) bool {
 	switch {
-	case e.Name == key.NameTab && e.Modifiers == 0:
-		if exp, ok := v.expandWord(); ok {
-			v.send(exp)
+	case keyEvent.Name == key.NameTab && keyEvent.Modifiers == 0:
+		if exp, ok := view.expandWord(); ok {
+			view.send(exp)
 			return true
 		}
 
-		v.word = v.word[:0]
-	case e.Name == key.NameDeleteBackward && e.Modifiers == 0:
-		if n := len(v.word); n > 0 {
-			v.word = v.word[:n-1]
+		view.word = view.word[:0]
+	case keyEvent.Name == key.NameDeleteBackward && keyEvent.Modifiers == 0:
+		if count := len(view.word); count > 0 {
+			view.word = view.word[:count-1]
 		}
 	default:
-		_, special := specialKeys[e.Name]
+		_, special := specialKeys[keyEvent.Name]
 
-		if special || e.Modifiers.Contain(key.ModCtrl) || e.Modifiers.Contain(key.ModAlt) || e.Modifiers.Contain(key.ModCommand) {
-			v.word = v.word[:0]
+		if special || keyEvent.Modifiers.Contain(key.ModCtrl) || keyEvent.Modifiers.Contain(key.ModAlt) || keyEvent.Modifiers.Contain(key.ModCommand) {
+			view.word = view.word[:0]
 		}
 	}
 

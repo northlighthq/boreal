@@ -19,8 +19,8 @@ func Explain(err error, port int) (title, hint string) {
 
 	msg := strings.ToLower(err.Error())
 	has := func(parts ...string) bool {
-		for _, p := range parts {
-			if strings.Contains(msg, p) {
+		for _, part := range parts {
+			if strings.Contains(msg, part) {
 				return true
 			}
 		}

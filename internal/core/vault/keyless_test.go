@@ -11,25 +11,25 @@ func keyless(t *testing.T) (*Vault, string) {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "vault.dat")
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	forget(v.env.OS)
-	v.env.OS = nil
-	return v, path
+	forget(vault.env.OS)
+	vault.env.OS = nil
+	return vault, path
 }
 
 func TestKeylessVaultNeedsPassword(t *testing.T) {
-	v, path := keyless(t)
+	vault, path := keyless(t)
 
-	if !v.NeedsPassword() {
+	if !vault.NeedsPassword() {
 		t.Fatal("a vault without a keyring or password must ask for a password")
 	}
 
-	if _, err := v.SaveHost(Host{Address: "example.com"}); !errors.Is(err, ErrNeedPassword) {
+	if _, err := vault.SaveHost(Host{Address: "example.com"}); !errors.Is(err, ErrNeedPassword) {
 		t.Fatalf("saving must refuse to write an unprotected vault, got %v", err)
 	}
 
@@ -37,15 +37,15 @@ func TestKeylessVaultNeedsPassword(t *testing.T) {
 		t.Fatal("nothing should reach the disk before a password exists")
 	}
 
-	if err := v.SetPassword("", testPassword); err != nil {
+	if err := vault.SetPassword("", testPassword); err != nil {
 		t.Fatal(err)
 	}
 
-	if v.NeedsPassword() {
+	if vault.NeedsPassword() {
 		t.Fatal("the password protects the vault now")
 	}
 
-	if _, err := v.SaveHost(Host{Address: "example.com"}); err != nil {
+	if _, err := vault.SaveHost(Host{Address: "example.com"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -69,38 +69,38 @@ func TestKeylessVaultNeedsPassword(t *testing.T) {
 }
 
 func TestPlainOSKeyIsExposed(t *testing.T) {
-	v, _ := keyless(t)
-	v.env.OS = []byte("0123456789abcdef0123456789abcdef")
+	vault, _ := keyless(t)
+	vault.env.OS = []byte("0123456789abcdef0123456789abcdef")
 
-	if plainOS(v.env.OS) && !v.NeedsPassword() {
+	if plainOS(vault.env.OS) && !vault.NeedsPassword() {
 		t.Fatal("a key stored in the clear must count as unprotected")
 	}
 }
 
 func TestPasswordChangeRotatesKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault.dat")
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetPassword("", testPassword); err != nil {
+	if err := vault.SetPassword("", testPassword); err != nil {
 		t.Fatal(err)
 	}
 
-	old := append([]byte(nil), v.key...)
+	old := append([]byte(nil), vault.key...)
 	oldFile, err := os.ReadFile(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := v.SetPassword(testPassword, "a brand new password"); err != nil {
+	if err := vault.SetPassword(testPassword, "a brand new password"); err != nil {
 		t.Fatal(err)
 	}
 
-	if string(old) == string(v.key) {
+	if string(old) == string(vault.key) {
 		t.Fatal("changing the password must change the data key")
 	}
 

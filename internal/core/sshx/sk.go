@@ -53,14 +53,14 @@ func parseSK(pemData []byte) (skKey, error) {
 		return skKey{}, ErrNotSK
 	}
 
-	r := &reader{b: block.Bytes[len(opensshMagic):]}
-	cipher, kdf := r.bytes(), r.bytes()
-	r.bytes()
-	count := r.u32()
-	pubBlob := r.bytes()
-	priv := r.bytes()
+	fields := &reader{pending: block.Bytes[len(opensshMagic):]}
+	cipher, kdf := fields.bytes(), fields.bytes()
+	fields.bytes()
+	count := fields.u32()
+	pubBlob := fields.bytes()
+	priv := fields.bytes()
 
-	if r.err != nil || count != 1 {
+	if fields.err != nil || count != 1 {
 		return skKey{}, errSKMalformed
 	}
 
@@ -74,55 +74,55 @@ func parseSK(pemData []byte) (skKey, error) {
 		return skKey{}, errSKEncrypted
 	}
 
-	p := &reader{b: priv}
-	check1, check2 := p.u32(), p.u32()
+	private := &reader{pending: priv}
+	check1, check2 := private.u32(), private.u32()
 
 	if check1 != check2 {
 		return skKey{}, errSKMalformed
 	}
 
-	typ := string(p.bytes())
+	typ := string(private.bytes())
 
 	switch typ {
 	case ssh.KeyAlgoSKED25519:
-		p.bytes()
+		private.bytes()
 	case ssh.KeyAlgoSKECDSA256:
-		p.bytes()
-		p.bytes()
+		private.bytes()
+		private.bytes()
 	default:
 		return skKey{}, errSKUnknownCurve
 	}
 
-	k := skKey{pub: pub, application: string(p.bytes()), flags: p.byte(), handle: p.bytes()}
+	key := skKey{pub: pub, application: string(private.bytes()), flags: private.byte(), handle: private.bytes()}
 
-	if p.err != nil || k.application == "" || len(k.handle) == 0 {
+	if private.err != nil || key.application == "" || len(key.handle) == 0 {
 		return skKey{}, errSKMalformed
 	}
 
-	return k, nil
+	return key, nil
 }
 
-func (s *skSigner) PublicKey() ssh.PublicKey {
-	return s.key.pub
+func (signer *skSigner) PublicKey() ssh.PublicKey {
+	return signer.key.pub
 }
 
-func (s *skSigner) Sign(_ io.Reader, data []byte) (*ssh.Signature, error) {
-	if s.notify != nil {
-		s.notify("Touch your security key to sign in…")
+func (signer *skSigner) Sign(_ io.Reader, data []byte) (*ssh.Signature, error) {
+	if signer.notify != nil {
+		signer.notify("Touch your security key to sign in…")
 	}
 
-	a, err := webauthn.Assert(webauthn.Request{
-		RPID:       s.key.application,
+	assertion, err := webauthn.Assert(webauthn.Request{
+		RPID:       signer.key.application,
 		ClientData: data,
-		Credential: s.key.handle,
-		Verify:     s.key.flags&skUserVerify != 0,
+		Credential: signer.key.handle,
+		Verify:     signer.key.flags&skUserVerify != 0,
 	})
 
 	if err != nil {
 		return nil, err
 	}
 
-	return skSignature(s.key.pub.Type(), a.AuthData, a.Signature)
+	return skSignature(signer.key.pub.Type(), assertion.AuthData, assertion.Signature)
 }
 
 func skSignature(keyType string, authData, sig []byte) (*ssh.Signature, error) {
@@ -149,41 +149,41 @@ func skSignature(keyType string, authData, sig []byte) (*ssh.Signature, error) {
 }
 
 type reader struct {
-	b   []byte
-	err error
+	pending []byte
+	err     error
 }
 
-func (r *reader) u32() uint32 {
-	if r.err != nil || len(r.b) < 4 {
-		r.err = errSKMalformed
+func (reader *reader) u32() uint32 {
+	if reader.err != nil || len(reader.pending) < 4 {
+		reader.err = errSKMalformed
 		return 0
 	}
 
-	v := binary.BigEndian.Uint32(r.b)
-	r.b = r.b[4:]
-	return v
+	value := binary.BigEndian.Uint32(reader.pending)
+	reader.pending = reader.pending[4:]
+	return value
 }
 
-func (r *reader) byte() byte {
-	if r.err != nil || len(r.b) < 1 {
-		r.err = errSKMalformed
+func (reader *reader) byte() byte {
+	if reader.err != nil || len(reader.pending) < 1 {
+		reader.err = errSKMalformed
 		return 0
 	}
 
-	v := r.b[0]
-	r.b = r.b[1:]
-	return v
+	value := reader.pending[0]
+	reader.pending = reader.pending[1:]
+	return value
 }
 
-func (r *reader) bytes() []byte {
-	n := r.u32()
+func (reader *reader) bytes() []byte {
+	count := reader.u32()
 
-	if r.err != nil || uint32(len(r.b)) < n {
-		r.err = errSKMalformed
+	if reader.err != nil || uint32(len(reader.pending)) < count {
+		reader.err = errSKMalformed
 		return nil
 	}
 
-	v := r.b[:n]
-	r.b = r.b[n:]
-	return v
+	value := reader.pending[:count]
+	reader.pending = reader.pending[count:]
+	return value
 }

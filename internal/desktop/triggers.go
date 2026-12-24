@@ -40,149 +40,149 @@ type triggerKey struct {
 func compileTriggers(list []vault.Trigger) []compiledTrigger {
 	out := make([]compiledTrigger, 0, len(list))
 
-	for _, t := range list {
-		re, err := t.Compile()
+	for _, trigger := range list {
+		re, err := trigger.Compile()
 
 		if err != nil {
 			continue
 		}
 
-		out = append(out, compiledTrigger{Trigger: t, re: re})
+		out = append(out, compiledTrigger{Trigger: trigger, re: re})
 	}
 
 	return out
 }
 
-func triggerApplies(t vault.Trigger, p *Pane) bool {
-	switch t.HostID {
+func triggerApplies(trigger vault.Trigger, pane *Pane) bool {
+	switch trigger.HostID {
 	case "":
 		return true
 	case vault.TriggerLocal:
-		return p.sess.Kind == session.Local
+		return pane.sess.Kind == session.Local
 	}
 
-	return p.sess.Kind == session.SSH && p.sess.HostID == t.HostID
+	return pane.sess.Kind == session.SSH && pane.sess.HostID == trigger.HostID
 }
 
-func (a *App) applyTriggers() {
-	list := a.vault.Snapshot().Triggers
+func (app *App) applyTriggers() {
+	list := app.vault.Snapshot().Triggers
 
-	if slices.Equal(list, a.triggerSrc) {
+	if slices.Equal(list, app.triggerSrc) {
 		return
 	}
 
-	a.triggerSrc = list
+	app.triggerSrc = list
 	compiled := compileTriggers(list)
 
-	a.mu.Lock()
-	a.triggers = compiled
-	a.mu.Unlock()
+	app.mu.Lock()
+	app.triggers = compiled
+	app.mu.Unlock()
 
-	for _, t := range a.ws.tabs {
-		for _, p := range t.root.panes(nil) {
-			a.applyTriggersTo(p)
+	for _, tab := range app.ws.tabs {
+		for _, pane := range tab.root.panes(nil) {
+			app.applyTriggersTo(pane)
 		}
 	}
 }
 
-func (a *App) applyTriggersTo(p *Pane) {
-	a.mu.Lock()
-	list := a.triggers
-	a.mu.Unlock()
+func (app *App) applyTriggersTo(pane *Pane) {
+	app.mu.Lock()
+	list := app.triggers
+	app.mu.Unlock()
 
 	var rules []session.Rule
 	var marks []termview.Mark
 
-	for _, t := range list {
-		if !triggerApplies(t.Trigger, p) {
+	for _, trigger := range list {
+		if !triggerApplies(trigger.Trigger, pane) {
 			continue
 		}
 
-		if t.Notify || t.Sound {
-			rules = append(rules, session.Rule{ID: t.ID, Re: t.re})
+		if trigger.Notify || trigger.Sound {
+			rules = append(rules, session.Rule{ID: trigger.ID, Re: trigger.re})
 		}
 
-		if c, ok := triggerColors[t.Color]; ok {
-			marks = append(marks, termview.Mark{Re: t.re, Color: c})
+		if triggerColor, ok := triggerColors[trigger.Color]; ok {
+			marks = append(marks, termview.Mark{Re: trigger.re, Color: triggerColor})
 		}
 	}
 
-	p.sess.SetTriggers(rules, func(r session.Rule, line string) { a.fireTrigger(p, r.ID, line) })
-	p.view.SetMarks(marks)
+	pane.sess.SetTriggers(rules, func(rule session.Rule, line string) { app.fireTrigger(pane, rule.ID, line) })
+	pane.view.SetMarks(marks)
 }
 
-func (a *App) fireTrigger(p *Pane, id, line string) {
-	t, ok := a.claimTrigger(p, id, time.Now())
+func (app *App) fireTrigger(pane *Pane, id, line string) {
+	trigger, ok := app.claimTrigger(pane, id, time.Now())
 
 	if !ok {
 		return
 	}
 
-	if t.Sound {
+	if trigger.Sound {
 		sound.Play()
 	}
 
-	if !t.Notify {
+	if !trigger.Notify {
 		return
 	}
 
-	if r := a.redactor(); r != nil {
-		line = r(line)
+	if redactor := app.redactor(); redactor != nil {
+		line = redactor(line)
 	}
 
 	if runes := []rune(line); len(runes) > triggerLineMax {
 		line = string(runes[:triggerLineMax]) + "…"
 	}
 
-	a.toasts.Notice(p.sess.Title(), line, "Show", func() {
-		a.mu.Lock()
-		a.revealing = p
-		a.mu.Unlock()
-		a.Invalidate()
+	app.toasts.Notice(pane.sess.Title(), line, "Show", func() {
+		app.mu.Lock()
+		app.revealing = pane
+		app.mu.Unlock()
+		app.Invalidate()
 	})
 }
 
-func (a *App) revealPending() {
-	a.mu.Lock()
-	p := a.revealing
-	a.revealing = nil
-	a.mu.Unlock()
+func (app *App) revealPending() {
+	app.mu.Lock()
+	pane := app.revealing
+	app.revealing = nil
+	app.mu.Unlock()
 
-	if p == nil || a.ws.tabOf(p) == nil {
+	if pane == nil || app.ws.tabOf(pane) == nil {
 		return
 	}
 
-	a.focusPane(p)
-	a.ws.show(a.ws.active)
+	app.focusPane(pane)
+	app.ws.show(app.ws.active)
 }
 
-func (a *App) claimTrigger(p *Pane, id string, now time.Time) (vault.Trigger, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+func (app *App) claimTrigger(pane *Pane, id string, now time.Time) (vault.Trigger, bool) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
 
-	for k, at := range a.triggerFired {
+	for triggerKey, at := range app.triggerFired {
 		if now.Sub(at) >= triggerCooldown {
-			delete(a.triggerFired, k)
+			delete(app.triggerFired, triggerKey)
 		}
 	}
 
-	key := triggerKey{pane: p, id: id}
+	key := triggerKey{pane: pane, id: id}
 
-	if _, ok := a.triggerFired[key]; ok {
+	if _, ok := app.triggerFired[key]; ok {
 		return vault.Trigger{}, false
 	}
 
-	for _, t := range a.triggers {
-		if t.ID != id {
+	for _, trigger := range app.triggers {
+		if trigger.ID != id {
 			continue
 		}
 
-		if a.triggerFired == nil {
-			a.triggerFired = map[triggerKey]time.Time{}
+		if app.triggerFired == nil {
+			app.triggerFired = map[triggerKey]time.Time{}
 		}
 
-		a.triggerFired[key] = now
-		return t.Trigger, true
+		app.triggerFired[key] = now
+		return trigger.Trigger, true
 	}
 
 	return vault.Trigger{}, false

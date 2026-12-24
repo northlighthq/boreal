@@ -64,14 +64,14 @@ func Parse(args []string) (Request, bool) {
 		return Request{Kind: kind, HostID: args[1]}, true
 	}
 
-	if u, err := url.Parse(first); err == nil && (u.Scheme == KindSSH || u.Scheme == KindSFTP) && u.Host != "" {
-		return fromURL(u)
+	if link, err := url.Parse(first); err == nil && (link.Scheme == KindSSH || link.Scheme == KindSFTP) && link.Host != "" {
+		return fromURL(link)
 	}
 
 	switch strings.ToLower(first) {
 	case KindSSH:
-		h, ok := sshx.ParseQuickConnect(strings.Join(args[1:], " "))
-		return Request{Kind: KindSSH, Host: h}, ok
+		host, ok := sshx.ParseQuickConnect(strings.Join(args[1:], " "))
+		return Request{Kind: KindSSH, Host: host}, ok
 	case KindSFTP:
 		return sftpArgs(args[1:])
 	}
@@ -79,85 +79,85 @@ func Parse(args []string) (Request, bool) {
 	return Request{}, false
 }
 
-func fromURL(u *url.URL) (Request, bool) {
-	r := Request{Kind: u.Scheme, Host: vault.Host{Address: u.Hostname(), Port: 22, Auth: vault.AuthAgent}}
+func fromURL(link *url.URL) (Request, bool) {
+	request := Request{Kind: link.Scheme, Host: vault.Host{Address: link.Hostname(), Port: 22, Auth: vault.AuthAgent}}
 
-	if u.User != nil {
-		r.Host.Username, _, _ = strings.Cut(u.User.Username(), ";")
+	if link.User != nil {
+		request.Host.Username, _, _ = strings.Cut(link.User.Username(), ";")
 	}
 
-	if p := u.Port(); p != "" {
-		n, err := strconv.Atoi(p)
+	if port := link.Port(); port != "" {
+		number, err := strconv.Atoi(port)
 
-		if err != nil || n <= 0 || n > 65535 {
+		if err != nil || number <= 0 || number > 65535 {
 			return Request{}, false
 		}
 
-		r.Host.Port = n
+		request.Host.Port = number
 	}
 
-	if r.Kind == KindSFTP {
-		r.Dir = cleanDir(u.Path)
+	if request.Kind == KindSFTP {
+		request.Dir = cleanDir(link.Path)
 	}
 
-	return r, r.Host.Address != ""
+	return request, request.Host.Address != ""
 }
 
 func sftpArgs(args []string) (Request, bool) {
-	r := Request{Kind: KindSFTP, Host: vault.Host{Port: 22, Auth: vault.AuthAgent}}
+	request := Request{Kind: KindSFTP, Host: vault.Host{Port: 22, Auth: vault.AuthAgent}}
 
-	for i := 0; i < len(args); i++ {
-		a := args[i]
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
 
 		switch {
-		case (a == "-P" || a == "-p") && i+1 < len(args):
-			r.Host.Port, _ = strconv.Atoi(args[i+1])
-			i++
-		case strings.HasPrefix(a, "-"):
+		case (arg == "-P" || arg == "-p") && index+1 < len(args):
+			request.Host.Port, _ = strconv.Atoi(args[index+1])
+			index++
+		case strings.HasPrefix(arg, "-"):
 		default:
-			target := a
+			target := arg
 
 			if user, rest, ok := strings.Cut(target, "@"); ok {
-				r.Host.Username, target = user, rest
+				request.Host.Username, target = user, rest
 			}
 
 			host, dir := splitRemote(target)
-			r.Host.Address, r.Dir = host, dir
+			request.Host.Address, request.Dir = host, dir
 		}
 	}
 
-	if r.Host.Port <= 0 || r.Host.Port > 65535 {
-		r.Host.Port = 22
+	if request.Host.Port <= 0 || request.Host.Port > 65535 {
+		request.Host.Port = 22
 	}
 
-	return r, r.Host.Address != ""
+	return request, request.Host.Address != ""
 }
 
-func splitRemote(s string) (host, dir string) {
-	if strings.HasPrefix(s, "[") {
-		end := strings.Index(s, "]")
+func splitRemote(text string) (host, dir string) {
+	if strings.HasPrefix(text, "[") {
+		end := strings.Index(text, "]")
 
 		if end < 0 {
-			return s, ""
+			return text, ""
 		}
 
-		host, rest := s[1:end], s[end+1:]
+		host, rest := text[1:end], text[end+1:]
 		_, dir, _ = strings.Cut(rest, ":")
 		return host, cleanDir(dir)
 	}
 
-	if net.ParseIP(s) != nil {
-		return s, ""
+	if net.ParseIP(text) != nil {
+		return text, ""
 	}
 
-	host, dir, _ = strings.Cut(s, ":")
+	host, dir, _ = strings.Cut(text, ":")
 	return host, cleanDir(dir)
 }
 
-func cleanDir(p string) string {
-	if p == "" || p == "/" {
+func cleanDir(path string) string {
+	if path == "" || path == "/" {
 		return ""
 	}
 
-	return p
+	return path
 }

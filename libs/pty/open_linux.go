@@ -22,14 +22,14 @@ func open() (*os.File, *os.File, error) {
 		return nil, nil, fmt.Errorf("pty: unlock: %w", err)
 	}
 
-	n, err := unix.IoctlGetUint32(fd, unix.TIOCGPTN)
+	count, err := unix.IoctlGetUint32(fd, unix.TIOCGPTN)
 
 	if err != nil {
 		master.Close()
 		return nil, nil, fmt.Errorf("pty: ptsname: %w", err)
 	}
 
-	name := "/dev/pts/" + strconv.FormatUint(uint64(n), 10)
+	name := "/dev/pts/" + strconv.FormatUint(uint64(count), 10)
 	slave, err := os.OpenFile(name, os.O_RDWR|unix.O_NOCTTY, 0)
 
 	if err != nil {

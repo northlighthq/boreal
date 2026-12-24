@@ -44,23 +44,23 @@ func TestRetryingAReplacementSendsTheWholeFile(t *testing.T) {
 	client := memoryServer(t)
 	old := bytes.Repeat([]byte("a"), 2*verifySize)
 	edited := append([]byte("changed"), old[7:]...)
-	f, err := client.Create("/a.bin")
+	file, err := client.Create("/a.bin")
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	f.Write(old)
-	f.Close()
+	file.Write(old)
+	file.Close()
 	local := filepath.Join(t.TempDir(), "a.bin")
 
 	if err := os.WriteFile(local, edited, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	j := &Job{Kind: Upload, Local: local, Remote: "/a.bin", Resume: true, Replace: true, client: client, ctx: context.Background()}
+	job := &Job{Kind: Upload, Local: local, Remote: "/a.bin", Resume: true, Replace: true, client: client, ctx: context.Background()}
 
-	if err := j.upload(); err != nil {
+	if err := job.upload(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,18 +83,18 @@ type meteredReader struct {
 	onZero func()
 }
 
-func (m *meteredReader) Read(b []byte) (int, error) {
-	n, err := m.Reader.Read(b)
+func (reader *meteredReader) Read(data []byte) (int, error) {
+	count, err := reader.Reader.Read(data)
 
-	if m.left > 0 {
-		m.left -= n
+	if reader.left > 0 {
+		reader.left -= count
 
-		if m.left <= 0 {
-			m.onZero()
+		if reader.left <= 0 {
+			reader.onZero()
 		}
 	}
 
-	return n, err
+	return count, err
 }
 
 func diskServer(t *testing.T, after int, onReceived func()) (*sftp.Client, string) {
@@ -161,8 +161,8 @@ func onlyFiles(t *testing.T, dir string, want ...string) {
 
 	var got []string
 
-	for _, e := range entries {
-		got = append(got, e.Name())
+	for _, entry := range entries {
+		got = append(got, entry.Name())
 	}
 
 	if !slices.Equal(got, want) {
@@ -179,9 +179,9 @@ func TestReplacingKeepsTheModeAndLeavesNothingBehind(t *testing.T) {
 	remote := write(t, filepath.Join(dir, "run.sh"), []byte("old"), 0o750)
 	local := write(t, filepath.Join(t.TempDir(), "run.sh"), []byte("the new one"), 0o600)
 	before, _ := os.Stat(remote)
-	j := replacing(context.Background(), client, local, remote)
+	job := replacing(context.Background(), client, local, remote)
 
-	if err := j.upload(); err != nil {
+	if err := job.upload(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -192,8 +192,8 @@ func TestReplacingKeepsTheModeAndLeavesNothingBehind(t *testing.T) {
 		t.Errorf("got mode %v, want %v", after.Mode(), before.Mode())
 	}
 
-	if done, total := j.Progress(); done != total || j.Files() != 1 {
-		t.Errorf("got %d of %d bytes in %d files", done, total, j.Files())
+	if done, total := job.Progress(); done != total || job.Files() != 1 {
+		t.Errorf("got %d of %d bytes in %d files", done, total, job.Files())
 	}
 }
 
@@ -202,13 +202,13 @@ func TestCancellingAReplacementKeepsTheOriginal(t *testing.T) {
 	client, dir := diskServer(t, 1<<20, cancel)
 	remote := write(t, filepath.Join(dir, "a.bin"), []byte("the original"), 0o600)
 	local := write(t, filepath.Join(t.TempDir(), "a.bin"), make([]byte, 16<<20), 0o600)
-	j := replacing(ctx, client, local, remote)
+	job := replacing(ctx, client, local, remote)
 
-	if err := j.upload(); !errors.Is(err, context.Canceled) {
+	if err := job.upload(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want it cancelled", err)
 	}
 
-	if done, _ := j.Progress(); done == 0 {
+	if done, _ := job.Progress(); done == 0 {
 		t.Fatal("it was cancelled before sending anything")
 	}
 
@@ -264,9 +264,9 @@ func TestCancelledUploadRemovesTheFileItCreated(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	client, dir := diskServer(t, 1<<20, cancel)
 	local := write(t, filepath.Join(t.TempDir(), "new.bin"), make([]byte, 16<<20), 0o600)
-	j := &Job{Kind: Upload, Local: local, Remote: filepath.ToSlash(filepath.Join(dir, "new.bin")), client: client, ctx: ctx}
+	job := &Job{Kind: Upload, Local: local, Remote: filepath.ToSlash(filepath.Join(dir, "new.bin")), client: client, ctx: ctx}
 
-	if err := j.upload(); !errors.Is(err, context.Canceled) {
+	if err := job.upload(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want it cancelled", err)
 	}
 

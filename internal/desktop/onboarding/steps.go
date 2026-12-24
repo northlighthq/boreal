@@ -23,21 +23,21 @@ import (
 	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
-func (d *Intro) welcome(gtx C) D {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) welcome(gtx Context) Dimensions {
+	ui := intro.app.Kit()
+	th := ui.Th
 
 	point := func(ic *icons.Icon, title, text string) layout.Widget {
-		return func(gtx C) D {
+		return func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 18, th.TextMuted) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 18, th.TextMuted) }),
 				layout.Rigid(kit.Gap(14)),
-				layout.Flexed(1, func(gtx C) D {
+				layout.Flexed(1, func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+						layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
 						layout.Rigid(kit.Gap(2)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
 						}),
 					)
 				}),
@@ -45,7 +45,7 @@ func (d *Intro) welcome(gtx C) D {
 		}
 	}
 
-	return d.card(gtx,
+	return intro.card(gtx,
 		point(icons.Server, "Hosts", "Keep your servers in folders and connect with a double click."),
 		point(icons.Terminal, "Terminal", "A fast terminal of its own, with tabs and split panes."),
 		point(icons.Key, "Tools", "Keys, port forwarding, SFTP and snippets in one window."),
@@ -53,27 +53,27 @@ func (d *Intro) welcome(gtx C) D {
 	)
 }
 
-func (d *Intro) look(gtx C) D {
-	current := d.h.Settings().Theme
+func (intro *Intro) look(gtx Context) Dimensions {
+	current := intro.app.Settings().Theme
 	const perRow = 5
 	var rows []layout.FlexChild
 
 	for start := 0; start < len(theme.Names); start += perRow {
 		cards := make([]layout.FlexChild, 0, 2*perRow)
 
-		for i := start; i < start+perRow; i++ {
-			if i > start {
+		for index := start; index < start+perRow; index++ {
+			if index > start {
 				cards = append(cards, layout.Rigid(kit.Gap(12)))
 			}
 
-			if i >= len(theme.Names) {
-				cards = append(cards, layout.Flexed(1, func(gtx C) D { return D{} }))
+			if index >= len(theme.Names) {
+				cards = append(cards, layout.Flexed(1, func(gtx Context) Dimensions { return Dimensions{} }))
 				continue
 			}
 
-			name := theme.Names[i]
-			cards = append(cards, layout.Flexed(1, func(gtx C) D {
-				return d.themeCard(gtx, &d.themes[i], name, theme.Labels[i], name == current)
+			name := theme.Names[index]
+			cards = append(cards, layout.Flexed(1, func(gtx Context) Dimensions {
+				return intro.themeCard(gtx, &intro.themes[index], name, theme.Labels[index], name == current)
 			}))
 		}
 
@@ -81,17 +81,17 @@ func (d *Intro) look(gtx C) D {
 			rows = append(rows, layout.Rigid(kit.Gap(14)))
 		}
 
-		rows = append(rows, layout.Rigid(func(gtx C) D { return layout.Flex{}.Layout(gtx, cards...) }))
+		rows = append(rows, layout.Rigid(func(gtx Context) Dimensions { return layout.Flex{}.Layout(gtx, cards...) }))
 	}
 
 	rows = append(rows,
 		layout.Rigid(kit.Gap(22)),
-		layout.Rigid(func(gtx C) D {
-			return d.card(gtx, d.row("App icon", "How Windgate looks in the taskbar and Alt+Tab.", func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
+			return intro.card(gtx, intro.row("App icon", "How Windgate looks in the taskbar and Alt+Tab.", func(gtx Context) Dimensions {
 				return layout.Flex{}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return d.iconChoice(gtx, &d.iconDark, false) }),
+					layout.Rigid(func(gtx Context) Dimensions { return intro.iconChoice(gtx, &intro.iconDark, false) }),
 					layout.Rigid(kit.Gap(10)),
-					layout.Rigid(func(gtx C) D { return d.iconChoice(gtx, &d.iconLight, true) }),
+					layout.Rigid(func(gtx Context) Dimensions { return intro.iconChoice(gtx, &intro.iconLight, true) }),
 				)
 			}))
 		}),
@@ -100,11 +100,11 @@ func (d *Intro) look(gtx C) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-func (d *Intro) iconChoice(gtx C, clk *widget.Clickable, light bool) D {
-	th := d.h.Kit().Th
-	selected := (d.h.Settings().AppIcon == config.AppIconLight) == light
+func (intro *Intro) iconChoice(gtx Context, clk *widget.Clickable, light bool) Dimensions {
+	th := intro.app.Kit().Th
+	selected := (intro.app.Settings().AppIcon == config.AppIconLight) == light
 
-	return clk.Layout(gtx, func(gtx C) D {
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
 		side := gtx.Dp(iconTile)
 		ring := gtx.Dp(iconRing)
 		radius := int(float32(side) * iconTileCorner)
@@ -128,45 +128,45 @@ func (d *Intro) iconChoice(gtx C, clk *widget.Clickable, light bool) D {
 		mark.Paint(gtx, "", unit.Dp(float32(markSize.Y)/gtx.Metric.PxPerDp), glyph)
 		offset.Pop()
 		tile.Pop()
-		return D{Size: outer.Max}
+		return Dimensions{Size: outer.Max}
 	})
 }
 
-func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, selected bool) D {
-	k := d.h.Kit()
-	th := k.Th
-	t := theme.New(name)
+func (intro *Intro) themeCard(gtx Context, clk *widget.Clickable, name, label string, selected bool) Dimensions {
+	ui := intro.app.Kit()
+	th := ui.Th
+	colors := theme.New(name)
 
-	return clk.Layout(gtx, func(gtx C) D {
-		w := gtx.Constraints.Max.X
-		h := gtx.Dp(thumbHeight)
-		r := image.Rect(0, 0, w, h)
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
+		span := gtx.Constraints.Max.X
+		height := gtx.Dp(thumbHeight)
+		area := image.Rect(0, 0, span, height)
 		radius := gtx.Dp(th.Radius)
-		thumb := clip.UniformRRect(r, radius).Push(gtx.Ops)
-		paint.Fill(gtx.Ops, t.Frame)
+		thumb := clip.UniformRRect(area, radius).Push(gtx.Ops)
+		paint.Fill(gtx.Ops, colors.Frame)
 
 		rail := gtx.Dp(14)
-		sheet := image.Rect(rail, gtx.Dp(10), w, h)
+		sheet := image.Rect(rail, gtx.Dp(10), span, height)
 		inner := gtx.Dp(th.RadiusSmall)
-		paint.FillShape(gtx.Ops, t.Editor, clip.RRect{Rect: sheet, NW: inner}.Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, colors.Editor, clip.RRect{Rect: sheet, NW: inner}.Op(gtx.Ops))
 
-		for i := range 3 {
-			y := gtx.Dp(14) + i*gtx.Dp(9)
-			kit.RRect(gtx, image.Rect(gtx.Dp(5), y, gtx.Dp(10), y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(t.TextMuted, 0.7))
+		for index := range 3 {
+			y := gtx.Dp(14) + index*gtx.Dp(9)
+			kit.RRect(gtx, image.Rect(gtx.Dp(5), y, gtx.Dp(10), y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(colors.TextMuted, 0.7))
 		}
 
-		for i, frac := range []float32{0.7, 0.45, 0.55} {
-			y := sheet.Min.Y + gtx.Dp(9) + i*gtx.Dp(9)
+		for index, frac := range []float32{0.7, 0.45, 0.55} {
+			y := sheet.Min.Y + gtx.Dp(9) + index*gtx.Dp(9)
 			x0 := sheet.Min.X + gtx.Dp(8)
 			x1 := x0 + int(float32(sheet.Dx()-gtx.Dp(16))*frac)
-			kit.RRect(gtx, image.Rect(x0, y, x1, y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(previewLine(t, i), 0.75))
+			kit.RRect(gtx, image.Rect(x0, y, x1, y+gtx.Dp(3)), gtx.Dp(1), kit.Fade(previewLine(colors, index), 0.75))
 		}
 
 		dot := gtx.Dp(8)
-		kit.RRect(gtx, image.Rect(w-dot-gtx.Dp(8), h-dot-gtx.Dp(8), w-gtx.Dp(8), h-gtx.Dp(8)), dot/2, t.Accent)
+		kit.RRect(gtx, image.Rect(span-dot-gtx.Dp(8), height-dot-gtx.Dp(8), span-gtx.Dp(8), height-gtx.Dp(8)), dot/2, colors.Accent)
 		thumb.Pop()
 
-		line, width := t.Border, float32(1)
+		line, width := colors.Border, float32(1)
 
 		switch {
 		case selected:
@@ -175,60 +175,60 @@ func (d *Intro) themeCard(gtx C, clk *widget.Clickable, name, label string, sele
 			line = th.TextMuted
 		}
 
-		kit.Border(gtx, r, radius, width, line)
+		kit.Border(gtx, area, radius, width, line)
 
-		labelDims := layout.Inset{Top: unit.Dp(float32(h)/gtx.Metric.PxPerDp + 8)}.Layout(gtx, func(gtx C) D {
+		labelDims := layout.Inset{Top: unit.Dp(float32(height)/gtx.Metric.PxPerDp + 8)}.Layout(gtx, func(gtx Context) Dimensions {
 			style := kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}
 
 			if selected {
 				style.Color, style.Weight = th.Text, font.Medium
 			}
 
-			return k.Label(gtx, style, label)
+			return ui.Label(gtx, style, label)
 		})
 
-		return D{Size: image.Pt(w, labelDims.Size.Y)}
+		return Dimensions{Size: image.Pt(span, labelDims.Size.Y)}
 	})
 }
 
-func (d *Intro) terminal(gtx C) D {
-	k := d.h.Kit()
-	names := make([]string, len(d.h.Profiles()))
+func (intro *Intro) terminal(gtx Context) Dimensions {
+	ui := intro.app.Kit()
+	names := make([]string, len(intro.app.Profiles()))
 
-	for i, p := range d.h.Profiles() {
-		names[i] = p.Name
+	for index, profile := range intro.app.Profiles() {
+		names[index] = profile.Name
 	}
 
-	return d.card(gtx,
-		d.row("Default shell", "Opens in every new local tab.", func(gtx C) D {
+	return intro.card(gtx,
+		intro.row("Default shell", "Opens in every new local tab.", func(gtx Context) Dimensions {
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(controlWidth))
-			return k.Select(gtx, &d.shell, names)
+			return ui.Select(gtx, &intro.shell, names)
 		}),
-		d.row("Font", "Used by every terminal.", func(gtx C) D {
+		intro.row("Font", "Used by every terminal.", func(gtx Context) Dimensions {
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(controlWidth))
-			return k.Select(gtx, &d.termFont, fonts.TerminalFonts)
+			return ui.Select(gtx, &intro.termFont, fonts.TerminalFonts)
 		}),
-		d.row("Cursor", "", func(gtx C) D {
-			return k.Segmented(gtx, &d.cursor, []string{"Block", "Bar", "Underline"})
+		intro.row("Cursor", "", func(gtx Context) Dimensions {
+			return ui.Segmented(gtx, &intro.cursor, []string{"Block", "Bar", "Underline"})
 		}),
 	)
 }
 
-func (d *Intro) security(gtx C) D {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) security(gtx Context) Dimensions {
+	ui := intro.app.Kit()
+	th := ui.Th
 
 	note := func(text string) layout.Widget {
-		return func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, text)
+		return func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 3}, text)
 		}
 	}
 
-	if d.h.Vault().HasPassword() {
-		return d.card(gtx, note("Your vault already has a master password. You can change it in Settings → Security."))
+	if intro.app.Vault().HasPassword() {
+		return intro.card(gtx, note("Your vault already has a master password. You can change it in Settings → Security."))
 	}
 
-	keyless := !d.h.Vault().OSUnlock()
+	keyless := !intro.app.Vault().OSUnlock()
 	title, hint := "Master password", fmt.Sprintf("At least %d characters, or leave empty", minPassword)
 	text := "Optional. Asked when Windgate opens or locks."
 
@@ -237,27 +237,27 @@ func (d *Intro) security(gtx C) D {
 	}
 
 	field := func(ed *widget.Editor, hint string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D {
-				return k.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint, Invalid: d.passErr != ""})
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Top: 8}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint, Invalid: intro.passErr != ""})
 			})
 		})
 	}
 
-	password := func(gtx C) D {
+	password := func(gtx Context) Dimensions {
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+			layout.Rigid(func(gtx Context) Dimensions {
 				return layout.Inset{Top: 2, Bottom: 4}.Layout(gtx, note(text))
 			}),
-			field(&d.password, hint),
-			field(&d.confirm, "Repeat it"),
+			field(&intro.password, hint),
+			field(&intro.confirm, "Repeat it"),
 		}
 
-		if d.passErr != "" {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 3}, d.passErr)
+		if intro.passErr != "" {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Top: 8}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.Danger, MaxLines: 3}, intro.passErr)
 				})
 			}))
 		}
@@ -266,59 +266,59 @@ func (d *Intro) security(gtx C) D {
 	}
 
 	if keyless {
-		return d.card(gtx, password, note("Windgate asks for this password every time it opens. If you forget it, Windgate can't open the vault again."))
+		return intro.card(gtx, password, note("Windgate asks for this password every time it opens. If you forget it, Windgate can't open the vault again."))
 	}
 
-	unlock := func(gtx C) D {
+	unlock := func(gtx Context) Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return k.Checkbox(gtx, &d.osUnlock, "Also open the vault with my "+vault.OSOwner+", without typing it")
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Checkbox(gtx, &intro.osUnlock, "Also open the vault with my "+vault.OSOwner+", without typing it")
 			}),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				return layout.Inset{Top: 6}.Layout(gtx, note("If you forget the master password and turn the "+vault.OSName+" option off, Windgate can't open the vault again."))
 			}),
 		)
 	}
 
-	return d.card(gtx, password, unlock)
+	return intro.card(gtx, password, unlock)
 }
 
-func (d *Intro) servers(gtx C) D {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) servers(gtx Context) Dimensions {
+	ui := intro.app.Kit()
+	th := ui.Th
 
 	option := func(clk *widget.Clickable, ic *icons.Icon, title, text, button string, done bool) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx C) D {
-				m := op.Record(gtx.Ops)
-				dims := layout.UniformInset(14).Layout(gtx, func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx Context) Dimensions {
+				macro := op.Record(gtx.Ops)
+				dims := layout.UniformInset(14).Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 20, th.TextMuted) }),
+						layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 20, th.TextMuted) }),
 						layout.Rigid(kit.Gap(14)),
-						layout.Flexed(1, func(gtx C) D {
+						layout.Flexed(1, func(gtx Context) Dimensions {
 							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+								layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
 								layout.Rigid(kit.Gap(2)),
-								layout.Rigid(func(gtx C) D {
-									return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+								layout.Rigid(func(gtx Context) Dimensions {
+									return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
 								}),
 							)
 						}),
 						layout.Rigid(kit.Gap(12)),
-						layout.Rigid(func(gtx C) D {
+						layout.Rigid(func(gtx Context) Dimensions {
 							if done {
 								return icons.Check.Layout(gtx, 18, th.Text)
 							}
 
-							return k.Button(gtx, clk, kit.Secondary, nil, button)
+							return ui.Button(gtx, clk, kit.Secondary, nil, button)
 						}),
 					)
 				})
-				call := m.Stop()
-				r := image.Rectangle{Max: dims.Size}
-				kit.RRect(gtx, r, gtx.Dp(th.Radius), kit.Lerp(th.Editor, th.Text, cardLift))
-				kit.Border(gtx, r, gtx.Dp(th.Radius), 1, th.Border)
+				call := macro.Stop()
+				area := image.Rectangle{Max: dims.Size}
+				kit.RRect(gtx, area, gtx.Dp(th.Radius), kit.Lerp(th.Editor, th.Text, cardLift))
+				kit.Border(gtx, area, gtx.Dp(th.Radius), 1, th.Border)
 				call.Add(gtx.Ops)
 				return dims
 			})
@@ -327,54 +327,54 @@ func (d *Intro) servers(gtx C) D {
 
 	var children []layout.FlexChild
 
-	if d.sshHosts > 0 {
-		children = append(children, option(&d.importSSH, icons.DownloadOutline, "Import ~/.ssh/config",
-			fmt.Sprintf("I found %d hosts there. Their keys come along too.", d.sshHosts), "Import", d.imported))
+	if intro.sshHosts > 0 {
+		children = append(children, option(&intro.importSSH, icons.DownloadOutline, "Import ~/.ssh/config",
+			fmt.Sprintf("I found %d hosts there. Their keys come along too.", intro.sshHosts), "Import", intro.imported))
 	}
 
 	children = append(children,
-		option(&d.addHost, icons.PlusOutline, "Add a host", "Type the address, user and how to log in.", "Add", d.openEditor),
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, keys.Label("You can also skip this: local terminals work right away, and Ctrl+Shift+P connects to any user@host."))
+		option(&intro.addHost, icons.PlusOutline, "Add a host", "Type the address, user and how to log in.", "Add", intro.openEditor),
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, keys.Label("You can also skip this: local terminals work right away, and Ctrl+Shift+P connects to any user@host."))
 		}),
 	)
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (d *Intro) done(gtx C) D {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) done(gtx Context) Dimensions {
+	ui := intro.app.Kit()
+	th := ui.Th
 	rows := make([]layout.Widget, 0, len(shortcuts))
 
 	for _, sc := range shortcuts {
-		rows = append(rows, func(gtx C) D {
+		rows = append(rows, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{}, sc[0]) }),
-				layout.Rigid(func(gtx C) D { return k.Badge(gtx, keys.Label(sc[1]), th.TextMuted) }),
+				layout.Flexed(1, func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{}, sc[0]) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Badge(gtx, keys.Label(sc[1]), th.TextMuted) }),
 			)
 		})
 	}
 
-	return d.card(gtx, rows...)
+	return intro.card(gtx, rows...)
 }
 
-func (d *Intro) card(gtx C, rows ...layout.Widget) D {
-	th := d.h.Kit().Th
+func (intro *Intro) card(gtx Context, rows ...layout.Widget) Dimensions {
+	th := intro.app.Kit().Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	macro := op.Record(gtx.Ops)
 	items := make([]layout.FlexChild, 0, 2*len(rows))
 
-	for i, row := range rows {
-		if i > 0 {
-			items = append(items, layout.Rigid(func(gtx C) D {
+	for index, row := range rows {
+		if index > 0 {
+			items = append(items, layout.Rigid(func(gtx Context) Dimensions {
 				kit.Rect(gtx, image.Rect(0, 0, gtx.Constraints.Max.X, gtx.Dp(1)), th.Divider)
-				return D{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(1))}
+				return Dimensions{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(1))}
 			}))
 		}
 
-		items = append(items, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: cardPadX, Right: cardPadX, Top: cardPadY, Bottom: cardPadY}.Layout(gtx, func(gtx C) D {
+		items = append(items, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: cardPadX, Right: cardPadX, Top: cardPadY, Bottom: cardPadY}.Layout(gtx, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return row(gtx)
 			})
@@ -391,22 +391,22 @@ func (d *Intro) card(gtx C, rows ...layout.Widget) D {
 	return dims
 }
 
-func (d *Intro) row(title, text string, control layout.Widget) layout.Widget {
-	k := d.h.Kit()
-	th := k.Th
+func (intro *Intro) row(title, text string, control layout.Widget) layout.Widget {
+	ui := intro.app.Kit()
+	th := ui.Th
 
-	return func(gtx C) D {
+	return func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
-					layout.Rigid(func(gtx C) D {
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Weight: font.Medium}, title) }),
+					layout.Rigid(func(gtx Context) Dimensions {
 						if text == "" {
-							return D{}
+							return Dimensions{}
 						}
 
-						return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
+						return layout.Inset{Top: 2}.Layout(gtx, func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 2}, text)
 						})
 					}),
 				)
@@ -429,15 +429,15 @@ const (
 	cardLift       = 0.04
 )
 
-func previewLine(t *theme.Theme, i int) color.NRGBA {
+func previewLine(colors *theme.Theme, index int) color.NRGBA {
 	switch {
-	case !t.Colorful():
-		return t.Text
-	case i == 0:
-		return t.Accent
-	case i == 2:
-		return t.Success
+	case !colors.Colorful():
+		return colors.Text
+	case index == 0:
+		return colors.Accent
+	case index == 2:
+		return colors.Success
 	}
 
-	return t.Text
+	return colors.Text
 }

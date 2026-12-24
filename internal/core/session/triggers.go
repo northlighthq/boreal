@@ -31,100 +31,100 @@ type lineMatcher struct {
 	hits     []hit
 }
 
-func (s *Session) SetTriggers(rules []Rule, on func(Rule, string)) {
-	s.matcher.set(rules, on)
+func (session *Session) SetTriggers(rules []Rule, on func(Rule, string)) {
+	session.matcher.set(rules, on)
 }
 
-func (m *lineMatcher) set(rules []Rule, on func(Rule, string)) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+func (matcher *lineMatcher) set(rules []Rule, on func(Rule, string)) {
+	matcher.mu.Lock()
+	defer matcher.mu.Unlock()
 
-	m.rules, m.on = rules, on
+	matcher.rules, matcher.on = rules, on
 
-	if m.parser == nil {
-		m.parser = parser.New(m)
-		m.fired = map[string]struct{}{}
+	if matcher.parser == nil {
+		matcher.parser = parser.New(matcher)
+		matcher.fired = map[string]struct{}{}
 	}
 }
 
-func (m *lineMatcher) typed() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+func (matcher *lineMatcher) typed() {
+	matcher.mu.Lock()
+	defer matcher.mu.Unlock()
 
-	m.wasTyped = true
+	matcher.wasTyped = true
 }
 
-func (m *lineMatcher) feed(p []byte) {
-	m.mu.Lock()
+func (matcher *lineMatcher) feed(data []byte) {
+	matcher.mu.Lock()
 
-	if len(m.rules) == 0 {
-		m.mu.Unlock()
+	if len(matcher.rules) == 0 {
+		matcher.mu.Unlock()
 		return
 	}
 
-	m.parser.Feed(p)
-	m.check()
-	hits, on := m.hits, m.on
-	m.hits = nil
-	m.mu.Unlock()
+	matcher.parser.Feed(data)
+	matcher.check()
+	hits, on := matcher.hits, matcher.on
+	matcher.hits = nil
+	matcher.mu.Unlock()
 
-	for _, h := range hits {
-		on(h.rule, h.line)
+	for _, hit := range hits {
+		on(hit.rule, hit.line)
 	}
 }
 
-func (m *lineMatcher) check() {
-	if m.wasTyped || len(m.line) == 0 {
+func (matcher *lineMatcher) check() {
+	if matcher.wasTyped || len(matcher.line) == 0 {
 		return
 	}
 
-	line := string(m.line)
+	line := string(matcher.line)
 
-	for _, r := range m.rules {
-		if _, ok := m.fired[r.ID]; ok || !r.Re.MatchString(line) {
+	for _, rule := range matcher.rules {
+		if _, ok := matcher.fired[rule.ID]; ok || !rule.Re.MatchString(line) {
 			continue
 		}
 
-		m.fired[r.ID] = struct{}{}
-		m.hits = append(m.hits, hit{rule: r, line: line})
+		matcher.fired[rule.ID] = struct{}{}
+		matcher.hits = append(matcher.hits, hit{rule: rule, line: line})
 	}
 }
 
-func (m *lineMatcher) restart() {
-	m.line = m.line[:0]
-	m.cr = false
-	clear(m.fired)
+func (matcher *lineMatcher) restart() {
+	matcher.line = matcher.line[:0]
+	matcher.cr = false
+	clear(matcher.fired)
 }
 
-func (m *lineMatcher) Print(r rune) {
-	if m.cr {
-		m.restart()
+func (matcher *lineMatcher) Print(letter rune) {
+	if matcher.cr {
+		matcher.restart()
 	}
 
-	if len(m.line) < maxTriggerLine {
-		m.line = append(m.line, r)
+	if len(matcher.line) < maxTriggerLine {
+		matcher.line = append(matcher.line, letter)
 	}
 }
 
-func (m *lineMatcher) Execute(b byte) {
-	switch b {
+func (matcher *lineMatcher) Execute(value byte) {
+	switch value {
 	case '\n':
-		m.check()
-		m.restart()
-		m.wasTyped = false
+		matcher.check()
+		matcher.restart()
+		matcher.wasTyped = false
 	case '\r':
-		m.cr = true
+		matcher.cr = true
 	case '\b':
-		if n := len(m.line); n > 0 && !m.cr {
-			m.line = m.line[:n-1]
+		if count := len(matcher.line); count > 0 && !matcher.cr {
+			matcher.line = matcher.line[:count-1]
 		}
 	case '\t':
-		m.Print(' ')
+		matcher.Print(' ')
 	}
 }
 
-func (m *lineMatcher) CSI(*parser.Params, []byte, byte) {}
+func (matcher *lineMatcher) CSI(*parser.Params, []byte, byte) {}
 
-func (m *lineMatcher) ESC([]byte, byte) {}
+func (matcher *lineMatcher) ESC([]byte, byte) {}
 
-func (m *lineMatcher) OSC([]byte) {}
+func (matcher *lineMatcher) OSC([]byte) {}

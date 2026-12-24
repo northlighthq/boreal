@@ -10,44 +10,44 @@ import (
 )
 
 func TestLockIfAway(t *testing.T) {
-	v, err := vault.OpenAt(filepath.Join(t.TempDir(), vault.FileName))
+	store, err := vault.OpenAt(filepath.Join(t.TempDir(), vault.FileName))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	a := &App{vault: v, settings: config.Settings{LockAfter: 5}}
+	app := &App{vault: store, settings: config.Settings{LockAfter: 5}}
 	now := time.Unix(10_000, 0)
-	a.hiddenAt = now.Add(-10 * time.Minute)
-	a.lockIfAway(now)
+	app.hiddenAt = now.Add(-10 * time.Minute)
+	app.lockIfAway(now)
 
-	if v.Locked() {
+	if store.Locked() {
 		t.Fatal("a vault without a master password can't lock")
 	}
 
-	if err := v.SetPassword("", "correct horse battery"); err != nil {
+	if err := store.SetPassword("", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
 
-	a.hiddenAt = now.Add(-time.Minute)
-	a.lockIfAway(now)
+	app.hiddenAt = now.Add(-time.Minute)
+	app.lockIfAway(now)
 
-	if v.Locked() {
+	if store.Locked() {
 		t.Fatal("a short trip to the background must not lock")
 	}
 
-	a.settings.LockAfter = 0
-	a.hiddenAt = now.Add(-time.Hour)
-	a.lockIfAway(now)
+	app.settings.LockAfter = 0
+	app.hiddenAt = now.Add(-time.Hour)
+	app.lockIfAway(now)
 
-	if v.Locked() {
+	if store.Locked() {
 		t.Fatal("Never must not lock")
 	}
 
-	a.settings.LockAfter = 5
-	a.lockIfAway(now)
+	app.settings.LockAfter = 5
+	app.lockIfAway(now)
 
-	if !v.Locked() {
+	if !store.Locked() {
 		t.Fatal("coming back after the limit must lock the vault")
 	}
 }

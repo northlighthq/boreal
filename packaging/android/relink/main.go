@@ -81,20 +81,20 @@ func run(work, aapt2, androidJar, out string) error {
 	return merge(out, link, filepath.Join(work, "app.zip"))
 }
 
-func patch(m string) (string, error) {
-	if !strings.Contains(m, permAnchor) || !strings.Contains(m, appEnd) {
+func patch(message string) (string, error) {
+	if !strings.Contains(message, permAnchor) || !strings.Contains(message, appEnd) {
 		return "", errors.New("unexpected AndroidManifest.xml layout")
 	}
 
 	var perms strings.Builder
 	perms.WriteString(permAnchor)
 
-	for _, p := range permissions {
-		perms.WriteString("\n\t<uses-permission android:name=\"" + p + "\"/>")
+	for _, permission := range permissions {
+		perms.WriteString("\n\t<uses-permission android:name=\"" + permission + "\"/>")
 	}
 
-	m = strings.Replace(m, permAnchor, perms.String(), 1)
-	return strings.Replace(m, appEnd, service+appEnd, 1), nil
+	message = strings.Replace(message, permAnchor, perms.String(), 1)
+	return strings.Replace(message, appEnd, service+appEnd, 1), nil
 }
 
 func merge(out, link, app string) error {
@@ -114,57 +114,57 @@ func merge(out, link, app string) error {
 
 	defer az.Close()
 
-	f, err := os.Create(out)
+	file, err := os.Create(out)
 
 	if err != nil {
 		return err
 	}
 
-	w := zip.NewWriter(f)
+	writer := zip.NewWriter(file)
 	seen := map[string]bool{}
 
-	for _, e := range lz.File {
-		seen[e.Name] = true
+	for _, event := range lz.File {
+		seen[event.Name] = true
 
-		if err := copyEntry(w, e); err != nil {
-			f.Close()
+		if err := copyEntry(writer, event); err != nil {
+			file.Close()
 			return err
 		}
 	}
 
-	for _, e := range az.File {
-		if seen[e.Name] {
+	for _, event := range az.File {
+		if seen[event.Name] {
 			continue
 		}
 
-		if err := copyEntry(w, e); err != nil {
-			f.Close()
+		if err := copyEntry(writer, event); err != nil {
+			file.Close()
 			return err
 		}
 	}
 
-	if err := w.Close(); err != nil {
-		f.Close()
+	if err := writer.Close(); err != nil {
+		file.Close()
 		return err
 	}
 
-	return f.Close()
+	return file.Close()
 }
 
-func copyEntry(w *zip.Writer, e *zip.File) error {
-	r, err := e.OpenRaw()
+func copyEntry(writer *zip.Writer, file *zip.File) error {
+	reader, err := file.OpenRaw()
 
 	if err != nil {
 		return err
 	}
 
-	h := e.FileHeader
-	dst, err := w.CreateRaw(&h)
+	fileHeader := file.FileHeader
+	dst, err := writer.CreateRaw(&fileHeader)
 
 	if err != nil {
 		return err
 	}
 
-	_, err = io.Copy(dst, r)
+	_, err = io.Copy(dst, reader)
 	return err
 }

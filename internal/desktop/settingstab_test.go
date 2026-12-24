@@ -21,21 +21,21 @@ func settingsOverTabs(t *testing.T) *App {
 		t.Setenv(name, root)
 	}
 
-	v, err := vault.OpenAt(filepath.Join(root, "vault.dat"))
+	store, err := vault.OpenAt(filepath.Join(root, "vault.dat"))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	a := &App{vault: v, win: new(gioapp.Window)}
-	a.shaper, a.face = fonts.Load()
-	a.kit = kit.New(a.buildTheme(), a.shaper)
-	a.ws.onShow = a.hideSettings
-	a.ws.addTab(blankPane())
-	a.ws.addTab(blankPane())
-	a.settingsTab.page = settings.New(a)
-	a.settingsTab.shown = true
-	return a
+	app := &App{vault: store, win: new(gioapp.Window)}
+	app.shaper, app.face = fonts.Load()
+	app.kit = kit.New(app.buildTheme(), app.shaper)
+	app.ws.onShow = app.hideSettings
+	app.ws.addTab(blankPane())
+	app.ws.addTab(blankPane())
+	app.settingsTab.page = settings.New(app)
+	app.settingsTab.shown = true
+	return app
 }
 
 func blankPane() *Pane {
@@ -43,23 +43,23 @@ func blankPane() *Pane {
 }
 
 func TestShowingATerminalLeavesSettings(t *testing.T) {
-	cases := map[string]func(a *App){
-		"home":       func(a *App) { a.ws.show(-1) },
-		"next tab":   func(a *App) { a.ws.cycle(1) },
-		"new tab":    func(a *App) { a.ws.addTab(blankPane()) },
-		"split pane": func(a *App) { a.splitWith(blankPane(), true) },
+	cases := map[string]func(app *App){
+		"home":       func(app *App) { app.ws.show(-1) },
+		"next tab":   func(app *App) { app.ws.cycle(1) },
+		"new tab":    func(app *App) { app.ws.addTab(blankPane()) },
+		"split pane": func(app *App) { app.splitWith(blankPane(), true) },
 	}
 
 	for name, act := range cases {
 		t.Run(name, func(t *testing.T) {
-			a := settingsOverTabs(t)
-			act(a)
+			app := settingsOverTabs(t)
+			act(app)
 
-			if a.showingSettings() {
+			if app.showingSettings() {
 				t.Fatal("settings still cover the terminal")
 			}
 
-			if a.settingsTab.page == nil {
+			if app.settingsTab.page == nil {
 				t.Fatal("the settings tab should stay open")
 			}
 		})
@@ -67,14 +67,14 @@ func TestShowingATerminalLeavesSettings(t *testing.T) {
 }
 
 func TestCloseShortcutClosesSettingsNotTheTerminalBelow(t *testing.T) {
-	a := settingsOverTabs(t)
-	a.closeCurrent()
+	app := settingsOverTabs(t)
+	app.closeCurrent()
 
-	if !a.settingsTab.closing {
+	if !app.settingsTab.closing {
 		t.Fatal("settings should be closing")
 	}
 
-	if a.ws.closingTabs() {
+	if app.ws.closingTabs() {
 		t.Fatal("the hidden terminal must stay open")
 	}
 }

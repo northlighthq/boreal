@@ -87,21 +87,21 @@ func readEnvelope(t *testing.T, path string) envelope {
 
 func TestLegacyVaultWithPasswordUpgrades(t *testing.T) {
 	path, _ := writeLegacy(t, false)
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !v.Locked() {
+	if !vault.Locked() {
 		t.Fatal("expected a locked vault")
 	}
 
-	if err := v.Unlock(testPassword); err != nil {
+	if err := vault.Unlock(testPassword); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, ok := v.Host("h1"); !ok {
+	if _, ok := vault.Host("h1"); !ok {
 		t.Fatal("host missing after unlock")
 	}
 
@@ -128,13 +128,13 @@ func TestLegacyVaultWithPasswordUpgrades(t *testing.T) {
 
 func TestLegacyVaultWithOSKeyUpgrades(t *testing.T) {
 	path, _ := writeLegacy(t, true)
-	v, err := OpenAt(path)
+	vault, err := OpenAt(path)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if v.Locked() {
+	if vault.Locked() {
 		t.Fatal("expected the OS key to unlock the vault")
 	}
 

@@ -34,20 +34,20 @@ type Files interface {
 }
 
 type remote struct {
-	c *sftp.Client
+	client *sftp.Client
 }
 
-func Remote(c *sftp.Client) Files {
-	return remote{c: c}
+func Remote(client *sftp.Client) Files {
+	return remote{client: client}
 }
 
 func authorizedPath() string {
 	return path.Join(sshDir, authorizedName)
 }
 
-func (r remote) Read() ([]byte, error) {
-	p := authorizedPath()
-	info, err := r.c.Lstat(p)
+func (remote remote) Read() ([]byte, error) {
+	location := authorizedPath()
+	info, err := remote.client.Lstat(location)
 
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -65,14 +65,14 @@ func (r remote) Read() ([]byte, error) {
 		return nil, ErrTooBig
 	}
 
-	f, err := r.c.Open(p)
+	file, err := remote.client.Open(location)
 
 	if err != nil {
 		return nil, err
 	}
 
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxFileSize+1))
 
 	if err != nil {
 		return nil, err
@@ -85,8 +85,8 @@ func (r remote) Read() ([]byte, error) {
 	return data, nil
 }
 
-func (r remote) Replace(old, next []byte) error {
-	current, err := r.Read()
+func (remote remote) Replace(old, next []byte) error {
+	current, err := remote.Read()
 
 	if err != nil {
 		return err
@@ -96,43 +96,43 @@ func (r remote) Replace(old, next []byte) error {
 		return ErrChanged
 	}
 
-	if err := r.ensureDir(); err != nil {
+	if err := remote.ensureDir(); err != nil {
 		return err
 	}
 
-	p := authorizedPath()
+	location := authorizedPath()
 
 	if current != nil {
-		if err := r.write(p+backupSuffix, current); err != nil {
+		if err := remote.write(location+backupSuffix, current); err != nil {
 			return fmt.Errorf("backing up authorized_keys: %w", err)
 		}
 	}
 
-	tmp := p + tmpSuffix
+	tmp := location + tmpSuffix
 
-	if err := r.write(tmp, next); err != nil {
-		r.c.Remove(tmp)
+	if err := remote.write(tmp, next); err != nil {
+		remote.client.Remove(tmp)
 		return err
 	}
 
-	if err := r.c.PosixRename(tmp, p); err != nil {
-		r.c.Remove(tmp)
+	if err := remote.client.PosixRename(tmp, location); err != nil {
+		remote.client.Remove(tmp)
 		return fmt.Errorf("replacing authorized_keys: %w", err)
 	}
 
 	return nil
 }
 
-func (r remote) ensureDir() error {
-	info, err := r.c.Lstat(sshDir)
+func (remote remote) ensureDir() error {
+	info, err := remote.client.Lstat(sshDir)
 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		if err := r.c.Mkdir(sshDir); err != nil {
+		if err := remote.client.Mkdir(sshDir); err != nil {
 			return err
 		}
 
-		return r.c.Chmod(sshDir, dirMode)
+		return remote.client.Chmod(sshDir, dirMode)
 	case err != nil:
 		return err
 	case !info.IsDir():
@@ -142,22 +142,22 @@ func (r remote) ensureDir() error {
 	return nil
 }
 
-func (r remote) write(p string, data []byte) error {
-	f, err := r.c.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+func (remote remote) write(location string, data []byte) error {
+	file, err := remote.client.OpenFile(location, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 
 	if err != nil {
 		return err
 	}
 
-	if err := f.Chmod(fileMode); err != nil {
-		f.Close()
+	if err := file.Chmod(fileMode); err != nil {
+		file.Close()
 		return err
 	}
 
-	if _, err := f.Write(data); err != nil {
-		f.Close()
+	if _, err := file.Write(data); err != nil {
+		file.Close()
 		return err
 	}
 
-	return f.Close()
+	return file.Close()
 }

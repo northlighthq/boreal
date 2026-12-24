@@ -53,8 +53,8 @@ type Server struct {
 	tun     tunnels
 }
 
-func New(b Backend, log Recorder) *Server {
-	return &Server{backend: b, log: log, now: time.Now, tun: tunnels{minute: time.Minute, recheck: tunnelRecheck, quit: make(chan struct{})}}
+func New(backend Backend, log Recorder) *Server {
+	return &Server{backend: backend, log: log, now: time.Now, tun: tunnels{minute: time.Minute, recheck: tunnelRecheck, quit: make(chan struct{})}}
 }
 
 type tier int
@@ -68,65 +68,65 @@ const (
 	tierTunnels
 )
 
-func (s *Server) load(t tier) (View, error) {
-	v, err := s.backend()
+func (server *Server) load(tier tier) (View, error) {
+	view, err := server.backend()
 
 	if err != nil {
 		return nil, err
 	}
 
-	p := v.Policy()
+	policy := view.Policy()
 
 	switch {
-	case !p.Enabled:
+	case !policy.Enabled:
 		return nil, errOff
-	case !p.Read:
+	case !policy.Read:
 		return nil, errNoRead
-	case t == tierAccess && !p.Access:
+	case tier == tierAccess && !policy.Access:
 		return nil, errNoAccess
-	case t == tierExecute && !p.Execute:
+	case tier == tierExecute && !policy.Execute:
 		return nil, errNoExecute
-	case (t == tierFiles || t == tierWriteFiles) && !p.Files:
+	case (tier == tierFiles || tier == tierWriteFiles) && !policy.Files:
 		return nil, errNoFiles
-	case t == tierWriteFiles && !p.WriteFiles:
+	case tier == tierWriteFiles && !policy.WriteFiles:
 		return nil, errNoWrite
-	case t == tierTunnels && !p.Tunnels:
+	case tier == tierTunnels && !policy.Tunnels:
 		return nil, errNoTunnels
-	case !p.Scoped():
+	case !policy.Scoped():
 		return nil, errNoScope
 	}
 
-	return v, nil
+	return view, nil
 }
 
-func (s *Server) record(tool, host, key string, err error) {
-	r := Record{Time: s.now(), Tool: tool, Host: host, Key: key, Outcome: OutcomeOK}
+func (server *Server) record(tool, host, key string, err error) {
+	record := Record{Time: server.now(), Tool: tool, Host: host, Key: key, Outcome: OutcomeOK}
 
 	if err != nil {
-		r.Outcome, r.Error = OutcomeFail, err.Error()
+		record.Outcome, record.Error = OutcomeFail, err.Error()
 	}
 
-	s.log.Record(r)
+	server.log.Record(record)
 }
 
-func (s *Server) MCP() *mcp.Server {
+func (server *Server) MCP() *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: serverName, Version: version.Version}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	closed := false
 	destructive := true
 
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListHosts, Description: "List the SSH hosts saved in Windgate that are shared over MCP. Passwords, proxy commands and startup commands are never included.", Annotations: readOnly}, s.listHosts)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListKeys, Description: "List the SSH keys saved in Windgate: label, type and fingerprint. Private keys and passphrases are never included.", Annotations: readOnly}, s.listKeys)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolPublicKey, Description: "Get the public key of a key saved in Windgate, in authorized_keys format.", Annotations: readOnly}, s.publicKey)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolListSnippets, Description: "List the command snippets saved in Windgate.", Annotations: readOnly}, s.listSnippets)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolGetAccess, Description: "Connect to a host and list the keys in its ~/.ssh/authorized_keys, with their restrictions and the Windgate key each one matches.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, s.getAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolAuditAccess, Description: fmt.Sprintf("List the authorized keys of every shared host, or of one folder, in one call. Checks at most %d hosts.", maxAudit), Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, s.auditAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolGrantAccess, Description: "Let a key sign in to a host by adding it to the host's ~/.ssh/authorized_keys, optionally restricted by source address, a single command, an expiry date or no forwarding. If the key is already there its restrictions are replaced. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, s.grantAccess)
-	mcp.AddTool(srv, &mcp.Tool{Name: toolRevokeAccess, Description: "Stop a key from signing in to a host by removing it from the host's ~/.ssh/authorized_keys. Refuses to remove the key Windgate itself signs in with. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, s.revokeAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListHosts, Description: "List the SSH hosts saved in Windgate that are shared over MCP. Passwords, proxy commands and startup commands are never included.", Annotations: readOnly}, server.listHosts)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListKeys, Description: "List the SSH keys saved in Windgate: label, type and fingerprint. Private keys and passphrases are never included.", Annotations: readOnly}, server.listKeys)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolPublicKey, Description: "Get the public key of a key saved in Windgate, in authorized_keys format.", Annotations: readOnly}, server.publicKey)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolListSnippets, Description: "List the command snippets saved in Windgate.", Annotations: readOnly}, server.listSnippets)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolGetAccess, Description: "Connect to a host and list the keys in its ~/.ssh/authorized_keys, with their restrictions and the Windgate key each one matches.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, server.getAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolAuditAccess, Description: fmt.Sprintf("List the authorized keys of every shared host, or of one folder, in one call. Checks at most %d hosts.", maxAudit), Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}}, server.auditAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolGrantAccess, Description: "Let a key sign in to a host by adding it to the host's ~/.ssh/authorized_keys, optionally restricted by source address, a single command, an expiry date or no forwarding. If the key is already there its restrictions are replaced. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, server.grantAccess)
+	mcp.AddTool(srv, &mcp.Tool{Name: toolRevokeAccess, Description: "Stop a key from signing in to a host by removing it from the host's ~/.ssh/authorized_keys. Refuses to remove the key Windgate itself signs in with. Windgate backs up the file first.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &closed}}, server.revokeAccess)
 
-	s.addExec(srv)
-	s.addFiles(srv)
-	s.addTunnels(srv)
+	server.addExec(srv)
+	server.addFiles(srv)
+	server.addTunnels(srv)
 	return srv
 }
 
@@ -152,66 +152,66 @@ type ListHostsOut struct {
 	Hosts []HostOut `json:"hosts"`
 }
 
-func shared(v View) []vault.Host {
-	p := v.Policy()
+func shared(view View) []vault.Host {
+	policy := view.Policy()
 	var out []vault.Host
 
-	for _, h := range v.Data().Hosts {
-		if p.Allows(h) {
-			out = append(out, h)
+	for _, host := range view.Data().Hosts {
+		if policy.Allows(host) {
+			out = append(out, host)
 		}
 	}
 
 	return out
 }
 
-func hostOut(h vault.Host, d vault.Data, p vault.MCPPolicy) HostOut {
-	o := HostOut{ID: h.ID, Label: h.Title(), Address: h.Address, Port: h.Port, User: h.Username, Folder: h.Group, Tags: h.Tags, OS: h.OS, Auth: h.Auth}
+func hostOut(host vault.Host, data vault.Data, policy vault.MCPPolicy) HostOut {
+	out := HostOut{ID: host.ID, Label: host.Title(), Address: host.Address, Port: host.Port, User: host.Username, Folder: host.Group, Tags: host.Tags, OS: host.OS, Auth: host.Auth}
 
-	if o.Port == 0 {
-		o.Port = 22
+	if out.Port == 0 {
+		out.Port = 22
 	}
 
-	if i := slices.IndexFunc(d.Hosts, func(x vault.Host) bool { return x.ID == h.JumpID }); i >= 0 && p.Allows(d.Hosts[i]) {
-		o.Jump = d.Hosts[i].Title()
+	if index := slices.IndexFunc(data.Hosts, func(candidate vault.Host) bool { return candidate.ID == host.JumpID }); index >= 0 && policy.Allows(data.Hosts[index]) {
+		out.Jump = data.Hosts[index].Title()
 	}
 
-	return o
+	return out
 }
 
-func inFolder(h vault.Host, folder string) bool {
-	return folder == "" || h.Group == folder || strings.HasPrefix(h.Group, folder+vault.FolderSep)
+func inFolder(host vault.Host, folder string) bool {
+	return folder == "" || host.Group == folder || strings.HasPrefix(host.Group, folder+vault.FolderSep)
 }
 
-func (s *Server) listHosts(_ context.Context, _ *mcp.CallToolRequest, in ListHostsIn) (*mcp.CallToolResult, ListHostsOut, error) {
-	out, err := s.doListHosts(in)
-	s.record(toolListHosts, "", "", err)
+func (server *Server) listHosts(_ context.Context, _ *mcp.CallToolRequest, in ListHostsIn) (*mcp.CallToolResult, ListHostsOut, error) {
+	out, err := server.doListHosts(in)
+	server.record(toolListHosts, "", "", err)
 	return nil, out, err
 }
 
-func (s *Server) doListHosts(in ListHostsIn) (ListHostsOut, error) {
-	v, err := s.load(tierRead)
+func (server *Server) doListHosts(in ListHostsIn) (ListHostsOut, error) {
+	view, err := server.load(tierRead)
 
 	if err != nil {
 		return ListHostsOut{}, err
 	}
 
-	d := v.Data()
-	q := strings.ToLower(strings.TrimSpace(in.Query))
+	data := view.Data()
+	query := strings.ToLower(strings.TrimSpace(in.Query))
 	out := ListHostsOut{Hosts: []HostOut{}}
 
-	for _, h := range shared(v) {
-		if !inFolder(h, in.Folder) {
+	for _, host := range shared(view) {
+		if !inFolder(host, in.Folder) {
 			continue
 		}
 
-		text := strings.ToLower(h.Title() + " " + h.Address + " " + strings.Join(h.Tags, " "))
+		text := strings.ToLower(host.Title() + " " + host.Address + " " + strings.Join(host.Tags, " "))
 
-		if q != "" && !strings.Contains(text, q) {
+		if query != "" && !strings.Contains(text, query) {
 			continue
 		}
 
-		out.Hosts = append(out.Hosts, hostOut(h, d, v.Policy()))
+		out.Hosts = append(out.Hosts, hostOut(host, data, view.Policy()))
 	}
 
 	return out, nil
@@ -230,28 +230,28 @@ type ListKeysOut struct {
 	Keys []KeyOut `json:"keys"`
 }
 
-func fingerprint(k vault.Key) string {
-	return sshx.Fingerprint(k.Public)
+func fingerprint(key vault.Key) string {
+	return sshx.Fingerprint(key.Public)
 }
 
-func (s *Server) listKeys(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListKeysOut, error) {
+func (server *Server) listKeys(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListKeysOut, error) {
 	out := ListKeysOut{Keys: []KeyOut{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, k := range v.Data().Keys {
+		for _, key := range view.Data().Keys {
 			out.Keys = append(out.Keys, KeyOut{
-				ID:          k.ID,
-				Label:       k.Label,
-				Type:        k.Type,
-				Fingerprint: fingerprint(k),
-				Passphrase:  k.Passphrase != "" || strings.Contains(k.Private, "ENCRYPTED"),
-				Certificate: k.Certificate != "",
+				ID:          key.ID,
+				Label:       key.Label,
+				Type:        key.Type,
+				Fingerprint: fingerprint(key),
+				Passphrase:  key.Passphrase != "" || strings.Contains(key.Private, "ENCRYPTED"),
+				Certificate: key.Certificate != "",
 			})
 		}
 	}
 
-	s.record(toolListKeys, "", "", err)
+	server.record(toolListKeys, "", "", err)
 	return nil, out, err
 }
 
@@ -265,17 +265,17 @@ type PublicKeyOut struct {
 	PublicKey   string `json:"publicKey"`
 }
 
-func findKey(d vault.Data, ref string) (vault.Key, error) {
+func findKey(data vault.Data, ref string) (vault.Key, error) {
 	ref = strings.TrimSpace(ref)
 	var found []vault.Key
 
-	for _, k := range d.Keys {
-		if k.ID == ref {
-			return k, nil
+	for _, key := range data.Keys {
+		if key.ID == ref {
+			return key, nil
 		}
 
-		if strings.EqualFold(k.Label, ref) {
-			found = append(found, k)
+		if strings.EqualFold(key.Label, ref) {
+			found = append(found, key)
 		}
 	}
 
@@ -289,19 +289,19 @@ func findKey(d vault.Data, ref string) (vault.Key, error) {
 	return vault.Key{}, fmt.Errorf("several keys are called %q; use the id from list_keys", ref)
 }
 
-func (s *Server) publicKey(_ context.Context, _ *mcp.CallToolRequest, in KeyIn) (*mcp.CallToolResult, PublicKeyOut, error) {
+func (server *Server) publicKey(_ context.Context, _ *mcp.CallToolRequest, in KeyIn) (*mcp.CallToolResult, PublicKeyOut, error) {
 	var out PublicKeyOut
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		var k vault.Key
+		var key vault.Key
 
-		if k, err = findKey(v.Data(), in.Key); err == nil {
-			out = PublicKeyOut{Label: k.Label, Fingerprint: fingerprint(k), PublicKey: strings.TrimSpace(k.Public)}
+		if key, err = findKey(view.Data(), in.Key); err == nil {
+			out = PublicKeyOut{Label: key.Label, Fingerprint: fingerprint(key), PublicKey: strings.TrimSpace(key.Public)}
 		}
 	}
 
-	s.record(toolPublicKey, "", in.Key, err)
+	server.record(toolPublicKey, "", in.Key, err)
 	return nil, out, err
 }
 
@@ -315,17 +315,17 @@ type ListSnippetsOut struct {
 	Snippets []SnippetOut `json:"snippets"`
 }
 
-func (s *Server) listSnippets(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListSnippetsOut, error) {
+func (server *Server) listSnippets(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListSnippetsOut, error) {
 	out := ListSnippetsOut{Snippets: []SnippetOut{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, sn := range v.Data().Snippets {
+		for _, sn := range view.Data().Snippets {
 			out.Snippets = append(out.Snippets, SnippetOut{ID: sn.ID, Label: sn.Label, Command: sn.Command})
 		}
 	}
 
-	s.record(toolListSnippets, "", "", err)
+	server.record(toolListSnippets, "", "", err)
 	return nil, out, err
 }
 
@@ -348,17 +348,17 @@ type AccessOut struct {
 	Entries []AccessEntry `json:"entries"`
 }
 
-func findHost(v View, ref string) (vault.Host, error) {
+func findHost(view View, ref string) (vault.Host, error) {
 	ref = strings.TrimSpace(ref)
 	var found []vault.Host
 
-	for _, h := range shared(v) {
-		if h.ID == ref {
-			return h, nil
+	for _, host := range shared(view) {
+		if host.ID == ref {
+			return host, nil
 		}
 
-		if strings.EqualFold(h.Title(), ref) {
-			found = append(found, h)
+		if strings.EqualFold(host.Title(), ref) {
+			found = append(found, host)
 		}
 	}
 
@@ -372,32 +372,32 @@ func findHost(v View, ref string) (vault.Host, error) {
 	return vault.Host{}, fmt.Errorf("several hosts are called %q; use the id from list_hosts", ref)
 }
 
-func entries(content []byte, d vault.Data) []AccessEntry {
+func entries(content []byte, data vault.Data) []AccessEntry {
 	byFP := map[string]vault.Key{}
 
-	for _, k := range d.Keys {
-		if fp := fingerprint(k); fp != "" {
-			byFP[fp] = k
+	for _, key := range data.Keys {
+		if fp := fingerprint(key); fp != "" {
+			byFP[fp] = key
 		}
 	}
 
 	out := []AccessEntry{}
 
-	for _, e := range access.Parse(content) {
-		a := AccessEntry{Fingerprint: e.Fingerprint, Type: e.Type, Comment: e.Comment, Options: e.Options, Line: e.Line}
+	for _, entry := range access.Parse(content) {
+		accessEntry := AccessEntry{Fingerprint: entry.Fingerprint, Type: entry.Type, Comment: entry.Comment, Options: entry.Options, Line: entry.Line}
 
-		if k, ok := byFP[e.Fingerprint]; ok {
-			a.KeyID, a.KeyLabel = k.ID, k.Label
+		if key, ok := byFP[entry.Fingerprint]; ok {
+			accessEntry.KeyID, accessEntry.KeyLabel = key.ID, key.Label
 		}
 
-		out = append(out, a)
+		out = append(out, accessEntry)
 	}
 
 	return out
 }
 
-func (s *Server) readAccess(ctx context.Context, v View, h vault.Host) (AccessOut, error) {
-	files, closer, err := v.Files(ctx, h)
+func (server *Server) readAccess(ctx context.Context, view View, host vault.Host) (AccessOut, error) {
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return AccessOut{}, err
@@ -410,22 +410,22 @@ func (s *Server) readAccess(ctx context.Context, v View, h vault.Host) (AccessOu
 		return AccessOut{}, err
 	}
 
-	return AccessOut{Host: h.Title(), Entries: entries(content, v.Data())}, nil
+	return AccessOut{Host: host.Title(), Entries: entries(content, view.Data())}, nil
 }
 
-func (s *Server) getAccess(ctx context.Context, _ *mcp.CallToolRequest, in HostIn) (*mcp.CallToolResult, AccessOut, error) {
+func (server *Server) getAccess(ctx context.Context, _ *mcp.CallToolRequest, in HostIn) (*mcp.CallToolResult, AccessOut, error) {
 	var out AccessOut
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		var h vault.Host
+		var host vault.Host
 
-		if h, err = findHost(v, in.Host); err == nil {
-			out, err = s.readAccess(ctx, v, h)
+		if host, err = findHost(view, in.Host); err == nil {
+			out, err = server.readAccess(ctx, view, host)
 		}
 	}
 
-	s.record(toolGetAccess, in.Host, "", err)
+	server.record(toolGetAccess, in.Host, "", err)
 	return nil, out, err
 }
 
@@ -444,13 +444,13 @@ type AuditOut struct {
 	Skipped int          `json:"skipped,omitempty"`
 }
 
-func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in AuditIn) (*mcp.CallToolResult, AuditOut, error) {
+func (server *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in AuditIn) (*mcp.CallToolResult, AuditOut, error) {
 	out := AuditOut{Hosts: []HostAccess{}}
-	v, err := s.load(tierRead)
+	view, err := server.load(tierRead)
 
 	if err == nil {
-		for _, h := range shared(v) {
-			if !inFolder(h, in.Folder) {
+		for _, host := range shared(view) {
+			if !inFolder(host, in.Folder) {
 				continue
 			}
 
@@ -459,8 +459,8 @@ func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in Aud
 				continue
 			}
 
-			a, herr := s.readAccess(ctx, v, h)
-			row := HostAccess{Host: h.Title(), Entries: a.Entries}
+			accessOut, herr := server.readAccess(ctx, view, host)
+			row := HostAccess{Host: host.Title(), Entries: accessOut.Entries}
 
 			if herr != nil {
 				row.Error = herr.Error()
@@ -470,7 +470,7 @@ func (s *Server) auditAccess(ctx context.Context, _ *mcp.CallToolRequest, in Aud
 		}
 	}
 
-	s.record(toolAuditAccess, in.Folder, "", err)
+	server.record(toolAuditAccess, in.Folder, "", err)
 	return nil, out, err
 }
 
@@ -489,24 +489,24 @@ type GrantOut struct {
 	Line        string `json:"line"`
 }
 
-func (s *Server) grantKey(d vault.Data, in GrantIn) (ssh.PublicKey, string, error) {
+func (server *Server) grantKey(data vault.Data, in GrantIn) (ssh.PublicKey, string, error) {
 	switch {
 	case in.Key != "" && in.PublicKey != "":
 		return nil, "", errOneKey
 	case in.Key != "":
-		k, err := findKey(d, in.Key)
+		key, err := findKey(data, in.Key)
 
 		if err != nil {
 			return nil, "", err
 		}
 
-		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k.Public))
+		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(key.Public))
 
 		if err != nil {
-			return nil, "", fmt.Errorf("the public half of %q can't be read", k.Label)
+			return nil, "", fmt.Errorf("the public half of %q can't be read", key.Label)
 		}
 
-		return pub, cmpOr(in.Label, k.Label), nil
+		return pub, cmpOr(in.Label, key.Label), nil
 	case in.PublicKey != "":
 		pub, comment, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(in.PublicKey)))
 
@@ -526,50 +526,50 @@ func (s *Server) grantKey(d vault.Data, in GrantIn) (ssh.PublicKey, string, erro
 	return nil, "", errNoKey
 }
 
-func cmpOr(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
+func cmpOr(first, second string) string {
+	if strings.TrimSpace(first) != "" {
+		return first
 	}
 
-	return b
+	return second
 }
 
-func (s *Server) grantAccess(ctx context.Context, _ *mcp.CallToolRequest, in GrantIn) (*mcp.CallToolResult, GrantOut, error) {
-	out, err := s.doGrant(ctx, in)
-	s.record(toolGrantAccess, in.Host, out.Fingerprint, err)
+func (server *Server) grantAccess(ctx context.Context, _ *mcp.CallToolRequest, in GrantIn) (*mcp.CallToolResult, GrantOut, error) {
+	out, err := server.doGrant(ctx, in)
+	server.record(toolGrantAccess, in.Host, out.Fingerprint, err)
 	return nil, out, err
 }
 
-func (s *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
-	v, err := s.load(tierAccess)
+func (server *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
+	view, err := server.load(tierAccess)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	h, err := findHost(v, in.Host)
+	host, err := findHost(view, in.Host)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	pub, label, err := s.grantKey(v.Data(), in)
+	pub, label, err := server.grantKey(view.Data(), in)
 
 	if err != nil {
 		return GrantOut{}, err
 	}
 
-	out := GrantOut{Host: h.Title(), Fingerprint: ssh.FingerprintSHA256(pub), Line: access.Line(pub, label, in.Restrictions)}
+	out := GrantOut{Host: host.Title(), Fingerprint: ssh.FingerprintSHA256(pub), Line: access.Line(pub, label, in.Restrictions)}
 
-	if slices.Contains(protected(v, v.Data(), h), out.Fingerprint) {
+	if slices.Contains(protected(view, view.Data(), host), out.Fingerprint) {
 		return out, errOwnKey
 	}
 
-	if err := in.Restrictions.Validate(s.now()); err != nil {
+	if err := in.Restrictions.Validate(server.now()); err != nil {
 		return out, err
 	}
 
-	files, closer, err := v.Files(ctx, h)
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return out, err
@@ -582,7 +582,7 @@ func (s *Server) doGrant(ctx context.Context, in GrantIn) (GrantOut, error) {
 		return out, err
 	}
 
-	next, changed, err := access.Grant(current, pub, label, in.Restrictions, s.now())
+	next, changed, err := access.Grant(current, pub, label, in.Restrictions, server.now())
 
 	if err != nil || !changed {
 		return out, err
@@ -608,87 +608,87 @@ type RevokeOut struct {
 	Removed     int    `json:"removed"`
 }
 
-func portOf(h vault.Host) int {
-	if h.Port <= 0 {
+func portOf(host vault.Host) int {
+	if host.Port <= 0 {
 		return defaultPort
 	}
 
-	return h.Port
+	return host.Port
 }
 
-func sameLogin(a, b vault.Host) bool {
-	return a.ID == b.ID || strings.EqualFold(a.Address, b.Address) && portOf(a) == portOf(b) && a.Username == b.Username
+func sameLogin(first, second vault.Host) bool {
+	return first.ID == second.ID || strings.EqualFold(first.Address, second.Address) && portOf(first) == portOf(second) && first.Username == second.Username
 }
 
-func protected(v View, d vault.Data, h vault.Host) []string {
+func protected(view View, data vault.Data, host vault.Host) []string {
 	var out []string
 
-	for _, x := range d.Hosts {
-		if !sameLogin(x, h) {
+	for _, candidate := range data.Hosts {
+		if !sameLogin(candidate, host) {
 			continue
 		}
 
-		if x.Auth == vault.AuthKey && x.KeyID != "" {
-			if i := slices.IndexFunc(d.Keys, func(k vault.Key) bool { return k.ID == x.KeyID }); i >= 0 {
-				out = append(out, fingerprint(d.Keys[i]))
+		if candidate.Auth == vault.AuthKey && candidate.KeyID != "" {
+			if index := slices.IndexFunc(data.Keys, func(key vault.Key) bool { return key.ID == candidate.KeyID }); index >= 0 {
+				out = append(out, fingerprint(data.Keys[index]))
 			}
 		}
 
 		switch {
-		case x.AgentKey != "":
-			out = append(out, x.AgentKey)
-		case x.Auth == vault.AuthAgent:
-			out = append(out, v.AgentKeys(x)...)
+		case candidate.AgentKey != "":
+			out = append(out, candidate.AgentKey)
+		case candidate.Auth == vault.AuthAgent:
+			out = append(out, view.AgentKeys(candidate)...)
 		}
 	}
 
 	return out
 }
 
-func (s *Server) revokeAccess(ctx context.Context, _ *mcp.CallToolRequest, in RevokeIn) (*mcp.CallToolResult, RevokeOut, error) {
-	out, err := s.doRevoke(ctx, in)
-	s.record(toolRevokeAccess, in.Host, out.Fingerprint, err)
+func (server *Server) revokeAccess(ctx context.Context, _ *mcp.CallToolRequest, in RevokeIn) (*mcp.CallToolResult, RevokeOut, error) {
+	out, err := server.doRevoke(ctx, in)
+	server.record(toolRevokeAccess, in.Host, out.Fingerprint, err)
 	return nil, out, err
 }
 
-func (s *Server) doRevoke(ctx context.Context, in RevokeIn) (RevokeOut, error) {
-	v, err := s.load(tierAccess)
+func (server *Server) doRevoke(ctx context.Context, in RevokeIn) (RevokeOut, error) {
+	view, err := server.load(tierAccess)
 
 	if err != nil {
 		return RevokeOut{}, err
 	}
 
-	h, err := findHost(v, in.Host)
+	host, err := findHost(view, in.Host)
 
 	if err != nil {
 		return RevokeOut{}, err
 	}
 
-	d := v.Data()
+	data := view.Data()
 	fp := strings.TrimSpace(in.Fingerprint)
 
 	switch {
 	case in.Key != "" && fp != "":
 		return RevokeOut{}, errOneKey
 	case in.Key != "":
-		k, err := findKey(d, in.Key)
+		key, err := findKey(data, in.Key)
 
 		if err != nil {
 			return RevokeOut{}, err
 		}
 
-		fp = fingerprint(k)
+		fp = fingerprint(key)
 	case fp == "":
 		return RevokeOut{}, errRevokeArg
 	}
 
-	out := RevokeOut{Host: h.Title(), Fingerprint: fp}
+	out := RevokeOut{Host: host.Title(), Fingerprint: fp}
 
-	if slices.Contains(protected(v, d, h), fp) {
+	if slices.Contains(protected(view, data, host), fp) {
 		return out, errLockout
 	}
 
-	files, closer, err := v.Files(ctx, h)
+	files, closer, err := view.Files(ctx, host)
 
 	if err != nil {
 		return out, err

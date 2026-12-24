@@ -79,138 +79,138 @@ const (
 
 var commandKeys = []key.Name{"C", "V", "F", "A", "+", "=", "-", "0", key.NameHome, key.NameEnd}
 
-func (v *View) filters() []event.Filter {
+func (view *View) filters() []event.Filter {
 	filters := []event.Filter{
-		key.FocusFilter{Target: v},
-		transfer.TargetFilter{Target: v, Type: mimeText},
+		key.FocusFilter{Target: view},
+		transfer.TargetFilter{Target: view, Type: mimeText},
 		pointer.Filter{
-			Target:  v,
+			Target:  view,
 			Kinds:   pointer.Press | pointer.Release | pointer.Drag | pointer.Move | pointer.Scroll | pointer.Leave | pointer.Cancel,
 			ScrollY: pointer.ScrollRange{Min: -scrollMax, Max: scrollMax},
 		},
-		key.Filter{Focus: v, Name: key.NameTab, Optional: allMods},
-		key.Filter{Focus: v, Name: "", Optional: allMods},
+		key.Filter{Focus: view, Name: key.NameTab, Optional: allMods},
+		key.Filter{Focus: view, Name: "", Optional: allMods},
 	}
 
 	if keys.Command != 0 {
 		for _, name := range commandKeys {
-			filters = append(filters, key.Filter{Focus: v, Name: name, Required: keys.Command, Optional: key.ModShift})
+			filters = append(filters, key.Filter{Focus: view, Name: name, Required: keys.Command, Optional: key.ModShift})
 		}
 	}
 
 	return filters
 }
 
-func (v *View) handleEvents(gtx layout.Context) {
+func (view *View) handleEvents(gtx layout.Context) {
 	for {
-		ev, ok := gtx.Event(v.filters()...)
+		ev, ok := gtx.Event(view.filters()...)
 
 		if !ok {
 			return
 		}
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case key.FocusEvent:
-			v.focused = e.Focus
-			v.touchInput()
+			view.focused = value.Focus
+			view.touchInput()
 
-			if e.Focus && v.OnFocus != nil {
-				v.OnFocus()
+			if value.Focus && view.OnFocus != nil {
+				view.OnFocus()
 			}
 
-			v.backend.Send(input.EncodeFocus(e.Focus, v.modes))
+			view.backend.Send(input.EncodeFocus(value.Focus, view.modes))
 		case key.EditEvent:
-			v.typeText(e.Text)
+			view.typeText(value.Text)
 		case key.Event:
-			if e.State == key.Press {
-				v.handleKey(gtx, e)
+			if value.State == key.Press {
+				view.handleKey(gtx, value)
 			}
 
-			v.updateHoverMods(e.Modifiers)
+			view.updateHoverMods(value.Modifiers)
 		case pointer.Event:
-			v.handlePointer(gtx, e)
+			view.handlePointer(gtx, value)
 		case transfer.DataEvent:
-			v.paste(e)
+			view.paste(value)
 		}
 	}
 }
 
-func (v *View) handleKey(gtx layout.Context, e key.Event) {
-	if v.shortcut(gtx, e) {
+func (view *View) handleKey(gtx layout.Context, keyEvent key.Event) {
+	if view.shortcut(gtx, keyEvent) {
 		return
 	}
 
-	if v.trackKey(e) {
+	if view.trackKey(keyEvent) {
 		return
 	}
 
-	if seq, ok := v.wordKey(e); ok {
-		v.send([]byte(seq))
+	if seq, ok := view.wordKey(keyEvent); ok {
+		view.send([]byte(seq))
 		return
 	}
 
-	mods := toMod(e.Modifiers)
+	mods := toMod(keyEvent.Modifiers)
 
-	if k, ok := specialKeys[e.Name]; ok {
-		v.send(input.EncodeKey(k, mods, v.modes))
+	if specialKey, ok := specialKeys[keyEvent.Name]; ok {
+		view.send(input.EncodeKey(specialKey, mods, view.modes))
 		return
 	}
 
-	ctrl := e.Modifiers.Contain(key.ModCtrl)
-	alt := e.Modifiers.Contain(key.ModAlt)
+	ctrl := keyEvent.Modifiers.Contain(key.ModCtrl)
+	alt := keyEvent.Modifiers.Contain(key.ModAlt)
 
 	if ctrl == alt {
 		return
 	}
 
-	r, ok := keyRune(e)
+	letter, ok := keyRune(keyEvent)
 
 	if !ok {
 		return
 	}
 
-	v.send(input.EncodeRune(r, mods))
+	view.send(input.EncodeRune(letter, mods))
 }
 
-func (v *View) shortcut(gtx layout.Context, e key.Event) bool {
-	m := e.Modifiers
-	ctrl := m.Contain(key.ModCtrl)
-	shift := m.Contain(key.ModShift)
+func (view *View) shortcut(gtx layout.Context, keyEvent key.Event) bool {
+	modifiers := keyEvent.Modifiers
+	ctrl := modifiers.Contain(key.ModCtrl)
+	shift := modifiers.Contain(key.ModShift)
 	ctrlShift := ctrl && shift
 
-	if keys.Command != 0 && m.Contain(keys.Command) {
+	if keys.Command != 0 && modifiers.Contain(keys.Command) {
 		ctrl, shift, ctrlShift = true, false, true
 	}
 
 	switch {
-	case ctrlShift && e.Name == "C":
-		v.copySelection(gtx)
-	case ctrl && !shift && e.Name == "C" && v.sel.active:
-		v.copySelection(gtx)
-		v.sel.clear()
-	case ctrlShift && e.Name == "V", shift && e.Name == "Insert":
-		gtx.Execute(clipboard.ReadCmd{Tag: v})
-	case ctrlShift && e.Name == "F":
-		v.search.show()
-	case ctrlShift && e.Name == "A":
-		v.selectAll()
-	case shift && !ctrl && e.Name == key.NamePageUp:
-		v.offset += v.rows - 1
-	case shift && !ctrl && e.Name == key.NamePageDown:
-		v.offset = max(v.offset-(v.rows-1), 0)
-	case ctrlShift && e.Name == key.NameHome:
-		v.offset = v.frame.Scrollback
-	case ctrlShift && e.Name == key.NameEnd:
-		v.offset = 0
-	case ctrl && (e.Name == "+" || e.Name == "="):
-		v.zoom(1)
-	case ctrl && e.Name == "-":
-		v.zoom(-1)
-	case ctrl && e.Name == "0":
-		v.set.TextSize = 13
-		v.m.px = 0
-	case ctrlShift && e.Name == key.NameF12:
-		v.Debug = !v.Debug
+	case ctrlShift && keyEvent.Name == "C":
+		view.copySelection(gtx)
+	case ctrl && !shift && keyEvent.Name == "C" && view.sel.active:
+		view.copySelection(gtx)
+		view.sel.clear()
+	case ctrlShift && keyEvent.Name == "V", shift && keyEvent.Name == "Insert":
+		gtx.Execute(clipboard.ReadCmd{Tag: view})
+	case ctrlShift && keyEvent.Name == "F":
+		view.search.show()
+	case ctrlShift && keyEvent.Name == "A":
+		view.selectAll()
+	case shift && !ctrl && keyEvent.Name == key.NamePageUp:
+		view.offset += view.rows - 1
+	case shift && !ctrl && keyEvent.Name == key.NamePageDown:
+		view.offset = max(view.offset-(view.rows-1), 0)
+	case ctrlShift && keyEvent.Name == key.NameHome:
+		view.offset = view.frame.Scrollback
+	case ctrlShift && keyEvent.Name == key.NameEnd:
+		view.offset = 0
+	case ctrl && (keyEvent.Name == "+" || keyEvent.Name == "="):
+		view.zoom(1)
+	case ctrl && keyEvent.Name == "-":
+		view.zoom(-1)
+	case ctrl && keyEvent.Name == "0":
+		view.set.TextSize = 13
+		view.metrics.px = 0
+	case ctrlShift && keyEvent.Name == key.NameF12:
+		view.Debug = !view.Debug
 	default:
 		return false
 	}
@@ -218,12 +218,12 @@ func (v *View) shortcut(gtx layout.Context, e key.Event) bool {
 	return true
 }
 
-func (v *View) wordKey(e key.Event) (string, bool) {
-	if e.Modifiers != key.ModCtrl || v.ConPTY || v.modes.AltScreen {
+func (view *View) wordKey(keyEvent key.Event) (string, bool) {
+	if keyEvent.Modifiers != key.ModCtrl || view.ConPTY || view.modes.AltScreen {
 		return "", false
 	}
 
-	switch e.Name {
+	switch keyEvent.Name {
 	case key.NameDeleteBackward:
 		return wordBack, true
 	case key.NameDeleteForward:
@@ -233,10 +233,10 @@ func (v *View) wordKey(e key.Event) (string, bool) {
 	return "", false
 }
 
-func keyRune(e key.Event) (rune, bool) {
-	name := string(e.Name)
+func keyRune(keyEvent key.Event) (rune, bool) {
+	name := string(keyEvent.Name)
 
-	if e.Name == key.NameSpace {
+	if keyEvent.Name == key.NameSpace {
 		return ' ', true
 	}
 
@@ -246,38 +246,38 @@ func keyRune(e key.Event) (rune, bool) {
 		return 0, false
 	}
 
-	r := rs[0]
+	letter := rs[0]
 
-	if !e.Modifiers.Contain(key.ModShift) {
-		r = []rune(strings.ToLower(name))[0]
+	if !keyEvent.Modifiers.Contain(key.ModShift) {
+		letter = []rune(strings.ToLower(name))[0]
 	}
 
-	return r, true
+	return letter, true
 }
 
-func toMod(m key.Modifiers) input.Mod {
+func toMod(modifiers key.Modifiers) input.Mod {
 	var out input.Mod
 
-	if m.Contain(key.ModShift) {
+	if modifiers.Contain(key.ModShift) {
 		out |= input.ModShift
 	}
 
-	if m.Contain(key.ModAlt) {
+	if modifiers.Contain(key.ModAlt) {
 		out |= input.ModAlt
 	}
 
-	if m.Contain(key.ModCtrl) {
+	if modifiers.Contain(key.ModCtrl) {
 		out |= input.ModCtrl
 	}
 
 	return out
 }
 
-func (v *View) cellAt(p f32.Point) (x, y int) {
-	px := int(p.X) - v.gridOff.X
-	py := int(p.Y) - v.gridOff.Y
-	x = min(max(px/v.m.w, 0), max(v.frame.Cols-1, 0))
-	y = py / v.m.h
+func (view *View) cellAt(point f32.Point) (x, y int) {
+	px := int(point.X) - view.gridOff.X
+	py := int(point.Y) - view.gridOff.Y
+	x = min(max(px/view.metrics.width, 0), max(view.frame.Cols-1, 0))
+	y = py / view.metrics.height
 
 	if py < 0 {
 		y = -1
@@ -286,199 +286,199 @@ func (v *View) cellAt(p f32.Point) (x, y int) {
 	return x, y
 }
 
-func (v *View) posAt(p f32.Point) vt.Pos {
-	x, y := v.cellAt(p)
-	y = min(max(y, 0), v.frame.Rows-1)
-	return vt.Pos{Line: v.frame.TopLine + y, Col: x}
+func (view *View) posAt(point f32.Point) vt.Pos {
+	x, y := view.cellAt(point)
+	y = min(max(y, 0), view.frame.Rows-1)
+	return vt.Pos{Line: view.frame.TopLine + y, Col: x}
 }
 
-func (v *View) reporting(m key.Modifiers) bool {
-	return v.modes.Mouse != vt.MouseNone && !m.Contain(key.ModShift)
+func (view *View) reporting(modifiers key.Modifiers) bool {
+	return view.modes.Mouse != vt.MouseNone && !modifiers.Contain(key.ModShift)
 }
 
-func (v *View) handlePointer(gtx layout.Context, e pointer.Event) {
-	if v.handleTouch(gtx, e) {
+func (view *View) handlePointer(gtx layout.Context, pointerEvent pointer.Event) {
+	if view.handleTouch(gtx, pointerEvent) {
 		return
 	}
 
-	switch e.Kind {
+	switch pointerEvent.Kind {
 	case pointer.Press:
-		v.wantFocus = true
-		v.touchInput()
+		view.wantFocus = true
+		view.touchInput()
 
-		if e.Buttons.Contain(pointer.ButtonSecondary) && !v.reporting(e.Modifiers) {
-			v.openMenu(e.Position.Round())
+		if pointerEvent.Buttons.Contain(pointer.ButtonSecondary) && !view.reporting(pointerEvent.Modifiers) {
+			view.openMenu(pointerEvent.Position.Round())
 			return
 		}
 
-		if v.reporting(e.Modifiers) {
-			v.reportMouse(e, input.MousePress)
+		if view.reporting(pointerEvent.Modifiers) {
+			view.reportMouse(pointerEvent, input.MousePress)
 			return
 		}
 
-		if e.Modifiers.Contain(keys.Link) && v.hover.active {
-			if v.OnOpenURL != nil {
-				v.OnOpenURL(v.hover.url)
+		if pointerEvent.Modifiers.Contain(keys.Link) && view.hover.active {
+			if view.OnOpenURL != nil {
+				view.OnOpenURL(view.hover.url)
 			}
 
 			return
 		}
 
-		if e.Buttons.Contain(pointer.ButtonPrimary) {
-			v.pressSelection(e)
+		if pointerEvent.Buttons.Contain(pointer.ButtonPrimary) {
+			view.pressSelection(pointerEvent)
 		}
 
 	case pointer.Drag:
-		if v.reporting(e.Modifiers) {
-			v.reportMouse(e, input.MouseMove)
+		if view.reporting(pointerEvent.Modifiers) {
+			view.reportMouse(pointerEvent, input.MouseMove)
 			return
 		}
 
-		v.dragSelection(e)
+		view.dragSelection(pointerEvent)
 
 	case pointer.Release:
-		if v.reporting(e.Modifiers) {
-			v.reportMouse(e, input.MouseUp)
+		if view.reporting(pointerEvent.Modifiers) {
+			view.reportMouse(pointerEvent, input.MouseUp)
 			return
 		}
 
-		if v.sel.dragging {
-			v.sel.dragging = false
+		if view.sel.dragging {
+			view.sel.dragging = false
 
-			if v.set.CopyOnSelect && v.sel.active {
-				v.copySelection(gtx)
+			if view.set.CopyOnSelect && view.sel.active {
+				view.copySelection(gtx)
 			}
 		}
 
 	case pointer.Move:
-		v.updateHover(e.Position, e.Modifiers)
+		view.updateHover(pointerEvent.Position, pointerEvent.Modifiers)
 
-		if v.modes.Mouse == vt.MouseMotion && !e.Modifiers.Contain(key.ModShift) {
-			v.reportMouse(e, input.MouseMove)
+		if view.modes.Mouse == vt.MouseMotion && !pointerEvent.Modifiers.Contain(key.ModShift) {
+			view.reportMouse(pointerEvent, input.MouseMove)
 		}
 
 	case pointer.Leave:
-		v.hover = hoverLink{}
+		view.hover = hoverLink{}
 
 	case pointer.Scroll:
-		v.scroll(e)
+		view.scroll(pointerEvent)
 	}
 }
 
-func (v *View) reportMouse(e pointer.Event, action input.MouseAction) {
-	x, y := v.cellAt(e.Position)
+func (view *View) reportMouse(pointerEvent pointer.Event, action input.MouseAction) {
+	x, y := view.cellAt(pointerEvent.Position)
 
-	if y < 0 || y >= v.frame.Rows {
+	if y < 0 || y >= view.frame.Rows {
 		return
 	}
 
-	b := input.MouseLeft
+	mouseButton := input.MouseLeft
 
 	switch {
-	case e.Buttons.Contain(pointer.ButtonSecondary):
-		b = input.MouseRight
-	case e.Buttons.Contain(pointer.ButtonTertiary):
-		b = input.MouseMiddle
-	case action == input.MouseMove && e.Buttons == 0:
-		b = input.MouseRelease
+	case pointerEvent.Buttons.Contain(pointer.ButtonSecondary):
+		mouseButton = input.MouseRight
+	case pointerEvent.Buttons.Contain(pointer.ButtonTertiary):
+		mouseButton = input.MouseMiddle
+	case action == input.MouseMove && pointerEvent.Buttons == 0:
+		mouseButton = input.MouseRelease
 	}
 
-	v.backend.Send(input.EncodeMouse(b, action, x, y, toMod(e.Modifiers), v.modes))
+	view.backend.Send(input.EncodeMouse(mouseButton, action, x, y, toMod(pointerEvent.Modifiers), view.modes))
 }
 
-func (v *View) scroll(e pointer.Event) {
-	v.scrollY += e.Scroll.Y
-	lines := int(v.scrollY / float32(v.m.h))
+func (view *View) scroll(pointerEvent pointer.Event) {
+	view.scrollY += pointerEvent.Scroll.Y
+	lines := int(view.scrollY / float32(view.metrics.height))
 
 	if lines == 0 {
 		return
 	}
 
-	v.scrollY -= float32(lines * v.m.h)
+	view.scrollY -= float32(lines * view.metrics.height)
 
-	if !v.modes.AltScreen && !v.reporting(e.Modifiers) {
-		v.offset = max(v.offset-lines, 0)
+	if !view.modes.AltScreen && !view.reporting(pointerEvent.Modifiers) {
+		view.offset = max(view.offset-lines, 0)
 		return
 	}
 
 	up := lines < 0
-	n := min(abs(lines), 10)
+	count := min(abs(lines), 10)
 
-	if v.reporting(e.Modifiers) {
-		x, y := v.cellAt(e.Position)
-		b := input.MouseButton(input.MouseWheelDown)
+	if view.reporting(pointerEvent.Modifiers) {
+		x, y := view.cellAt(pointerEvent.Position)
+		mouseButton := input.MouseButton(input.MouseWheelDown)
 
 		if up {
-			b = input.MouseWheelUp
+			mouseButton = input.MouseWheelUp
 		}
 
-		for range n {
-			v.backend.Send(input.EncodeMouse(b, input.MousePress, x, max(y, 0), 0, v.modes))
+		for range count {
+			view.backend.Send(input.EncodeMouse(mouseButton, input.MousePress, x, max(y, 0), 0, view.modes))
 		}
 
 		return
 	}
 
-	k := input.KeyDown
+	kind := input.KeyDown
 
 	if up {
-		k = input.KeyUp
+		kind = input.KeyUp
 	}
 
-	for range n * altScrollLines {
-		v.backend.Send(input.EncodeKey(k, 0, v.modes))
+	for range count * altScrollLines {
+		view.backend.Send(input.EncodeKey(kind, 0, view.modes))
 	}
 }
 
-func abs(n int) int {
-	if n < 0 {
-		return -n
+func abs(count int) int {
+	if count < 0 {
+		return -count
 	}
 
-	return n
+	return count
 }
 
-func (v *View) paste(e transfer.DataEvent) {
-	r := e.Open()
-	defer r.Close()
+func (view *View) paste(dataEvent transfer.DataEvent) {
+	reader := dataEvent.Open()
+	defer reader.Close()
 
-	data, err := io.ReadAll(r)
+	data, err := io.ReadAll(reader)
 
 	if err != nil || len(data) == 0 {
 		return
 	}
 
-	if v.OnPaste != nil && v.OnPaste(string(data)) {
+	if view.OnPaste != nil && view.OnPaste(string(data)) {
 		return
 	}
 
-	v.Paste(string(data))
+	view.Paste(string(data))
 }
 
-func (v *View) Paste(text string) {
-	v.word = v.word[:0]
-	v.send(input.EncodePaste(text, v.modes))
+func (view *View) Paste(text string) {
+	view.word = view.word[:0]
+	view.send(input.EncodePaste(text, view.modes))
 }
 
-func (v *View) send(p []byte) {
-	if len(p) == 0 {
+func (view *View) send(data []byte) {
+	if len(data) == 0 {
 		return
 	}
 
-	v.offset = 0
-	v.fling = flingState{}
-	v.sel.clear()
-	v.touchInput()
-	v.backend.Send(p)
+	view.offset = 0
+	view.fling = flingState{}
+	view.sel.clear()
+	view.touchInput()
+	view.backend.Send(data)
 }
 
-func (v *View) copySelection(gtx layout.Context) {
-	if !v.sel.active {
+func (view *View) copySelection(gtx layout.Context) {
+	if !view.sel.active {
 		return
 	}
 
-	a, b := v.sel.bounds()
-	text := v.backend.Terminal().TextRange(a, b)
+	first, second := view.sel.bounds()
+	text := view.backend.Terminal().TextRange(first, second)
 
 	if text == "" {
 		return
@@ -487,30 +487,30 @@ func (v *View) copySelection(gtx layout.Context) {
 	gtx.Execute(clipboard.WriteCmd{Type: mimeText, Data: io.NopCloser(strings.NewReader(text))})
 }
 
-func (v *View) VisibleText() string {
-	f := &v.frame
-	first := f.TopLine
-	last := f.TopLine + f.Rows - 1
-	text := v.backend.Terminal().TextRange(vt.Pos{Line: first}, vt.Pos{Line: last, Col: f.Cols - 1})
+func (view *View) VisibleText() string {
+	frame := &view.frame
+	first := frame.TopLine
+	last := frame.TopLine + frame.Rows - 1
+	text := view.backend.Terminal().TextRange(vt.Pos{Line: first}, vt.Pos{Line: last, Col: frame.Cols - 1})
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 
-	for i, l := range lines {
-		lines[i] = strings.TrimRight(l, " \t\x00")
+	for index, line := range lines {
+		lines[index] = strings.TrimRight(line, " \t\x00")
 	}
 
 	return strings.TrimRight(strings.Join(lines, "\n"), "\n")
 }
 
-func (v *View) selectAll() {
-	f := &v.frame
-	first := f.TopLine + f.Offset - f.Scrollback
-	last := f.TopLine + f.Offset + f.Rows - 1
-	v.sel = selection{active: true, anchor: vt.Pos{Line: first}, head: vt.Pos{Line: last, Col: f.Cols - 1}}
+func (view *View) selectAll() {
+	frame := &view.frame
+	first := frame.TopLine + frame.Offset - frame.Scrollback
+	last := frame.TopLine + frame.Offset + frame.Rows - 1
+	view.sel = selection{active: true, anchor: vt.Pos{Line: first}, head: vt.Pos{Line: last, Col: frame.Cols - 1}}
 }
 
-func (v *View) openMenu(at image.Point) {
+func (view *View) openMenu(at image.Point) {
 	items := []kit.MenuItem{
-		menuCopy:       {Label: "Copy", Icon: icons.Copy, Shortcut: "Ctrl+Shift+C", Disabled: !v.sel.active},
+		menuCopy:       {Label: "Copy", Icon: icons.Copy, Shortcut: "Ctrl+Shift+C", Disabled: !view.sel.active},
 		menuPaste:      {Label: "Paste", Icon: icons.Paste, Shortcut: "Ctrl+Shift+V"},
 		menuSelectAll:  {Label: "Select all", Shortcut: "Ctrl+Shift+A"},
 		menuSep1:       kit.Separator(),
@@ -523,59 +523,59 @@ func (v *View) openMenu(at image.Point) {
 		menuClose:      {Label: "Close panel", Icon: icons.Close, Shortcut: "Ctrl+Shift+W"},
 	}
 
-	v.extras = nil
+	view.extras = nil
 
-	if v.Extras != nil {
-		v.extras = v.Extras()
+	if view.Extras != nil {
+		view.extras = view.Extras()
 	}
 
-	if len(v.extras) > 0 {
+	if len(view.extras) > 0 {
 		items = append(items, kit.Separator())
 
-		for _, e := range v.extras {
-			items = append(items, e.Item)
+		for _, extra := range view.extras {
+			items = append(items, extra.Item)
 		}
 	}
 
-	v.menu.Open(items, at)
+	view.menu.Open(items, at)
 }
 
-func (v *View) handleMenu(gtx layout.Context) {
-	i, ok := v.menu.Chosen()
+func (view *View) handleMenu(gtx layout.Context) {
+	index, ok := view.menu.Chosen()
 
 	if !ok {
 		return
 	}
 
-	v.wantFocus = true
+	view.wantFocus = true
 
-	switch i {
+	switch index {
 	case menuCopy:
-		v.copySelection(gtx)
+		view.copySelection(gtx)
 	case menuPaste:
-		gtx.Execute(clipboard.ReadCmd{Tag: v})
+		gtx.Execute(clipboard.ReadCmd{Tag: view})
 	case menuSelectAll:
-		v.selectAll()
+		view.selectAll()
 	case menuFind:
-		v.search.show()
+		view.search.show()
 	case menuClear:
-		v.backend.Terminal().Clear()
-		v.backend.Send([]byte{0x0c})
+		view.backend.Terminal().Clear()
+		view.backend.Send([]byte{0x0c})
 	case menuSplitRight:
-		v.action(ActionSplitRight)
+		view.action(ActionSplitRight)
 	case menuSplitDown:
-		v.action(ActionSplitDown)
+		view.action(ActionSplitDown)
 	case menuClose:
-		v.action(ActionClosePane)
+		view.action(ActionClosePane)
 	default:
-		if j := i - menuExtras - 1; j >= 0 && j < len(v.extras) {
-			v.action(v.extras[j].Action)
+		if next := index - menuExtras - 1; next >= 0 && next < len(view.extras) {
+			view.action(view.extras[next].Action)
 		}
 	}
 }
 
-func (v *View) action(a string) {
-	if v.OnAction != nil {
-		v.OnAction(a)
+func (view *View) action(address string) {
+	if view.OnAction != nil {
+		view.OnAction(address)
 	}
 }

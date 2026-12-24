@@ -27,9 +27,9 @@ func write(t *testing.T, dir, name, body string) string {
 func entry(t *testing.T, res Result, alias string) Entry {
 	t.Helper()
 
-	for _, e := range res.Entries {
-		if e.Alias == alias {
-			return e
+	for _, entry := range res.Entries {
+		if entry.Alias == alias {
+			return entry
 		}
 	}
 
@@ -84,7 +84,7 @@ Host *
 		t.Fatalf("db-legacy: %+v", legacy)
 	}
 
-	if slices.ContainsFunc(res.Entries, func(e Entry) bool { return e.Alias == "*" || e.Alias == "web-*" }) {
+	if slices.ContainsFunc(res.Entries, func(entry Entry) bool { return entry.Alias == "*" || entry.Alias == "web-*" }) {
 		t.Fatal("wildcard patterns must not become hosts")
 	}
 }
@@ -117,19 +117,19 @@ Match exec "test -f /tmp/x"
 		t.Fatal(err)
 	}
 
-	a := entry(t, res, "inc-a")
+	first := entry(t, res, "inc-a")
 
-	if a.HostName != "a.internal" || a.User != "from-include" || a.Port != 2022 {
-		t.Fatalf("inc-a: %+v", a)
+	if first.HostName != "a.internal" || first.User != "from-include" || first.Port != 2022 {
+		t.Fatalf("inc-a: %+v", first)
 	}
 
-	b := entry(t, res, "inc-b")
+	second := entry(t, res, "inc-b")
 
-	if b.HostName != "b.internal" || b.User != "from-include" || b.Port != 2201 {
-		t.Fatalf("inc-b: %+v", b)
+	if second.HostName != "b.internal" || second.User != "from-include" || second.Port != 2201 {
+		t.Fatalf("inc-b: %+v", second)
 	}
 
-	if !slices.ContainsFunc(res.Skipped, func(s Skipped) bool { return s.Name == "Match exec" }) {
+	if !slices.ContainsFunc(res.Skipped, func(skipped Skipped) bool { return skipped.Name == "Match exec" }) {
 		t.Fatalf("Match exec not reported: %+v", res.Skipped)
 	}
 }
@@ -199,14 +199,14 @@ func TestFormatRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a, b := entry(t, res, "a"), entry(t, res, "b")
+	first, second := entry(t, res, "a"), entry(t, res, "b")
 
-	if a.Port != 2222 || !slices.Equal(a.Jump, []string{"b", "c"}) || !a.IdentitiesOnly || a.User != "me" {
-		t.Fatalf("a: %+v", a)
+	if first.Port != 2222 || !slices.Equal(first.Jump, []string{"b", "c"}) || !first.IdentitiesOnly || first.User != "me" {
+		t.Fatalf("a: %+v", first)
 	}
 
-	if b.ProxyCommand != "nc %h %p" || !b.ForwardAgent || b.Agent != "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" {
-		t.Fatalf("b: %+v", b)
+	if second.ProxyCommand != "nc %h %p" || !second.ForwardAgent || second.Agent != "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" {
+		t.Fatalf("b: %+v", second)
 	}
 }
 
@@ -225,9 +225,9 @@ func TestGlob(t *testing.T) {
 		{"*a*a*a*a*a*a*a*a*b", strings.Repeat("a", 200), false},
 	}
 
-	for _, c := range cases {
-		if got := glob(c.pattern, c.s); got != c.want {
-			t.Errorf("glob(%q, %q) = %v", c.pattern, c.s, got)
+	for _, test := range cases {
+		if got := glob(test.pattern, test.s); got != test.want {
+			t.Errorf("glob(%q, %q) = %v", test.pattern, test.s, got)
 		}
 	}
 }

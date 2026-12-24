@@ -27,21 +27,21 @@ import (
 
 const maxJumpDepth = 5
 
-func (a *App) DefaultProfile() shell.Profile {
-	for _, p := range a.profiles {
-		if p.ID == a.settings.Shell {
-			return p
+func (app *App) DefaultProfile() shell.Profile {
+	for _, profile := range app.profiles {
+		if profile.ID == app.settings.Shell {
+			return profile
 		}
 	}
 
-	return a.profiles[0]
+	return app.profiles[0]
 }
 
-func (a *App) termSettings() termview.Settings {
-	s := a.settings
+func (app *App) termSettings() termview.Settings {
+	settings := app.settings
 	style := vt.CursorBlock
 
-	switch s.CursorStyle {
+	switch settings.CursorStyle {
 	case config.CursorBar:
 		style = vt.CursorBar
 	case config.CursorUnderline:
@@ -49,205 +49,205 @@ func (a *App) termSettings() termview.Settings {
 	}
 
 	return termview.Settings{
-		TextSize:     unit.Sp(s.FontSize),
-		LineHeight:   s.LineHeight,
+		TextSize:     unit.Sp(settings.FontSize),
+		LineHeight:   settings.LineHeight,
 		CursorStyle:  style,
-		CursorBlink:  s.CursorBlink,
-		CopyOnSelect: s.CopyOnSelect,
-		Ligatures:    s.Ligatures,
-		Highlight:    s.Highlight,
+		CursorBlink:  settings.CursorBlink,
+		CopyOnSelect: settings.CopyOnSelect,
+		Ligatures:    settings.Ligatures,
+		Highlight:    settings.Highlight,
 	}
 }
 
-func (a *App) newPane(s *session.Session) *Pane {
-	p := &Pane{sess: s, icon: icons.Terminal, color: a.th().TextMuted}
-	p.view = termview.New(s, a.kit, a.glyphs, a.termSettings())
-	p.view.ConPTY = s.Kind == session.Local && runtime.GOOS == "windows"
-	p.view.OnOpenURL = func(link string) {
+func (app *App) newPane(sess *session.Session) *Pane {
+	pane := &Pane{sess: sess, icon: icons.Terminal, color: app.th().TextMuted}
+	pane.view = termview.New(sess, app.kit, app.glyphs, app.termSettings())
+	pane.view.ConPTY = sess.Kind == session.Local && runtime.GOOS == "windows"
+	pane.view.OnOpenURL = func(link string) {
 		if !openURL(link) {
-			a.toasts.Error("Link not opened", "Windgate only opens http and https links.")
+			app.toasts.Error("Link not opened", "Windgate only opens http and https links.")
 		}
 	}
-	p.view.OnAction = func(action string) { a.paneAction(p, action) }
-	p.view.OnFocus = func() { a.focusPane(p) }
-	p.view.Expand = func(word string) (string, bool) { return a.expandTrigger(p, word) }
-	p.view.Extras = func() []termview.Extra { return a.paneExtras(p) }
-	p.view.OnPaste = func(text string) bool { return a.guardPaste(p, text) }
-	a.applyTriggersTo(p)
-	return p
+	pane.view.OnAction = func(action string) { app.paneAction(pane, action) }
+	pane.view.OnFocus = func() { app.focusPane(pane) }
+	pane.view.Expand = func(word string) (string, bool) { return app.expandTrigger(pane, word) }
+	pane.view.Extras = func() []termview.Extra { return app.paneExtras(pane) }
+	pane.view.OnPaste = func(text string) bool { return app.guardPaste(pane, text) }
+	app.applyTriggersTo(pane)
+	return pane
 }
 
-func (a *App) paneAction(p *Pane, action string) {
-	a.focusPane(p)
+func (app *App) paneAction(pane *Pane, action string) {
+	app.focusPane(pane)
 
 	switch action {
 	case termview.ActionSplitRight:
-		a.ws.split(a, true)
+		app.ws.split(app, true)
 	case termview.ActionSplitDown:
-		a.ws.split(a, false)
+		app.ws.split(app, false)
 	case termview.ActionClosePane:
-		a.ws.closePane(p)
+		app.ws.closePane(pane)
 	case actionLog:
-		a.toggleLog(p)
+		app.toggleLog(pane)
 	case actionBroadcast:
-		a.toggleBroadcast(p)
+		app.toggleBroadcast(pane)
 	case actionCast:
-		a.toggleCast(p)
+		app.toggleCast(pane)
 	}
 }
 
-func (a *App) focusPane(p *Pane) {
-	for i, t := range a.ws.tabs {
-		if leaf, _ := t.root.find(p, nil); leaf != nil {
-			t.active = p
-			a.ws.active = i
+func (app *App) focusPane(pane *Pane) {
+	for index, tab := range app.ws.tabs {
+		if leaf, _ := tab.root.find(pane, nil); leaf != nil {
+			tab.active = pane
+			app.ws.active = index
 			return
 		}
 	}
 }
 
-func (a *App) newLocalPane(pr shell.Profile) *Pane {
-	return a.newLocalPaneIn(pr, "")
+func (app *App) newLocalPane(pr shell.Profile) *Pane {
+	return app.newLocalPaneIn(pr, "")
 }
 
-func (a *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
+func (app *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
 	shownAt := new(atomic.Uint64)
-	s := session.New(session.Options{
+	sess := session.New(session.Options{
 		Kind:        session.Local,
 		Command:     pr.Command,
 		Dir:         dir,
 		Cols:        120,
 		Rows:        32,
-		Scrollback:  a.settings.Scrollback,
+		Scrollback:  app.settings.Scrollback,
 		Title:       pr.Name,
-		OnChange:    a.Invalidate,
-		OnOutput:    a.redrawOnOutput(shownAt),
-		OnClipboard: a.serverCopy(pr.Name),
+		OnChange:    app.Invalidate,
+		OnOutput:    app.redrawOnOutput(shownAt),
+		OnClipboard: app.serverCopy(pr.Name),
 	})
-	p := a.newPane(s)
-	p.shownAt = shownAt
-	p.origin = origin{Profile: pr.ID, Command: pr.Command, Title: pr.Name}
-	return p
+	pane := app.newPane(sess)
+	pane.shownAt = shownAt
+	pane.origin = origin{Profile: pr.ID, Command: pr.Command, Title: pr.Name}
+	return pane
 }
 
-func (a *App) NewLocalTab(pr shell.Profile) {
-	a.ws.addTab(a.newLocalPane(pr))
+func (app *App) NewLocalTab(pr shell.Profile) {
+	app.ws.addTab(app.newLocalPane(pr))
 }
 
-func (a *App) newSSHPane(h vault.Host) *Pane {
-	return a.newSSHPaneIn(h, "")
+func (app *App) newSSHPane(host vault.Host) *Pane {
+	return app.newSSHPaneIn(host, "")
 }
 
-func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
-	go a.vault.TouchHost(h.ID)
+func (app *App) newSSHPaneIn(host vault.Host, dir string) *Pane {
+	go app.vault.TouchHost(host.ID)
 	asker := new(int)
 	shownAt := new(atomic.Uint64)
 
-	s := session.New(session.Options{
+	sess := session.New(session.Options{
 		Kind:        session.SSH,
-		OnClipboard: a.serverCopy(h.Title()),
-		Target:      a.target(h, 0),
-		Vault:       a.vault,
-		Hooks:       a.hooksFor(asker),
-		Redact: func(s string) string {
-			if r := a.redactor(); r != nil {
-				return r(s)
+		OnClipboard: app.serverCopy(host.Title()),
+		Target:      app.target(host, 0),
+		Vault:       app.vault,
+		Hooks:       app.hooksFor(asker),
+		Redact: func(text string) string {
+			if redactor := app.redactor(); redactor != nil {
+				return redactor(text)
 			}
 
-			return s
+			return text
 		},
-		KeepAlive:  time.Duration(a.keepAlive.Load()) * time.Second,
+		KeepAlive:  time.Duration(app.keepAlive.Load()) * time.Second,
 		Cols:       120,
 		Rows:       32,
-		Scrollback: a.settings.Scrollback,
-		Title:      h.Title(),
-		OnChange:   a.Invalidate,
-		OnOutput:   a.redrawOnOutput(shownAt),
-		OnConnect: func(c *sshx.Client) {
-			a.autoTunnels(h.ID, c)
-			go a.detectOS(h.ID, c)
+		Scrollback: app.settings.Scrollback,
+		Title:      host.Title(),
+		OnChange:   app.Invalidate,
+		OnOutput:   app.redrawOnOutput(shownAt),
+		OnConnect: func(client *sshx.Client) {
+			app.autoTunnels(host.ID, client)
+			go app.detectOS(host.ID, client)
 		},
 		Dir: dir,
 	})
 
-	p := a.newPane(s)
-	p.asker = asker
-	p.shownAt = shownAt
-	p.icon = icons.Server
-	p.color = a.th().TextMuted
-	p.origin = origin{HostID: h.ID}
+	pane := app.newPane(sess)
+	pane.asker = asker
+	pane.shownAt = shownAt
+	pane.icon = icons.Server
+	pane.color = app.th().TextMuted
+	pane.origin = origin{HostID: host.ID}
 
-	if h.ID == "" {
-		quick := h
+	if host.ID == "" {
+		quick := host
 		quick.Password = ""
-		p.origin = origin{Host: &quick}
+		pane.origin = origin{Host: &quick}
 	}
 
-	return p
+	return pane
 }
 
-func (a *App) detectOS(hostID string, c *sshx.Client) {
+func (app *App) detectOS(hostID string, client *sshx.Client) {
 	if hostID == "" {
 		return
 	}
 
-	name, err := sshx.DetectOS(c)
+	name, err := sshx.DetectOS(client)
 
 	if err != nil || name == "" {
 		return
 	}
 
-	if a.vault.SetHostOS(hostID, name) == nil {
-		a.Invalidate()
+	if app.vault.SetHostOS(hostID, name) == nil {
+		app.Invalidate()
 	}
 }
 
-func (a *App) Connect(h vault.Host) {
-	a.ws.addTab(a.newSSHPane(h))
-	a.sftpOnConnect(h)
+func (app *App) Connect(host vault.Host) {
+	app.ws.addTab(app.newSSHPane(host))
+	app.sftpOnConnect(host)
 }
 
-func (a *App) sftpOnConnect(h vault.Host) {
-	if h.OpensSFTP(a.settings.SFTPOnConnect) {
-		a.tools.show(a, a.tools.sftp)
+func (app *App) sftpOnConnect(host vault.Host) {
+	if host.OpensSFTP(app.settings.SFTPOnConnect) {
+		app.tools.show(app, app.tools.sftp)
 	}
 }
 
-func (a *App) target(h vault.Host, depth int) sshx.Target {
-	t := sshx.Target{Host: h}
+func (app *App) target(host vault.Host, depth int) sshx.Target {
+	target := sshx.Target{Host: host}
 
-	if h.Auth == vault.AuthKey && h.KeyID != "" {
-		if k, ok := a.vault.Key(h.KeyID); ok {
-			t.Key = &k
+	if host.Auth == vault.AuthKey && host.KeyID != "" {
+		if stored, ok := app.vault.Key(host.KeyID); ok {
+			target.Key = &stored
 		}
 	}
 
-	if h.JumpID != "" && h.JumpID != h.ID && depth < maxJumpDepth {
-		if j, ok := a.vault.Host(h.JumpID); ok {
-			jt := a.target(j, depth+1)
-			t.Jump = &jt
+	if host.JumpID != "" && host.JumpID != host.ID && depth < maxJumpDepth {
+		if jump, ok := app.vault.Host(host.JumpID); ok {
+			jt := app.target(jump, depth+1)
+			target.Jump = &jt
 		}
 	}
 
-	return t
+	return target
 }
 
-func (a *App) hooks() sshx.Hooks {
-	return a.hooksFor(nil)
+func (app *App) hooks() sshx.Hooks {
+	return app.hooksFor(nil)
 }
 
-func (a *App) hooksFor(owner *int) sshx.Hooks {
+func (app *App) hooksFor(owner *int) sshx.Hooks {
 	return sshx.Hooks{
 		ConfirmHostKey: func(info sshx.HostKeyInfo) bool {
-			r := a.ask(&prompt{kind: promptHostKey, hostKey: info, owner: owner})
-			return r.ok
+			reply := app.ask(&prompt{kind: promptHostKey, hostKey: info, owner: owner})
+			return reply.ok
 		},
 		AskPassword: func(msg string) (string, bool) {
-			r := a.ask(&prompt{kind: promptSecret, message: msg, owner: owner})
-			return r.text, r.ok
+			reply := app.ask(&prompt{kind: promptSecret, message: msg, owner: owner})
+			return reply.text, reply.ok
 		},
-		KeyPassphrase: func(k vault.Key) (string, bool) { return a.keyPassphrase(k, owner) },
-		KnownHosts:    sshx.SystemHosts{Read: a.settings.SystemKnownHosts, Write: a.settings.WriteKnownHosts},
+		KeyPassphrase: func(stored vault.Key) (string, bool) { return app.keyPassphrase(stored, owner) },
+		KnownHosts:    sshx.SystemHosts{Read: app.settings.SystemKnownHosts, Write: app.settings.WriteKnownHosts},
 	}
 }
 
@@ -268,7 +268,7 @@ type promptReply struct {
 }
 
 type prompt struct {
-	a       *App
+	app     *App
 	kind    int
 	title   string
 	message string
@@ -293,21 +293,21 @@ type promptQueue struct {
 	items []*prompt
 }
 
-func (q *promptQueue) push(p *prompt) {
-	q.mu.Lock()
-	q.items = append(q.items, p)
-	q.mu.Unlock()
+func (queue *promptQueue) push(prompt *prompt) {
+	queue.mu.Lock()
+	queue.items = append(queue.items, prompt)
+	queue.mu.Unlock()
 }
 
-func (q *promptQueue) peek() *prompt {
-	return q.find(nil)
+func (queue *promptQueue) peek() *prompt {
+	return queue.find(nil)
 }
 
-func (q *promptQueue) find(owner *int) *prompt {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+func (queue *promptQueue) find(owner *int) *prompt {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
 
-	for _, it := range q.items {
+	for _, it := range queue.items {
 		if it.owner == owner {
 			return it
 		}
@@ -316,131 +316,131 @@ func (q *promptQueue) find(owner *int) *prompt {
 	return nil
 }
 
-func (q *promptQueue) pop(p *prompt) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+func (queue *promptQueue) pop(prompt *prompt) {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
 
-	for i, it := range q.items {
-		if it == p {
-			q.items = append(q.items[:i], q.items[i+1:]...)
+	for index, it := range queue.items {
+		if it == prompt {
+			queue.items = append(queue.items[:index], queue.items[index+1:]...)
 			return
 		}
 	}
 }
 
-func (a *App) ask(p *prompt) promptReply {
-	p.a = a
-	p.reply = make(chan promptReply, 1)
-	p.editor.SingleLine = true
-	p.editor.Submit = true
-	p.editor.Mask = '•'
+func (app *App) ask(prompt *prompt) promptReply {
+	prompt.app = app
+	prompt.reply = make(chan promptReply, 1)
+	prompt.editor.SingleLine = true
+	prompt.editor.Submit = true
+	prompt.editor.Mask = '•'
 
-	a.prompts.push(p)
-	a.Invalidate()
-	return <-p.reply
+	app.prompts.push(prompt)
+	app.Invalidate()
+	return <-prompt.reply
 }
 
-func (p *prompt) answer(a *App, r promptReply) bool {
-	a.prompts.pop(p)
-	p.reply <- r
+func (prompt *prompt) answer(app *App, reply promptReply) bool {
+	app.prompts.pop(prompt)
+	prompt.reply <- reply
 	return true
 }
 
-func (p *prompt) Layout(gtx C) bool {
-	if p.handle(gtx) {
+func (prompt *prompt) Layout(gtx Context) bool {
+	if prompt.handle(gtx) {
 		return true
 	}
 
-	return p.a.kit.Dialog(gtx, &p.dlg, p.opts(gtx)) && p.answer(p.a, promptReply{})
+	return prompt.app.kit.Dialog(gtx, &prompt.dlg, prompt.opts(gtx)) && prompt.answer(prompt.app, promptReply{})
 }
 
-func (p *prompt) handle(gtx C) bool {
-	a := p.a
+func (prompt *prompt) handle(gtx Context) bool {
+	app := prompt.app
 
-	if p.ok.Clicked(gtx) {
-		return p.answer(a, promptReply{ok: true, text: p.editor.Text(), remember: p.keep.Value})
+	if prompt.ok.Clicked(gtx) {
+		return prompt.answer(app, promptReply{ok: true, text: prompt.editor.Text(), remember: prompt.keep.Value})
 	}
 
-	if p.cancel.Clicked(gtx) {
-		return p.answer(a, promptReply{})
+	if prompt.cancel.Clicked(gtx) {
+		return prompt.answer(app, promptReply{})
 	}
 
-	for i := range p.actions {
-		if p.actions[i].Clicked(gtx) {
-			return p.answer(a, promptReply{ok: true, action: i, remember: p.keep.Value})
+	for index := range prompt.actions {
+		if prompt.actions[index].Clicked(gtx) {
+			return prompt.answer(app, promptReply{ok: true, action: index, remember: prompt.keep.Value})
 		}
 	}
 
 	for {
-		ev, ok := p.editor.Update(gtx)
+		ev, ok := prompt.editor.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			return p.answer(a, promptReply{ok: true, text: p.editor.Text(), remember: p.keep.Value})
+			return prompt.answer(app, promptReply{ok: true, text: prompt.editor.Text(), remember: prompt.keep.Value})
 		}
 	}
 
-	if p.kind == promptSecret && !p.focused {
-		gtx.Execute(key.FocusCmd{Tag: &p.editor})
-		p.focused = true
+	if prompt.kind == promptSecret && !prompt.focused {
+		gtx.Execute(key.FocusCmd{Tag: &prompt.editor})
+		prompt.focused = true
 	}
 
 	return false
 }
 
-func (p *prompt) opts(gtx C) kit.DialogOpts {
-	a := p.a
-	k := a.kit
-	th := a.th()
+func (prompt *prompt) opts(gtx Context) kit.DialogOpts {
+	app := prompt.app
+	ui := app.kit
+	th := app.th()
 	opts := kit.DialogOpts{Width: 460}
 
-	switch p.kind {
+	switch prompt.kind {
 	case promptSecret:
 		opts.Title = "Authentication"
 
-		if p.title != "" {
-			opts.Title = p.title
+		if prompt.title != "" {
+			opts.Title = prompt.title
 		}
 
-		opts.Body = func(gtx C) D {
+		opts.Body = func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return k.Text(gtx, p.message) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Text(gtx, prompt.message) }),
 				layout.Rigid(kit.Gap(10)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					hint := "Password"
 
-					if p.offer {
+					if prompt.offer {
 						hint = "Passphrase"
 					}
 
-					return k.Field(gtx, &p.editor, kit.FieldOpts{Icon: icons.Lock, Hint: hint})
+					return ui.Field(gtx, &prompt.editor, kit.FieldOpts{Icon: icons.Lock, Hint: hint})
 				}),
-				layout.Rigid(func(gtx C) D {
-					if !p.offer {
-						return D{}
+				layout.Rigid(func(gtx Context) Dimensions {
+					if !prompt.offer {
+						return Dimensions{}
 					}
 
-					return layout.Inset{Top: 10}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, &p.keep, "Remember it in the vault") })
+					return layout.Inset{Top: 10}.Layout(gtx, func(gtx Context) Dimensions { return ui.Checkbox(gtx, &prompt.keep, "Remember it in the vault") })
 				}),
 			)
 		}
 		opts.Footer = kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &p.ok, kit.Primary, nil, "OK") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &prompt.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &prompt.ok, kit.Primary, nil, "OK") },
 		)
 
 	case promptHostKey:
-		info := p.hostKey
+		info := prompt.hostKey
 		opts.Title = "Verify server"
 
 		if info.Changed {
 			opts.Title = "The server key has changed!"
 		}
 
-		opts.Body = func(gtx C) D {
+		opts.Body = func(gtx Context) Dimensions {
 			msg := fmt.Sprintf("This is your first connection to %s. Check that the fingerprint matches the server's.", info.Host)
 
 			if info.Changed {
@@ -448,23 +448,23 @@ func (p *prompt) opts(gtx C) kit.DialogOpts {
 			}
 
 			rows := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{MaxLines: 4}, msg)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{MaxLines: 4}, msg)
 				}),
 				layout.Rigid(kit.Gap(12)),
-				layout.Rigid(func(gtx C) D { return k.Small(gtx, info.KeyType) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Small(gtx, info.KeyType) }),
 				layout.Rigid(kit.Gap(4)),
-				layout.Rigid(func(gtx C) D {
-					return k.CodeBox(gtx, info.Fingerprint, th.Text)
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.CodeBox(gtx, info.Fingerprint, th.Text)
 				}),
 			}
 
 			if info.Changed {
 				rows = append(rows,
 					layout.Rigid(kit.Gap(10)),
-					layout.Rigid(func(gtx C) D { return k.Small(gtx, "Previous fingerprint") }),
-					layout.Rigid(func(gtx C) D {
-						return k.CodeBox(gtx, info.OldFingerprint, th.Danger)
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Small(gtx, "Previous fingerprint") }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.CodeBox(gtx, info.OldFingerprint, th.Danger)
 					}),
 				)
 			}
@@ -478,87 +478,91 @@ func (p *prompt) opts(gtx C) kit.DialogOpts {
 		}
 
 		opts.Footer = kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &p.ok, kind, icons.Shield, label) },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &prompt.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &prompt.ok, kind, icons.Shield, label) },
 		)
 
 	case promptTrustHosts:
 		opts.Title = "Trust these servers?"
 		opts.Width = 520
-		opts.Body = func(gtx C) D { return p.trustHostsBody(gtx) }
+		opts.Body = func(gtx Context) Dimensions { return prompt.trustHostsBody(gtx) }
 		opts.Footer = kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &p.cancel, kit.Ghost, nil, "Skip them") },
-			func(gtx C) D { return k.Button(gtx, &p.ok, kit.Primary, icons.Shield, "Trust these servers") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &prompt.cancel, kit.Ghost, nil, "Skip them") },
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, &prompt.ok, kit.Primary, icons.Shield, "Trust these servers")
+			},
 		)
 
 	case promptChoice:
-		opts.Title = p.choice.Title
-		opts.Body = func(gtx C) D { return p.choiceBody(gtx) }
-		opts.Footer = kit.Buttons(p.choiceButtons()...)
+		opts.Title = prompt.choice.Title
+		opts.Body = func(gtx Context) Dimensions { return prompt.choiceBody(gtx) }
+		opts.Footer = kit.Buttons(prompt.choiceButtons()...)
 	}
 
 	return opts
 }
 
-func (p *prompt) choiceBody(gtx C) D {
-	k := p.a.kit
+func (prompt *prompt) choiceBody(gtx Context) Dimensions {
+	ui := prompt.app.kit
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 6}, p.choice.Message)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Color: ui.Th.TextMuted, MaxLines: 6}, prompt.choice.Message)
 		}),
-		layout.Rigid(func(gtx C) D {
-			if p.choice.All == "" {
-				return D{}
+		layout.Rigid(func(gtx Context) Dimensions {
+			if prompt.choice.All == "" {
+				return Dimensions{}
 			}
 
-			return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D { return k.Checkbox(gtx, &p.keep, p.choice.All) })
+			return layout.Inset{Top: 14}.Layout(gtx, func(gtx Context) Dimensions { return ui.Checkbox(gtx, &prompt.keep, prompt.choice.All) })
 		}),
 	)
 }
 
-func (p *prompt) choiceButtons() []kit.W {
-	out := make([]kit.W, len(p.choice.Actions))
+func (prompt *prompt) choiceButtons() []kit.Widget {
+	out := make([]kit.Widget, len(prompt.choice.Actions))
 
-	for i, action := range p.choice.Actions {
+	for index, action := range prompt.choice.Actions {
 		kind := kit.Secondary
 
 		if action.Danger {
 			kind = kit.Danger
 		}
 
-		if i == 0 {
+		if index == 0 {
 			kind = kit.Ghost
 		}
 
-		out[i] = func(gtx C) D { return p.a.kit.Button(gtx, &p.actions[i], kind, nil, action.Label) }
+		out[index] = func(gtx Context) Dimensions {
+			return prompt.app.kit.Button(gtx, &prompt.actions[index], kind, nil, action.Label)
+		}
 	}
 
 	return out
 }
 
-func (p *prompt) trustHostsBody(gtx C) D {
-	k := p.a.kit
-	th := p.a.th()
+func (prompt *prompt) trustHostsBody(gtx Context) Dimensions {
+	ui := prompt.app.kit
+	th := prompt.app.th()
 	rows := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Windgate shows each fingerprint to check on your first connection.", len(p.hosts)))
+		layout.Rigid(func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{MaxLines: 5}, fmt.Sprintf("The file trusts %d servers you have never connected to. Trust them only if the file is yours. If you skip them, Windgate shows each fingerprint to check on your first connection.", len(prompt.hosts)))
 		}),
 		layout.Rigid(kit.Gap(12)),
 	}
 
-	for i, host := range p.hosts {
-		if i == trustHostsShown {
-			rows = append(rows, layout.Rigid(func(gtx C) D {
-				return k.Small(gtx, fmt.Sprintf("and %d more", len(p.hosts)-trustHostsShown))
+	for index, host := range prompt.hosts {
+		if index == trustHostsShown {
+			rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Small(gtx, fmt.Sprintf("and %d more", len(prompt.hosts)-trustHostsShown))
 			}))
 			break
 		}
 
 		rows = append(rows,
-			layout.Rigid(func(gtx C) D { return k.Small(gtx, host.Host+" · "+host.KeyType) }),
+			layout.Rigid(func(gtx Context) Dimensions { return ui.Small(gtx, host.Host+" · "+host.KeyType) }),
 			layout.Rigid(kit.Gap(4)),
-			layout.Rigid(func(gtx C) D { return k.CodeBox(gtx, host.Fingerprint, th.Text) }),
+			layout.Rigid(func(gtx Context) Dimensions { return ui.CodeBox(gtx, host.Fingerprint, th.Text) }),
 			layout.Rigid(kit.Gap(10)),
 		)
 	}
@@ -566,17 +570,17 @@ func (p *prompt) trustHostsBody(gtx C) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-func (a *App) AskChoice(c base.Choice) (action int, all, ok bool) {
-	r := a.ask(&prompt{kind: promptChoice, choice: c, actions: make([]widget.Clickable, len(c.Actions))})
-	return r.action, r.remember, r.ok
+func (app *App) AskChoice(choice base.Choice) (action int, all, ok bool) {
+	reply := app.ask(&prompt{kind: promptChoice, choice: choice, actions: make([]widget.Clickable, len(choice.Actions))})
+	return reply.action, reply.remember, reply.ok
 }
 
-func (a *App) AskTrustHosts(hosts []vault.KnownHost) bool {
-	return a.ask(&prompt{kind: promptTrustHosts, hosts: hosts}).ok
+func (app *App) AskTrustHosts(hosts []vault.KnownHost) bool {
+	return app.ask(&prompt{kind: promptTrustHosts, hosts: hosts}).ok
 }
 
-func (a *App) redactor() func(string) string {
-	if !a.hideAddrs.Load() {
+func (app *App) redactor() func(string) string {
+	if !app.hideAddrs.Load() {
 		return nil
 	}
 

@@ -48,72 +48,72 @@ type taskbar struct {
 	done    chan struct{}
 }
 
-func (a *App) startTaskbar() {
+func (app *App) startTaskbar() {
 	if !jumplist.Supported {
 		return
 	}
 
-	a.taskbar.updates = make(chan taskbarContent, 1)
-	a.taskbar.done = make(chan struct{})
-	go publishTaskbar(a.taskbar.updates, a.taskbar.done)
+	app.taskbar.updates = make(chan taskbarContent, 1)
+	app.taskbar.done = make(chan struct{})
+	go publishTaskbar(app.taskbar.updates, app.taskbar.done)
 }
 
-func (a *App) syncTaskbar() {
-	if a.taskbar.updates == nil {
+func (app *App) syncTaskbar() {
+	if app.taskbar.updates == nil {
 		return
 	}
 
-	locked := a.vault.Locked()
+	locked := app.vault.Locked()
 	state := taskbarState{
-		revision:  a.vault.Revision(),
+		revision:  app.vault.Revision(),
 		locked:    locked,
-		canLock:   !locked && a.CanLock(),
-		hideAddrs: a.settings.HideAddresses,
-		showHosts: !locked && a.settings.TaskbarHosts,
-		hostIcons: a.settings.HostIcons,
-		iconTint:  a.settings.HostIconTint,
+		canLock:   !locked && app.CanLock(),
+		hideAddrs: app.settings.HideAddresses,
+		showHosts: !locked && app.settings.TaskbarHosts,
+		hostIcons: app.settings.HostIcons,
+		iconTint:  app.settings.HostIconTint,
 	}
 
-	if state == a.taskbar.state {
+	if state == app.taskbar.state {
 		return
 	}
 
-	a.taskbar.state = state
-	a.taskbar.send(a.taskbarContent(state.showHosts, state.canLock))
+	app.taskbar.state = state
+	app.taskbar.send(app.taskbarContent(state.showHosts, state.canLock))
 }
 
-func (a *App) stopTaskbar() {
-	if a.taskbar.updates == nil {
+func (app *App) stopTaskbar() {
+	if app.taskbar.updates == nil {
 		return
 	}
 
-	showHosts := a.settings.TaskbarHosts && !a.vault.Locked() && a.vault.OSUnlock()
-	a.taskbar.send(a.taskbarContent(showHosts, false))
-	close(a.taskbar.updates)
+	showHosts := app.settings.TaskbarHosts && !app.vault.Locked() && app.vault.OSUnlock()
+	app.taskbar.send(app.taskbarContent(showHosts, false))
+	close(app.taskbar.updates)
 
 	select {
-	case <-a.taskbar.done:
+	case <-app.taskbar.done:
 	case <-time.After(taskbarCloseWait):
 	}
 }
 
-func (a *App) taskbarContent(showHosts, canLock bool) taskbarContent {
-	content := taskbarContent{canLock: canLock, settings: a.settings}
+func (app *App) taskbarContent(showHosts, canLock bool) taskbarContent {
+	content := taskbarContent{canLock: canLock, settings: app.settings}
 
 	if showHosts {
-		content.hosts = a.vault.Snapshot().Hosts
+		content.hosts = app.vault.Snapshot().Hosts
 	}
 
 	return content
 }
 
-func (t *taskbar) send(content taskbarContent) {
+func (taskbar *taskbar) send(content taskbarContent) {
 	select {
-	case <-t.updates:
+	case <-taskbar.updates:
 	default:
 	}
 
-	t.updates <- content
+	taskbar.updates <- content
 }
 
 func publishTaskbar(updates <-chan taskbarContent, done chan<- struct{}) {
@@ -155,8 +155,8 @@ type taskbarPublisher struct {
 	icons     taskbarIcons
 }
 
-func (p *taskbarPublisher) publish(content taskbarContent) {
-	menu, used := taskbarMenu(content, p.hidden, p.icons)
+func (publisher *taskbarPublisher) publish(content taskbarContent) {
+	menu, used := taskbarMenu(content, publisher.hidden, publisher.icons)
 	removed, err := jumplist.Set(menu)
 
 	if err != nil {
@@ -165,15 +165,15 @@ func (p *taskbarPublisher) publish(content taskbarContent) {
 	}
 
 	if len(removed) > 0 {
-		hideItems(p.hidden, p.published, removed)
-		menu, used = taskbarMenu(content, p.hidden, p.icons)
+		hideItems(publisher.hidden, publisher.published, removed)
+		menu, used = taskbarMenu(content, publisher.hidden, publisher.icons)
 
 		if _, err := jumplist.Set(menu); err != nil {
 			log.Printf("taskbar: %v", err)
 		}
 	}
 
-	p.published = used
+	publisher.published = used
 }
 
 func hideItems(hidden, published map[string]time.Time, removed []string) {

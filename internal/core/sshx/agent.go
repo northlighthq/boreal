@@ -51,42 +51,42 @@ type AgentInfo struct {
 	Keys []AgentKey
 }
 
-func LocalAgentPath(p string) bool {
-	p = strings.TrimSpace(p)
+func LocalAgentPath(path string) bool {
+	path = strings.TrimSpace(path)
 
-	if strings.HasPrefix(p, "//") {
+	if strings.HasPrefix(path, "//") {
 		return false
 	}
 
-	if !strings.HasPrefix(p, `\`) {
+	if !strings.HasPrefix(path, `\`) {
 		return true
 	}
 
-	return localPipe(p)
+	return localPipe(path)
 }
 
-func localPipe(p string) bool {
-	return len(p) > len(localPipePrefix) && strings.EqualFold(p[:len(localPipePrefix)], localPipePrefix)
+func localPipe(path string) bool {
+	return len(path) > len(localPipePrefix) && strings.EqualFold(path[:len(localPipePrefix)], localPipePrefix)
 }
 
-func expandAgentPath(p string) string {
-	p = strings.TrimSpace(p)
+func expandAgentPath(path string) string {
+	path = strings.TrimSpace(path)
 
-	if p == agentEnv || p == "$"+agentEnv {
+	if path == agentEnv || path == "$"+agentEnv {
 		return os.Getenv(agentEnv)
 	}
 
-	if rest, ok := strings.CutPrefix(p, "~/"); ok {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, rest)
 		}
 	}
 
-	if localPipe(p) {
-		return p
+	if localPipe(path) {
+		return path
 	}
 
-	return os.ExpandEnv(p)
+	return os.ExpandEnv(path)
 }
 
 func agentCandidates(want string) ([]string, error) {
@@ -97,17 +97,17 @@ func agentCandidates(want string) ([]string, error) {
 	}
 
 	if want != "" {
-		p := expandAgentPath(want)
+		path := expandAgentPath(want)
 
-		if p == "" {
+		if path == "" {
 			return nil, ErrNoAgent
 		}
 
-		if !LocalAgentPath(p) {
+		if !LocalAgentPath(path) {
 			return nil, ErrRemoteAgent
 		}
 
-		return []string{p}, nil
+		return []string{path}, nil
 	}
 
 	if runtime.GOOS == "windows" {
@@ -127,26 +127,26 @@ func agentCandidates(want string) ([]string, error) {
 	}
 
 	for _, rel := range knownAgents[runtime.GOOS] {
-		p := filepath.Join(home, rel)
+		path := filepath.Join(home, rel)
 
-		if _, err := os.Stat(p); err == nil {
-			out = append(out, p)
+		if _, err := os.Stat(path); err == nil {
+			out = append(out, path)
 		}
 	}
 
 	return out, nil
 }
 
-func openAgentPath(p string) (io.ReadWriteCloser, error) {
-	if p == pageantName {
+func openAgentPath(path string) (io.ReadWriteCloser, error) {
+	if path == pageantName {
 		return dialPageant()
 	}
 
-	if runtime.GOOS == "windows" && localPipe(p) {
-		return os.OpenFile(p, os.O_RDWR, 0)
+	if runtime.GOOS == "windows" && localPipe(path) {
+		return os.OpenFile(path, os.O_RDWR, 0)
 	}
 
-	return net.Dial("unix", p)
+	return net.Dial("unix", path)
 }
 
 func openAgent(want string) (io.ReadWriteCloser, string, error) {
@@ -158,14 +158,14 @@ func openAgent(want string) (io.ReadWriteCloser, string, error) {
 
 	err = ErrNoAgent
 
-	for _, p := range paths {
-		rw, dialErr := openAgentPath(p)
+	for _, path := range paths {
+		rw, dialErr := openAgentPath(path)
 
 		if dialErr == nil {
-			return rw, p, nil
+			return rw, path, nil
 		}
 
-		err = fmt.Errorf("%s: %w", p, dialErr)
+		err = fmt.Errorf("%s: %w", path, dialErr)
 	}
 
 	return nil, "", err
@@ -181,36 +181,36 @@ func dialAgent(want string) (agent.ExtendedAgent, func(), error) {
 	return agent.NewClient(rw), func() { rw.Close() }, nil
 }
 
-func AgentName(p string) string {
-	lower := strings.ToLower(p)
+func AgentName(path string) string {
+	lower := strings.ToLower(path)
 
 	switch {
-	case p == pageantName:
+	case path == pageantName:
 		return pageantName
 	case strings.Contains(lower, "1password"):
 		return "1Password"
 	case strings.Contains(lower, "bitwarden"):
 		return "Bitwarden"
-	case strings.EqualFold(p, windowsAgentPipe):
+	case strings.EqualFold(path, windowsAgentPipe):
 		return "the OpenSSH agent pipe"
 	}
 
-	return p
+	return path
 }
 
 func AgentPath(want string) (string, bool) {
-	rw, p, err := openAgent(want)
+	rw, path, err := openAgent(want)
 
 	if err != nil {
 		return "", false
 	}
 
 	rw.Close()
-	return p, true
+	return path, true
 }
 
 func InspectAgent(want string) (AgentInfo, error) {
-	rw, p, err := openAgent(want)
+	rw, path, err := openAgent(want)
 
 	if err != nil {
 		return AgentInfo{}, err
@@ -220,13 +220,13 @@ func InspectAgent(want string) (AgentInfo, error) {
 	keys, err := agent.NewClient(rw).List()
 
 	if err != nil {
-		return AgentInfo{Path: p}, err
+		return AgentInfo{Path: path}, err
 	}
 
-	info := AgentInfo{Path: p, Keys: make([]AgentKey, 0, len(keys))}
+	info := AgentInfo{Path: path, Keys: make([]AgentKey, 0, len(keys))}
 
-	for _, k := range keys {
-		info.Keys = append(info.Keys, AgentKey{Type: k.Type(), Comment: k.Comment, Fingerprint: ssh.FingerprintSHA256(k)})
+	for _, key := range keys {
+		info.Keys = append(info.Keys, AgentKey{Type: key.Type(), Comment: key.Comment, Fingerprint: ssh.FingerprintSHA256(key)})
 	}
 
 	return info, nil
@@ -248,9 +248,9 @@ func agentSigners(ag agent.Agent, want string, progress func(string)) func() ([]
 			return signers, nil
 		}
 
-		for _, s := range signers {
-			if ssh.FingerprintSHA256(s.PublicKey()) == want {
-				return []ssh.Signer{s}, nil
+		for _, signer := range signers {
+			if ssh.FingerprintSHA256(signer.PublicKey()) == want {
+				return []ssh.Signer{signer}, nil
 			}
 		}
 

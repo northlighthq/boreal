@@ -39,8 +39,8 @@ func previewRow(style string, since time.Duration) Row {
 	return row
 }
 
-func Preview(k *kit.Kit, gtx C, style string, since time.Duration) D {
-	th := k.Th
+func Preview(ui *kit.Kit, gtx Context, style string, since time.Duration) Dimensions {
+	th := ui.Th
 	row := previewRow(style, since)
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(previewHeight))
 	gtx.Constraints = layout.Exact(size)
@@ -48,17 +48,17 @@ func Preview(k *kit.Kit, gtx C, style string, since time.Duration) D {
 	row.Under(gtx, th, size)
 	keepMoving(gtx, true)
 
-	return layout.Inset{Left: 12, Right: 12}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: 12, Right: 12}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return row.Icon(gtx, th, icons.File, th.TextMuted) }),
+			layout.Rigid(func(gtx Context) Dimensions { return row.Icon(gtx, th, icons.File, th.TextMuted) }),
 			layout.Rigid(kit.Gap(10)),
-			layout.Flexed(1, func(gtx C) D { return row.Label(k, gtx) }),
-			layout.Rigid(func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions { return row.Label(ui, gtx) }),
+			layout.Rigid(func(gtx Context) Dimensions {
 				if !row.Done {
-					return row.Detail(k, gtx)
+					return row.Detail(ui, gtx)
 				}
 
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, format.Size(previewSize))
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted, MaxLines: 1}, format.Size(previewSize))
 			}),
 		)
 	})

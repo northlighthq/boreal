@@ -10,81 +10,81 @@ import (
 )
 
 type passphrases struct {
-	mu sync.Mutex
-	m  map[string]string
+	mu    sync.Mutex
+	known map[string]string
 }
 
-func (p *passphrases) get(id string) (string, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+func (store *passphrases) get(id string) (string, bool) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	s, ok := p.m[id]
-	return s, ok
+	text, ok := store.known[id]
+	return text, ok
 }
 
-func (p *passphrases) set(id, pass string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+func (store *passphrases) set(id, pass string) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	if p.m == nil {
-		p.m = map[string]string{}
+	if store.known == nil {
+		store.known = map[string]string{}
 	}
 
-	p.m[id] = pass
+	store.known[id] = pass
 }
 
-func (p *passphrases) clear() {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+func (store *passphrases) clear() {
+	store.mu.Lock()
+	defer store.mu.Unlock()
 
-	p.m = nil
+	store.known = nil
 }
 
-func (a *App) keyPassphrase(k vault.Key, owner *int) (string, bool) {
-	if pass, ok := a.passes.get(k.ID); ok && sshx.CheckPassphrase(k, pass) == nil {
+func (app *App) keyPassphrase(key vault.Key, owner *int) (string, bool) {
+	if pass, ok := app.passes.get(key.ID); ok && sshx.CheckPassphrase(key, pass) == nil {
 		return pass, true
 	}
 
-	msg := fmt.Sprintf("The key “%s” is protected. Enter its passphrase.", k.Label)
+	msg := fmt.Sprintf("The key “%s” is protected. Enter its passphrase.", key.Label)
 
 	for {
-		r := a.ask(&prompt{kind: promptSecret, title: "Key passphrase", message: msg, offer: true, owner: owner})
-		pass, remember, ok := r.text, r.remember, r.ok
+		reply := app.ask(&prompt{kind: promptSecret, title: "Key passphrase", message: msg, offer: true, owner: owner})
+		pass, remember, ok := reply.text, reply.remember, reply.ok
 
 		if !ok {
 			return "", false
 		}
 
-		if sshx.CheckPassphrase(k, pass) != nil {
-			msg = fmt.Sprintf("That isn't the passphrase of “%s”. Try again.", k.Label)
+		if sshx.CheckPassphrase(key, pass) != nil {
+			msg = fmt.Sprintf("That isn't the passphrase of “%s”. Try again.", key.Label)
 			continue
 		}
 
 		if remember {
-			k.Passphrase = pass
-			a.vault.SaveKey(k)
+			key.Passphrase = pass
+			app.vault.SaveKey(key)
 		} else {
-			a.passes.set(k.ID, pass)
+			app.passes.set(key.ID, pass)
 		}
 
 		return pass, true
 	}
 }
 
-func (a *App) AskKeyPassphrase(message string) (string, bool, bool) {
-	r := a.ask(&prompt{kind: promptSecret, title: "Key passphrase", message: message, offer: true})
-	return r.text, r.remember, r.ok
+func (app *App) AskKeyPassphrase(message string) (string, bool, bool) {
+	reply := app.ask(&prompt{kind: promptSecret, title: "Key passphrase", message: message, offer: true})
+	return reply.text, reply.remember, reply.ok
 }
 
-func (a *App) RememberPassphrase(keyID, pass string) {
-	a.passes.set(keyID, pass)
+func (app *App) RememberPassphrase(keyID, pass string) {
+	app.passes.set(keyID, pass)
 }
 
-func (a *App) AskPassword(title, message string) (string, bool) {
-	r := a.ask(&prompt{kind: promptSecret, title: title, message: message})
-	return r.text, r.ok
+func (app *App) AskPassword(title, message string) (string, bool) {
+	reply := app.ask(&prompt{kind: promptSecret, title: title, message: message})
+	return reply.text, reply.ok
 }
 
-func (a *App) ExportData()      { a.Open(export.New(a)) }
-func (a *App) ImportData()      { go export.Import(a) }
-func (a *App) ExportSSHConfig() { go export.SSHConfig(a) }
+func (app *App) ExportData()      { app.Open(export.New(app)) }
+func (app *App) ImportData()      { go export.Import(app) }
+func (app *App) ExportSSHConfig() { go export.SSHConfig(app) }

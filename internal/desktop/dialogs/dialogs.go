@@ -13,52 +13,52 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const LabelWidth = unit.Dp(110)
 
 func SingleLine(eds ...*widget.Editor) {
-	for _, e := range eds {
-		e.SingleLine = true
-		e.Submit = true
+	for _, editor := range eds {
+		editor.SingleLine = true
+		editor.Submit = true
 	}
 }
 
 type Confirm struct {
-	k                      *kit.Kit
+	ui                     *kit.Kit
 	title, message, action string
 	onOK                   func()
 	dlg                    kit.Dialog
 	ok, cancel             widget.Clickable
 }
 
-func NewConfirm(k *kit.Kit, title, message, action string, onOK func()) *Confirm {
-	return &Confirm{k: k, title: title, message: message, action: action, onOK: onOK}
+func NewConfirm(ui *kit.Kit, title, message, action string, onOK func()) *Confirm {
+	return &Confirm{ui: ui, title: title, message: message, action: action, onOK: onOK}
 }
 
-func (d *Confirm) Layout(gtx C) bool {
-	k := d.k
+func (confirm *Confirm) Layout(gtx Context) bool {
+	ui := confirm.ui
 
-	if d.ok.Clicked(gtx) {
-		d.onOK()
+	if confirm.ok.Clicked(gtx) {
+		confirm.onOK()
 		return true
 	}
 
-	if d.cancel.Clicked(gtx) {
+	if confirm.cancel.Clicked(gtx) {
 		return true
 	}
 
-	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
-		Title: d.title,
+	return ui.Dialog(gtx, &confirm.dlg, kit.DialogOpts{
+		Title: confirm.title,
 		Width: 420,
-		Body: func(gtx C) D {
-			return k.Label(gtx, kit.TextStyle{Color: k.Th.TextMuted, MaxLines: 6}, d.message)
+		Body: func(gtx Context) Dimensions {
+			return ui.Label(gtx, kit.TextStyle{Color: ui.Th.TextMuted, MaxLines: 6}, confirm.message)
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &d.ok, kit.Danger, nil, d.action) },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &confirm.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &confirm.ok, kit.Danger, nil, confirm.action) },
 		),
 	})
 }
@@ -77,19 +77,19 @@ type Field struct {
 }
 
 func NewField(label, hint, value string) *Field {
-	f := &Field{Label: label, Hint: hint}
-	f.Editor.SetText(value)
-	return f
+	field := &Field{Label: label, Hint: hint}
+	field.Editor.SetText(value)
+	return field
 }
 
 type Form struct {
-	k        *kit.Kit
+	ui       *kit.Kit
 	title    string
 	Subtitle string
 	action   string
 	Width    unit.Dp
 	fields   []*Field
-	Extra    func(gtx C) D
+	Extra    func(gtx Context) Dimensions
 	OnOK     func(values []string) bool
 	dlg      kit.Dialog
 	ok       widget.Clickable
@@ -97,58 +97,58 @@ type Form struct {
 	focused  bool
 }
 
-func NewForm(k *kit.Kit, title, action string, fields ...*Field) *Form {
-	for _, f := range fields {
-		f.Editor.SingleLine = !f.Multi
-		f.Editor.Submit = !f.Multi
+func NewForm(ui *kit.Kit, title, action string, fields ...*Field) *Form {
+	for _, field := range fields {
+		field.Editor.SingleLine = !field.Multi
+		field.Editor.Submit = !field.Multi
 
-		if f.Secret {
-			f.Editor.Mask = '•'
+		if field.Secret {
+			field.Editor.Mask = '•'
 		}
 	}
 
-	return &Form{k: k, title: title, action: action, fields: fields, Width: 480}
+	return &Form{ui: ui, title: title, action: action, fields: fields, Width: 480}
 }
 
-func (d *Form) Dialog() *kit.Dialog {
-	return &d.dlg
+func (form *Form) Dialog() *kit.Dialog {
+	return &form.dlg
 }
 
-func (d *Form) Values() []string {
-	out := make([]string, len(d.fields))
+func (form *Form) Values() []string {
+	out := make([]string, len(form.fields))
 
-	for i, f := range d.fields {
-		out[i] = f.Editor.Text()
+	for index, field := range form.fields {
+		out[index] = field.Editor.Text()
 	}
 
 	return out
 }
 
-func (d *Form) Layout(gtx C) bool {
-	k := d.k
+func (form *Form) Layout(gtx Context) bool {
+	ui := form.ui
 
-	submit := d.ok.Clicked(gtx)
+	submit := form.ok.Clicked(gtx)
 
-	for _, f := range d.fields {
-		if f.Generate != nil && f.generate.Clicked(gtx) {
-			f.Editor.SetText(f.Generate())
-			f.shown = true
-			f.Editor.Mask = 0
+	for _, field := range form.fields {
+		if field.Generate != nil && field.generate.Clicked(gtx) {
+			field.Editor.SetText(field.Generate())
+			field.shown = true
+			field.Editor.Mask = 0
 		}
 
-		if f.reveal.Clicked(gtx) {
-			f.shown = !f.shown
-			f.Editor.Mask = '•'
+		if field.reveal.Clicked(gtx) {
+			field.shown = !field.shown
+			field.Editor.Mask = '•'
 
-			if f.shown {
-				f.Editor.Mask = 0
+			if field.shown {
+				field.Editor.Mask = 0
 			}
 		}
 	}
 
-	for _, f := range d.fields {
+	for _, field := range form.fields {
 		for {
-			ev, ok := f.Editor.Update(gtx)
+			ev, ok := field.Editor.Update(gtx)
 
 			if !ok {
 				break
@@ -160,106 +160,108 @@ func (d *Form) Layout(gtx C) bool {
 		}
 	}
 
-	if submit && d.OnOK(d.Values()) {
+	if submit && form.OnOK(form.Values()) {
 		return true
 	}
 
-	if d.cancel.Clicked(gtx) {
+	if form.cancel.Clicked(gtx) {
 		return true
 	}
 
-	if !d.focused && len(d.fields) > 0 {
-		gtx.Execute(key.FocusCmd{Tag: &d.fields[0].Editor})
-		d.focused = true
+	if !form.focused && len(form.fields) > 0 {
+		gtx.Execute(key.FocusCmd{Tag: &form.fields[0].Editor})
+		form.focused = true
 	}
 
-	return k.Dialog(gtx, &d.dlg, kit.DialogOpts{
-		Title:    d.title,
-		Subtitle: d.Subtitle,
-		Width:    d.Width,
-		Body: func(gtx C) D {
+	return ui.Dialog(gtx, &form.dlg, kit.DialogOpts{
+		Title:    form.title,
+		Subtitle: form.Subtitle,
+		Width:    form.Width,
+		Body: func(gtx Context) Dimensions {
 			var children []layout.FlexChild
 
-			for _, f := range d.fields {
-				children = append(children, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Bottom: 16}.Layout(gtx, func(gtx C) D {
-						if f.Multi {
-							return d.multiField(gtx, f)
+			for _, field := range form.fields {
+				children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+					return layout.Inset{Bottom: 16}.Layout(gtx, func(gtx Context) Dimensions {
+						if field.Multi {
+							return form.multiField(gtx, field)
 						}
 
-						o := kit.FieldOpts{Hint: f.Hint, Mono: f.Mono}
+						fieldOpts := kit.FieldOpts{Hint: field.Hint, Mono: field.Mono}
 
-						if f.Secret {
+						if field.Secret {
 							ic := icons.Visibility
 
-							if f.shown {
+							if field.shown {
 								ic = icons.VisibilityOff
 							}
 
-							o.Trailing = func(gtx C) D {
+							fieldOpts.Trailing = func(gtx Context) Dimensions {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Rigid(func(gtx C) D {
-										if f.Generate == nil {
-											return D{}
+									layout.Rigid(func(gtx Context) Dimensions {
+										if field.Generate == nil {
+											return Dimensions{}
 										}
 
-										return k.IconButtonSized(gtx, &f.generate, icons.Refresh, false, 22, 16, k.Th.TextMuted)
+										return ui.IconButtonSized(gtx, &field.generate, icons.Refresh, false, 22, 16, ui.Th.TextMuted)
 									}),
-									layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, &f.reveal, ic, false, 22, 16, k.Th.TextMuted) }),
+									layout.Rigid(func(gtx Context) Dimensions {
+										return ui.IconButtonSized(gtx, &field.reveal, ic, false, 22, 16, ui.Th.TextMuted)
+									}),
 								)
 							}
 						}
 
-						return k.LabeledField(gtx, f.Label, &f.Editor, o)
+						return ui.LabeledField(gtx, field.Label, &field.Editor, fieldOpts)
 					})
 				}))
 			}
 
-			if d.Extra != nil {
-				children = append(children, layout.Rigid(d.Extra))
+			if form.Extra != nil {
+				children = append(children, layout.Rigid(form.Extra))
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 		},
 		Footer: kit.Buttons(
-			func(gtx C) D { return k.Button(gtx, &d.cancel, kit.Ghost, nil, "Cancel") },
-			func(gtx C) D { return k.Button(gtx, &d.ok, kit.Primary, nil, d.action) },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &form.cancel, kit.Ghost, nil, "Cancel") },
+			func(gtx Context) Dimensions { return ui.Button(gtx, &form.ok, kit.Primary, nil, form.action) },
 		),
 	})
 }
 
-func (d *Form) multiField(gtx C, f *Field) D {
-	k := d.k
-	th := k.Th
+func (form *Form) multiField(gtx Context, field *Field) Dimensions {
+	ui := form.ui
+	th := ui.Th
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, f.Label)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextMuted}, field.Label)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			h := gtx.Dp(110)
-			size := image.Pt(gtx.Constraints.Max.X, h)
-			r := image.Rectangle{Max: size}
-			kit.RRect(gtx, r, gtx.Dp(th.Radius), th.Field)
+		layout.Rigid(func(gtx Context) Dimensions {
+			height := gtx.Dp(110)
+			size := image.Pt(gtx.Constraints.Max.X, height)
+			area := image.Rectangle{Max: size}
+			kit.RRect(gtx, area, gtx.Dp(th.Radius), th.Field)
 			line := th.FieldLine
 
-			if gtx.Focused(&f.Editor) {
+			if gtx.Focused(&field.Editor) {
 				line = th.TextFaint
 			}
 
-			kit.Border(gtx, r, gtx.Dp(th.Radius), 1, line)
-			k.FieldArea(gtx, &f.Editor, size)
+			kit.Border(gtx, area, gtx.Dp(th.Radius), 1, line)
+			ui.FieldArea(gtx, &field.Editor, size)
 
 			gtx.Constraints = layout.Exact(size)
-			layout.UniformInset(8).Layout(gtx, func(gtx C) D {
-				return layout.NW.Layout(gtx, func(gtx C) D {
+			layout.UniformInset(8).Layout(gtx, func(gtx Context) Dimensions {
+				return layout.NW.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min = gtx.Constraints.Max
-					return k.Editor(gtx, &f.Editor, f.Hint, true)
+					return ui.Editor(gtx, &field.Editor, field.Hint, true)
 				})
 			})
-			return D{Size: size}
+			return Dimensions{Size: size}
 		}),
 	)
 }

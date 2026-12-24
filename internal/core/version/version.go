@@ -23,9 +23,9 @@ func Commit() string {
 		return ""
 	}
 
-	for _, s := range info.Settings {
-		if s.Key == "vcs.revision" && len(s.Value) >= 7 {
-			return s.Value[:7]
+	for _, buildSetting := range info.Settings {
+		if buildSetting.Key == "vcs.revision" && len(buildSetting.Value) >= 7 {
+			return buildSetting.Value[:7]
 		}
 	}
 

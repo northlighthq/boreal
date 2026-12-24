@@ -24,8 +24,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -37,12 +37,12 @@ const (
 )
 
 type Screen struct {
-	h    Host
-	s    *Session
-	bar  keyBar
-	back widget.Clickable
-	kbd  widget.Clickable
-	more widget.Clickable
+	app   Host
+	entry *Session
+	bar   keyBar
+	back  widget.Clickable
+	kbd   widget.Clickable
+	more  widget.Clickable
 
 	retry  widget.Clickable
 	close  widget.Clickable
@@ -51,54 +51,54 @@ type Screen struct {
 	copy   bool
 }
 
-func NewScreen(h Host, s *Session) *Screen {
-	return &Screen{h: h, s: s}
+func NewScreen(app Host, entry *Session) *Screen {
+	return &Screen{app: app, entry: entry}
 }
 
-func (t *Screen) Session() *Session { return t.s }
+func (screen *Screen) Session() *Session { return screen.entry }
 
-func (t *Screen) Title() string { return t.s.Host.Title() }
+func (screen *Screen) Title() string { return screen.entry.Host.Title() }
 
-func (t *Screen) FullScreen() bool { return true }
+func (screen *Screen) FullScreen() bool { return true }
 
-func (t *Screen) Refocus() { t.s.View.Focus() }
+func (screen *Screen) Refocus() { screen.entry.View.Focus() }
 
-func (t *Screen) Layout(gtx C) D {
-	k := t.h.Kit()
-	th := k.Th
-	st := t.s.State()
+func (screen *Screen) Layout(gtx Context) Dimensions {
+	toolkit := screen.app.Kit()
+	th := toolkit.Th
+	st := screen.entry.State()
 
-	if t.back.Clicked(gtx) {
-		t.h.Pop()
+	if screen.back.Clicked(gtx) {
+		screen.app.Pop()
 	}
 
-	if t.kbd.Clicked(gtx) {
-		t.s.View.ShowKeyboard()
+	if screen.kbd.Clicked(gtx) {
+		screen.entry.View.ShowKeyboard()
 	}
 
-	if t.more.Clicked(gtx) || t.bar.menu.Clicked(gtx) {
-		t.h.ShowSheet(t.menu())
+	if screen.more.Clicked(gtx) || screen.bar.menu.Clicked(gtx) {
+		screen.app.ShowSheet(screen.menu())
 	}
 
-	if t.retry.Clicked(gtx) {
-		t.s.Sess.Reconnect()
+	if screen.retry.Clicked(gtx) {
+		screen.entry.Sess.Reconnect()
 	}
 
-	if t.close.Clicked(gtx) || t.cancel.Clicked(gtx) {
-		t.h.Close(t.s)
+	if screen.close.Clicked(gtx) || screen.cancel.Clicked(gtx) {
+		screen.app.Close(screen.entry)
 	}
 
-	if t.paste {
-		t.paste = false
-		gtx.Execute(clipboard.ReadCmd{Tag: t.s.View})
+	if screen.paste {
+		screen.paste = false
+		gtx.Execute(clipboard.ReadCmd{Tag: screen.entry.View})
 	}
 
-	if t.copy {
-		t.copy = false
+	if screen.copy {
+		screen.copy = false
 
-		if text := t.s.View.VisibleText(); text != "" {
+		if text := screen.entry.View.VisibleText(); text != "" {
 			gtx.Execute(clipboard.WriteCmd{Type: mimeText, Data: io.NopCloser(strings.NewReader(text))})
-			t.h.Notify("Copied", "The text on screen is on the clipboard.")
+			screen.app.Notify("Copied", "The text on screen is on the clipboard.")
 		}
 	}
 
@@ -107,109 +107,109 @@ func (t *Screen) Layout(gtx C) D {
 	compact := size.Y < gtx.Dp(compactMax) && st == session.Connected
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if compact {
-				return D{}
+				return Dimensions{}
 			}
 
-			return t.top(gtx, st)
+			return screen.top(gtx, st)
 		}),
-		layout.Flexed(1, func(gtx C) D {
+		layout.Flexed(1, func(gtx Context) Dimensions {
 			gtx.Constraints.Min = gtx.Constraints.Max
 
 			switch st {
 			case session.Connecting:
-				if len(t.s.Sess.Steps()) > 0 {
-					return t.connecting(gtx)
+				if len(screen.entry.Sess.Steps()) > 0 {
+					return screen.connecting(gtx)
 				}
 			case session.Failed:
-				return t.failed(gtx)
+				return screen.failed(gtx)
 			}
 
-			return t.s.View.Layout(gtx)
+			return screen.entry.View.Layout(gtx)
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if st != session.Connected {
-				return D{}
+				return Dimensions{}
 			}
 
-			return t.bar.Layout(gtx, k, t.s, compact)
+			return screen.bar.Layout(gtx, toolkit, screen.entry, compact)
 		}),
 	)
 }
 
-func (t *Screen) top(gtx C, st session.State) D {
-	k := t.h.Kit()
-	th := k.Th
+func (screen *Screen) top(gtx Context, st session.State) Dimensions {
+	toolkit := screen.app.Kit()
+	th := toolkit.Th
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(topHeight))
 	kit.Rect(gtx, image.Rectangle{Max: size}, th.Panel)
 	kit.Rect(gtx, image.Rect(0, size.Y-max(gtx.Dp(1)/2, 1), size.X, size.Y), th.Divider)
 	gtx.Constraints = layout.Exact(size)
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 4}.Layout(gtx, func(gtx C) D {
-				return ui.IconButton(gtx, k, &t.back, icons.LucideArrowLeft, th.Text)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.IconButton(gtx, toolkit, &screen.back, icons.LucideArrowLeft, th.Text)
 			})
 		}),
 		layout.Rigid(ui.Gap(4)),
-		layout.Flexed(1, func(gtx C) D {
+		layout.Flexed(1, func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextBody + 1, Weight: font.SemiBold, MaxLines: 1}, t.s.Host.Title())
+				layout.Rigid(func(gtx Context) Dimensions {
+					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBody + 1, Weight: font.SemiBold, MaxLines: 1}, screen.entry.Host.Title())
 				}),
-				layout.Rigid(func(gtx C) D {
-					label, c := StatusText(k, t.s)
+				layout.Rigid(func(gtx Context) Dimensions {
+					label, tint := StatusText(toolkit, screen.entry)
 
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return Dot(gtx, c) }),
+						layout.Rigid(func(gtx Context) Dimensions { return Dot(gtx, tint) }),
 						layout.Rigid(ui.Gap(6)),
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: th.TextMuted, MaxLines: 1}, label)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: th.TextMuted, MaxLines: 1}, label)
 						}),
 					)
 				}),
 			)
 		}),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if st != session.Connected {
-				return D{}
+				return Dimensions{}
 			}
 
-			return ui.IconButton(gtx, k, &t.kbd, icons.Keyboard, th.Text)
+			return ui.IconButton(gtx, toolkit, &screen.kbd, icons.Keyboard, th.Text)
 		}),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Right: 4}.Layout(gtx, func(gtx C) D {
-				return ui.IconButton(gtx, k, &t.more, icons.LucideMore, th.Text)
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.IconButton(gtx, toolkit, &screen.more, icons.LucideMore, th.Text)
 			})
 		}),
 	)
 }
 
-func (t *Screen) connecting(gtx C) D {
-	k := t.h.Kit()
-	th := k.Th
-	steps := t.s.Sess.Steps()
+func (screen *Screen) connecting(gtx Context) Dimensions {
+	toolkit := screen.app.Kit()
+	th := toolkit.Th
+	steps := screen.entry.Sess.Steps()
 	gtx.Execute(op.InvalidateCmd{})
 
-	return layout.Inset{Left: 28, Right: 28}.Layout(gtx, func(gtx C) D {
-		return layout.Center.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: 28, Right: 28}.Layout(gtx, func(gtx Context) Dimensions {
+		return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 			gtx.Constraints.Min = image.Point{}
 			rows := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextBar, Weight: font.SemiBold, MaxLines: 1}, "Connecting to "+t.s.Host.Title())
+				layout.Rigid(func(gtx Context) Dimensions {
+					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBar, Weight: font.SemiBold, MaxLines: 1}, "Connecting to "+screen.entry.Host.Title())
 				}),
 				layout.Rigid(ui.Gap(18)),
 			}
 
-			for i, s := range steps {
-				last := i == len(steps)-1
-				rows = append(rows, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx C) D {
+			for index, step := range steps {
+				last := index == len(steps)-1
+				rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
+					return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx Context) Dimensions {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
+							layout.Rigid(func(gtx Context) Dimensions {
 								switch {
-								case s.Error:
+								case step.Error:
 									return icons.Close.Layout(gtx, 18, th.Danger)
 								case last:
 									return Dot(gtx, th.Warning)
@@ -218,14 +218,14 @@ func (t *Screen) connecting(gtx C) D {
 								return icons.Check.Layout(gtx, 18, th.Accent)
 							}),
 							layout.Rigid(ui.Gap(12)),
-							layout.Flexed(1, func(gtx C) D {
-								c := th.TextMuted
+							layout.Flexed(1, func(gtx Context) Dimensions {
+								tint := th.TextMuted
 
 								if last {
-									c = th.Text
+									tint = th.Text
 								}
 
-								return k.Label(gtx, kit.TextStyle{Size: ui.TextSub, Color: c, MaxLines: 2}, s.Text)
+								return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextSub, Color: tint, MaxLines: 2}, step.Text)
 							}),
 						)
 					})
@@ -234,7 +234,9 @@ func (t *Screen) connecting(gtx C) D {
 
 			rows = append(rows,
 				layout.Rigid(ui.Gap(18)),
-				layout.Rigid(func(gtx C) D { return ui.Button(gtx, k, &t.cancel, ui.Secondary, nil, "Cancel", true) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Button(gtx, toolkit, &screen.cancel, ui.Secondary, nil, "Cancel", true)
+				}),
 			)
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
@@ -242,72 +244,76 @@ func (t *Screen) connecting(gtx C) D {
 	})
 }
 
-func (t *Screen) failed(gtx C) D {
-	k := t.h.Kit()
+func (screen *Screen) failed(gtx Context) Dimensions {
+	toolkit := screen.app.Kit()
 	title, msg := "Disconnected", "The connection was closed."
 
-	if err := t.s.Err(); err != nil {
-		title, msg = sshx.Explain(err, t.s.Host.Port)
+	if err := screen.entry.Err(); err != nil {
+		title, msg = sshx.Explain(err, screen.entry.Host.Port)
 	}
 
-	return ui.Empty(gtx, k, icons.LucideUnplug, title, msg,
-		func(gtx C) D { return ui.Button(gtx, k, &t.retry, ui.Primary, icons.Refresh, "Try again", true) },
-		func(gtx C) D { return ui.Button(gtx, k, &t.close, ui.Secondary, nil, "Close session", true) },
+	return ui.Empty(gtx, toolkit, icons.LucideUnplug, title, msg,
+		func(gtx Context) Dimensions {
+			return ui.Button(gtx, toolkit, &screen.retry, ui.Primary, icons.Refresh, "Try again", true)
+		},
+		func(gtx Context) Dimensions {
+			return ui.Button(gtx, toolkit, &screen.close, ui.Secondary, nil, "Close session", true)
+		},
 	)
 }
 
-func (t *Screen) menu() *ui.Sheet {
-	s := t.h.Settings()
-	size := int(s.FontSize)
+func (screen *Screen) menu() *ui.Sheet {
+	settings := screen.app.Settings()
+	size := int(settings.FontSize)
 
 	return &ui.Sheet{
-		Title:    t.s.Host.Title(),
-		Subtitle: hosts.Target(t.s.Host),
+		Title:    screen.entry.Host.Title(),
+		Subtitle: hosts.Target(screen.entry.Host),
 		Items: []ui.SheetItem{
-			{Icon: icons.Paste, Label: "Paste", Do: func() { t.paste = true; t.h.Invalidate() }},
-			{Icon: icons.Copy, Label: "Copy screen", Do: func() { t.copy = true; t.h.Invalidate() }},
-			{Icon: icons.Snippet, Label: "Run a snippet", Do: t.showSnippets},
-			{Icon: icons.Add, Label: "Larger text", Value: strconv.Itoa(size+1) + " pt", Do: func() { t.zoom(1) }},
-			{Icon: icons.Minus, Label: "Smaller text", Value: strconv.Itoa(size-1) + " pt", Do: func() { t.zoom(-1) }},
-			{Icon: icons.Refresh, Label: "Reconnect", Do: func() { t.s.Sess.Reconnect() }},
-			{Icon: icons.LucideUnplug, Label: "Disconnect", Danger: true, Do: func() { t.h.Close(t.s) }},
+			{Icon: icons.Paste, Label: "Paste", Do: func() { screen.paste = true; screen.app.Invalidate() }},
+			{Icon: icons.Copy, Label: "Copy screen", Do: func() { screen.copy = true; screen.app.Invalidate() }},
+			{Icon: icons.Snippet, Label: "Run a snippet", Do: screen.showSnippets},
+			{Icon: icons.Add, Label: "Larger text", Value: strconv.Itoa(size+1) + " pt", Do: func() { screen.zoom(1) }},
+			{Icon: icons.Minus, Label: "Smaller text", Value: strconv.Itoa(size-1) + " pt", Do: func() { screen.zoom(-1) }},
+			{Icon: icons.Refresh, Label: "Reconnect", Do: func() { screen.entry.Sess.Reconnect() }},
+			{Icon: icons.LucideUnplug, Label: "Disconnect", Danger: true, Do: func() { screen.app.Close(screen.entry) }},
 		},
 	}
 }
 
-func (t *Screen) showSnippets() {
-	all := t.h.Data().Snippets
+func (screen *Screen) showSnippets() {
+	all := screen.app.Data().Snippets
 
 	if len(all) == 0 {
-		t.h.Notify("No snippets yet", "Add them in Settings › Snippets.")
+		screen.app.Notify("No snippets yet", "Add them in Settings › Snippets.")
 		return
 	}
 
 	items := make([]ui.SheetItem, len(all))
 
-	for i, s := range all {
-		items[i] = ui.SheetItem{Icon: icons.Snippet, Label: snippets.Label(s), Do: func() {
-			t.s.View.SendText(snippets.Payload(s))
+	for index, snippet := range all {
+		items[index] = ui.SheetItem{Icon: icons.Snippet, Label: snippets.Label(snippet), Do: func() {
+			screen.entry.View.SendText(snippets.Payload(snippet))
 		}}
 	}
 
-	t.h.ShowSheet(&ui.Sheet{Title: "Run a snippet", Subtitle: "Sent to " + t.s.Host.Title(), Items: items})
+	screen.app.ShowSheet(&ui.Sheet{Title: "Run a snippet", Subtitle: "Sent to " + screen.entry.Host.Title(), Items: items})
 }
 
-func (t *Screen) zoom(d float32) {
-	s := t.h.Settings()
-	s.FontSize = min(max(s.FontSize+d, minFontSize), maxFontSize)
-	t.h.UpdateSettings(s)
+func (screen *Screen) zoom(distance float32) {
+	settings := screen.app.Settings()
+	settings.FontSize = min(max(settings.FontSize+distance, minFontSize), maxFontSize)
+	screen.app.UpdateSettings(settings)
 }
 
-func StatusText(k *kit.Kit, s *Session) (string, color.NRGBA) {
-	th := k.Th
+func StatusText(toolkit *kit.Kit, entry *Session) (string, color.NRGBA) {
+	th := toolkit.Th
 
-	switch s.State() {
+	switch entry.State() {
 	case session.Connecting:
 		return "Connecting…", th.Warning
 	case session.Connected:
-		return "Connected · " + s.Host.Address, th.Success
+		return "Connected · " + entry.Host.Address, th.Success
 	case session.Failed:
 		return "Connection failed", th.Danger
 	}
@@ -315,9 +321,9 @@ func StatusText(k *kit.Kit, s *Session) (string, color.NRGBA) {
 	return "Disconnected", th.TextFaint
 }
 
-func Dot(gtx C, c color.NRGBA) D {
+func Dot(gtx Context, tint color.NRGBA) Dimensions {
 	side := gtx.Dp(8)
-	r := image.Rectangle{Max: image.Pt(side, side)}
-	kit.RRect(gtx, r, side/2, c)
-	return D{Size: r.Max}
+	area := image.Rectangle{Max: image.Pt(side, side)}
+	kit.RRect(gtx, area, side/2, tint)
+	return Dimensions{Size: area.Max}
 }

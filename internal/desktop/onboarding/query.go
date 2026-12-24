@@ -1,14 +1,14 @@
 package onboarding
 
-func (d *Intro) Step() int { return d.step }
+func (intro *Intro) Step() int { return intro.step }
 
-func (d *Intro) ClickTheme(i int) { d.themes[i].Click() }
+func (intro *Intro) ClickTheme(index int) { intro.themes[index].Click() }
 
-func (d *Intro) ClickNext() { d.next.Click() }
+func (intro *Intro) ClickNext() { intro.next.Click() }
 
-func (d *Intro) SetPasswords(pass, confirm string) {
-	d.password.SetText(pass)
-	d.confirm.SetText(confirm)
+func (intro *Intro) SetPasswords(pass, confirm string) {
+	intro.password.SetText(pass)
+	intro.confirm.SetText(confirm)
 }
 
-func (d *Intro) PasswordError() string { return d.passErr }
+func (intro *Intro) PasswordError() string { return intro.passErr }

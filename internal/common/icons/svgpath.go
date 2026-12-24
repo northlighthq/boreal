@@ -12,28 +12,28 @@ type segment struct {
 	pts  [3]f32.Point
 }
 
-func parsePath(d string) []segment {
+func parsePath(folder string) []segment {
 	var out []segment
-	sc := pathScanner{s: d}
+	sc := pathScanner{text: folder}
 	var cur, start, ctrl f32.Point
 	var cmd, prev byte
 
-	for last := -1; sc.i != last; {
-		last = sc.i
+	for last := -1; sc.position != last; {
+		last = sc.position
 
-		if c, ok := sc.command(); ok {
-			cmd = c
+		if command, ok := sc.command(); ok {
+			cmd = command
 		} else if !sc.more() {
 			break
 		}
 
 		rel := cmd >= 'a'
-		abs := func(p f32.Point) f32.Point {
+		abs := func(point f32.Point) f32.Point {
 			if rel {
-				return p.Add(cur)
+				return point.Add(cur)
 			}
 
-			return p
+			return point
 		}
 		up := cmd &^ 0x20
 
@@ -76,7 +76,7 @@ func parsePath(d string) []segment {
 		case 'S':
 			c1 := cur
 
-			if p := prev &^ 0x20; p == 'C' || p == 'S' {
+			if value := prev &^ 0x20; value == 'C' || value == 'S' {
 				c1 = cur.Mul(2).Sub(ctrl)
 			}
 
@@ -84,19 +84,19 @@ func parsePath(d string) []segment {
 			out = append(out, segment{kind: 'C', pts: [3]f32.Point{c1, c2, end}})
 			ctrl, cur = c2, end
 		case 'Q', 'T':
-			var q f32.Point
+			var point f32.Point
 
 			if up == 'Q' {
-				q = abs(sc.point())
-			} else if p := prev &^ 0x20; p == 'Q' || p == 'T' {
-				q = cur.Mul(2).Sub(ctrl)
+				point = abs(sc.point())
+			} else if value := prev &^ 0x20; value == 'Q' || value == 'T' {
+				point = cur.Mul(2).Sub(ctrl)
 			} else {
-				q = cur
+				point = cur
 			}
 
 			end := abs(sc.point())
-			out = append(out, quadToCubic(cur, q, end))
-			ctrl, cur = q, end
+			out = append(out, quadToCubic(cur, point, end))
+			ctrl, cur = point, end
 		case 'A':
 			rx, ry := sc.number(), sc.number()
 			rot := sc.number()
@@ -117,9 +117,9 @@ func parsePath(d string) []segment {
 	return out
 }
 
-func quadToCubic(p0, q, p1 f32.Point) segment {
-	c1 := p0.Add(q.Sub(p0).Mul(2.0 / 3))
-	c2 := p1.Add(q.Sub(p1).Mul(2.0 / 3))
+func quadToCubic(p0, point, p1 f32.Point) segment {
+	c1 := p0.Add(point.Sub(p0).Mul(2.0 / 3))
+	c2 := p1.Add(point.Sub(p1).Mul(2.0 / 3))
 	return segment{kind: 'C', pts: [3]f32.Point{c1, c2, p1}}
 }
 
@@ -133,7 +133,7 @@ func arcToCubics(p0, p1 f32.Point, rx, ry, rotDeg float32, large, sweep bool) []
 	}
 
 	x0, y0, x1, y1 := float64(p0.X), float64(p0.Y), float64(p1.X), float64(p1.Y)
-	a, b := math.Abs(float64(rx)), math.Abs(float64(ry))
+	first, second := math.Abs(float64(rx)), math.Abs(float64(ry))
 	phi := float64(rotDeg) * math.Pi / 180
 	cp, sp := math.Cos(phi), math.Sin(phi)
 
@@ -141,28 +141,28 @@ func arcToCubics(p0, p1 f32.Point, rx, ry, rotDeg float32, large, sweep bool) []
 	x1p := cp*dx + sp*dy
 	y1p := -sp*dx + cp*dy
 
-	if l := x1p*x1p/(a*a) + y1p*y1p/(b*b); l > 1 {
-		a *= math.Sqrt(l)
-		b *= math.Sqrt(l)
+	if length := x1p*x1p/(first*first) + y1p*y1p/(second*second); length > 1 {
+		first *= math.Sqrt(length)
+		second *= math.Sqrt(length)
 	}
 
-	num := a*a*b*b - a*a*y1p*y1p - b*b*x1p*x1p
-	den := a*a*y1p*y1p + b*b*x1p*x1p
+	num := first*first*second*second - first*first*y1p*y1p - second*second*x1p*x1p
+	den := first*first*y1p*y1p + second*second*x1p*x1p
 	co := math.Sqrt(math.Max(0, num/den))
 
 	if large == sweep {
 		co = -co
 	}
 
-	cxp, cyp := co*a*y1p/b, -co*b*x1p/a
+	cxp, cyp := co*first*y1p/second, -co*second*x1p/first
 	cx := cp*cxp - sp*cyp + (x0+x1)/2
 	cy := sp*cxp + cp*cyp + (y0+y1)/2
 
 	angle := func(ux, uy, vx, vy float64) float64 {
 		return math.Atan2(ux*vy-uy*vx, ux*vx+uy*vy)
 	}
-	t1 := angle(1, 0, (x1p-cxp)/a, (y1p-cyp)/b)
-	dt := angle((x1p-cxp)/a, (y1p-cyp)/b, (-x1p-cxp)/a, (-y1p-cyp)/b)
+	t1 := angle(1, 0, (x1p-cxp)/first, (y1p-cyp)/second)
+	dt := angle((x1p-cxp)/first, (y1p-cyp)/second, (-x1p-cxp)/first, (-y1p-cyp)/second)
 
 	if !sweep && dt > 0 {
 		dt -= 2 * math.Pi
@@ -170,49 +170,49 @@ func arcToCubics(p0, p1 f32.Point, rx, ry, rotDeg float32, large, sweep bool) []
 		dt += 2 * math.Pi
 	}
 
-	n := int(math.Ceil(math.Abs(dt) / (math.Pi / 2)))
-	step := dt / float64(n)
+	count := int(math.Ceil(math.Abs(dt) / (math.Pi / 2)))
+	step := dt / float64(count)
 	alpha := 4.0 / 3 * math.Tan(step/4)
-	at := func(t float64) (x, y, ddx, ddy float64) {
-		ct, st := math.Cos(t), math.Sin(t)
-		x = cx + a*ct*cp - b*st*sp
-		y = cy + a*ct*sp + b*st*cp
-		ddx = -a*st*cp - b*ct*sp
-		ddy = -a*st*sp + b*ct*cp
+	at := func(progress float64) (x, y, ddx, ddy float64) {
+		ct, st := math.Cos(progress), math.Sin(progress)
+		x = cx + first*ct*cp - second*st*sp
+		y = cy + first*ct*sp + second*st*cp
+		ddx = -first*st*cp - second*ct*sp
+		ddy = -first*st*sp + second*ct*cp
 		return
 	}
 
-	out := make([]segment, 0, n)
-	t := t1
+	out := make([]segment, 0, count)
+	progress := t1
 
-	for i := 0; i < n; i++ {
-		ax, ay, adx, ady := at(t)
-		bx, by, bdx, bdy := at(t + step)
+	for index := 0; index < count; index++ {
+		ax, ay, adx, ady := at(progress)
+		bx, by, bdx, bdy := at(progress + step)
 		c1 := f32.Pt(float32(ax+alpha*adx), float32(ay+alpha*ady))
 		c2 := f32.Pt(float32(bx-alpha*bdx), float32(by-alpha*bdy))
 		end := f32.Pt(float32(bx), float32(by))
 
-		if i == n-1 {
+		if index == count-1 {
 			end = p1
 		}
 
 		out = append(out, segment{kind: 'C', pts: [3]f32.Point{c1, c2, end}})
-		t += step
+		progress += step
 	}
 
 	return out
 }
 
 type pathScanner struct {
-	s string
-	i int
+	text     string
+	position int
 }
 
 func (sc *pathScanner) skip() {
-	for sc.i < len(sc.s) {
-		switch sc.s[sc.i] {
+	for sc.position < len(sc.text) {
+		switch sc.text[sc.position] {
 		case ' ', ',', '\t', '\n', '\r':
-			sc.i++
+			sc.position++
 		default:
 			return
 		}
@@ -221,25 +221,25 @@ func (sc *pathScanner) skip() {
 
 func (sc *pathScanner) more() bool {
 	sc.skip()
-	return sc.i < len(sc.s)
+	return sc.position < len(sc.text)
 }
 
 func (sc *pathScanner) command() (byte, bool) {
 	sc.skip()
 
-	if sc.i >= len(sc.s) {
+	if sc.position >= len(sc.text) {
 		return 0, false
 	}
 
-	c := sc.s[sc.i]
+	letter := sc.text[sc.position]
 
-	if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
-		if c == 'e' || c == 'E' {
+	if (letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z') {
+		if letter == 'e' || letter == 'E' {
 			return 0, false
 		}
 
-		sc.i++
-		return c, true
+		sc.position++
+		return letter, true
 	}
 
 	return 0, false
@@ -247,26 +247,26 @@ func (sc *pathScanner) command() (byte, bool) {
 
 func (sc *pathScanner) number() float32 {
 	sc.skip()
-	j := sc.i
+	next := sc.position
 
-	if j < len(sc.s) && (sc.s[j] == '-' || sc.s[j] == '+') {
-		j++
+	if next < len(sc.text) && (sc.text[next] == '-' || sc.text[next] == '+') {
+		next++
 	}
 
 	dot := false
 
-	for j < len(sc.s) {
-		c := sc.s[j]
+	for next < len(sc.text) {
+		letter := sc.text[next]
 
 		switch {
-		case c >= '0' && c <= '9':
-		case c == '.' && !dot:
+		case letter >= '0' && letter <= '9':
+		case letter == '.' && !dot:
 			dot = true
-		case c == 'e' || c == 'E':
-			j++
+		case letter == 'e' || letter == 'E':
+			next++
 
-			if j < len(sc.s) && (sc.s[j] == '-' || sc.s[j] == '+') {
-				j++
+			if next < len(sc.text) && (sc.text[next] == '-' || sc.text[next] == '+') {
+				next++
 			}
 
 			continue
@@ -274,22 +274,22 @@ func (sc *pathScanner) number() float32 {
 			goto done
 		}
 
-		j++
+		next++
 	}
 
 done:
-	v, _ := strconv.ParseFloat(sc.s[sc.i:j], 32)
-	sc.i = j
-	return float32(v)
+	number, _ := strconv.ParseFloat(sc.text[sc.position:next], 32)
+	sc.position = next
+	return float32(number)
 }
 
 func (sc *pathScanner) flag() bool {
 	sc.skip()
 
-	if sc.i < len(sc.s) {
-		c := sc.s[sc.i]
-		sc.i++
-		return c == '1'
+	if sc.position < len(sc.text) {
+		letter := sc.text[sc.position]
+		sc.position++
+		return letter == '1'
 	}
 
 	return false

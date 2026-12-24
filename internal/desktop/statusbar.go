@@ -21,14 +21,14 @@ type paneStats struct {
 	seen    time.Time
 }
 
-func (s *paneStats) get() (sshx.Stats, metrics.History, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.st, s.hist.Clone(), s.have, s.err
+func (stats *paneStats) get() (sshx.Stats, metrics.History, bool, error) {
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+	return stats.st, stats.hist.Clone(), stats.have, stats.err
 }
 
-func (a *App) watchStats(p *Pane) {
-	ps := &p.stats
+func (app *App) watchStats(pane *Pane) {
+	ps := &pane.stats
 	ps.mu.Lock()
 	ps.seen = time.Now()
 
@@ -44,14 +44,14 @@ func (a *App) watchStats(p *Pane) {
 		var sm sshx.Sampler
 
 		for {
-			c := p.sess.Client()
+			client := pane.sess.Client()
 
-			if c == nil {
+			if client == nil {
 				ps.stop()
 				return
 			}
 
-			st, err := sm.Sample(c)
+			st, err := sm.Sample(client)
 			ps.mu.Lock()
 
 			if err == nil {
@@ -61,7 +61,7 @@ func (a *App) watchStats(p *Pane) {
 
 			ps.err = err
 			ps.mu.Unlock()
-			a.Invalidate()
+			app.Invalidate()
 
 			if err == sshx.ErrNoStats {
 				ps.stop()
@@ -77,39 +77,39 @@ func (a *App) watchStats(p *Pane) {
 	}()
 }
 
-func (s *paneStats) stop() {
-	s.mu.Lock()
-	s.running = false
-	s.mu.Unlock()
+func (stats *paneStats) stop() {
+	stats.mu.Lock()
+	stats.running = false
+	stats.mu.Unlock()
 }
 
-func (s *paneStats) stopIfHidden() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (stats *paneStats) stopIfHidden() bool {
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
 
-	if time.Since(s.seen) <= 2*statsEvery {
+	if time.Since(stats.seen) <= 2*statsEvery {
 		return false
 	}
 
-	s.running = false
+	stats.running = false
 	return true
 }
 
-func (c *chrome) statusBar(a *App, gtx C) D {
-	p := a.ws.activePane()
+func (chrome *chrome) statusBar(app *App, gtx Context) Dimensions {
+	pane := app.ws.activePane()
 
-	if p == nil || p.sess.Kind != session.SSH {
-		return D{}
+	if pane == nil || pane.sess.Kind != session.SSH {
+		return Dimensions{}
 	}
 
-	if st, _ := p.sess.State(); st != session.Connected {
-		return D{}
+	if st, _ := pane.sess.State(); st != session.Connected {
+		return Dimensions{}
 	}
 
-	a.watchStats(p)
+	app.watchStats(pane)
 
-	s, hist, have, err := p.stats.get()
-	c.metrics.Lead = a.protectedLead(p)
-	c.metrics.Tail = a.tunnelTail(gtx, p.sess.HostID)
-	return c.metrics.Layout(gtx, a.kit, s, hist, have, err)
+	stats, hist, have, err := pane.stats.get()
+	chrome.metrics.Lead = app.protectedLead(pane)
+	chrome.metrics.Tail = app.tunnelTail(gtx, pane.sess.HostID)
+	return chrome.metrics.Layout(gtx, app.kit, stats, hist, have, err)
 }

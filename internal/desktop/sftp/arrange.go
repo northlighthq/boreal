@@ -25,47 +25,47 @@ type arranged struct {
 	out     []sshx.Entry
 }
 
-func options(s config.Settings, query string) viewOptions {
-	return viewOptions{sort: s.SFTPSort, reverse: s.SFTPReverse, hidden: !s.SFTPHideHidden, query: query}
+func options(settings config.Settings, query string) viewOptions {
+	return viewOptions{sort: settings.SFTPSort, reverse: settings.SFTPReverse, hidden: !settings.SFTPHideHidden, query: query}
 }
 
-func (v *arranged) of(entries []sshx.Entry, o viewOptions) []sshx.Entry {
-	same := len(entries) == len(v.source) && (len(entries) == 0 || &entries[0] == &v.source[0])
+func (arranged *arranged) of(entries []sshx.Entry, viewOptions viewOptions) []sshx.Entry {
+	same := len(entries) == len(arranged.source) && (len(entries) == 0 || &entries[0] == &arranged.source[0])
 
-	if same && o == v.options {
-		return v.out
+	if same && viewOptions == arranged.options {
+		return arranged.out
 	}
 
-	v.source, v.options, v.out = entries, o, arrange(entries, o)
-	return v.out
+	arranged.source, arranged.options, arranged.out = entries, viewOptions, arrange(entries, viewOptions)
+	return arranged.out
 }
 
-func arrange(entries []sshx.Entry, o viewOptions) []sshx.Entry {
-	query := strings.ToLower(o.query)
+func arrange(entries []sshx.Entry, viewOptions viewOptions) []sshx.Entry {
+	query := strings.ToLower(viewOptions.query)
 	out := make([]sshx.Entry, 0, len(entries))
 
-	for _, e := range entries {
-		if !o.hidden && strings.HasPrefix(e.Name, ".") {
+	for _, entry := range entries {
+		if !viewOptions.hidden && strings.HasPrefix(entry.Name, ".") {
 			continue
 		}
 
-		if strings.Contains(strings.ToLower(e.Name), query) {
-			out = append(out, e)
+		if strings.Contains(strings.ToLower(entry.Name), query) {
+			out = append(out, entry)
 		}
 	}
 
-	slices.SortStableFunc(out, func(a, b sshx.Entry) int {
-		if a.Folder() != b.Folder() {
-			if a.Folder() {
+	slices.SortStableFunc(out, func(first, second sshx.Entry) int {
+		if first.Folder() != second.Folder() {
+			if first.Folder() {
 				return -1
 			}
 
 			return 1
 		}
 
-		order := compare(a, b, o.sort)
+		order := compare(first, second, viewOptions.sort)
 
-		if o.reverse {
+		if viewOptions.reverse {
 			return -order
 		}
 
@@ -74,14 +74,14 @@ func arrange(entries []sshx.Entry, o viewOptions) []sshx.Entry {
 	return out
 }
 
-func compare(a, b sshx.Entry, by string) int {
-	byName := cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+func compare(first, second sshx.Entry, by string) int {
+	byName := cmp.Compare(strings.ToLower(first.Name), strings.ToLower(second.Name))
 
 	switch by {
 	case config.SFTPSortSize:
-		return cmp.Or(cmp.Compare(a.Size, b.Size), byName)
+		return cmp.Or(cmp.Compare(first.Size, second.Size), byName)
 	case config.SFTPSortModified:
-		return cmp.Or(a.ModTime.Compare(b.ModTime), byName)
+		return cmp.Or(first.ModTime.Compare(second.ModTime), byName)
 	}
 
 	return byName
@@ -95,9 +95,9 @@ func summary(picked []sshx.Entry, visible, all int, loading bool) string {
 	if len(picked) > 0 {
 		var size int64
 
-		for _, e := range picked {
-			if !e.Folder() {
-				size += e.Size
+		for _, entry := range picked {
+			if !entry.Folder() {
+				size += entry.Size
 			}
 		}
 
@@ -118,8 +118,8 @@ func summary(picked []sshx.Entry, visible, all int, loading bool) string {
 func paths(cwd string, picked []sshx.Entry) string {
 	out := make([]string, len(picked))
 
-	for i, e := range picked {
-		out[i] = path.Join(cwd, e.Name)
+	for index, entry := range picked {
+		out[index] = path.Join(cwd, entry.Name)
 	}
 
 	return strings.Join(out, "\n")

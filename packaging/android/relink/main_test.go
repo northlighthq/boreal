@@ -13,25 +13,25 @@ const gogioManifest = `<manifest>
 </manifest>`
 
 func TestPatch(t *testing.T) {
-	m, err := patch(gogioManifest)
+	message, err := patch(gogioManifest)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	for _, p := range permissions {
-		if !strings.Contains(m, `<uses-permission android:name="`+p+`"/>`) {
-			t.Errorf("missing permission %s", p)
+	for _, permission := range permissions {
+		if !strings.Contains(message, `<uses-permission android:name="`+permission+`"/>`) {
+			t.Errorf("missing permission %s", permission)
 		}
 	}
 
-	svc := strings.Index(m, "com.northlighthq.windgate.SessionService")
+	svc := strings.Index(message, "com.northlighthq.windgate.SessionService")
 
-	if svc < 0 || svc > strings.Index(m, appEnd) || svc < strings.Index(m, "<application") {
+	if svc < 0 || svc > strings.Index(message, appEnd) || svc < strings.Index(message, "<application") {
 		t.Fatal("the service must sit inside <application>")
 	}
 
-	if !strings.Contains(m, `android:foregroundServiceType="specialUse"`) {
+	if !strings.Contains(message, `android:foregroundServiceType="specialUse"`) {
 		t.Error("the service must declare its foreground type")
 	}
 }

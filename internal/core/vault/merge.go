@@ -12,53 +12,53 @@ type MergeStats struct {
 	Conflicts  int
 }
 
-func (s MergeStats) Total() int {
-	return s.Hosts + s.Keys + s.Forwards + s.Snippets + s.KnownHosts + s.Folders
+func (mergeStats MergeStats) Total() int {
+	return mergeStats.Hosts + mergeStats.Keys + mergeStats.Forwards + mergeStats.Snippets + mergeStats.KnownHosts + mergeStats.Folders
 }
 
-func (v *Vault) Merge(in Data) (MergeStats, error) {
+func (vault *Vault) Merge(in Data) (MergeStats, error) {
 	var st MergeStats
 
-	err := v.update(func(d *Data) {
-		for _, h := range in.Hosts {
-			d.Hosts = upsert(d.Hosts, h, func(x Host) string { return x.ID })
+	err := vault.update(func(data *Data) {
+		for _, host := range in.Hosts {
+			data.Hosts = upsert(data.Hosts, host, func(host Host) string { return host.ID })
 			st.Hosts++
 		}
 
-		for _, k := range in.Keys {
-			d.Keys = upsert(d.Keys, k, func(x Key) string { return x.ID })
+		for _, key := range in.Keys {
+			data.Keys = upsert(data.Keys, key, func(key Key) string { return key.ID })
 			st.Keys++
 		}
 
-		for _, f := range in.Forwards {
-			d.Forwards = upsert(d.Forwards, f, func(x Forward) string { return x.ID })
+		for _, forward := range in.Forwards {
+			data.Forwards = upsert(data.Forwards, forward, func(forward Forward) string { return forward.ID })
 			st.Forwards++
 		}
 
-		for _, s := range in.Snippets {
-			d.Snippets = upsert(d.Snippets, s, func(x Snippet) string { return x.ID })
+		for _, snippet := range in.Snippets {
+			data.Snippets = upsert(data.Snippets, snippet, func(snippet Snippet) string { return snippet.ID })
 			st.Snippets++
 		}
 
-		for _, t := range in.Triggers {
-			d.Triggers = upsert(d.Triggers, t, func(x Trigger) string { return x.ID })
+		for _, trigger := range in.Triggers {
+			data.Triggers = upsert(data.Triggers, trigger, func(trigger Trigger) string { return trigger.ID })
 		}
 
-		for _, f := range in.Folders {
-			if !slices.Contains(d.Folders, f) {
-				d.Folders = append(d.Folders, f)
+		for _, folder := range in.Folders {
+			if !slices.Contains(data.Folders, folder) {
+				data.Folders = append(data.Folders, folder)
 				st.Folders++
 			}
 		}
 
-		for _, k := range in.KnownHosts {
-			i := slices.IndexFunc(d.KnownHosts, func(x KnownHost) bool { return x.Host == k.Host })
+		for _, knownHost := range in.KnownHosts {
+			index := slices.IndexFunc(data.KnownHosts, func(known KnownHost) bool { return known.Host == knownHost.Host })
 
 			switch {
-			case i < 0:
-				d.KnownHosts = append(d.KnownHosts, k)
+			case index < 0:
+				data.KnownHosts = append(data.KnownHosts, knownHost)
 				st.KnownHosts++
-			case d.KnownHosts[i].Key != k.Key:
+			case data.KnownHosts[index].Key != knownHost.Key:
 				st.Conflicts++
 			}
 		}
@@ -67,22 +67,22 @@ func (v *Vault) Merge(in Data) (MergeStats, error) {
 	return st, err
 }
 
-func (v *Vault) SavedPassphrases() int {
-	n := 0
+func (vault *Vault) SavedPassphrases() int {
+	count := 0
 
-	for _, k := range v.Snapshot().Keys {
-		if k.Passphrase != "" {
-			n++
+	for _, key := range vault.Snapshot().Keys {
+		if key.Passphrase != "" {
+			count++
 		}
 	}
 
-	return n
+	return count
 }
 
-func (v *Vault) ForgetPassphrases() error {
-	return v.update(func(d *Data) {
-		for i := range d.Keys {
-			d.Keys[i].Passphrase = ""
+func (vault *Vault) ForgetPassphrases() error {
+	return vault.update(func(data *Data) {
+		for index := range data.Keys {
+			data.Keys[index].Passphrase = ""
 		}
 	})
 }

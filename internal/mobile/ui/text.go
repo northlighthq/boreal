@@ -12,20 +12,20 @@ import (
 )
 
 func Sentence(err error) string {
-	s := strings.TrimSpace(err.Error())
+	text := strings.TrimSpace(err.Error())
 
-	if s == "" {
-		return s
+	if text == "" {
+		return text
 	}
 
-	r, n := utf8.DecodeRuneInString(s)
-	s = string(unicode.ToUpper(r)) + s[n:]
+	letter, count := utf8.DecodeRuneInString(text)
+	text = string(unicode.ToUpper(letter)) + text[count:]
 
-	if !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "?") && !strings.HasSuffix(s, "!") {
-		s += "."
+	if !strings.HasSuffix(text, ".") && !strings.HasSuffix(text, "?") && !strings.HasSuffix(text, "!") {
+		text += "."
 	}
 
-	return s
+	return text
 }
 
 func PasswordField(err error, password, repeat *widget.Editor) *widget.Editor {

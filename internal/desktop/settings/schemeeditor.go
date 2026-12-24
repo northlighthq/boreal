@@ -54,12 +54,12 @@ type schemeEditor struct {
 	picker  kit.ColorPicker
 }
 
-func (d *Dialog) updateEditor(a base.Host, gtx C) {
-	editor := &d.editor
+func (dialog *Dialog) updateEditor(app base.Host, gtx Context) {
+	editor := &dialog.editor
 	editor.name.SingleLine, editor.hex.SingleLine = true, true
 
 	if editor.edit.Clicked(gtx) {
-		d.startEditing()
+		dialog.startEditing()
 	}
 
 	if !editor.open {
@@ -101,13 +101,13 @@ func (d *Dialog) updateEditor(a base.Host, gtx C) {
 	}
 
 	if editor.save.Clicked(gtx) {
-		d.saveScheme(a)
+		dialog.saveScheme(app)
 	}
 }
 
-func (d *Dialog) startEditing() {
-	editor := &d.editor
-	background, foreground, ansi := d.previewColors()
+func (dialog *Dialog) startEditing() {
+	editor := &dialog.editor
+	background, foreground, ansi := dialog.previewColors()
 	editor.colors[slotBackground] = background
 	editor.colors[slotForeground] = foreground
 	editor.colors[slotCursor] = foreground
@@ -116,22 +116,22 @@ func (d *Dialog) startEditing() {
 	editor.slot = slotBackground
 	editor.hex.SetText(hexText(background))
 	editor.picker.Set(background)
-	editor.name.SetText(d.editorStartName())
+	editor.name.SetText(dialog.editorStartName())
 	editor.open = true
 }
 
-func (d *Dialog) editorStartName() string {
+func (dialog *Dialog) editorStartName() string {
 	names := theme.Schemes()
 
-	if d.scheme.Value <= 0 || d.scheme.Value >= len(names) {
+	if dialog.scheme.Value <= 0 || dialog.scheme.Value >= len(names) {
 		return defaultName
 	}
 
-	return names[d.scheme.Value] + copySuffix
+	return names[dialog.scheme.Value] + copySuffix
 }
 
-func (d *Dialog) saveScheme(a base.Host) {
-	editor := &d.editor
+func (dialog *Dialog) saveScheme(app base.Host) {
+	editor := &dialog.editor
 	name := strings.TrimSpace(editor.name.Text())
 	scheme := termscheme.Scheme{
 		Name:       name,
@@ -154,18 +154,18 @@ func (d *Dialog) saveScheme(a base.Host) {
 	}
 
 	if err != nil {
-		a.Toasts().Error("Couldn't save the scheme", err.Error())
+		app.Toasts().Error("Couldn't save the scheme", err.Error())
 		return
 	}
 
 	ReloadSchemes()
-	d.scheme.Value = max(0, index(theme.Schemes(), name))
+	dialog.scheme.Value = max(0, index(theme.Schemes(), name))
 	editor.open = false
-	a.Toasts().Success("Scheme saved", name+" is selected. Apply to use it.")
+	app.Toasts().Success("Scheme saved", name+" is selected. Apply to use it.")
 }
 
-func (d *Dialog) editorColors() (background, foreground color.NRGBA, ansi [16]color.NRGBA, ok bool) {
-	editor := &d.editor
+func (dialog *Dialog) editorColors() (background, foreground color.NRGBA, ansi [16]color.NRGBA, ok bool) {
+	editor := &dialog.editor
 
 	if !editor.open {
 		return background, foreground, ansi, false
@@ -175,21 +175,21 @@ func (d *Dialog) editorColors() (background, foreground color.NRGBA, ansi [16]co
 	return editor.colors[slotBackground], editor.colors[slotForeground], ansi, true
 }
 
-func (d *Dialog) schemeEditorView(p page) layout.Widget {
-	return p.block(func(gtx C) D {
-		k := p.k
-		th := k.Th
-		editor := &d.editor
+func (dialog *Dialog) schemeEditorView(page page) layout.Widget {
+	return page.block(func(gtx Context) Dimensions {
+		ui := page.ui
+		th := ui.Th
+		editor := &dialog.editor
 		rowLabel := func(label string) layout.FlexChild {
-			return layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, label)
+			return layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, label)
 				})
 			})
 		}
 		swatchRow := func(first, count int) layout.FlexChild {
-			return layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: editorRowGap}.Layout(gtx, func(gtx C) D { return d.swatchRow(k, gtx, first, count) })
+			return layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Bottom: editorRowGap}.Layout(gtx, func(gtx Context) Dimensions { return dialog.swatchRow(ui, gtx, first, count) })
 			})
 		}
 
@@ -200,47 +200,47 @@ func (d *Dialog) schemeEditorView(p page) layout.Widget {
 			swatchRow(slotANSI, len(ansiLabels)),
 			rowLabel("Bright"),
 			swatchRow(slotANSI+len(ansiLabels), len(ansiLabels)),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				return layout.Flex{}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return k.ColorPicker(gtx, &editor.picker) }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.ColorPicker(gtx, &editor.picker) }),
 					layout.Rigid(kit.Gap(20)),
-					layout.Flexed(1, func(gtx C) D {
+					layout.Flexed(1, func(gtx Context) Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Color: th.Text, Weight: font.Medium}, slotName(editor.slot))
+							layout.Rigid(func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Color: th.Text, Weight: font.Medium}, slotName(editor.slot))
 							}),
 							layout.Rigid(kit.Gap(8)),
-							layout.Rigid(p.width(hexFieldWidth, func(gtx C) D {
-								return k.Field(gtx, &editor.hex, kit.FieldOpts{Hint: "#rrggbb", Mono: true})
+							layout.Rigid(page.width(hexFieldWidth, func(gtx Context) Dimensions {
+								return ui.Field(gtx, &editor.hex, kit.FieldOpts{Hint: "#rrggbb", Mono: true})
 							})),
 							layout.Rigid(kit.Gap(18)),
-							layout.Rigid(func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, "Name")
+							layout.Rigid(func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint, Weight: font.Medium}, "Name")
 							}),
 							layout.Rigid(kit.Gap(6)),
-							layout.Rigid(p.width(nameFieldWidth, func(gtx C) D {
-								return k.Field(gtx, &editor.name, kit.FieldOpts{Hint: "Scheme name"})
+							layout.Rigid(page.width(nameFieldWidth, func(gtx Context) Dimensions {
+								return ui.Field(gtx, &editor.name, kit.FieldOpts{Hint: "Scheme name"})
 							})),
 						)
 					}),
 				)
 			}),
 			layout.Rigid(kit.Gap(editorRowGap)),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				return layout.Flex{}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-					layout.Rigid(func(gtx C) D { return k.Button(gtx, &editor.discard, kit.Ghost, nil, "Cancel") }),
+					layout.Flexed(1, func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &editor.discard, kit.Ghost, nil, "Cancel") }),
 					layout.Rigid(kit.Gap(8)),
-					layout.Rigid(func(gtx C) D { return k.Button(gtx, &editor.save, kit.Primary, nil, "Save scheme") }),
+					layout.Rigid(func(gtx Context) Dimensions { return ui.Button(gtx, &editor.save, kit.Primary, nil, "Save scheme") }),
 				)
 			}),
 		)
 	})
 }
 
-func (d *Dialog) swatchRow(k *kit.Kit, gtx C, first, count int) D {
-	th := k.Th
-	editor := &d.editor
+func (dialog *Dialog) swatchRow(ui *kit.Kit, gtx Context, first, count int) Dimensions {
+	th := ui.Th
+	editor := &dialog.editor
 	children := make([]layout.FlexChild, 0, 2*count)
 
 	for slot := first; slot < first+count; slot++ {
@@ -248,8 +248,8 @@ func (d *Dialog) swatchRow(k *kit.Kit, gtx C, first, count int) D {
 			children = append(children, layout.Rigid(kit.Gap(editorGap)))
 		}
 
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return editor.swatch[slot].Layout(gtx, func(gtx C) D {
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return editor.swatch[slot].Layout(gtx, func(gtx Context) Dimensions {
 				size := gtx.Dp(editorSwatch)
 				box := image.Rectangle{Max: image.Pt(size, size)}
 				radius := gtx.Dp(th.RadiusSmall)
@@ -262,7 +262,7 @@ func (d *Dialog) swatchRow(k *kit.Kit, gtx C, first, count int) D {
 				}
 
 				kit.Cursor(gtx, box.Max, pointer.CursorPointer)
-				return D{Size: box.Max}
+				return Dimensions{Size: box.Max}
 			})
 		}))
 	}
@@ -284,18 +284,18 @@ func slotName(slot int) string {
 	return ansiLabels[ansi]
 }
 
-func hexText(c color.NRGBA) string {
-	return termscheme.FormatColor(packed(c))
+func hexText(tint color.NRGBA) string {
+	return termscheme.FormatColor(packed(tint))
 }
 
-func packed(c color.NRGBA) uint32 {
-	return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
+func packed(tint color.NRGBA) uint32 {
+	return uint32(tint.R)<<16 | uint32(tint.G)<<8 | uint32(tint.B)
 }
 
-func (d *Dialog) schemeTools(p page) layout.Widget {
-	if d.editor.open {
-		return d.schemeEditorView(p)
+func (dialog *Dialog) schemeTools(page page) layout.Widget {
+	if dialog.editor.open {
+		return dialog.schemeEditorView(page)
 	}
 
-	return p.item("Your schemes", "Edit a copy of this scheme, or import Warp (.yaml) and Windows Terminal (.json) schemes.", d.schemeActions(p))
+	return page.item("Your schemes", "Edit a copy of this scheme, or import Warp (.yaml) and Windows Terminal (.json) schemes.", dialog.schemeActions(page))
 }

@@ -27,8 +27,8 @@ func TestMovePrivateMovesTheData(t *testing.T) {
 		t.Fatalf("dir = %q, want %q", got, private)
 	}
 
-	if b, err := os.ReadFile(filepath.Join(private, "vault.dat")); err != nil || string(b) != "mine" {
-		t.Fatalf("moved vault = %q, %v", b, err)
+	if data, err := os.ReadFile(filepath.Join(private, "vault.dat")); err != nil || string(data) != "mine" {
+		t.Fatalf("moved vault = %q, %v", data, err)
 	}
 }
 
@@ -43,8 +43,8 @@ func TestMovePrivateKeepsTheOldFolderWhenTheMoveFails(t *testing.T) {
 		t.Fatalf("a failed move must keep using %q, got %q", dir, got)
 	}
 
-	if b, err := os.ReadFile(filepath.Join(dir, "vault.dat")); err != nil || string(b) != "mine" {
-		t.Fatalf("the vault must stay where it was: %q, %v", b, err)
+	if data, err := os.ReadFile(filepath.Join(dir, "vault.dat")); err != nil || string(data) != "mine" {
+		t.Fatalf("the vault must stay where it was: %q, %v", data, err)
 	}
 }
 

@@ -13,27 +13,27 @@ import (
 	"github.com/northlighthq/windgate/internal/desktop/dialogs"
 )
 
-func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx.Entry) {
+func (panel *Panel) keys(app base.Host, gtx Context, conn *sftpConn, cwd string, entries []sshx.Entry) {
 	names := []key.Name{key.NameF2, key.NameDeleteForward, key.NameReturn, key.NameEnter, key.NameDeleteBackward, key.NameUpArrow, key.NameDownArrow, key.NameEscape, key.NameF5}
 	filters := make([]event.Filter, len(names))
 
-	for i, n := range names {
-		f := key.Filter{Focus: p, Name: n}
+	for index, name := range names {
+		filter := key.Filter{Focus: panel, Name: name}
 
-		switch n {
+		switch name {
 		case key.NameReturn, key.NameEnter:
-			f.Optional = key.ModAlt
+			filter.Optional = key.ModAlt
 		case key.NameUpArrow, key.NameDownArrow:
-			f.Optional = key.ModShift
+			filter.Optional = key.ModShift
 		}
 
-		filters[i] = f
+		filters[index] = filter
 	}
 
 	filters = append(filters,
-		key.Filter{Focus: p, Name: "A", Required: key.ModShortcut},
-		key.Filter{Focus: p, Name: "F", Required: key.ModShortcut},
-		key.Filter{Focus: p, Name: "L", Required: key.ModShortcut},
+		key.Filter{Focus: panel, Name: "A", Required: key.ModShortcut},
+		key.Filter{Focus: panel, Name: "F", Required: key.ModShortcut},
+		key.Filter{Focus: panel, Name: "L", Required: key.ModShortcut},
 	)
 
 	for {
@@ -43,21 +43,21 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 			break
 		}
 
-		e, ok := ev.(key.Event)
+		keyEvent, ok := ev.(key.Event)
 
-		if !ok || e.State != key.Press {
+		if !ok || keyEvent.State != key.Press {
 			continue
 		}
 
 		sel := -1
 
-		for i, en := range entries {
-			if en.Name == p.sel.lead {
-				sel = i
+		for index, en := range entries {
+			if en.Name == panel.sel.lead {
+				sel = index
 			}
 		}
 
-		switch e.Name {
+		switch keyEvent.Name {
 		case key.NameUpArrow, key.NameDownArrow:
 			if len(entries) == 0 {
 				continue
@@ -65,7 +65,7 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 
 			step := 1
 
-			if e.Name == key.NameUpArrow {
+			if keyEvent.Name == key.NameUpArrow {
 				step = -1
 			}
 
@@ -77,26 +77,26 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 
 			name := entries[next].Name
 
-			if e.Modifiers.Contain(key.ModShift) {
-				p.sel.extend(entries, name)
+			if keyEvent.Modifiers.Contain(key.ModShift) {
+				panel.sel.extend(entries, name)
 			} else {
-				p.sel.only(name)
+				panel.sel.only(name)
 			}
 
-			p.list.ScrollTo(next)
+			panel.list.ScrollTo(next)
 		case "A":
-			p.sel.all(entries)
+			panel.sel.all(entries)
 		case "L":
-			p.editPath(gtx, cwd)
+			panel.editPath(gtx, cwd)
 		case "F":
-			p.openFilter(gtx)
+			panel.openFilter(gtx)
 		case key.NameEscape:
-			p.sel = selection{}
-			p.closeFilter()
+			panel.sel = selection{}
+			panel.closeFilter()
 		case key.NameF5:
-			p.load(a, c, cwd)
+			panel.load(app, conn, cwd)
 		case key.NameDeleteBackward:
-			p.load(a, c, path.Dir(cwd))
+			panel.load(app, conn, path.Dir(cwd))
 		}
 
 		if sel < 0 {
@@ -105,53 +105,53 @@ func (p *Panel) keys(a base.Host, gtx C, c *sftpConn, cwd string, entries []sshx
 
 		en := entries[sel]
 
-		switch e.Name {
+		switch keyEvent.Name {
 		case key.NameF2:
-			p.rename(a, c, cwd, en)
+			panel.rename(app, conn, cwd, en)
 		case key.NameDeleteForward:
-			p.remove(a, c, cwd, p.sel.of(entries))
+			panel.remove(app, conn, cwd, panel.sel.of(entries))
 		case key.NameReturn, key.NameEnter:
-			if e.Modifiers.Contain(key.ModAlt) {
-				p.properties(a, c, cwd, en)
+			if keyEvent.Modifiers.Contain(key.ModAlt) {
+				panel.properties(app, conn, cwd, en)
 				continue
 			}
 
 			if en.Folder() {
-				p.load(a, c, path.Join(cwd, en.Name))
+				panel.load(app, conn, path.Join(cwd, en.Name))
 			} else {
-				go p.downloadFile(a, c, path.Join(cwd, en.Name))
+				go panel.downloadFile(app, conn, path.Join(cwd, en.Name))
 			}
 		}
 	}
 }
 
-func (p *Panel) rename(a base.Host, c *sftpConn, cwd string, e sshx.Entry) {
-	f := dialogs.NewForm(a.Kit(), "Rename", "Rename", dialogs.NewField("Name", e.Name, e.Name))
-	f.OnOK = func(v []string) bool {
-		name := strings.TrimSpace(v[0])
+func (panel *Panel) rename(app base.Host, conn *sftpConn, cwd string, entry sshx.Entry) {
+	form := dialogs.NewForm(app.Kit(), "Rename", "Rename", dialogs.NewField("Name", entry.Name, entry.Name))
+	form.OnOK = func(values []string) bool {
+		name := strings.TrimSpace(values[0])
 
 		if name == "" || strings.Contains(name, "/") {
 			return false
 		}
 
-		if name == e.Name {
+		if name == entry.Name {
 			return true
 		}
 
 		go func() {
-			if err := c.sftp().Rename(path.Join(cwd, e.Name), path.Join(cwd, name)); err != nil {
-				a.Toasts().Error("Couldn't rename", err.Error())
+			if err := conn.sftp().Rename(path.Join(cwd, entry.Name), path.Join(cwd, name)); err != nil {
+				app.Toasts().Error("Couldn't rename", err.Error())
 				return
 			}
 
-			p.refresh(a, c, cwd)
+			panel.refresh(app, conn, cwd)
 		}()
 		return true
 	}
-	a.OpenIn(p, f)
+	app.OpenIn(panel, form)
 }
 
-func (p *Panel) remove(a base.Host, c *sftpConn, cwd string, picked []sshx.Entry) {
+func (panel *Panel) remove(app base.Host, conn *sftpConn, cwd string, picked []sshx.Entry) {
 	if len(picked) == 0 {
 		return
 	}
@@ -162,15 +162,15 @@ func (p *Panel) remove(a base.Host, c *sftpConn, cwd string, picked []sshx.Entry
 		what = fmt.Sprintf("These %d items", len(picked))
 	}
 
-	a.Open(dialogs.NewConfirm(a.Kit(), "Delete from the server?", what+" will be permanently deleted. This can't be undone.", "Delete", func() {
+	app.Open(dialogs.NewConfirm(app.Kit(), "Delete from the server?", what+" will be permanently deleted. This can't be undone.", "Delete", func() {
 		go func() {
-			for _, e := range picked {
-				if err := c.sftp().RemoveAll(path.Join(cwd, e.Name)); err != nil {
-					a.Toasts().Error("Couldn't delete "+e.Name, err.Error())
+			for _, entry := range picked {
+				if err := conn.sftp().RemoveAll(path.Join(cwd, entry.Name)); err != nil {
+					app.Toasts().Error("Couldn't delete "+entry.Name, err.Error())
 				}
 			}
 
-			p.refresh(a, c, cwd)
+			panel.refresh(app, conn, cwd)
 		}()
 	}))
 }

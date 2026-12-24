@@ -8,13 +8,13 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/dragdrop"
 )
 
-func (a *App) attachView(event gioapp.ViewEvent) {
+func (app *App) attachView(event gioapp.ViewEvent) {
 	switch view := event.(type) {
 	case gioapp.WaylandViewEvent:
-		dragdrop.EnableWayland(view.Display, view.Surface, a.dropFiles, a.dragHover)
+		dragdrop.EnableWayland(view.Display, view.Surface, app.dropFiles, app.dragHover)
 	case gioapp.X11ViewEvent:
-		dragdrop.EnableX11(view.Window, a.dropFiles, a.dragHover)
+		dragdrop.EnableX11(view.Window, app.dropFiles, app.dragHover)
 	}
 }
 
-func (a *App) configured() {}
+func (app *App) configured() {}

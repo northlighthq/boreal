@@ -4,6 +4,6 @@ package mobile
 
 import "gioui.org/io/event"
 
-func (a *App) platformEvent(e event.Event) {}
+func (app *App) platformEvent(received event.Event) {}
 
-func (a *App) keepSessions(n int) {}
+func (app *App) keepSessions(count int) {}

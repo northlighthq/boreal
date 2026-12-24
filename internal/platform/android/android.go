@@ -115,8 +115,8 @@ func crypt(method string, in []byte) ([]byte, error) {
 	return out, err
 }
 
-func call(f func(env jni.Env) error) error {
-	return jni.Do(jni.JVMFor(app.JavaVM()), f)
+func call(run func(env jni.Env) error) error {
+	return jni.Do(jni.JVMFor(app.JavaVM()), run)
 }
 
 func class(env jni.Env, name string) (jni.Class, error) {
@@ -128,16 +128,16 @@ var (
 	queue     chan func(env jni.Env) error
 )
 
-func serial(f func(env jni.Env) error) {
+func serial(run func(env jni.Env) error) {
 	queueOnce.Do(func() {
 		queue = make(chan func(env jni.Env) error, queueSize)
 
 		go func() {
-			for f := range queue {
-				call(f)
+			for run := range queue {
+				call(run)
 			}
 		}()
 	})
 
-	queue <- f
+	queue <- run
 }

@@ -34,7 +34,7 @@ func TestPreviewUsesItsOwnFolder(t *testing.T) {
 		t.Fatalf("preview dir = %q, want %q", dir, filepath.Join(cfg, previewDir))
 	}
 
-	if b, err := os.ReadFile(real); err != nil || string(b) != "real vault" {
-		t.Fatalf("the real vault was touched: %q, %v", b, err)
+	if data, err := os.ReadFile(real); err != nil || string(data) != "real vault" {
+		t.Fatalf("the real vault was touched: %q, %v", data, err)
 	}
 }

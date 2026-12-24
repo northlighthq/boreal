@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-func quoteArg(v string) (string, bool) {
-	return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'", true
+func quoteArg(value string) (string, bool) {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'", true
 }
 
 func shellCommand(line string) *exec.Cmd {

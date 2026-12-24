@@ -13,87 +13,87 @@ type textLog struct {
 	parser *parser.Parser
 }
 
-func newTextLog(w io.WriteCloser) *textLog {
-	l := &textLog{out: w, buf: bufio.NewWriter(w)}
-	l.parser = parser.New(l)
-	return l
+func newTextLog(writer io.WriteCloser) *textLog {
+	log := &textLog{out: writer, buf: bufio.NewWriter(writer)}
+	log.parser = parser.New(log)
+	return log
 }
 
-func (l *textLog) Print(r rune) {
-	l.buf.WriteRune(r)
+func (log *textLog) Print(letter rune) {
+	log.buf.WriteRune(letter)
 }
 
-func (l *textLog) Execute(b byte) {
-	switch b {
+func (log *textLog) Execute(value byte) {
+	switch value {
 	case '\n':
-		l.buf.WriteString("\r\n")
+		log.buf.WriteString("\r\n")
 	case '\t':
-		l.buf.WriteByte('\t')
+		log.buf.WriteByte('\t')
 	}
 }
 
-func (l *textLog) CSI(*parser.Params, []byte, byte) {}
+func (log *textLog) CSI(*parser.Params, []byte, byte) {}
 
-func (l *textLog) ESC([]byte, byte) {}
+func (log *textLog) ESC([]byte, byte) {}
 
-func (l *textLog) OSC([]byte) {}
+func (log *textLog) OSC([]byte) {}
 
-func (l *textLog) close() error {
-	l.buf.Flush()
-	return l.out.Close()
+func (log *textLog) close() error {
+	log.buf.Flush()
+	return log.out.Close()
 }
 
-func (s *Session) StartLog(w io.WriteCloser) {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) StartLog(writer io.WriteCloser) {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	if s.log != nil {
-		s.log.close()
+	if session.log != nil {
+		session.log.close()
 	}
 
-	s.log = newTextLog(w)
+	session.log = newTextLog(writer)
 }
 
-func (s *Session) StopLog() error {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) StopLog() error {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	if s.log == nil {
+	if session.log == nil {
 		return nil
 	}
 
-	err := s.log.close()
-	s.log = nil
+	err := session.log.close()
+	session.log = nil
 	return err
 }
 
-func (s *Session) Logging() bool {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) Logging() bool {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	return s.log != nil
+	return session.log != nil
 }
 
-func (s *Session) writeLog(p []byte) {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) writeLog(data []byte) {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	if s.log != nil {
-		s.log.parser.Feed(p)
-		s.log.buf.Flush()
+	if session.log != nil {
+		session.log.parser.Feed(data)
+		session.log.buf.Flush()
 	}
 }
 
-func (s *Session) SetMirror(fn func(p []byte)) {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) SetMirror(fn func(data []byte)) {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	s.mirror = fn
+	session.mirror = fn
 }
 
-func (s *Session) mirrorFunc() func(p []byte) {
-	s.logMu.Lock()
-	defer s.logMu.Unlock()
+func (session *Session) mirrorFunc() func(data []byte) {
+	session.logMu.Lock()
+	defer session.logMu.Unlock()
 
-	return s.mirror
+	return session.mirror
 }

@@ -18,21 +18,21 @@ func TestEvenOddFlipsAHoleDrawnTheSameWayAsItsOutline(t *testing.T) {
 }
 
 func TestEveryIconAlternatesWindingWithDepth(t *testing.T) {
-	for name, d := range mingcutePaths {
-		contours := splitContours(evenOdd(parsePath(d)))
+	for name, mingcutePath := range mingcutePaths {
+		contours := splitContours(evenOdd(parsePath(mingcutePath)))
 
-		for i, contour := range contours {
+		for index, contour := range contours {
 			polygon := flatten(contour)
 			depth := 0
 
-			for j, other := range contours {
-				if j != i && inside(polygon[0], flatten(other)) {
+			for next, other := range contours {
+				if next != index && inside(polygon[0], flatten(other)) {
 					depth++
 				}
 			}
 
 			if clockwise := signedArea(polygon) > 0; clockwise != (depth%2 == 0) {
-				t.Errorf("%s: contour %d has the wrong winding for depth %d", name, i, depth)
+				t.Errorf("%s: contour %d has the wrong winding for depth %d", name, index, depth)
 			}
 		}
 	}

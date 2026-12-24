@@ -42,97 +42,97 @@ type security struct {
 	openData               widget.Clickable
 }
 
-func (s *security) init(lockAfter int) {
-	for _, e := range []*widget.Editor{&s.current, &s.next, &s.confirm} {
-		e.SingleLine, e.Mask = true, '•'
+func (section *security) init(lockAfter int) {
+	for _, editor := range []*widget.Editor{&section.current, &section.next, &section.confirm} {
+		editor.SingleLine, editor.Mask = true, '•'
 	}
 
-	for i, m := range lockAfterMinutes {
-		if m == lockAfter {
-			s.lockAfter.Value = i
+	for index, minute := range lockAfterMinutes {
+		if minute == lockAfter {
+			section.lockAfter.Value = index
 		}
 	}
 }
 
-func (s *security) report(err error, ok string) {
-	s.failed = err != nil
-	s.message = ok
+func (section *security) report(err error, ok string) {
+	section.failed = err != nil
+	section.message = ok
 
 	switch {
 	case errors.Is(err, vault.ErrWrongPassword):
-		s.message = "The current password is wrong."
+		section.message = "The current password is wrong."
 	case err != nil:
-		s.message = err.Error()
+		section.message = err.Error()
 	}
 }
 
-func (s *security) update(a base.Host, gtx C) {
-	v := a.Vault()
+func (section *security) update(app base.Host, gtx Context) {
+	store := app.Vault()
 
-	if err, ok := s.osUnlockJob.poll(); ok {
-		s.report(err, "")
+	if err, ok := section.osUnlockJob.poll(); ok {
+		section.report(err, "")
 	}
 
-	if s.osUnlock.Update(gtx) && !s.osUnlockJob.busy() {
-		on := s.osUnlock.Value
-		s.osUnlockJob.run(a, func() error { return v.SetOSUnlock(on) })
+	if section.osUnlock.Update(gtx) && !section.osUnlockJob.busy() {
+		on := section.osUnlock.Value
+		section.osUnlockJob.run(app, func() error { return store.SetOSUnlock(on) })
 	}
 
-	if !s.osUnlockJob.busy() {
-		s.osUnlock.Value = v.OSUnlock()
+	if !section.osUnlockJob.busy() {
+		section.osUnlock.Value = store.OSUnlock()
 	}
 
-	if s.setPassword.Clicked(gtx) {
-		switch next := s.next.Text(); {
+	if section.setPassword.Clicked(gtx) {
+		switch next := section.next.Text(); {
 		case len([]rune(next)) < minMasterPassword:
-			s.report(fmt.Errorf("the master password must be at least %d characters long", minMasterPassword), "")
-		case next != s.confirm.Text():
-			s.report(errors.New("the new passwords don't match"), "")
+			section.report(fmt.Errorf("the master password must be at least %d characters long", minMasterPassword), "")
+		case next != section.confirm.Text():
+			section.report(errors.New("the new passwords don't match"), "")
 		default:
-			s.report(v.SetPassword(s.current.Text(), next), "Master password saved.")
+			section.report(store.SetPassword(section.current.Text(), next), "Master password saved.")
 		}
 
-		if !s.failed {
-			s.current.SetText("")
-			s.next.SetText("")
-			s.confirm.SetText("")
-		}
-	}
-
-	if s.remove.Clicked(gtx) {
-		s.report(v.SetPassword(s.current.Text(), ""), "Master password removed. The vault opens with your "+vault.OSOwner+".")
-
-		if !s.failed {
-			s.current.SetText("")
+		if !section.failed {
+			section.current.SetText("")
+			section.next.SetText("")
+			section.confirm.SetText("")
 		}
 	}
 
-	if s.forget.Clicked(gtx) {
-		s.report(v.ForgetPassphrases(), "Saved passphrases forgotten. Windgate will ask for them when connecting.")
+	if section.remove.Clicked(gtx) {
+		section.report(store.SetPassword(section.current.Text(), ""), "Master password removed. The vault opens with your "+vault.OSOwner+".")
+
+		if !section.failed {
+			section.current.SetText("")
+		}
 	}
 
-	if s.lockNow.Clicked(gtx) {
-		a.LockVault()
+	if section.forget.Clicked(gtx) {
+		section.report(store.ForgetPassphrases(), "Saved passphrases forgotten. Windgate will ask for them when connecting.")
 	}
 
-	if s.export.Clicked(gtx) {
-		a.ExportData()
+	if section.lockNow.Clicked(gtx) {
+		app.LockVault()
 	}
 
-	if s.imp.Clicked(gtx) {
-		a.ImportData()
+	if section.export.Clicked(gtx) {
+		app.ExportData()
 	}
 
-	if s.sshConfig.Clicked(gtx) {
-		a.ExportSSHConfig()
+	if section.imp.Clicked(gtx) {
+		app.ImportData()
 	}
 
-	if s.openData.Clicked(gtx) {
-		openDataFolder(a)
+	if section.sshConfig.Clicked(gtx) {
+		app.ExportSSHConfig()
+	}
+
+	if section.openData.Clicked(gtx) {
+		openDataFolder(app)
 	}
 }
 
-func openDataFolder(a base.Host) {
+func openDataFolder(app base.Host) {
 	dir, err := config.Dir()
 
 	if err == nil {
@@ -140,18 +140,18 @@ func openDataFolder(a base.Host) {
 	}
 
 	if err != nil {
-		a.Toasts().Error("Couldn't open the data folder", err.Error())
+		app.Toasts().Error("Couldn't open the data folder", err.Error())
 	}
 }
 
-func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
-	k := p.k
-	th := k.Th
-	s := &d.sec
-	v := a.Vault()
-	has := v.HasPassword()
-	helloRow := a.HelloAvailable() && v.OSUnlock()
-	canLock := has || helloRow && s.hello.Value
+func (dialog *Dialog) securityPage(app base.Host, page page) []layout.FlexChild {
+	ui := page.ui
+	th := ui.Th
+	section := &dialog.sec
+	store := app.Vault()
+	has := store.HasPassword()
+	helloRow := app.HelloAvailable() && store.OSUnlock()
+	canLock := has || helloRow && section.hello.Value
 
 	var lock []layout.Widget
 
@@ -162,22 +162,24 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 			helloText += " It locks the window, but programs running as you could still read the vault: set a master password below for that."
 		}
 
-		lock = append(lock, p.item(hello.Name, helloText, p.toggle(&s.hello)))
+		lock = append(lock, page.item(hello.Name, helloText, page.toggle(&section.hello)))
 	}
 
 	switch {
 	case canLock:
-		lock = append(lock, p.item("Lock automatically", "After this long without using Windgate.", p.choose(&s.lockAfter, lockAfterLabels)))
+		lock = append(lock, page.item("Lock automatically", "After this long without using Windgate.", page.choose(&section.lockAfter, lockAfterLabels)))
 
 		if sessionlock.Supported {
-			lock = append(lock, p.item("Lock with "+vault.System, "Also lock when "+vault.System+" locks the session.", p.toggle(&s.lockOnSystem)))
+			lock = append(lock, page.item("Lock with "+vault.System, "Also lock when "+vault.System+" locks the session.", page.toggle(&section.lockOnSystem)))
 		}
 
-		lock = append(lock, p.item("Lock now", keys.Label("Ctrl+Shift+L"), func(gtx C) D { return k.Button(gtx, &s.lockNow, kit.Secondary, icons.Lock, "Lock") }))
+		lock = append(lock, page.item("Lock now", keys.Label("Ctrl+Shift+L"), func(gtx Context) Dimensions {
+			return ui.Button(gtx, &section.lockNow, kit.Secondary, icons.Lock, "Lock")
+		}))
 	case helloRow:
-		lock = append(lock, p.note("Windgate stays unlocked. Turn on "+hello.Name+" or set a master password to lock it.", th.TextMuted))
+		lock = append(lock, page.note("Windgate stays unlocked. Turn on "+hello.Name+" or set a master password to lock it.", th.TextMuted))
 	default:
-		lock = append(lock, p.note("Windgate stays unlocked. Set a master password to lock it.", th.TextMuted))
+		lock = append(lock, page.note("Windgate stays unlocked. Set a master password to lock it.", th.TextMuted))
 	}
 
 	status := "Not set. The vault opens with your " + vault.OSOwner + " only."
@@ -187,12 +189,12 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	}
 
 	vaultRows := []layout.Widget{
-		p.item("Storage", "Encrypted with XChaCha20-Poly1305. "+vaultSummary(a)+" The folder is in Data.", nil),
-		p.item("Master password", status, nil),
+		page.item("Storage", "Encrypted with XChaCha20-Poly1305. "+vaultSummary(app)+" The folder is in Data.", nil),
+		page.item("Master password", status, nil),
 	}
 
 	if has {
-		vaultRows = append(vaultRows, p.item("Unlock with "+vault.OSName, "Open the vault on this "+vault.Device+" without typing the password.", p.toggle(&s.osUnlock)))
+		vaultRows = append(vaultRows, page.item("Unlock with "+vault.OSName, "Open the vault on this "+vault.Device+" without typing the password.", page.toggle(&section.osUnlock)))
 	}
 
 	title, label := "Set a master password", "Set password"
@@ -202,41 +204,45 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	}
 
 	pass := func(ed *widget.Editor, hint string) layout.Widget {
-		return p.width(wideField, func(gtx C) D { return k.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint}) })
+		return page.width(wideField, func(gtx Context) Dimensions { return ui.Field(gtx, ed, kit.FieldOpts{Icon: icons.Lock, Hint: hint}) })
 	}
 
 	var change []layout.Widget
 
 	if has {
-		change = append(change, p.item("Current password", "", pass(&s.current, "Current master password")))
+		change = append(change, page.item("Current password", "", pass(&section.current, "Current master password")))
 	}
 
 	change = append(change,
-		p.item("New password", fmt.Sprintf("At least %d characters.", minMasterPassword), pass(&s.next, "New password")),
-		p.item("Repeat it", "", pass(&s.confirm, "New password again")),
-		p.block(func(gtx C) D {
+		page.item("New password", fmt.Sprintf("At least %d characters.", minMasterPassword), pass(&section.next, "New password")),
+		page.item("Repeat it", "", pass(&section.confirm, "New password again")),
+		page.block(func(gtx Context) Dimensions {
 			buttons := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return k.Button(gtx, &s.setPassword, kit.Secondary, icons.Key, label) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Button(gtx, &section.setPassword, kit.Secondary, icons.Key, label)
+				}),
 			}
 
 			if has {
 				buttons = append(buttons,
 					layout.Rigid(kit.Gap(8)),
-					layout.Rigid(func(gtx C) D { return k.Button(gtx, &s.remove, kit.Danger, nil, "Remove password") }),
+					layout.Rigid(func(gtx Context) Dimensions {
+						return ui.Button(gtx, &section.remove, kit.Danger, nil, "Remove password")
+					}),
 				)
 			}
 
-			if s.message != "" {
-				c := th.TextMuted
+			if section.message != "" {
+				tint := th.TextMuted
 
-				if s.failed {
-					c = th.Danger
+				if section.failed {
+					tint = th.Danger
 				}
 
 				buttons = append(buttons,
 					layout.Rigid(kit.Gap(14)),
-					layout.Flexed(1, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: c, MaxLines: 2}, s.message)
+					layout.Flexed(1, func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: tint, MaxLines: 2}, section.message)
 					}),
 				)
 			}
@@ -246,22 +252,22 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	)
 
 	children := []layout.FlexChild{
-		p.header(settingsPages[pageSecurity].title),
-		p.group("Lock", lock...),
-		p.group("Vault", vaultRows...),
-		p.group(title, change...),
+		page.header(settingsPages[pageSecurity].title),
+		page.group("Lock", lock...),
+		page.group("Vault", vaultRows...),
+		page.group(title, change...),
 	}
 
 	if jumplist.Supported {
-		children = append(children, p.group("Taskbar",
-			p.item("Recent hosts", "List them when you right-click Windgate in the taskbar. Windows stores their names unencrypted, so they're cleared when Windgate locks, or when it closes if the vault needs its master password.", p.toggle(&s.taskbarHosts)),
+		children = append(children, page.group("Taskbar",
+			page.item("Recent hosts", "List them when you right-click Windgate in the taskbar. Windows stores their names unencrypted, so they're cleared when Windgate locks, or when it closes if the vault needs its master password.", page.toggle(&section.taskbarHosts)),
 		))
 	}
 
-	if n := v.SavedPassphrases(); n > 0 {
-		children = append(children, p.group("Key passphrases",
-			p.item(fmt.Sprintf("%d keys keep their passphrase in the vault", n), "Forget them to be asked each time you connect.", func(gtx C) D {
-				return k.Button(gtx, &s.forget, kit.Secondary, nil, "Forget them")
+	if count := store.SavedPassphrases(); count > 0 {
+		children = append(children, page.group("Key passphrases",
+			page.item(fmt.Sprintf("%d keys keep their passphrase in the vault", count), "Forget them to be asked each time you connect.", func(gtx Context) Dimensions {
+				return ui.Button(gtx, &section.forget, kit.Secondary, nil, "Forget them")
 			}),
 		))
 	}
@@ -269,37 +275,39 @@ func (d *Dialog) securityPage(a base.Host, p page) []layout.FlexChild {
 	return children
 }
 
-func (d *Dialog) dataPage(a base.Host, p page) []layout.FlexChild {
-	k := p.k
-	th := k.Th
-	s := &d.sec
+func (dialog *Dialog) dataPage(app base.Host, page page) []layout.FlexChild {
+	ui := page.ui
+	th := ui.Th
+	section := &dialog.sec
 	folder, _ := config.Dir()
 
 	action := func(clk *widget.Clickable, ic *icons.Icon, label string) layout.Widget {
-		return func(gtx C) D { return k.Button(gtx, clk, kit.Secondary, ic, label) }
+		return func(gtx Context) Dimensions { return ui.Button(gtx, clk, kit.Secondary, ic, label) }
 	}
 
 	return []layout.FlexChild{
-		p.header(settingsPages[pageData].title),
-		layout.Rigid(func(gtx C) D {
-			return heroCard(k, gtx, hero{
-				art:      func(gtx C) D { return dataBadge(k, gtx) },
+		page.header(settingsPages[pageData].title),
+		layout.Rigid(func(gtx Context) Dimensions {
+			return heroCard(ui, gtx, hero{
+				art:      func(gtx Context) Dimensions { return dataBadge(ui, gtx) },
 				title:    "Your vault",
-				subtitle: vaultSummary(a) + " Encrypted with XChaCha20-Poly1305.",
+				subtitle: vaultSummary(app) + " Encrypted with XChaCha20-Poly1305.",
 				pill:     folder,
-				action:   func(gtx C) D { return k.Button(gtx, &s.openData, kit.Ghost, icons.FolderOpen, "Open folder") },
+				action: func(gtx Context) Dimensions {
+					return ui.Button(gtx, &section.openData, kit.Ghost, icons.FolderOpen, "Open folder")
+				},
 			})
 		}),
-		p.group("Backup",
-			p.item("Export", "An encrypted .windgate file with hosts, keys, snippets and more. Passwords stay out unless you include them.", action(&s.export, icons.Upload, "Export…")),
-			p.item("Import", "Merge a .windgate or .boreal file. Nothing is deleted and trusted host keys are kept.", action(&s.imp, icons.Download, "Import…")),
+		page.group("Backup",
+			page.item("Export", "An encrypted .windgate file with hosts, keys, snippets and more. Passwords stay out unless you include them.", action(&section.export, icons.Upload, "Export…")),
+			page.item("Import", "Merge a .windgate or .boreal file. Nothing is deleted and trusted host keys are kept.", action(&section.imp, icons.Download, "Import…")),
 		),
-		p.group("Other tools",
-			p.item("SSH config", "Your hosts in ~/.ssh/config format, without passwords or keys.", action(&s.sshConfig, icons.File, "Export…")),
+		page.group("Other tools",
+			page.item("SSH config", "Your hosts in ~/.ssh/config format, without passwords or keys.", action(&section.sshConfig, icons.File, "Export…")),
 		),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 2}.Layout(gtx, func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Backups never leave this computer unless you move the file yourself.")
+		layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 2}.Layout(gtx, func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "Backups never leave this computer unless you move the file yourself.")
 			})
 		}),
 	}
@@ -307,6 +315,6 @@ func (d *Dialog) dataPage(a base.Host, p page) []layout.FlexChild {
 
 const dataArtSize = 40
 
-func dataBadge(k *kit.Kit, gtx C) D {
-	return icons.Disk.Layout(gtx, dataArtSize, k.Th.Text)
+func dataBadge(ui *kit.Kit, gtx Context) Dimensions {
+	return icons.Disk.Layout(gtx, dataArtSize, ui.Th.Text)
 }

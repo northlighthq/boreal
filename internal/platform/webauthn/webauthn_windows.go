@@ -73,12 +73,12 @@ type assertion struct {
 	sig      *byte
 }
 
-func Assert(r Request) (Assertion, error) {
-	if procGetAssertion.Find() != nil || len(r.ClientData) == 0 || len(r.Credential) == 0 {
+func Assert(request Request) (Assertion, error) {
+	if procGetAssertion.Find() != nil || len(request.ClientData) == 0 || len(request.Credential) == 0 {
 		return Assertion{}, ErrUnsupported
 	}
 
-	rp, err := windows.UTF16PtrFromString(r.RPID)
+	rp, err := windows.UTF16PtrFromString(request.RPID)
 
 	if err != nil {
 		return Assertion{}, err
@@ -87,18 +87,18 @@ func Assert(r Request) (Assertion, error) {
 	hash, _ := windows.UTF16PtrFromString(hashSHA256)
 	kind, _ := windows.UTF16PtrFromString(credentialType)
 
-	cd := clientData{version: clientDataVersion, size: uint32(len(r.ClientData)), data: &r.ClientData[0], hashAlg: hash}
-	cred := credential{version: credentialVersion, size: uint32(len(r.Credential)), id: &r.Credential[0], kind: kind}
+	cd := clientData{version: clientDataVersion, size: uint32(len(request.ClientData)), data: &request.ClientData[0], hashAlg: hash}
+	cred := credential{version: credentialVersion, size: uint32(len(request.Credential)), id: &request.Credential[0], kind: kind}
 	opts := assertOptions{version: assertOptionsVer, timeout: assertTimeoutMillis, creds: credentials{count: 1, list: &cred}, attachment: attachmentAny, verify: verifyDiscouraged}
 
-	if r.Verify {
+	if request.Verify {
 		opts.verify = verifyRequired
 	}
 
 	hwnd, _, _ := procForeground.Call()
 	var out *assertion
 	ret, _, _ := procGetAssertion.Call(hwnd, uintptr(unsafe.Pointer(rp)), uintptr(unsafe.Pointer(&cd)), uintptr(unsafe.Pointer(&opts)), uintptr(unsafe.Pointer(&out)))
-	runtime.KeepAlive(r)
+	runtime.KeepAlive(request)
 	runtime.KeepAlive(&cred)
 	hr := uint32(ret)
 

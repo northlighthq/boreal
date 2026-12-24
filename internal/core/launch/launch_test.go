@@ -25,11 +25,11 @@ func TestParse(t *testing.T) {
 		{nil, false, "", "", "", 0, ""},
 	}
 
-	for _, c := range cases {
-		r, ok := Parse(c.args)
+	for _, test := range cases {
+		request, ok := Parse(test.args)
 
-		if ok != c.ok {
-			t.Errorf("Parse(%q) ok = %v", c.args, ok)
+		if ok != test.ok {
+			t.Errorf("Parse(%q) ok = %v", test.args, ok)
 			continue
 		}
 
@@ -37,8 +37,8 @@ func TestParse(t *testing.T) {
 			continue
 		}
 
-		if r.Kind != c.kind || r.Host.Username != c.user || r.Host.Address != c.addr || r.Host.Port != c.port || r.Dir != c.dir {
-			t.Errorf("Parse(%q) = %+v %q", c.args, r.Host, r.Dir)
+		if request.Kind != test.kind || request.Host.Username != test.user || request.Host.Address != test.addr || request.Host.Port != test.port || request.Dir != test.dir {
+			t.Errorf("Parse(%q) = %+v %q", test.args, request.Host, request.Dir)
 		}
 	}
 }
@@ -56,11 +56,11 @@ func TestParseMenuFlags(t *testing.T) {
 		{[]string{FlagLock}, true, KindLock, ""},
 	}
 
-	for _, c := range cases {
-		r, ok := Parse(c.args)
+	for _, test := range cases {
+		request, ok := Parse(test.args)
 
-		if ok != c.ok || r.Kind != c.kind || r.HostID != c.hostID {
-			t.Errorf("Parse(%q) = %+v %v, want %q %q %v", c.args, r, ok, c.kind, c.hostID, c.ok)
+		if ok != test.ok || request.Kind != test.kind || request.HostID != test.hostID {
+			t.Errorf("Parse(%q) = %+v %v, want %q %q %v", test.args, request, ok, test.kind, test.hostID, test.ok)
 		}
 	}
 }

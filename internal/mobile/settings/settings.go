@@ -26,8 +26,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -36,7 +36,7 @@ const (
 )
 
 type Root struct {
-	h          ui.Host
+	app        ui.Host
 	list       widget.List
 	appearance widget.Clickable
 	terminal   widget.Clickable
@@ -47,89 +47,89 @@ type Root struct {
 	about      widget.Clickable
 }
 
-func NewRoot(h ui.Host) *Root {
-	return &Root{h: h}
+func NewRoot(app ui.Host) *Root {
+	return &Root{app: app}
 }
 
-func (r *Root) Title() string { return "Settings" }
+func (root *Root) Title() string { return "Settings" }
 
-func (r *Root) Layout(gtx C) D {
-	k := r.h.Kit()
-	s := r.h.Settings()
-	r.hideIPs.Value = s.HideAddresses
+func (root *Root) Layout(gtx Context) Dimensions {
+	toolkit := root.app.Kit()
+	settings := root.app.Settings()
+	root.hideIPs.Value = settings.HideAddresses
 
-	if r.hideIPs.Update(gtx) {
-		s.HideAddresses = r.hideIPs.Value
-		r.h.UpdateSettings(s)
+	if root.hideIPs.Update(gtx) {
+		settings.HideAddresses = root.hideIPs.Value
+		root.app.UpdateSettings(settings)
 	}
 
 	switch {
-	case r.appearance.Clicked(gtx):
-		r.h.Push(NewAppearance(r.h))
-	case r.terminal.Clicked(gtx):
-		r.h.Push(NewTerminal(r.h))
-	case r.snippets.Clicked(gtx):
-		r.h.Push(snippets.NewList(r.h))
-	case r.security.Clicked(gtx):
-		r.h.Push(NewSecurity(r.h))
-	case r.lockAfter.Clicked(gtx):
-		r.h.ShowSheet(r.lockSheet())
-	case r.about.Clicked(gtx):
-		r.h.Push(NewAbout(r.h))
+	case root.appearance.Clicked(gtx):
+		root.app.Push(NewAppearance(root.app))
+	case root.terminal.Clicked(gtx):
+		root.app.Push(NewTerminal(root.app))
+	case root.snippets.Clicked(gtx):
+		root.app.Push(snippets.NewList(root.app))
+	case root.security.Clicked(gtx):
+		root.app.Push(NewSecurity(root.app))
+	case root.lockAfter.Clicked(gtx):
+		root.app.ShowSheet(root.lockSheet())
+	case root.about.Clicked(gtx):
+		root.app.Push(NewAbout(root.app))
 	}
 
-	themeLabel := theme.Labels[max(slices.Index(theme.Names, s.Theme), 0)]
+	themeLabel := theme.Labels[max(slices.Index(theme.Names, settings.Theme), 0)]
 	lock := "Off"
 
-	hasPassword := r.h.Vault().HasPassword()
+	hasPassword := root.app.Vault().HasPassword()
 
 	if hasPassword {
 		lock = "On"
 	}
 
-	return ui.Page(gtx, &r.list,
-		func(gtx C) D {
-			return ui.Section(gtx, k, "",
-				func(gtx C) D {
-					return ui.Row(gtx, k, &r.appearance, ui.RowOpts{Lead: tile(k, icons.Tune), Title: "Appearance", Value: themeLabel, Chevron: true})
+	return ui.Page(gtx, &root.list,
+		func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "",
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, &root.appearance, ui.RowOpts{Lead: tile(toolkit, icons.Tune), Title: "Appearance", Value: themeLabel, Chevron: true})
 				},
-				func(gtx C) D {
-					return ui.Row(gtx, k, &r.terminal, ui.RowOpts{Lead: tile(k, icons.Terminal), Title: "Terminal", Value: strconv.Itoa(int(s.FontSize)) + " pt", Chevron: true})
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, &root.terminal, ui.RowOpts{Lead: tile(toolkit, icons.Terminal), Title: "Terminal", Value: strconv.Itoa(int(settings.FontSize)) + " pt", Chevron: true})
 				},
-				func(gtx C) D {
-					n := len(r.h.Data().Snippets)
-					return ui.Row(gtx, k, &r.snippets, ui.RowOpts{Lead: tile(k, icons.Snippet), Title: "Snippets", Value: strconv.Itoa(n), Chevron: true})
+				func(gtx Context) Dimensions {
+					count := len(root.app.Data().Snippets)
+					return ui.Row(gtx, toolkit, &root.snippets, ui.RowOpts{Lead: tile(toolkit, icons.Snippet), Title: "Snippets", Value: strconv.Itoa(count), Chevron: true})
 				},
 			)
 		},
-		func(gtx C) D {
-			rows := []ui.W{
-				func(gtx C) D {
-					return ui.Row(gtx, k, &r.security, ui.RowOpts{Lead: tile(k, icons.Lock), Title: "Master password", Value: lock, Chevron: true})
+		func(gtx Context) Dimensions {
+			rows := []ui.Widget{
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, &root.security, ui.RowOpts{Lead: tile(toolkit, icons.Lock), Title: "Master password", Value: lock, Chevron: true})
 				},
 			}
 
 			if hasPassword {
-				rows = append(rows, func(gtx C) D {
-					return ui.Row(gtx, k, &r.lockAfter, ui.RowOpts{Lead: tile(k, icons.Clock), Title: "Lock when away", Value: lockLabel(s.LockAfter), Chevron: true})
+				rows = append(rows, func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, &root.lockAfter, ui.RowOpts{Lead: tile(toolkit, icons.Clock), Title: "Lock when away", Value: lockLabel(settings.LockAfter), Chevron: true})
 				})
 			}
 
-			rows = append(rows, func(gtx C) D {
-				return ui.Row(gtx, k, nil, ui.RowOpts{
-					Lead:     tile(k, icons.VisibilityOff),
+			rows = append(rows, func(gtx Context) Dimensions {
+				return ui.Row(gtx, toolkit, nil, ui.RowOpts{
+					Lead:     tile(toolkit, icons.VisibilityOff),
 					Title:    "Hide IP addresses",
 					Subtitle: "Masks addresses in host lists and titles",
-					Trailing: func(gtx C) D { return k.Toggle(gtx, &r.hideIPs) },
+					Trailing: func(gtx Context) Dimensions { return toolkit.Toggle(gtx, &root.hideIPs) },
 				})
 			})
 
-			return ui.Section(gtx, k, "Privacy", rows...)
+			return ui.Section(gtx, toolkit, "Privacy", rows...)
 		},
-		func(gtx C) D {
-			return ui.Section(gtx, k, "",
-				func(gtx C) D {
-					return ui.Row(gtx, k, &r.about, ui.RowOpts{Lead: tile(k, icons.Info), Title: "About Windgate", Value: version.Version, Chevron: true})
+		func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "",
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, &root.about, ui.RowOpts{Lead: tile(toolkit, icons.Info), Title: "About Windgate", Value: version.Version, Chevron: true})
 				},
 			)
 		},
@@ -151,100 +151,100 @@ func lockLabel(minutes int) string {
 	return strconv.Itoa(minutes) + " minutes"
 }
 
-func (r *Root) lockSheet() *ui.Sheet {
-	current := r.h.Settings().LockAfter
+func (root *Root) lockSheet() *ui.Sheet {
+	current := root.app.Settings().LockAfter
 	items := make([]ui.SheetItem, len(lockChoices))
 
-	for i, m := range lockChoices {
+	for index, lockChoice := range lockChoices {
 		ic := icons.Clock
 
-		if m == current || (m == 0 && current < 0) {
+		if lockChoice == current || (lockChoice == 0 && current < 0) {
 			ic = icons.Check
 		}
 
-		items[i] = ui.SheetItem{Icon: ic, Label: lockLabel(m), Do: func() {
-			s := r.h.Settings()
-			s.LockAfter = m
-			r.h.UpdateSettings(s)
+		items[index] = ui.SheetItem{Icon: ic, Label: lockLabel(lockChoice), Do: func() {
+			settings := root.app.Settings()
+			settings.LockAfter = lockChoice
+			root.app.UpdateSettings(settings)
 		}}
 	}
 
 	return &ui.Sheet{Title: "Lock when away", Subtitle: "Time in the background before Windgate locks", Items: items}
 }
 
-func tile(k *kit.Kit, ic *icons.Icon) ui.W {
-	return func(gtx C) D {
-		th := k.Th
+func tile(toolkit *kit.Kit, ic *icons.Icon) ui.Widget {
+	return func(gtx Context) Dimensions {
+		th := toolkit.Th
 		return ui.Tile(gtx, ic, th.TextMuted, th.Window)
 	}
 }
 
 type Appearance struct {
-	h      ui.Host
+	app    ui.Host
 	list   widget.List
 	themes []widget.Clickable
 	font   ui.Segmented
 }
 
-func NewAppearance(h ui.Host) *Appearance {
-	a := &Appearance{h: h, themes: make([]widget.Clickable, len(theme.Names))}
-	a.font.Value = max(slices.Index(fonts.TerminalFonts, h.Settings().TerminalFont), 0)
-	return a
+func NewAppearance(app ui.Host) *Appearance {
+	appearance := &Appearance{app: app, themes: make([]widget.Clickable, len(theme.Names))}
+	appearance.font.Value = max(slices.Index(fonts.TerminalFonts, app.Settings().TerminalFont), 0)
+	return appearance
 }
 
-func (a *Appearance) Title() string { return "Appearance" }
+func (appearance *Appearance) Title() string { return "Appearance" }
 
-func (a *Appearance) Layout(gtx C) D {
-	k := a.h.Kit()
-	s := a.h.Settings()
+func (appearance *Appearance) Layout(gtx Context) Dimensions {
+	toolkit := appearance.app.Kit()
+	settings := appearance.app.Settings()
 
-	for i := range a.themes {
-		if a.themes[i].Clicked(gtx) && s.Theme != theme.Names[i] {
-			s.Theme = theme.Names[i]
-			a.h.UpdateSettings(s)
+	for index := range appearance.themes {
+		if appearance.themes[index].Clicked(gtx) && settings.Theme != theme.Names[index] {
+			settings.Theme = theme.Names[index]
+			appearance.app.UpdateSettings(settings)
 		}
 	}
 
-	if a.font.Changed(gtx) {
-		s.TerminalFont = fonts.TerminalFonts[a.font.Value]
-		a.h.UpdateSettings(s)
+	if appearance.font.Changed(gtx) {
+		settings.TerminalFont = fonts.TerminalFonts[appearance.font.Value]
+		appearance.app.UpdateSettings(settings)
 	}
 
-	return ui.Page(gtx, &a.list,
-		func(gtx C) D { return a.grid(gtx, k, s.Theme) },
-		func(gtx C) D {
+	return ui.Page(gtx, &appearance.list,
+		func(gtx Context) Dimensions { return appearance.grid(gtx, toolkit, settings.Theme) },
+		func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return caption(gtx, k, "Terminal font") }),
-				layout.Rigid(func(gtx C) D { return a.font.Layout(gtx, k, fonts.TerminalFonts) }),
+				layout.Rigid(func(gtx Context) Dimensions { return caption(gtx, toolkit, "Terminal font") }),
+				layout.Rigid(func(gtx Context) Dimensions { return appearance.font.Layout(gtx, toolkit, fonts.TerminalFonts) }),
 			)
 		},
 	)
 }
 
-func (a *Appearance) grid(gtx C, k *kit.Kit, current string) D {
+func (appearance *Appearance) grid(gtx Context, toolkit *kit.Kit, current string) Dimensions {
 	const cols = 3
 	gap := gtx.Dp(10)
-	w := (gtx.Constraints.Max.X - gap*(cols-1)) / cols
+	width := (gtx.Constraints.Max.X - gap*(cols-1)) / cols
 	var rows []layout.FlexChild
 
-	rows = append(rows, layout.Rigid(func(gtx C) D { return caption(gtx, k, "Theme") }))
+	rows = append(rows, layout.Rigid(func(gtx Context) Dimensions { return caption(gtx, toolkit, "Theme") }))
 
 	for start := 0; start < len(theme.Names); start += cols {
-		rows = append(rows, layout.Rigid(func(gtx C) D {
+		rows = append(rows, layout.Rigid(func(gtx Context) Dimensions {
 			var cells []layout.FlexChild
 
-			for i := start; i < min(start+cols, len(theme.Names)); i++ {
-				if i > start {
-					cells = append(cells, layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gap, 0)} }))
+			for index := start; index < min(start+cols, len(theme.Names)); index++ {
+				if index > start {
+					cells = append(cells, layout.Rigid(func(gtx Context) Dimensions { return Dimensions{Size: image.Pt(gap, 0)} }))
 				}
 
-				cells = append(cells, layout.Rigid(func(gtx C) D {
-					gtx.Constraints = layout.Exact(image.Pt(w, gtx.Dp(118)))
-					return a.swatch(gtx, k, i, theme.Names[i] == current)
+				cells = append(cells, layout.Rigid(func(gtx Context) Dimensions {
+					gtx.Constraints = layout.Exact(image.Pt(width, gtx.Dp(118)))
+					return appearance.swatch(gtx, toolkit, index, theme.Names[index] == current)
 				}))
 			}
 
-			return layout.Inset{Bottom: unit.Dp(gap)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Bottom: unit.Dp(gap)}.Layout(gtx, func(gtx Context) Dimensions {
 				return layout.Flex{}.Layout(gtx, cells...)
 			})
 		}))
@@ -253,28 +253,28 @@ func (a *Appearance) grid(gtx C, k *kit.Kit, current string) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-func (a *Appearance) swatch(gtx C, k *kit.Kit, i int, on bool) D {
-	th := k.Th
-	t := theme.New(theme.Names[i])
-	clk := &a.themes[i]
+func (appearance *Appearance) swatch(gtx Context, toolkit *kit.Kit, index int, on bool) Dimensions {
+	th := toolkit.Th
+	colors := theme.New(theme.Names[index])
+	clk := &appearance.themes[index]
 
-	return clk.Layout(gtx, func(gtx C) D {
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
 		size := gtx.Constraints.Max
 		preview := image.Rect(0, 0, size.X, size.Y-gtx.Dp(30))
 		radius := gtx.Dp(14)
-		kit.RRect(gtx, preview, radius, t.Window)
+		kit.RRect(gtx, preview, radius, colors.Window)
 
-		line := func(y, w int, c color.NRGBA) {
+		line := func(y, width int, tint color.NRGBA) {
 			x := gtx.Dp(14)
-			r := image.Rect(x, y, x+w, y+gtx.Dp(6))
-			kit.RRect(gtx, r, r.Dy()/2, c)
+			area := image.Rect(x, y, x+width, y+gtx.Dp(6))
+			kit.RRect(gtx, area, area.Dy()/2, tint)
 		}
 
 		inner := preview.Dx() - gtx.Dp(28)
-		line(gtx.Dp(18), inner*2/3, t.Accent)
-		line(gtx.Dp(32), inner, t.TextMuted)
-		line(gtx.Dp(46), inner*3/4, t.TextFaint)
-		line(gtx.Dp(60), inner/2, t.TextMuted)
+		line(gtx.Dp(18), inner*2/3, colors.Accent)
+		line(gtx.Dp(32), inner, colors.TextMuted)
+		line(gtx.Dp(46), inner*3/4, colors.TextFaint)
+		line(gtx.Dp(60), inner/2, colors.TextMuted)
 
 		border := kit.Fade(th.Border, 0.9)
 		width := float32(gtx.Dp(1))
@@ -286,22 +286,22 @@ func (a *Appearance) swatch(gtx C, k *kit.Kit, i int, on bool) D {
 		kit.Border(gtx, preview, radius, width, border)
 
 		gtx.Constraints = layout.Exact(image.Pt(size.X, gtx.Dp(26)))
-		layoutOffset(gtx, preview.Max.Y+gtx.Dp(4), func(gtx C) D {
-			w := font.Normal
-			c := th.TextMuted
+		layoutOffset(gtx, preview.Max.Y+gtx.Dp(4), func(gtx Context) Dimensions {
+			weight := font.Normal
+			tint := th.TextMuted
 
 			if on {
-				w, c = font.SemiBold, th.Text
+				weight, tint = font.SemiBold, th.Text
 			}
 
-			return k.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: c, Weight: w, MaxLines: 1, Align: text.Middle}, theme.Labels[i])
+			return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: tint, Weight: weight, MaxLines: 1, Align: text.Middle}, theme.Labels[index])
 		})
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }
 
 type Terminal struct {
-	h      ui.Host
+	app    ui.Host
 	list   widget.List
 	bigger widget.Clickable
 	small  widget.Clickable
@@ -311,83 +311,87 @@ type Terminal struct {
 
 var cursorNames = []string{config.CursorBlock, config.CursorBar, config.CursorUnderline}
 
-func NewTerminal(h ui.Host) *Terminal {
-	t := &Terminal{h: h}
-	t.cursor.Value = max(slices.Index(cursorNames, h.Settings().CursorStyle), 0)
-	return t
+func NewTerminal(app ui.Host) *Terminal {
+	terminal := &Terminal{app: app}
+	terminal.cursor.Value = max(slices.Index(cursorNames, app.Settings().CursorStyle), 0)
+	return terminal
 }
 
-func (t *Terminal) Title() string { return "Terminal" }
+func (terminal *Terminal) Title() string { return "Terminal" }
 
-func (t *Terminal) Layout(gtx C) D {
-	k := t.h.Kit()
-	th := k.Th
-	s := t.h.Settings()
-	t.blink.Value = s.CursorBlink
+func (terminal *Terminal) Layout(gtx Context) Dimensions {
+	toolkit := terminal.app.Kit()
+	th := toolkit.Th
+	settings := terminal.app.Settings()
+	terminal.blink.Value = settings.CursorBlink
 
 	changed := false
 
-	if t.bigger.Clicked(gtx) && s.FontSize < maxFont {
-		s.FontSize++
+	if terminal.bigger.Clicked(gtx) && settings.FontSize < maxFont {
+		settings.FontSize++
 		changed = true
 	}
 
-	if t.small.Clicked(gtx) && s.FontSize > minFont {
-		s.FontSize--
+	if terminal.small.Clicked(gtx) && settings.FontSize > minFont {
+		settings.FontSize--
 		changed = true
 	}
 
-	if t.cursor.Changed(gtx) {
-		s.CursorStyle = cursorNames[t.cursor.Value]
+	if terminal.cursor.Changed(gtx) {
+		settings.CursorStyle = cursorNames[terminal.cursor.Value]
 		changed = true
 	}
 
-	if t.blink.Update(gtx) {
-		s.CursorBlink = t.blink.Value
+	if terminal.blink.Update(gtx) {
+		settings.CursorBlink = terminal.blink.Value
 		changed = true
 	}
 
 	if changed {
-		t.h.UpdateSettings(s)
+		terminal.app.UpdateSettings(settings)
 	}
 
-	return ui.Page(gtx, &t.list,
-		func(gtx C) D { return termPreview(gtx, k, s) },
-		func(gtx C) D {
-			return ui.Section(gtx, k, "Text",
-				func(gtx C) D {
-					return ui.Row(gtx, k, nil, ui.RowOpts{
+	return ui.Page(gtx, &terminal.list,
+		func(gtx Context) Dimensions { return termPreview(gtx, toolkit, settings) },
+		func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "Text",
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, nil, ui.RowOpts{
 						Title: "Text size",
-						Trailing: func(gtx C) D {
+						Trailing: func(gtx Context) Dimensions {
 							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return ui.IconButton(gtx, k, &t.small, icons.Minus, th.Text) }),
-								layout.Rigid(func(gtx C) D {
+								layout.Rigid(func(gtx Context) Dimensions {
+									return ui.IconButton(gtx, toolkit, &terminal.small, icons.Minus, th.Text)
+								}),
+								layout.Rigid(func(gtx Context) Dimensions {
 									gtx.Constraints.Min.X = gtx.Dp(36)
-									return layout.Center.Layout(gtx, func(gtx C) D {
-										return k.Label(gtx, kit.TextStyle{Size: ui.TextBody, Weight: font.SemiBold}, strconv.Itoa(int(s.FontSize)))
+									return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
+										return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBody, Weight: font.SemiBold}, strconv.Itoa(int(settings.FontSize)))
 									})
 								}),
-								layout.Rigid(func(gtx C) D { return ui.IconButton(gtx, k, &t.bigger, icons.Add, th.Text) }),
+								layout.Rigid(func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, &terminal.bigger, icons.Add, th.Text) }),
 							)
 						},
 					})
 				},
-				func(gtx C) D {
-					return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Blinking cursor", Trailing: func(gtx C) D { return k.Toggle(gtx, &t.blink) }})
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, nil, ui.RowOpts{Title: "Blinking cursor", Trailing: func(gtx Context) Dimensions { return toolkit.Toggle(gtx, &terminal.blink) }})
 				},
 			)
 		},
-		func(gtx C) D {
+		func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return caption(gtx, k, "Cursor") }),
-				layout.Rigid(func(gtx C) D { return t.cursor.Layout(gtx, k, []string{"Block", "Bar", "Underline"}) }),
+				layout.Rigid(func(gtx Context) Dimensions { return caption(gtx, toolkit, "Cursor") }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return terminal.cursor.Layout(gtx, toolkit, []string{"Block", "Bar", "Underline"})
+				}),
 			)
 		},
 	)
 }
 
 type Security struct {
-	h       ui.Host
+	app     ui.Host
 	list    widget.List
 	current widget.Editor
 	next    widget.Editor
@@ -398,67 +402,67 @@ type Security struct {
 	bad     *widget.Editor
 }
 
-func NewSecurity(h ui.Host) *Security {
-	s := &Security{h: h}
-	ui.SetupField(&s.current, key.HintPassword, true)
-	ui.SetupField(&s.next, key.HintPassword, true)
-	ui.SetupField(&s.confirm, key.HintPassword, true)
-	return s
+func NewSecurity(app ui.Host) *Security {
+	security := &Security{app: app}
+	ui.SetupField(&security.current, key.HintPassword, true)
+	ui.SetupField(&security.next, key.HintPassword, true)
+	ui.SetupField(&security.confirm, key.HintPassword, true)
+	return security
 }
 
-func (s *Security) Title() string { return "Master password" }
+func (security *Security) Title() string { return "Master password" }
 
-func (s *Security) Layout(gtx C) D {
-	k := s.h.Kit()
-	has := s.h.Vault().HasPassword()
+func (security *Security) Layout(gtx Context) Dimensions {
+	toolkit := security.app.Kit()
+	has := security.app.Vault().HasPassword()
 
-	if s.save.Clicked(gtx) {
-		s.apply(has, false)
+	if security.save.Clicked(gtx) {
+		security.apply(has, false)
 	}
 
-	if s.remove.Clicked(gtx) {
-		s.apply(has, true)
+	if security.remove.Clicked(gtx) {
+		security.apply(has, true)
 	}
 
-	children := []ui.W{
-		func(gtx C) D {
+	children := []ui.Widget{
+		func(gtx Context) Dimensions {
 			msg := "Set a master password to encrypt your hosts and keys with it. Windgate asks for it every time it opens."
 
 			if has {
 				msg = "Your vault is locked with a master password. Windgate asks for it every time it opens."
 			}
 
-			return ui.Caption(gtx, k, msg)
+			return ui.Caption(gtx, toolkit, msg)
 		},
 	}
 
-	rows := []ui.W{}
+	rows := []ui.Widget{}
 
 	if has {
-		rows = append(rows, func(gtx C) D {
-			return ui.FormRow(gtx, k, "Current", &s.current, ui.FormOpts{Hint: "Password", Invalid: s.bad == &s.current})
+		rows = append(rows, func(gtx Context) Dimensions {
+			return ui.FormRow(gtx, toolkit, "Current", &security.current, ui.FormOpts{Hint: "Password", Invalid: security.bad == &security.current})
 		})
 	}
 
 	rows = append(rows,
-		func(gtx C) D {
-			return ui.FormRow(gtx, k, "New", &s.next, ui.FormOpts{Hint: "At least 10 characters", Invalid: s.bad == &s.next})
+		func(gtx Context) Dimensions {
+			return ui.FormRow(gtx, toolkit, "New", &security.next, ui.FormOpts{Hint: "At least 10 characters", Invalid: security.bad == &security.next})
 		},
-		func(gtx C) D {
-			return ui.FormRow(gtx, k, "Repeat", &s.confirm, ui.FormOpts{Hint: "Same again", Invalid: s.bad == &s.confirm})
+		func(gtx Context) Dimensions {
+			return ui.FormRow(gtx, toolkit, "Repeat", &security.confirm, ui.FormOpts{Hint: "Same again", Invalid: security.bad == &security.confirm})
 		},
 	)
 
-	children = append(children, func(gtx C) D {
+	children = append(children, func(gtx Context) Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ui.Section(gtx, k, "", rows...) }),
-			layout.Rigid(func(gtx C) D {
-				if s.err == "" {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions { return ui.Section(gtx, toolkit, "", rows...) }),
+			layout.Rigid(func(gtx Context) Dimensions {
+				if security.err == "" {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Left: 4, Top: 8}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: k.Th.Danger, MaxLines: 3}, s.err)
+				return layout.Inset{Left: 4, Top: 8}.Layout(gtx, func(gtx Context) Dimensions {
+					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: toolkit.Th.Danger, MaxLines: 3}, security.err)
 				})
 			}),
 		)
@@ -470,90 +474,100 @@ func (s *Security) Layout(gtx C) D {
 		label = "Change password"
 	}
 
-	actions := []ui.W{func(gtx C) D { return ui.ActionRow(gtx, k, &s.save, icons.Lock, label, ui.Primary) }}
+	actions := []ui.Widget{func(gtx Context) Dimensions {
+		return ui.ActionRow(gtx, toolkit, &security.save, icons.Lock, label, ui.Primary)
+	}}
 
 	if has {
-		actions = append(actions, func(gtx C) D { return ui.ActionRow(gtx, k, &s.remove, icons.Delete, "Remove password", ui.Destructive) })
+		actions = append(actions, func(gtx Context) Dimensions {
+			return ui.ActionRow(gtx, toolkit, &security.remove, icons.Delete, "Remove password", ui.Destructive)
+		})
 	}
 
-	children = append(children, func(gtx C) D { return ui.Section(gtx, k, "", actions...) })
+	children = append(children, func(gtx Context) Dimensions { return ui.Section(gtx, toolkit, "", actions...) })
 
-	return ui.Page(gtx, &s.list, children...)
+	return ui.Page(gtx, &security.list, children...)
 }
 
-func (s *Security) apply(has, remove bool) {
-	next := s.next.Text()
+func (security *Security) apply(has, remove bool) {
+	next := security.next.Text()
 
 	if !remove {
-		if err := vault.CheckPassword(next, s.confirm.Text()); err != nil {
-			s.bad, s.err = ui.PasswordField(err, &s.next, &s.confirm), ui.Sentence(err)
+		if err := vault.CheckPassword(next, security.confirm.Text()); err != nil {
+			security.bad, security.err = ui.PasswordField(err, &security.next, &security.confirm), ui.Sentence(err)
 			return
 		}
 	} else {
 		next = ""
 	}
 
-	if err := s.h.Vault().SetPassword(s.current.Text(), next); err != nil {
-		s.bad, s.err = &s.current, "The current password isn't right."
+	if err := security.app.Vault().SetPassword(security.current.Text(), next); err != nil {
+		security.bad, security.err = &security.current, "The current password isn't right."
 		return
 	}
 
 	if !remove {
-		if err := s.h.Vault().SetOSUnlock(false); err != nil {
-			s.h.Notify("Couldn't require the password", ui.Sentence(err))
+		if err := security.app.Vault().SetOSUnlock(false); err != nil {
+			security.app.Notify("Couldn't require the password", ui.Sentence(err))
 			return
 		}
 	}
 
-	s.bad, s.err = nil, ""
+	security.bad, security.err = nil, ""
 
 	switch {
 	case remove:
-		s.h.Notify("Password removed", "Windgate opens without asking for it.")
+		security.app.Notify("Password removed", "Windgate opens without asking for it.")
 	case has:
-		s.h.Notify("Password changed", "Use the new one next time.")
+		security.app.Notify("Password changed", "Use the new one next time.")
 	default:
-		s.h.Notify("Password set", "Windgate will ask for it when it opens.")
+		security.app.Notify("Password set", "Windgate will ask for it when it opens.")
 	}
 
-	s.h.Pop()
+	security.app.Pop()
 }
 
 type About struct {
-	h    ui.Host
+	app  ui.Host
 	list widget.List
 }
 
-func NewAbout(h ui.Host) *About { return &About{h: h} }
+func NewAbout(app ui.Host) *About { return &About{app: app} }
 
-func (a *About) Title() string { return "About" }
+func (about *About) Title() string { return "About" }
 
-func (a *About) Layout(gtx C) D {
-	k := a.h.Kit()
+func (about *About) Layout(gtx Context) Dimensions {
+	toolkit := about.app.Kit()
 
-	return ui.Page(gtx, &a.list,
-		func(gtx C) D {
-			return ui.Section(gtx, k, "",
-				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Version", Value: version.Version}) },
-				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "License", Value: "MIT"}) },
-				func(gtx C) D { return ui.Row(gtx, k, nil, ui.RowOpts{Title: "Made by", Value: "AlesixDev"}) },
+	return ui.Page(gtx, &about.list,
+		func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "",
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, nil, ui.RowOpts{Title: "Version", Value: version.Version})
+				},
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, nil, ui.RowOpts{Title: "License", Value: "MIT"})
+				},
+				func(gtx Context) Dimensions {
+					return ui.Row(gtx, toolkit, nil, ui.RowOpts{Title: "Made by", Value: "AlesixDev"})
+				},
 			)
 		},
-		func(gtx C) D {
-			return ui.Caption(gtx, k, "Windgate is open source. The embedded fonts are under the SIL Open Font License and the icons come from MingCute.")
+		func(gtx Context) Dimensions {
+			return ui.Caption(gtx, toolkit, "Windgate is open source. The embedded fonts are under the SIL Open Font License and the icons come from MingCute.")
 		},
 	)
 }
 
-func caption(gtx C, k *kit.Kit, s string) D {
-	return ui.Heading(gtx, k, s)
+func caption(gtx Context, toolkit *kit.Kit, value string) Dimensions {
+	return ui.Heading(gtx, toolkit, value)
 }
 
-func layoutOffset(gtx C, y int, w ui.W) {
+func layoutOffset(gtx Context, y int, content ui.Widget) {
 	defer opOffset(gtx, y).Pop()
-	w(gtx)
+	content(gtx)
 }
 
-func opOffset(gtx C, y int) op.TransformStack {
+func opOffset(gtx Context, y int) op.TransformStack {
 	return op.Offset(image.Pt(0, y)).Push(gtx.Ops)
 }

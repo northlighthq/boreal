@@ -15,20 +15,20 @@ func newMatcher(t *testing.T, patterns ...string) (*lineMatcher, *[]fired) {
 	var got []fired
 	rules := make([]Rule, len(patterns))
 
-	for i, p := range patterns {
-		rules[i] = Rule{ID: p, Re: regexp.MustCompile(p)}
+	for index, pattern := range patterns {
+		rules[index] = Rule{ID: pattern, Re: regexp.MustCompile(pattern)}
 	}
 
-	m := &lineMatcher{}
-	m.set(rules, func(r Rule, line string) { got = append(got, fired{r.ID, line}) })
-	return m, &got
+	matcher := &lineMatcher{}
+	matcher.set(rules, func(rule Rule, line string) { got = append(got, fired{rule.ID, line}) })
+	return matcher, &got
 }
 
 func TestTriggersMatchOutputLines(t *testing.T) {
-	m, got := newMatcher(t, "ERROR", "done")
+	matcher, got := newMatcher(t, "ERROR", "done")
 
-	m.feed([]byte("starting\r\n\x1b[31mERR"))
-	m.feed([]byte("OR\x1b[0m: disk full\r\nall done\r\n"))
+	matcher.feed([]byte("starting\r\n\x1b[31mERR"))
+	matcher.feed([]byte("OR\x1b[0m: disk full\r\nall done\r\n"))
 
 	want := []fired{{"ERROR", "ERROR: disk full"}, {"done", "all done"}}
 
@@ -38,11 +38,11 @@ func TestTriggersMatchOutputLines(t *testing.T) {
 }
 
 func TestTriggersFirePromptsOnce(t *testing.T) {
-	m, got := newMatcher(t, "(?i)password:")
+	matcher, got := newMatcher(t, "(?i)password:")
 
-	m.feed([]byte("[sudo] password: "))
-	m.feed([]byte(" "))
-	m.feed([]byte("\r\n"))
+	matcher.feed([]byte("[sudo] password: "))
+	matcher.feed([]byte(" "))
+	matcher.feed([]byte("\r\n"))
 
 	if len(*got) != 1 {
 		t.Fatalf("a prompt without a newline should fire once, got %q", *got)
@@ -50,12 +50,12 @@ func TestTriggersFirePromptsOnce(t *testing.T) {
 }
 
 func TestTriggersSkipTypedLines(t *testing.T) {
-	m, got := newMatcher(t, "ERROR")
+	matcher, got := newMatcher(t, "ERROR")
 
-	m.feed([]byte("$ "))
-	m.typed()
-	m.feed([]byte("grep ERROR app.log\r\n"))
-	m.feed([]byte("ERROR: failed\r\n"))
+	matcher.feed([]byte("$ "))
+	matcher.typed()
+	matcher.feed([]byte("grep ERROR app.log\r\n"))
+	matcher.feed([]byte("ERROR: failed\r\n"))
 
 	want := []fired{{"ERROR", "ERROR: failed"}}
 
@@ -65,26 +65,26 @@ func TestTriggersSkipTypedLines(t *testing.T) {
 }
 
 func TestTriggersFollowOverwrittenLines(t *testing.T) {
-	m, got := newMatcher(t, "100%")
+	matcher, got := newMatcher(t, "100%")
 
-	m.feed([]byte("10%\r50%\r100%\r\n"))
-	m.feed([]byte("ab\bc\r\n"))
+	matcher.feed([]byte("10%\r50%\r100%\r\n"))
+	matcher.feed([]byte("ab\bc\r\n"))
 
 	if !slices.Equal(*got, []fired{{"100%", "100%"}}) {
 		t.Fatalf("got %q", *got)
 	}
 
-	if len(m.line) != 0 {
-		t.Fatalf("the line should be empty after a newline, got %q", string(m.line))
+	if len(matcher.line) != 0 {
+		t.Fatalf("the line should be empty after a newline, got %q", string(matcher.line))
 	}
 }
 
 func TestTriggersOffWithoutRules(t *testing.T) {
-	m, got := newMatcher(t)
+	matcher, got := newMatcher(t)
 
-	m.feed([]byte("ERROR\r\n"))
+	matcher.feed([]byte("ERROR\r\n"))
 
-	if len(*got) != 0 || len(m.line) != 0 {
+	if len(*got) != 0 || len(matcher.line) != 0 {
 		t.Fatal("with no rules nothing should be parsed")
 	}
 }

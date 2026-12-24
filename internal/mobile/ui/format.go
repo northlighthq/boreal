@@ -12,27 +12,27 @@ const (
 	year  = 365 * day
 )
 
-func Ago(t, now time.Time) string {
-	if t.IsZero() {
+func Ago(moment, now time.Time) string {
+	if moment.IsZero() {
 		return ""
 	}
 
-	d := now.Sub(t)
+	wait := now.Sub(moment)
 
 	switch {
-	case d < time.Minute:
+	case wait < time.Minute:
 		return "now"
-	case d < time.Hour:
-		return strconv.Itoa(int(d/time.Minute)) + "m"
-	case d < day:
-		return strconv.Itoa(int(d/time.Hour)) + "h"
-	case d < week:
-		return strconv.Itoa(int(d/day)) + "d"
-	case d < month:
-		return strconv.Itoa(int(d/week)) + "w"
-	case d < year:
-		return strconv.Itoa(int(d/month)) + "mo"
+	case wait < time.Hour:
+		return strconv.Itoa(int(wait/time.Minute)) + "m"
+	case wait < day:
+		return strconv.Itoa(int(wait/time.Hour)) + "h"
+	case wait < week:
+		return strconv.Itoa(int(wait/day)) + "d"
+	case wait < month:
+		return strconv.Itoa(int(wait/week)) + "w"
+	case wait < year:
+		return strconv.Itoa(int(wait/month)) + "mo"
 	}
 
-	return strconv.Itoa(int(d/year)) + "y"
+	return strconv.Itoa(int(wait/year)) + "y"
 }

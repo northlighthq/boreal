@@ -36,36 +36,36 @@ type RowEvents struct {
 	Modifiers   key.Modifiers
 }
 
-func (r *Row) Update(gtx C) RowEvents {
+func (row *Row) Update(gtx Context) RowEvents {
 	var ev RowEvents
 
 	for {
-		c, ok := r.clk.Update(gtx)
+		click, ok := row.clk.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		ev.Click = true
-		ev.Modifiers = c.Modifiers
+		ev.Modifiers = click.Modifiers
 
-		if c.NumClicks >= 2 || time.Since(r.lastClick) < doubleClick {
+		if click.NumClicks >= 2 || time.Since(row.lastClick) < doubleClick {
 			ev.DoubleClick = true
-			r.lastClick = time.Time{}
+			row.lastClick = time.Time{}
 			continue
 		}
 
-		r.lastClick = time.Now()
+		row.lastClick = time.Now()
 	}
 
 	for {
-		e, ok := gtx.Event(pointer.Filter{Target: &r.secondary, Kinds: pointer.Press})
+		received, ok := gtx.Event(pointer.Filter{Target: &row.secondary, Kinds: pointer.Press})
 
 		if !ok {
 			break
 		}
 
-		if pe, ok := e.(pointer.Event); ok && pe.Buttons.Contain(pointer.ButtonSecondary) {
+		if pe, ok := received.(pointer.Event); ok && pe.Buttons.Contain(pointer.ButtonSecondary) {
 			ev.Context = true
 			ev.At = pe.Position.Round()
 		}
@@ -78,8 +78,8 @@ func (r *Row) Update(gtx C) RowEvents {
 	return ev
 }
 
-func (r *Row) Hovered() bool {
-	return r.clk.Hovered()
+func (row *Row) Hovered() bool {
+	return row.clk.Hovered()
 }
 
 type RowOpts struct {
@@ -90,52 +90,52 @@ type RowOpts struct {
 	Indent   unit.Dp
 }
 
-func (k *Kit) Row(gtx C, r *Row, o RowOpts, w W) D {
-	th := k.Th
-	h := o.Height
+func (ui *Kit) Row(gtx Context, row *Row, rowOpts RowOpts, content Widget) Dimensions {
+	th := ui.Th
+	tall := rowOpts.Height
 
-	if h == 0 {
-		h = th.RowHeight
+	if tall == 0 {
+		tall = th.RowHeight
 	}
 
-	return r.clk.Layout(gtx, func(gtx C) D {
-		height := gtx.Dp(h)
+	return row.clk.Layout(gtx, func(gtx Context) Dimensions {
+		height := gtx.Dp(tall)
 		width := gtx.Constraints.Max.X
 		size := image.Pt(width, height)
 
-		hv := k.Hover(gtx, Key(&r.clk, keyHover), r.clk.Hovered())
-		sel := k.Animated(gtx, Key(r, keyActive), B2F(o.Selected), Normal)
+		hv := ui.Hover(gtx, Key(&row.clk, keyHover), row.clk.Hovered())
+		sel := ui.Animated(gtx, Key(row, keyActive), B2F(rowOpts.Selected), Normal)
 		selColor := th.Inactive
 
-		if o.Focused {
+		if rowOpts.Focused {
 			selColor = th.Selection
 		}
 
 		inner := image.Rect(gtx.Dp(6), 1, width-gtx.Dp(6), height-1)
 		radius := gtx.Dp(th.RadiusSmall)
 
-		if bg := Lerp(Fade(th.Hover, hv), selColor, sel); bg.A > 0 && !o.Plain {
+		if bg := Lerp(Fade(th.Hover, hv), selColor, sel); bg.A > 0 && !rowOpts.Plain {
 			RRect(gtx, inner, radius, bg)
 		}
 
 		area := clip.Rect{Max: size}.Push(gtx.Ops)
-		event.Op(gtx.Ops, &r.secondary)
+		event.Op(gtx.Ops, &row.secondary)
 		pointer.CursorPointer.Add(gtx.Ops)
 		area.Pop()
 
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: 12 + o.Indent, Right: 12}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: 12 + rowOpts.Indent, Right: 12}.Layout(gtx, func(gtx Context) Dimensions {
 			cg := gtx
 			cg.Constraints.Min.Y = 0
 			rec := op.Record(gtx.Ops)
-			d := w(cg)
+			dims := content(cg)
 			call := rec.Stop()
-			off := op.Offset(image.Pt(0, (height-d.Size.Y)/2)).Push(gtx.Ops)
+			off := op.Offset(image.Pt(0, (height-dims.Size.Y)/2)).Push(gtx.Ops)
 			call.Add(gtx.Ops)
 			off.Pop()
-			return D{Size: image.Pt(d.Size.X, height)}
+			return Dimensions{Size: image.Pt(dims.Size.X, height)}
 		})
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }
 
@@ -157,53 +157,53 @@ const (
 	edgeFadeHeight   = unit.Dp(20)
 )
 
-func (k *Kit) List(gtx C, l *ScrollList, n int, el layout.ListElement) D {
-	l.Axis = layout.Vertical
+func (ui *Kit) List(gtx Context, list *ScrollList, count int, el layout.ListElement) Dimensions {
+	list.Axis = layout.Vertical
 
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: l, Kinds: pointer.Enter | pointer.Leave | pointer.Move})
+		ev, ok := gtx.Event(pointer.Filter{Target: list, Kinds: pointer.Enter | pointer.Leave | pointer.Move})
 
 		if !ok {
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok {
-			l.inside = e.Kind != pointer.Leave
+		if pointerEvent, ok := ev.(pointer.Event); ok {
+			list.inside = pointerEvent.Kind != pointer.Leave
 		}
 	}
 
-	if p := l.Position; p.First != l.last.First || p.Offset != l.last.Offset {
-		l.last, l.moved = p, gtx.Now
+	if position := list.Position; position.First != list.last.First || position.Offset != list.last.Offset {
+		list.last, list.moved = position, gtx.Now
 	}
 
-	recent := gtx.Now.Sub(l.moved) < scrollLinger
+	recent := gtx.Now.Sub(list.moved) < scrollLinger
 
 	if recent {
-		gtx.Execute(op.InvalidateCmd{At: l.moved.Add(scrollLinger)})
+		gtx.Execute(op.InvalidateCmd{At: list.moved.Add(scrollLinger)})
 	}
 
-	a := l.fade.Animate(gtx, B2F(l.inside || recent), Normal)
+	alpha := list.fade.Animate(gtx, B2F(list.inside || recent), Normal)
 
-	if l.Smooth {
-		l.glide(gtx)
+	if list.Smooth {
+		list.glide(gtx)
 	}
 
 	area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
-	event.Op(gtx.Ops, l)
+	event.Op(gtx.Ops, list)
 
-	st := material.List(k.Mat, &l.List)
-	st.Indicator.Color = theme.WithAlpha(k.Th.TextFaint, uint8(0x60*a))
-	st.Indicator.HoverColor = theme.WithAlpha(k.Th.TextMuted, uint8(0xa0*a))
+	st := material.List(ui.Mat, &list.List)
+	st.Indicator.Color = theme.WithAlpha(ui.Th.TextFaint, uint8(0x60*alpha))
+	st.Indicator.HoverColor = theme.WithAlpha(ui.Th.TextMuted, uint8(0xa0*alpha))
 	st.Indicator.MinorWidth = 4
 	st.Indicator.CornerRadius = 2
 	st.Track.MinorPadding = 2
 	st.AnchorStrategy = material.Overlay
-	dims := st.Layout(gtx, n, el)
+	dims := st.Layout(gtx, count, el)
 
-	if l.Smooth {
-		l.edgeFades(gtx, k.Th.Editor, dims.Size)
+	if list.Smooth {
+		list.edgeFades(gtx, ui.Th.Editor, dims.Size)
 		pass := pointer.PassOp{}.Push(gtx.Ops)
-		event.Op(gtx.Ops, &l.wheel)
+		event.Op(gtx.Ops, &list.wheel)
 		pass.Pop()
 	}
 
@@ -211,57 +211,57 @@ func (k *Kit) List(gtx C, l *ScrollList, n int, el layout.ListElement) D {
 	return dims
 }
 
-func (l *ScrollList) glide(gtx C) {
+func (list *ScrollList) glide(gtx Context) {
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: &l.wheel, Kinds: pointer.Scroll, ScrollY: pointer.ScrollRange{Min: -smoothScrollMax, Max: smoothScrollMax}})
+		ev, ok := gtx.Event(pointer.Filter{Target: &list.wheel, Kinds: pointer.Scroll, ScrollY: pointer.ScrollRange{Min: -smoothScrollMax, Max: smoothScrollMax}})
 
 		if !ok {
 			break
 		}
 
-		if e, isPointer := ev.(pointer.Event); isPointer {
-			l.pending += e.Scroll.Y
+		if pointerEvent, isPointer := ev.(pointer.Event); isPointer {
+			list.pending += pointerEvent.Scroll.Y
 		}
 	}
 
-	atTop := l.Position.First == 0 && l.Position.Offset <= 0
+	atTop := list.Position.First == 0 && list.Position.Offset <= 0
 
-	if (l.pending > 0 && !l.Position.BeforeEnd) || (l.pending < 0 && atTop) {
-		l.pending = 0
+	if (list.pending > 0 && !list.Position.BeforeEnd) || (list.pending < 0 && atTop) {
+		list.pending = 0
 	}
 
-	if l.pending == 0 {
+	if list.pending == 0 {
 		return
 	}
 
-	step := l.pending * smoothScrollEase
+	step := list.pending * smoothScrollEase
 
 	if step > -1 && step < 1 {
-		step = l.pending
+		step = list.pending
 	}
 
-	l.Position.Offset += int(step)
-	l.pending -= float32(int(step))
+	list.Position.Offset += int(step)
+	list.pending -= float32(int(step))
 
-	if l.pending > -1 && l.pending < 1 {
-		l.pending = 0
+	if list.pending > -1 && list.pending < 1 {
+		list.pending = 0
 	}
 
 	gtx.Execute(op.InvalidateCmd{})
 }
 
-func (l *ScrollList) edgeFades(gtx C, base color.NRGBA, size image.Point) {
+func (list *ScrollList) edgeFades(gtx Context, base color.NRGBA, size image.Point) {
 	height := gtx.Dp(edgeFadeHeight)
 	clear := theme.WithAlpha(base, 0)
 
-	if l.Position.First > 0 || l.Position.Offset > 0 {
+	if list.Position.First > 0 || list.Position.Offset > 0 {
 		top := clip.Rect{Max: image.Pt(size.X, height)}.Push(gtx.Ops)
 		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Color1: base, Stop2: f32.Pt(0, float32(height)), Color2: clear}.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 		top.Pop()
 	}
 
-	if l.Position.BeforeEnd {
+	if list.Position.BeforeEnd {
 		bottom := clip.Rect{Min: image.Pt(0, size.Y-height), Max: size}.Push(gtx.Ops)
 		paint.LinearGradientOp{Stop1: f32.Pt(0, float32(size.Y)), Color1: base, Stop2: f32.Pt(0, float32(size.Y-height)), Color2: clear}.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)

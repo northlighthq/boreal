@@ -31,106 +31,106 @@ const (
 	EditCancel
 )
 
-func (e *InlineEdit) Start(k *Kit, text string) {
-	*e = InlineEdit{}
-	e.editor.SingleLine = true
-	e.editor.Submit = true
-	e.editor.SetText(text)
-	e.editor.SetCaret(len([]rune(text)), 0)
-	e.seen = k.Presses()
+func (edit *InlineEdit) Start(ui *Kit, text string) {
+	*edit = InlineEdit{}
+	edit.editor.SingleLine = true
+	edit.editor.Submit = true
+	edit.editor.SetText(text)
+	edit.editor.SetCaret(len([]rune(text)), 0)
+	edit.seen = ui.Presses()
 }
 
-func (e *InlineEdit) Text() string { return e.editor.Text() }
+func (edit *InlineEdit) Text() string { return edit.editor.Text() }
 
-func (e *InlineEdit) Blurred() bool { return e.blurred }
+func (edit *InlineEdit) Blurred() bool { return edit.blurred }
 
-func (e *InlineEdit) Layout(gtx C, k *Kit, hint string) (D, EditResult) {
-	th := k.Th
+func (edit *InlineEdit) Layout(gtx Context, ui *Kit, hint string) (Dimensions, EditResult) {
+	th := ui.Th
 
 	for {
-		ev, ok := e.editor.Update(gtx)
+		ev, ok := edit.editor.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			e.blurred = false
-			return D{}, EditCommit
+			edit.blurred = false
+			return Dimensions{}, EditCommit
 		}
 	}
 
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: &e.editor, Name: key.NameEscape})
+		ev, ok := gtx.Event(key.Filter{Focus: &edit.editor, Name: key.NameEscape})
 
 		if !ok {
 			break
 		}
 
 		if ev, ok := ev.(key.Event); ok && ev.State == key.Press {
-			return D{}, EditCancel
+			return Dimensions{}, EditCancel
 		}
 	}
 
-	if e.cancel.Clicked(gtx) {
-		return D{}, EditCancel
+	if edit.cancel.Clicked(gtx) {
+		return Dimensions{}, EditCancel
 	}
 
-	if !e.focused {
-		gtx.Execute(key.FocusCmd{Tag: &e.editor})
-		e.focused = true
+	if !edit.focused {
+		gtx.Execute(key.FocusCmd{Tag: &edit.editor})
+		edit.focused = true
 	}
 
-	if gtx.Focused(&e.editor) {
-		e.had = true
-	} else if e.had && !e.cancel.Pressed() {
-		e.blurred = true
-		return D{}, EditCommit
+	if gtx.Focused(&edit.editor) {
+		edit.had = true
+	} else if edit.had && !edit.cancel.Pressed() {
+		edit.blurred = true
+		return Dimensions{}, EditCommit
 	}
 
-	h := gtx.Dp(24)
-	size := image.Pt(gtx.Constraints.Max.X, h)
+	height := gtx.Dp(24)
+	size := image.Pt(gtx.Constraints.Max.X, height)
 
 	for {
-		if _, ok := gtx.Event(pointer.Filter{Target: &e.inside, Kinds: pointer.Press}); !ok {
+		if _, ok := gtx.Event(pointer.Filter{Target: &edit.inside, Kinds: pointer.Press}); !ok {
 			break
 		}
 
-		e.seen = k.Presses()
+		edit.seen = ui.Presses()
 	}
 
-	if k.Presses() != e.seen {
-		e.blurred = true
-		return D{}, EditCommit
+	if ui.Presses() != edit.seen {
+		edit.blurred = true
+		return Dimensions{}, EditCommit
 	}
 
 	pass := pointer.PassOp{}.Push(gtx.Ops)
 	in := clip.Rect{Max: size}.Push(gtx.Ops)
-	event.Op(gtx.Ops, &e.inside)
+	event.Op(gtx.Ops, &edit.inside)
 	in.Pop()
 	pass.Pop()
-	k.FieldArea(gtx, &e.editor, size)
+	ui.FieldArea(gtx, &edit.editor, size)
 
 	gtx.Constraints = layout.Exact(size)
-	r := image.Rectangle{Max: size}
-	RRect(gtx, r, gtx.Dp(th.RadiusSmall), th.Field)
-	Border(gtx, r, gtx.Dp(th.RadiusSmall), 1, th.TextFaint)
-	return layout.Inset{Left: 6, Right: 2}.Layout(gtx, func(gtx C) D {
+	area := image.Rectangle{Max: size}
+	RRect(gtx, area, gtx.Dp(th.RadiusSmall), th.Field)
+	Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, th.TextFaint)
+	return layout.Inset{Left: 6, Right: 2}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.Y = h
-				return layout.W.Layout(gtx, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
+				gtx.Constraints.Min.Y = height
+				return layout.W.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return k.Editor(gtx, &e.editor, hint, false)
+					return ui.Editor(gtx, &edit.editor, hint, false)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
-				return k.IconButtonSized(gtx, &e.cancel, icons.Close, false, 20, 12, th.TextMuted)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.IconButtonSized(gtx, &edit.cancel, icons.Close, false, 20, 12, th.TextMuted)
 			}),
 		)
 	}), Editing
 }
 
-func (e *InlineEdit) Editor() *widget.Editor {
-	return &e.editor
+func (edit *InlineEdit) Editor() *widget.Editor {
+	return &edit.editor
 }

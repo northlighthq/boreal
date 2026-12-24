@@ -26,26 +26,26 @@ const (
 	previewListed = "app  logs  www"
 )
 
-func termPreview(gtx C, k *kit.Kit, s config.Settings) D {
-	th := k.Th
-	size := unit.Sp(s.FontSize)
-	style := func(i int) kit.TextStyle {
-		c := th.Foreground
+func termPreview(gtx Context, toolkit *kit.Kit, settings config.Settings) Dimensions {
+	th := toolkit.Th
+	size := unit.Sp(settings.FontSize)
+	style := func(index int) kit.TextStyle {
+		tint := th.Foreground
 
-		if i >= 0 {
-			c = th.ANSI[i]
+		if index >= 0 {
+			tint = th.ANSI[index]
 		}
 
-		return kit.TextStyle{Size: size, Color: c, Mono: true, Face: font.Typeface(fonts.TerminalFamily(s.TerminalFont)), MaxLines: 1}
+		return kit.TextStyle{Size: size, Color: tint, Mono: true, Face: font.Typeface(fonts.TerminalFamily(settings.TerminalFont)), MaxLines: 1}
 	}
 
 	prompt := func(rest ...layout.FlexChild) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
+		return layout.Rigid(func(gtx Context) Dimensions {
 			parts := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, style(ansiGreen), previewUser) }),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, style(-1), ":") }),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, style(ansiBlue), "~") }),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, style(-1), "$ ") }),
+				layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(ansiGreen), previewUser) }),
+				layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(-1), ":") }),
+				layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(ansiBlue), "~") }),
+				layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(-1), "$ ") }),
 			}
 
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(parts, rest...)...)
@@ -53,45 +53,45 @@ func termPreview(gtx C, k *kit.Kit, s config.Settings) D {
 	}
 
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return terminalCard(gtx, k, func(gtx C) D {
-		return layout.UniformInset(previewPad).Layout(gtx, func(gtx C) D {
+	return terminalCard(gtx, toolkit, func(gtx Context) Dimensions {
+		return layout.UniformInset(previewPad).Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				prompt(layout.Rigid(func(gtx C) D { return k.Label(gtx, style(-1), "ls") })),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, style(ansiBlue), previewListed) }),
-				prompt(layout.Rigid(func(gtx C) D { return cursor(gtx, k, size, s.CursorStyle) })),
+				prompt(layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(-1), "ls") })),
+				layout.Rigid(func(gtx Context) Dimensions { return toolkit.Label(gtx, style(ansiBlue), previewListed) }),
+				prompt(layout.Rigid(func(gtx Context) Dimensions { return cursor(gtx, toolkit, size, settings.CursorStyle) })),
 			)
 		})
 	})
 }
 
-func terminalCard(gtx C, k *kit.Kit, w ui.W) D {
-	th := k.Th
+func terminalCard(gtx Context, toolkit *kit.Kit, content ui.Widget) Dimensions {
+	th := toolkit.Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	rec := op.Record(gtx.Ops)
-	dims := w(gtx)
+	dims := content(gtx)
 	call := rec.Stop()
-	r := image.Rectangle{Max: dims.Size}
+	area := image.Rectangle{Max: dims.Size}
 	radius := gtx.Dp(th.RadiusLarge)
-	kit.RRect(gtx, r, radius, th.Background)
-	kit.Border(gtx, r, radius, 1, th.Divider)
+	kit.RRect(gtx, area, radius, th.Background)
+	kit.Border(gtx, area, radius, 1, th.Divider)
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func cursor(gtx C, k *kit.Kit, size unit.Sp, style string) D {
-	w := int(float32(gtx.Sp(size)) * cursorWidth)
-	h := int(float32(gtx.Sp(size)) * cursorHeight)
+func cursor(gtx Context, toolkit *kit.Kit, size unit.Sp, style string) Dimensions {
+	width := int(float32(gtx.Sp(size)) * cursorWidth)
+	height := int(float32(gtx.Sp(size)) * cursorHeight)
 	thin := gtx.Dp(cursorThin)
-	r := image.Rect(0, 0, w, h)
+	area := image.Rect(0, 0, width, height)
 
 	switch style {
 	case config.CursorBar:
-		r.Max.X = thin
+		area.Max.X = thin
 	case config.CursorUnderline:
-		r.Min.Y = h - thin
+		area.Min.Y = height - thin
 	}
 
-	defer clip.Rect(r).Push(gtx.Ops).Pop()
-	kit.Rect(gtx, r, k.Th.Cursor)
-	return D{Size: image.Pt(w, h)}
+	defer clip.Rect(area).Push(gtx.Ops).Pop()
+	kit.Rect(gtx, area, toolkit.Th.Cursor)
+	return Dimensions{Size: image.Pt(width, height)}
 }

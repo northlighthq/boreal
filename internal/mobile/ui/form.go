@@ -23,44 +23,44 @@ type FormOpts struct {
 	Hint     string
 	Mono     bool
 	Invalid  bool
-	Trailing W
+	Trailing Widget
 }
 
-func FormRow(gtx C, k *kit.Kit, label string, ed *widget.Editor, o FormOpts) D {
-	th := k.Th
+func FormRow(gtx Context, ui *kit.Kit, label string, ed *widget.Editor, options FormOpts) Dimensions {
+	th := ui.Th
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(FormRowHeight))
-	k.FieldArea(gtx, ed, size)
+	ui.FieldArea(gtx, ed, size)
 	gtx.Constraints = layout.Exact(size)
 	fg := th.Text
 
-	if o.Invalid {
+	if options.Invalid {
 		fg = th.Danger
 	}
 
-	return layout.Inset{Left: Gutter, Right: 6}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: Gutter, Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				gtx.Constraints.Min.X = gtx.Dp(FormLabelWidth)
 				gtx.Constraints.Max.X = gtx.Constraints.Min.X
-				return layout.W.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, label)
+				return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, label)
 				})
 			}),
-			layout.Flexed(1, func(gtx C) D {
-				return centerY(gtx, func(gtx C) D { return Editor(gtx, k, ed, o.Hint, o.Mono) })
+			layout.Flexed(1, func(gtx Context) Dimensions {
+				return centerY(gtx, func(gtx Context) Dimensions { return Editor(gtx, ui, ed, options.Hint, options.Mono) })
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Trailing == nil {
+			layout.Rigid(func(gtx Context) Dimensions {
+				if options.Trailing == nil {
 					return layout.Spacer{Width: 10}.Layout(gtx)
 				}
 
-				return o.Trailing(gtx)
+				return options.Trailing(gtx)
 			}),
 		)
 	})
 }
 
-func FormArea(gtx C, k *kit.Kit, ed *widget.Editor, o FormOpts) D {
+func FormArea(gtx Context, ui *kit.Kit, ed *widget.Editor, options FormOpts) Dimensions {
 	minH := gtx.Dp(FormAreaHeight)
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, minH)
 
@@ -69,19 +69,19 @@ func FormArea(gtx C, k *kit.Kit, ed *widget.Editor, o FormOpts) D {
 	}
 
 	rec := op.Record(gtx.Ops)
-	dims := layout.Inset{Left: Gutter, Right: Gutter, Top: 14, Bottom: 14}.Layout(gtx, func(gtx C) D {
+	dims := layout.Inset{Left: Gutter, Right: Gutter, Top: 14, Bottom: 14}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return Editor(gtx, k, ed, o.Hint, o.Mono)
+		return Editor(gtx, ui, ed, options.Hint, options.Mono)
 	})
 	call := rec.Stop()
 
-	k.FieldArea(gtx, ed, dims.Size)
+	ui.FieldArea(gtx, ed, dims.Size)
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func ActionRow(gtx C, k *kit.Kit, clk *widget.Clickable, ic *icons.Icon, label string, kind Kind) D {
-	th := k.Th
+func ActionRow(gtx Context, ui *kit.Kit, clk *widget.Clickable, ic *icons.Icon, label string, kind Kind) Dimensions {
+	th := ui.Th
 	fg := th.Accent
 
 	switch kind {
@@ -91,23 +91,23 @@ func ActionRow(gtx C, k *kit.Kit, clk *widget.Clickable, ic *icons.Icon, label s
 		fg = th.Text
 	}
 
-	return clk.Layout(gtx, func(gtx C) D {
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(FormRowHeight))
 		rec := op.Record(gtx.Ops)
 		gtx.Constraints = layout.Exact(size)
-		layout.Inset{Left: Gutter, Right: Gutter}.Layout(gtx, func(gtx C) D {
+		layout.Inset{Left: Gutter, Right: Gutter}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					if ic == nil {
-						return D{}
+						return Dimensions{}
 					}
 
-					return layout.Inset{Right: 12}.Layout(gtx, func(gtx C) D { return Tile(gtx, ic, fg, color.NRGBA{}) })
+					return layout.Inset{Right: 12}.Layout(gtx, func(gtx Context) Dimensions { return Tile(gtx, ic, fg, color.NRGBA{}) })
 				}),
-				layout.Flexed(1, func(gtx C) D {
+				layout.Flexed(1, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.Y = size.Y
-					return layout.W.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, label)
+					return layout.W.Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, label)
 					})
 				}),
 			)
@@ -119,10 +119,10 @@ func ActionRow(gtx C, k *kit.Kit, clk *widget.Clickable, ic *icons.Icon, label s
 		}
 
 		call.Add(gtx.Ops)
-		return D{Size: size}
+		return Dimensions{Size: size}
 	})
 }
 
-func Heading(gtx C, k *kit.Kit, caption string) D {
-	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D { return heading(gtx, k, caption, "") })
+func Heading(gtx Context, ui *kit.Kit, caption string) Dimensions {
+	return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions { return heading(gtx, ui, caption, "") })
 }

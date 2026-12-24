@@ -13,9 +13,9 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
-	W = layout.Widget
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
+	Widget     = layout.Widget
 )
 
 const (
@@ -41,14 +41,14 @@ type Host interface {
 	Vault() *vault.Vault
 	Data() vault.Data
 	Settings() config.Settings
-	UpdateSettings(s config.Settings)
-	Push(s nav.Screen)
+	UpdateSettings(settings config.Settings)
+	Push(screen nav.Screen)
 	Pop()
-	ShowSheet(s *Sheet)
-	Ask(d *Dialog)
+	ShowSheet(sheet *Sheet)
+	Ask(dialog *Dialog)
 	Notify(title, message string)
 	Invalidate()
-	Connect(h vault.Host)
+	Connect(host vault.Host)
 }
 
 type Action struct {

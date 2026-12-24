@@ -111,22 +111,22 @@ func Schemes() []string {
 	out := []string{ThemeScheme}
 	seen := map[string]struct{}{ThemeScheme: {}}
 
-	for _, s := range allSchemes() {
-		if _, dup := seen[s.name]; dup {
+	for _, scheme := range allSchemes() {
+		if _, dup := seen[scheme.name]; dup {
 			continue
 		}
 
-		seen[s.name] = struct{}{}
-		out = append(out, s.name)
+		seen[scheme.name] = struct{}{}
+		out = append(out, scheme.name)
 	}
 
 	return out
 }
 
 func SchemePreview(name string) (background, foreground uint32, ansi [16]uint32, ok bool) {
-	for _, s := range allSchemes() {
-		if s.name == name {
-			return s.bg, s.fg, s.ansi, true
+	for _, scheme := range allSchemes() {
+		if scheme.name == name {
+			return scheme.bg, scheme.fg, scheme.ansi, true
 		}
 	}
 
@@ -140,14 +140,14 @@ func allSchemes() []scheme {
 	return append(append([]scheme{}, schemes...), customSchemes...)
 }
 
-func Build(name string, o Options) *Theme {
+func Build(name string, options Options) *Theme {
 	sp, ok := specs[name]
 
 	if !ok {
 		sp = specs[Northlight]
 	}
 
-	if slot, ok := accentSlots[o.Accent]; ok {
+	if slot, ok := accentSlots[options.Accent]; ok {
 		sp.accent = sp.ansi[slot]
 
 		if sp.success == 0 {
@@ -155,58 +155,58 @@ func Build(name string, o Options) *Theme {
 		}
 	}
 
-	t := build(sp)
-	t.Metrics = scaled(o.Density, o.Corners)
+	colors := build(sp)
+	colors.Metrics = scaled(options.Density, options.Corners)
 
-	for _, s := range allSchemes() {
-		if s.name != o.Terminal {
+	for _, scheme := range allSchemes() {
+		if scheme.name != options.Terminal {
 			continue
 		}
 
-		t.Background, t.Foreground = hex(s.bg), hex(s.fg)
+		colors.Background, colors.Foreground = hex(scheme.bg), hex(scheme.fg)
 
-		for i, v := range s.ansi {
-			t.ANSI[i] = hex(v)
+		for index, value := range scheme.ansi {
+			colors.ANSI[index] = hex(value)
 		}
 
-		if s.hasCursor {
-			t.Cursor = hex(s.cursor)
+		if scheme.hasCursor {
+			colors.Cursor = hex(scheme.cursor)
 		}
 
-		t.CursorText = t.Background
-		t.TermSelect = Mix(t.Background, t.Cursor, 0.28)
+		colors.CursorText = colors.Background
+		colors.TermSelect = Mix(colors.Background, colors.Cursor, 0.28)
 
-		if s.hasSelect {
-			t.TermSelect = hex(s.selection)
+		if scheme.hasSelect {
+			colors.TermSelect = hex(scheme.selection)
 		}
 
-		t.buildPalette()
+		colors.buildPalette()
 		break
 	}
 
-	return t
+	return colors
 }
 
 func scaled(density, corners string) Metrics {
-	m := metrics
+	known := metrics
 
 	switch density {
 	case DensityCompact:
-		m.RowHeight, m.FieldHeight, m.TabHeight = 28, 32, 30
-		m.TextSize, m.TextSizeSmall, m.TextSizeLarge = 13, 11, 15
-		m.Gap = 6
+		known.RowHeight, known.FieldHeight, known.TabHeight = 28, 32, 30
+		known.TextSize, known.TextSizeSmall, known.TextSizeLarge = 13, 11, 15
+		known.Gap = 6
 	case DensityComfortable:
-		m.RowHeight, m.FieldHeight, m.TabHeight = 36, 40, 38
-		m.TextSize, m.TextSizeSmall, m.TextSizeLarge = 15, 13, 17
-		m.Gap = 10
+		known.RowHeight, known.FieldHeight, known.TabHeight = 36, 40, 38
+		known.TextSize, known.TextSizeSmall, known.TextSizeLarge = 15, 13, 17
+		known.Gap = 10
 	}
 
 	switch corners {
 	case CornersSharp:
-		m.Radius, m.RadiusSmall, m.RadiusLarge = 3, 2, 4
+		known.Radius, known.RadiusSmall, known.RadiusLarge = 3, 2, 4
 	case CornersRound:
-		m.Radius, m.RadiusSmall, m.RadiusLarge = 12, 9, 18
+		known.Radius, known.RadiusSmall, known.RadiusLarge = 12, 9, 18
 	}
 
-	return m
+	return known
 }

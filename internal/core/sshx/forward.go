@@ -42,124 +42,124 @@ type Traffic struct {
 	Down  int64
 }
 
-func (t *Traffic) Add(o Traffic) {
-	t.Conns += o.Conns
-	t.Up += o.Up
-	t.Down += o.Down
+func (traffic *Traffic) Add(other Traffic) {
+	traffic.Conns += other.Conns
+	traffic.Up += other.Up
+	traffic.Down += other.Down
 }
 
-func (t *Tunnel) Traffic() Traffic {
-	return Traffic{Conns: int(t.conns.Load()), Up: t.up.Load(), Down: t.down.Load()}
+func (tunnel *Tunnel) Traffic() Traffic {
+	return Traffic{Conns: int(tunnel.conns.Load()), Up: tunnel.up.Load(), Down: tunnel.down.Load()}
 }
 
-func (t *Tunnel) markClosed() {
-	t.once.Do(func() { close(t.closed) })
+func (tunnel *Tunnel) markClosed() {
+	tunnel.once.Do(func() { close(tunnel.closed) })
 }
 
-func (t *Tunnel) track(c net.Conn) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+func (tunnel *Tunnel) track(conn net.Conn) bool {
+	tunnel.mu.Lock()
+	defer tunnel.mu.Unlock()
 
 	select {
-	case <-t.closed:
+	case <-tunnel.closed:
 		return false
 	default:
 	}
 
-	if t.active == nil {
-		t.active = map[net.Conn]struct{}{}
+	if tunnel.active == nil {
+		tunnel.active = map[net.Conn]struct{}{}
 	}
 
-	t.active[c] = struct{}{}
+	tunnel.active[conn] = struct{}{}
 	return true
 }
 
-func (t *Tunnel) untrack(c net.Conn) {
-	t.mu.Lock()
-	delete(t.active, c)
-	t.mu.Unlock()
+func (tunnel *Tunnel) untrack(conn net.Conn) {
+	tunnel.mu.Lock()
+	delete(tunnel.active, conn)
+	tunnel.mu.Unlock()
 }
 
-func (t *Tunnel) Close() error {
-	t.markClosed()
-	err := t.listener.Close()
+func (tunnel *Tunnel) Close() error {
+	tunnel.markClosed()
+	err := tunnel.listener.Close()
 
-	t.mu.Lock()
+	tunnel.mu.Lock()
 
-	for c := range t.active {
-		c.Close()
+	for conn := range tunnel.active {
+		conn.Close()
 	}
 
-	t.mu.Unlock()
-	t.wg.Wait()
+	tunnel.mu.Unlock()
+	tunnel.wg.Wait()
 	return err
 }
 
-func (t *Tunnel) Done() <-chan struct{} {
-	return t.closed
+func (tunnel *Tunnel) Done() <-chan struct{} {
+	return tunnel.closed
 }
 
-func StartForward(c *Client, r vault.Forward) (*Tunnel, error) {
-	bind := r.BindAddr
+func StartForward(client *Client, forward vault.Forward) (*Tunnel, error) {
+	bind := forward.BindAddr
 
 	if bind == "" {
 		bind = defaultBindIP
 	}
 
-	bindAddr := net.JoinHostPort(bind, strconv.Itoa(r.BindPort))
-	dest := net.JoinHostPort(r.DestHost, strconv.Itoa(r.DestPort))
+	bindAddr := net.JoinHostPort(bind, strconv.Itoa(forward.BindPort))
+	dest := net.JoinHostPort(forward.DestHost, strconv.Itoa(forward.DestPort))
 
-	var l net.Listener
+	var listener net.Listener
 	var err error
 	var dial func() (net.Conn, error)
 
-	switch r.Kind {
+	switch forward.Kind {
 	case vault.ForwardLocal:
-		l, err = net.Listen("tcp", bindAddr)
-		dial = func() (net.Conn, error) { return c.Dial("tcp", dest) }
+		listener, err = net.Listen("tcp", bindAddr)
+		dial = func() (net.Conn, error) { return client.Dial("tcp", dest) }
 	case vault.ForwardRemote:
-		l, err = c.Listen("tcp", bindAddr)
+		listener, err = client.Listen("tcp", bindAddr)
 		dial = func() (net.Conn, error) { return net.Dial("tcp", dest) }
 	case vault.ForwardDynamic:
-		l, err = net.Listen("tcp", bindAddr)
+		listener, err = net.Listen("tcp", bindAddr)
 	default:
-		return nil, fmt.Errorf("unknown forwarding type: %q", r.Kind)
+		return nil, fmt.Errorf("unknown forwarding type: %q", forward.Kind)
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	t := &Tunnel{Rule: r, listener: l, closed: make(chan struct{})}
-	go t.accept(c, dial)
-	return t, nil
+	tunnel := &Tunnel{Rule: forward, listener: listener, closed: make(chan struct{})}
+	go tunnel.accept(client, dial)
+	return tunnel, nil
 }
 
-func (t *Tunnel) accept(c *Client, dial func() (net.Conn, error)) {
+func (tunnel *Tunnel) accept(client *Client, dial func() (net.Conn, error)) {
 	for {
-		in, err := t.listener.Accept()
+		in, err := tunnel.listener.Accept()
 
 		if err != nil {
-			t.markClosed()
+			tunnel.markClosed()
 			return
 		}
 
-		if !t.track(in) {
+		if !tunnel.track(in) {
 			in.Close()
 			return
 		}
 
-		t.wg.Add(1)
+		tunnel.wg.Add(1)
 		go func() {
-			defer t.wg.Done()
-			defer t.untrack(in)
+			defer tunnel.wg.Done()
+			defer tunnel.untrack(in)
 			defer in.Close()
 
 			var out net.Conn
 			var err error
 
-			if t.Rule.Kind == vault.ForwardDynamic {
-				out, err = socks5(in, c)
+			if tunnel.Rule.Kind == vault.ForwardDynamic {
+				out, err = socks5(in, client)
 			} else {
 				out, err = dial()
 			}
@@ -170,17 +170,17 @@ func (t *Tunnel) accept(c *Client, dial func() (net.Conn, error)) {
 
 			defer out.Close()
 
-			if !t.track(out) {
+			if !tunnel.track(out) {
 				return
 			}
 
-			defer t.untrack(out)
-			t.conns.Add(1)
-			defer t.conns.Add(-1)
+			defer tunnel.untrack(out)
+			tunnel.conns.Add(1)
+			defer tunnel.conns.Add(-1)
 
-			sent, received := &t.up, &t.down
+			sent, received := &tunnel.up, &tunnel.down
 
-			if t.Rule.Kind == vault.ForwardRemote {
+			if tunnel.Rule.Kind == vault.ForwardRemote {
 				sent, received = received, sent
 			}
 
@@ -191,8 +191,8 @@ func (t *Tunnel) accept(c *Client, dial func() (net.Conn, error)) {
 
 func pipe(in, out net.Conn, sent, received *atomic.Int64) {
 	done := make(chan struct{}, 2)
-	cp := func(dst, src net.Conn, n *atomic.Int64) {
-		io.Copy(dst, &counter{r: src, n: n})
+	cp := func(dst, src net.Conn, count *atomic.Int64) {
+		io.Copy(dst, &counter{reader: src, count: count})
 		done <- struct{}{}
 	}
 	go cp(out, in, sent)
@@ -201,17 +201,17 @@ func pipe(in, out net.Conn, sent, received *atomic.Int64) {
 }
 
 type counter struct {
-	r io.Reader
-	n *atomic.Int64
+	reader io.Reader
+	count  *atomic.Int64
 }
 
-func (c *counter) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
-	c.n.Add(int64(n))
-	return n, err
+func (counter *counter) Read(data []byte) (int, error) {
+	count, err := counter.reader.Read(data)
+	counter.count.Add(int64(count))
+	return count, err
 }
 
-func socks5(conn net.Conn, c *Client) (net.Conn, error) {
+func socks5(conn net.Conn, client *Client) (net.Conn, error) {
 	hdr := make([]byte, 2)
 
 	if _, err := io.ReadFull(conn, hdr); err != nil {
@@ -261,13 +261,13 @@ func socks5(conn net.Conn, c *Client) (net.Conn, error) {
 
 		host = net.IP(ip).String()
 	case socksDomain:
-		n := make([]byte, 1)
+		nonce := make([]byte, 1)
 
-		if _, err := io.ReadFull(conn, n); err != nil {
+		if _, err := io.ReadFull(conn, nonce); err != nil {
 			return nil, err
 		}
 
-		name := make([]byte, n[0])
+		name := make([]byte, nonce[0])
 
 		if _, err := io.ReadFull(conn, name); err != nil {
 			return nil, err
@@ -285,7 +285,7 @@ func socks5(conn net.Conn, c *Client) (net.Conn, error) {
 	}
 
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
-	out, err := c.Dial("tcp", addr)
+	out, err := client.Dial("tcp", addr)
 
 	if err != nil {
 		conn.Write([]byte{socksVersion, 5, 0, socksIPv4, 0, 0, 0, 0, 0, 0})
@@ -296,20 +296,20 @@ func socks5(conn net.Conn, c *Client) (net.Conn, error) {
 	return out, nil
 }
 
-func Describe(r vault.Forward) string {
-	bind := r.BindAddr
+func Describe(forward vault.Forward) string {
+	bind := forward.BindAddr
 
 	if bind == "" {
 		bind = defaultBindIP
 	}
 
-	switch r.Kind {
+	switch forward.Kind {
 	case vault.ForwardLocal:
-		return fmt.Sprintf("%s:%d → %s:%d", bind, r.BindPort, r.DestHost, r.DestPort)
+		return fmt.Sprintf("%s:%d → %s:%d", bind, forward.BindPort, forward.DestHost, forward.DestPort)
 	case vault.ForwardRemote:
-		return fmt.Sprintf("remote %s:%d → %s:%d", bind, r.BindPort, r.DestHost, r.DestPort)
+		return fmt.Sprintf("remote %s:%d → %s:%d", bind, forward.BindPort, forward.DestHost, forward.DestPort)
 	default:
-		return fmt.Sprintf("SOCKS5 on %s:%d", bind, r.BindPort)
+		return fmt.Sprintf("SOCKS5 on %s:%d", bind, forward.BindPort)
 	}
 }
 

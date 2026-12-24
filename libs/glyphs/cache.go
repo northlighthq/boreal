@@ -18,8 +18,8 @@ type Glyph struct {
 	Off   image.Point
 }
 
-func (g *Glyph) Empty() bool {
-	return g == nil || (g.Mask == nil && g.Color == nil)
+func (glyph *Glyph) Empty() bool {
+	return glyph == nil || (glyph.Mask == nil && glyph.Color == nil)
 }
 
 const (
@@ -33,16 +33,16 @@ type Metrics struct {
 }
 
 type glyphKey struct {
-	r     rune
-	style Style
-	cells uint8
+	letter rune
+	style  Style
+	cells  uint8
 }
 
 type Cache struct {
-	set  *Set
-	px   float32
-	line float32
-	m    Metrics
+	set     *Set
+	px      float32
+	line    float32
+	metrics Metrics
 
 	mu     sync.Mutex
 	glyphs map[glyphKey]*Glyph
@@ -56,7 +56,7 @@ type Cache struct {
 }
 
 func NewCache(set *Set, px, lineHeight float32) *Cache {
-	c := &Cache{set: set, px: px, line: lineHeight, glyphs: map[glyphKey]*Glyph{}, byGID: map[gidKey]*Glyph{}}
+	cache := &Cache{set: set, px: px, line: lineHeight, glyphs: map[glyphKey]*Glyph{}, byGID: map[gidKey]*Glyph{}}
 
 	primary := set.styles[Regular]
 	scale := px / primary.upem
@@ -68,92 +68,92 @@ func NewCache(set *Set, px, lineHeight float32) *Cache {
 	adv := primary.HorizontalAdvance(gid) * scale
 
 	glyphH := asc + desc
-	h := int(math.Round(float64(glyphH * lineHeight)))
-	c.m = Metrics{
+	height := int(math.Round(float64(glyphH * lineHeight)))
+	cache.metrics = Metrics{
 		CellW:    max(int(math.Round(float64(adv))), 1),
-		CellH:    max(h, 1),
-		Baseline: int(math.Round(float64((float32(h)-glyphH)/2 + asc))),
+		CellH:    max(height, 1),
+		Baseline: int(math.Round(float64((float32(height)-glyphH)/2 + asc))),
 	}
-	return c
+	return cache
 }
 
-func (c *Cache) Metrics() Metrics {
-	return c.m
+func (cache *Cache) Metrics() Metrics {
+	return cache.metrics
 }
 
-func (c *Cache) Get(r rune, style Style, cells int) *Glyph {
-	k := glyphKey{r, style, uint8(cells)}
+func (cache *Cache) Get(letter rune, style Style, cells int) *Glyph {
+	key := glyphKey{letter, style, uint8(cells)}
 
-	c.mu.Lock()
-	g, ok := c.glyphs[k]
-	c.mu.Unlock()
+	cache.mu.Lock()
+	glyph, ok := cache.glyphs[key]
+	cache.mu.Unlock()
 
 	if ok {
-		return g
+		return glyph
 	}
 
-	g = c.render(r, style, cells)
+	glyph = cache.render(letter, style, cells)
 
-	c.mu.Lock()
+	cache.mu.Lock()
 
-	if len(c.glyphs) >= maxGlyphs {
-		clear(c.glyphs)
+	if len(cache.glyphs) >= maxGlyphs {
+		clear(cache.glyphs)
 	}
 
-	c.glyphs[k] = g
-	c.mu.Unlock()
-	return g
+	cache.glyphs[key] = glyph
+	cache.mu.Unlock()
+	return glyph
 }
 
-func (c *Cache) render(r rune, style Style, cells int) *Glyph {
-	f, gid := c.set.find(r, style, cells == 2 && r >= 0x2190)
-	return c.renderFace(f, gid, style, cells)
+func (cache *Cache) render(letter rune, style Style, cells int) *Glyph {
+	face, gid := cache.set.find(letter, style, cells == 2 && letter >= 0x2190)
+	return cache.renderFace(face, gid, style, cells)
 }
 
-func (c *Cache) renderFace(f *face, gid font.GID, style Style, cells int) *Glyph {
-	span := float32(cells * c.m.CellW)
+func (cache *Cache) renderFace(face *face, gid font.GID, style Style, cells int) *Glyph {
+	span := float32(cells * cache.metrics.CellW)
 
-	if paint, ok := f.GlyphDataColor(gid); ok && f.CPAL != nil {
-		return c.renderColor(f, gid, paint.Paint, span)
+	if paint, ok := face.GlyphDataColor(gid); ok && face.CPAL != nil {
+		return cache.renderColor(face, gid, paint.Paint, span)
 	}
 
-	outline, ok := f.GlyphDataOutline(gid)
+	outline, ok := face.GlyphDataOutline(gid)
 
 	if !ok || len(outline.Segments) == 0 {
 		return &Glyph{}
 	}
 
-	scale := c.px / f.upem
-	adv := f.HorizontalAdvance(gid) * scale
+	scale := cache.px / face.upem
+	adv := face.HorizontalAdvance(gid) * scale
 
 	if adv > span*1.05 && adv > 0 {
 		scale *= span / adv
 		adv = span
 	}
 
-	m := identity()
-	m = m.translate((span-adv)/2, float32(c.m.Baseline)).mul(affine{a: scale, d: -scale})
+	matrix := identity()
+	matrix = matrix.translate((span-adv)/2, float32(cache.metrics.Baseline)).mul(affine{a: scale, d: -scale})
 
-	mask, off := rasterize([]ot.Segment(outline.Segments), m)
+	mask, off := rasterize([]ot.Segment(outline.Segments), matrix)
 
 	if mask == nil {
 		return &Glyph{}
 	}
 
-	if (style == Bold || style == BoldItalic) && f != c.set.styles[Bold] && f != c.set.styles[BoldItalic] {
+	if (style == Bold || style == BoldItalic) && face != cache.set.styles[Bold] && face != cache.set.styles[BoldItalic] {
 		embolden(mask)
 	}
 
 	return &Glyph{Mask: mask, Off: off}
 }
 
-func rasterize(segs []ot.Segment, m affine) (*image.Alpha, image.Point) {
+func rasterize(segs []ot.Segment, matrix affine) (*image.Alpha, image.Point) {
 	minX, minY := float32(math.MaxFloat32), float32(math.MaxFloat32)
 	maxX, maxY := float32(-math.MaxFloat32), float32(-math.MaxFloat32)
 
-	for _, s := range segs {
-		for _, p := range s.ArgsSlice() {
-			x, y := m.apply(p.X, p.Y)
+	for _, segment := range segs {
+		for _, segmentPoint := range segment.ArgsSlice() {
+			x, y := matrix.apply(segmentPoint.X, segmentPoint.Y)
 			minX, minY = min(minX, x), min(minY, y)
 			maxX, maxY = max(maxX, x), max(maxY, y)
 		}
@@ -165,52 +165,52 @@ func rasterize(segs []ot.Segment, m affine) (*image.Alpha, image.Point) {
 
 	x0, y0 := int(math.Floor(float64(minX)))-1, int(math.Floor(float64(minY)))-1
 	x1, y1 := int(math.Ceil(float64(maxX)))+1, int(math.Ceil(float64(maxY)))+1
-	w, h := x1-x0, y1-y0
+	width, height := x1-x0, y1-y0
 
-	if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+	if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
 		return nil, image.Point{}
 	}
 
-	z := vector.NewRasterizer(w, h)
+	rasterizer := vector.NewRasterizer(width, height)
 	fx, fy := float32(x0), float32(y0)
-	pt := func(p ot.SegmentPoint) (float32, float32) {
-		x, y := m.apply(p.X, p.Y)
+	pt := func(segmentPoint ot.SegmentPoint) (float32, float32) {
+		x, y := matrix.apply(segmentPoint.X, segmentPoint.Y)
 		return x - fx, y - fy
 	}
 
-	for _, s := range segs {
-		switch s.Op {
+	for _, segment := range segs {
+		switch segment.Op {
 		case ot.SegmentOpMoveTo:
-			z.ClosePath()
-			z.MoveTo(pt(s.Args[0]))
+			rasterizer.ClosePath()
+			rasterizer.MoveTo(pt(segment.Args[0]))
 		case ot.SegmentOpLineTo:
-			z.LineTo(pt(s.Args[0]))
+			rasterizer.LineTo(pt(segment.Args[0]))
 		case ot.SegmentOpQuadTo:
-			ax, ay := pt(s.Args[0])
-			bx, by := pt(s.Args[1])
-			z.QuadTo(ax, ay, bx, by)
+			ax, ay := pt(segment.Args[0])
+			bx, by := pt(segment.Args[1])
+			rasterizer.QuadTo(ax, ay, bx, by)
 		case ot.SegmentOpCubeTo:
-			ax, ay := pt(s.Args[0])
-			bx, by := pt(s.Args[1])
-			cx, cy := pt(s.Args[2])
-			z.CubeTo(ax, ay, bx, by, cx, cy)
+			ax, ay := pt(segment.Args[0])
+			bx, by := pt(segment.Args[1])
+			cx, cy := pt(segment.Args[2])
+			rasterizer.CubeTo(ax, ay, bx, by, cx, cy)
 		}
 	}
 
-	z.ClosePath()
+	rasterizer.ClosePath()
 
-	mask := image.NewAlpha(image.Rect(0, 0, w, h))
-	z.Draw(mask, mask.Bounds(), image.Opaque, image.Point{})
+	mask := image.NewAlpha(image.Rect(0, 0, width, height))
+	rasterizer.Draw(mask, mask.Bounds(), image.Opaque, image.Point{})
 	return mask, image.Pt(x0, y0)
 }
 
-func embolden(m *image.Alpha) {
-	w := m.Rect.Dx()
+func embolden(alpha *image.Alpha) {
+	width := alpha.Rect.Dx()
 
-	for y := 0; y < m.Rect.Dy(); y++ {
-		row := m.Pix[y*m.Stride : y*m.Stride+w]
+	for y := 0; y < alpha.Rect.Dy(); y++ {
+		row := alpha.Pix[y*alpha.Stride : y*alpha.Stride+width]
 
-		for x := w - 1; x > 0; x-- {
+		for x := width - 1; x > 0; x-- {
 			row[x] = max(row[x], row[x-1])
 		}
 	}
@@ -224,27 +224,27 @@ func identity() affine {
 	return affine{a: 1, d: 1}
 }
 
-func (m affine) apply(x, y float32) (float32, float32) {
-	return m.a*x + m.c*y + m.e, m.b*x + m.d*y + m.f
+func (matrix affine) apply(x, y float32) (float32, float32) {
+	return matrix.a*x + matrix.c*y + matrix.e, matrix.b*x + matrix.d*y + matrix.f
 }
 
-func (m affine) mul(n affine) affine {
+func (matrix affine) mul(other affine) affine {
 	return affine{
-		a: m.a*n.a + m.c*n.b,
-		b: m.b*n.a + m.d*n.b,
-		c: m.a*n.c + m.c*n.d,
-		d: m.b*n.c + m.d*n.d,
-		e: m.a*n.e + m.c*n.f + m.e,
-		f: m.b*n.e + m.d*n.f + m.f,
+		a: matrix.a*other.a + matrix.c*other.b,
+		b: matrix.b*other.a + matrix.d*other.b,
+		c: matrix.a*other.c + matrix.c*other.d,
+		d: matrix.b*other.c + matrix.d*other.d,
+		e: matrix.a*other.e + matrix.c*other.f + matrix.e,
+		f: matrix.b*other.e + matrix.d*other.f + matrix.f,
 	}
 }
 
-func (m affine) translate(x, y float32) affine {
-	return m.mul(affine{a: 1, d: 1, e: x, f: y})
+func (matrix affine) translate(x, y float32) affine {
+	return matrix.mul(affine{a: 1, d: 1, e: x, f: y})
 }
 
-func (m affine) invert() affine {
-	det := m.a*m.d - m.b*m.c
+func (matrix affine) invert() affine {
+	det := matrix.a*matrix.d - matrix.b*matrix.c
 
 	if det == 0 {
 		return identity()
@@ -252,15 +252,15 @@ func (m affine) invert() affine {
 
 	inv := 1 / det
 	return affine{
-		a: m.d * inv,
-		b: -m.b * inv,
-		c: -m.c * inv,
-		d: m.a * inv,
-		e: (m.c*m.f - m.d*m.e) * inv,
-		f: (m.b*m.e - m.a*m.f) * inv,
+		a: matrix.d * inv,
+		b: -matrix.b * inv,
+		c: -matrix.c * inv,
+		d: matrix.a * inv,
+		e: (matrix.c*matrix.f - matrix.d*matrix.e) * inv,
+		f: (matrix.b*matrix.e - matrix.a*matrix.f) * inv,
 	}
 }
 
-func rgba(r, g, b, a uint8) color.NRGBA {
-	return color.NRGBA{R: r, G: g, B: b, A: a}
+func rgba(red, green, second, first uint8) color.NRGBA {
+	return color.NRGBA{R: red, G: green, B: second, A: first}
 }

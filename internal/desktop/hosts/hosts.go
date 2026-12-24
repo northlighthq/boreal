@@ -74,7 +74,7 @@ const (
 )
 
 type Panel struct {
-	h base.Host
+	app base.Host
 
 	sideList   kit.ScrollList
 	add        widget.Clickable
@@ -141,54 +141,54 @@ type hostItem struct {
 	host   *vault.Host
 }
 
-func (p *Panel) Title() string     { return "Hosts" }
-func (p *Panel) Icon() *icons.Icon { return icons.FolderOutline }
-func (p *Panel) Side() base.Side   { return base.Left }
-func (p *Panel) Shortcut() string  { return "Alt+1" }
+func (panel *Panel) Title() string     { return "Hosts" }
+func (panel *Panel) Icon() *icons.Icon { return icons.FolderOutline }
+func (panel *Panel) Side() base.Side   { return base.Left }
+func (panel *Panel) Shortcut() string  { return "Alt+1" }
 
-func (p *Panel) Refresh() {
-	a := p.h
-	d := a.Vault().Snapshot()
-	p.hosts = d.Hosts
-	p.folders = d.AllFolders()
-	p.gen++
-	sort.Slice(p.hosts, func(i, j int) bool {
-		return strings.ToLower(p.hosts[i].Title()) < strings.ToLower(p.hosts[j].Title())
+func (panel *Panel) Refresh() {
+	app := panel.app
+	data := app.Vault().Snapshot()
+	panel.hosts = data.Hosts
+	panel.folders = data.AllFolders()
+	panel.gen++
+	sort.Slice(panel.hosts, func(index, next int) bool {
+		return strings.ToLower(panel.hosts[index].Title()) < strings.ToLower(panel.hosts[next].Title())
 	})
 }
 
-func (p *Panel) ensure() {
-	if p.rows != nil {
+func (panel *Panel) ensure() {
+	if panel.rows != nil {
 		return
 	}
 
-	p.rows = map[string]*kit.Row{}
-	p.drags = map[string]*widget.Draggable{}
-	p.groups = map[string]*groupRow{}
-	p.connect = map[string]*widget.Clickable{}
-	p.collapsed = map[string]bool{}
-	p.folding = map[string]*kit.Anim{}
-	p.foldShown = map[string]float32{}
-	p.over = map[*bool]bool{}
-	p.pressAt = map[*widget.Draggable]*f32.Point{}
+	panel.rows = map[string]*kit.Row{}
+	panel.drags = map[string]*widget.Draggable{}
+	panel.groups = map[string]*groupRow{}
+	panel.connect = map[string]*widget.Clickable{}
+	panel.collapsed = map[string]bool{}
+	panel.folding = map[string]*kit.Anim{}
+	panel.foldShown = map[string]float32{}
+	panel.over = map[*bool]bool{}
+	panel.pressAt = map[*widget.Draggable]*f32.Point{}
 }
 
-func (p *Panel) Actions(gtx C) D {
-	a := p.h
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) Actions(gtx Context) Dimensions {
+	app := panel.app
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	if p.add.Clicked(gtx) {
-		a.OpenDocked(base.Right, NewEditor(a, Defaults()))
+	if panel.add.Clicked(gtx) {
+		app.OpenDocked(base.Right, NewEditor(app, Defaults()))
 	}
 
-	if p.addFolder.Clicked(gtx) {
-		p.newFolder(a, "")
+	if panel.addFolder.Clicked(gtx) {
+		panel.newFolder(app, "")
 	}
 
-	if p.more.Clicked(gtx) {
-		p.moreMenu.Width = moreMenuWidth
-		p.moreMenu.Open([]kit.MenuItem{
+	if panel.more.Clicked(gtx) {
+		panel.moreMenu.Width = moreMenuWidth
+		panel.moreMenu.Open([]kit.MenuItem{
 			moreNewHost:       {Label: "New host", Icon: icons.PlusOutline, Shortcut: "Ctrl+Shift+N"},
 			moreNewFolder:     {Label: "New folder…", Icon: icons.FolderOutline},
 			moreImport:        {Label: "Import ~/.ssh/config", Icon: icons.DownloadOutline},
@@ -197,197 +197,199 @@ func (p *Panel) Actions(gtx C) D {
 		}, image.Pt(gtx.Dp(actionButton*actionButtons-moreMenuWidth), gtx.Dp(actionButton+4)))
 	}
 
-	if i, ok := p.moreMenu.Chosen(); ok {
-		switch i {
+	if index, ok := panel.moreMenu.Chosen(); ok {
+		switch index {
 		case moreNewHost:
-			a.OpenDocked(base.Right, NewEditor(a, Defaults()))
+			app.OpenDocked(base.Right, NewEditor(app, Defaults()))
 		case moreNewFolder:
-			p.newFolder(a, "")
+			panel.newFolder(app, "")
 		case moreImport:
-			a.ImportSSHConfig()
+			app.ImportSSHConfig()
 		case moreImportBitvise:
-			a.ImportBitvise()
+			app.ImportBitvise()
 		case moreQuick:
-			a.ShowPalette()
+			app.ShowPalette()
 		}
 	}
 
 	btn := func(clk *widget.Clickable, ic *icons.Icon) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return k.IconButtonSized(gtx, clk, ic, false, actionButton, 16, th.TextMuted) })
+		return layout.Rigid(func(gtx Context) Dimensions {
+			return ui.IconButtonSized(gtx, clk, ic, false, actionButton, 16, th.TextMuted)
+		})
 	}
 	dims := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		btn(&p.addFolder, icons.NewFolderOutline),
-		btn(&p.add, icons.PlusOutline),
-		btn(&p.more, icons.MoreH),
+		btn(&panel.addFolder, icons.NewFolderOutline),
+		btn(&panel.add, icons.PlusOutline),
+		btn(&panel.more, icons.MoreH),
 	)
-	k.Menu(gtx, &p.moreMenu)
+	ui.Menu(gtx, &panel.moreMenu)
 	return dims
 }
 
-func (p *Panel) items() []hostItem {
-	key := itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path, p.folds}
+func (panel *Panel) items() []hostItem {
+	key := itemsKey{panel.gen, panel.edit.active, panel.edit.parent, panel.edit.path, panel.folds}
 
-	if p.itemsOK && key == p.itemsKey {
-		return p.cached
+	if panel.itemsOK && key == panel.itemsKey {
+		return panel.cached
 	}
 
-	p.cached, p.itemsKey, p.itemsOK = p.buildItems(), key, true
-	return p.cached
+	panel.cached, panel.itemsKey, panel.itemsOK = panel.buildItems(), key, true
+	return panel.cached
 }
 
-func (p *Panel) buildItems() []hostItem {
+func (panel *Panel) buildItems() []hostItem {
 	children := map[string][]string{}
 
-	for _, f := range p.folders {
-		parent := vault.FolderParent(f)
-		children[parent] = append(children[parent], f)
+	for _, folder := range panel.folders {
+		parent := vault.FolderParent(folder)
+		children[parent] = append(children[parent], folder)
 	}
 
 	hostsIn := map[string][]*vault.Host{}
 
-	for i := range p.hosts {
-		g := vault.CleanFolder(p.hosts[i].Group)
-		hostsIn[g] = append(hostsIn[g], &p.hosts[i])
+	for index := range panel.hosts {
+		folder := vault.CleanFolder(panel.hosts[index].Group)
+		hostsIn[folder] = append(hostsIn[folder], &panel.hosts[index])
 	}
 
 	var out []hostItem
 	var walk func(folder string, depth int, fold string)
 	walk = func(folder string, depth int, fold string) {
-		if p.edit.active && p.edit.path == "" && p.edit.parent == folder {
+		if panel.edit.active && panel.edit.path == "" && panel.edit.parent == folder {
 			out = append(out, hostItem{depth: depth, newDir: true})
 		}
 
-		for _, f := range children[folder] {
-			out = append(out, hostItem{folder: f, depth: depth, full: len(children[f]) > 0 || len(hostsIn[f]) > 0, fold: fold})
+		for _, file := range children[folder] {
+			out = append(out, hostItem{folder: file, depth: depth, full: len(children[file]) > 0 || len(hostsIn[file]) > 0, fold: fold})
 			inner := fold
-			_, folding := p.foldShown[f]
+			_, folding := panel.foldShown[file]
 
 			if inner == "" && folding {
-				inner = f
+				inner = file
 			}
 
-			if !p.collapsed[f] || inner == f {
-				walk(f, depth+1, inner)
+			if !panel.collapsed[file] || inner == file {
+				walk(file, depth+1, inner)
 			}
 		}
 
-		for _, h := range hostsIn[folder] {
-			out = append(out, hostItem{depth: depth, host: h, fold: fold})
+		for _, host := range hostsIn[folder] {
+			out = append(out, hostItem{depth: depth, host: host, fold: fold})
 		}
 	}
 	walk("", 0, "")
 	return out
 }
 
-func (p *Panel) Body(gtx C) D {
-	a := p.h
-	p.ensure()
-	p.handleMenus(a, gtx)
-	p.stepFolds(gtx)
+func (panel *Panel) Body(gtx Context) Dimensions {
+	app := panel.app
+	panel.ensure()
+	panel.handleMenus(app, gtx)
+	panel.stepFolds(gtx)
 
-	items := p.items()
-	dims := a.Kit().List(gtx, &p.list, len(items), func(gtx C, i int) D {
-		return p.item(a, gtx, items[i])
+	items := panel.items()
+	dims := app.Kit().List(gtx, &panel.list, len(items), func(gtx Context, index int) Dimensions {
+		return panel.item(app, gtx, items[index])
 	})
-	p.invalidateIfStale(gtx)
+	panel.invalidateIfStale(gtx)
 	return dims
 }
 
-func (p *Panel) invalidateIfStale(gtx C) {
-	if (itemsKey{p.gen, p.edit.active, p.edit.parent, p.edit.path, p.folds}) != p.itemsKey {
+func (panel *Panel) invalidateIfStale(gtx Context) {
+	if (itemsKey{panel.gen, panel.edit.active, panel.edit.parent, panel.edit.path, panel.folds}) != panel.itemsKey {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 
-func (p *Panel) stepFolds(gtx C) {
-	clear(p.foldShown)
+func (panel *Panel) stepFolds(gtx Context) {
+	clear(panel.foldShown)
 
-	for folder, anim := range p.folding {
+	for folder, anim := range panel.folding {
 		shown := anim.Animate(gtx, 1, kit.Slow)
 
-		if p.collapsed[folder] {
+		if panel.collapsed[folder] {
 			shown = anim.Leave(gtx, 0, kit.Normal)
 		}
 
 		if !anim.Running(gtx.Now) {
-			delete(p.folding, folder)
+			delete(panel.folding, folder)
 			continue
 		}
 
-		p.foldShown[folder] = shown
+		panel.foldShown[folder] = shown
 	}
 
-	p.folds = len(p.foldShown)
+	panel.folds = len(panel.foldShown)
 }
 
-func (p *Panel) toggleFolder(folder string) {
-	if _, ok := p.folding[folder]; !ok {
+func (panel *Panel) toggleFolder(folder string) {
+	if _, ok := panel.folding[folder]; !ok {
 		anim := &kit.Anim{}
-		anim.Set(kit.B2F(!p.collapsed[folder]))
-		p.folding[folder] = anim
+		anim.Set(kit.B2F(!panel.collapsed[folder]))
+		panel.folding[folder] = anim
 	}
 
-	p.collapsed[folder] = !p.collapsed[folder]
-	p.gen++
+	panel.collapsed[folder] = !panel.collapsed[folder]
+	panel.gen++
 }
 
-func (p *Panel) item(a base.Host, gtx C, it hostItem) D {
-	shown, folding := p.foldShown[it.fold]
+func (panel *Panel) item(app base.Host, gtx Context, it hostItem) Dimensions {
+	shown, folding := panel.foldShown[it.fold]
 
 	if !folding || shown >= 1 {
-		return p.itemRow(a, gtx, it)
+		return panel.itemRow(app, gtx, it)
 	}
 
 	macro := op.Record(gtx.Ops)
-	dims := p.itemRow(a, gtx, it)
+	dims := panel.itemRow(app, gtx, it)
 	call := macro.Stop()
 	height := int(float32(dims.Size.Y) * shown)
 	defer clip.Rect{Max: image.Pt(dims.Size.X, height)}.Push(gtx.Ops).Pop()
 	defer paint.PushOpacity(gtx.Ops, shown).Pop()
 	call.Add(gtx.Ops)
-	return D{Size: image.Pt(dims.Size.X, height)}
+	return Dimensions{Size: image.Pt(dims.Size.X, height)}
 }
 
-func chevron(gtx C, openness float32, fg color.NRGBA) D {
+func chevron(gtx Context, openness float32, fg color.NRGBA) Dimensions {
 	size := float32(gtx.Dp(16))
 	center := f32.Pt(size/2, size/2)
 	defer op.Affine(f32.Affine2D{}.Rotate(center, openness*math.Pi/2)).Push(gtx.Ops).Pop()
 	return icons.ChevronRight.Layout(gtx, 16, fg)
 }
 
-func (p *Panel) itemRow(a base.Host, gtx C, it hostItem) D {
+func (panel *Panel) itemRow(app base.Host, gtx Context, it hostItem) Dimensions {
 	if it.newDir {
-		return p.newFolderRow(a, gtx, it.depth)
+		return panel.newFolderRow(app, gtx, it.depth)
 	}
 
 	if it.host == nil {
-		return p.groupHeader(a, gtx, it)
+		return panel.groupHeader(app, gtx, it)
 	}
 
-	return p.hostRow(a, gtx, it.host, it.depth)
+	return panel.hostRow(app, gtx, it.host, it.depth)
 }
 
-func (p *Panel) groupHeader(a base.Host, gtx C, it hostItem) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) groupHeader(app base.Host, gtx Context, it hostItem) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	g := p.groups[it.folder]
+	group := panel.groups[it.folder]
 
-	if g == nil {
-		g = &groupRow{drag: widget.Draggable{Type: folderMime}}
-		p.groups[it.folder] = g
+	if group == nil {
+		group = &groupRow{drag: widget.Draggable{Type: folderMime}}
+		panel.groups[it.folder] = group
 	}
 
-	ev := g.row.Update(gtx)
+	ev := group.row.Update(gtx)
 
 	if ev.Click {
-		p.toggleFolder(it.folder)
+		panel.toggleFolder(it.folder)
 	}
 
 	if ev.Context {
-		p.menuFolder = it.folder
-		p.folderMenu.Width = 230
-		p.folderMenu.Open([]kit.MenuItem{
+		panel.menuFolder = it.folder
+		panel.folderMenu.Width = 230
+		panel.folderMenu.Open([]kit.MenuItem{
 			folderMenuNewHost:   {Label: "New host here", Icon: icons.PlusOutline},
 			folderMenuNewFolder: {Label: "New subfolder…", Icon: icons.NewFolderOutline},
 			folderMenuRename:    {Label: "Rename…", Icon: icons.Edit},
@@ -396,101 +398,101 @@ func (p *Panel) groupHeader(a base.Host, gtx C, it hostItem) D {
 		}, ev.At.Add(image.Pt(0, gtx.Dp(4))))
 	}
 
-	if mime, ok := g.drag.Update(gtx); ok {
-		g.drag.Offer(gtx, mime, io.NopCloser(strings.NewReader(it.folder)))
+	if mime, ok := group.drag.Update(gtx); ok {
+		group.drag.Offer(gtx, mime, io.NopCloser(strings.NewReader(it.folder)))
 	}
 
-	p.acceptDrop(a, gtx, &g.drop, it.folder)
+	panel.acceptDrop(app, gtx, &group.drop, it.folder)
 
-	hv := k.Hover(gtx, kit.Key(g, 9), g.row.Hovered())
+	hv := ui.Hover(gtx, kit.Key(group, 9), group.row.Hovered())
 	fg := kit.Lerp(th.TextMuted, th.Text, hv)
-	row := func(gtx C) D {
-		return k.Row(gtx, &g.row, kit.RowOpts{Indent: unit.Dp(it.depth * folderIndent)}, func(gtx C) D {
-			openness := kit.B2F(!p.collapsed[it.folder])
+	row := func(gtx Context) Dimensions {
+		return ui.Row(gtx, &group.row, kit.RowOpts{Indent: unit.Dp(it.depth * folderIndent)}, func(gtx Context) Dimensions {
+			openness := kit.B2F(!panel.collapsed[it.folder])
 
-			if shown, folding := p.foldShown[it.folder]; folding {
+			if shown, folding := panel.foldShown[it.folder]; folding {
 				openness = shown
 			}
 
 			folder := icons.FolderOutline
 
 			switch {
-			case it.full && p.collapsed[it.folder]:
+			case it.full && panel.collapsed[it.folder]:
 				folder = icons.FolderFilled
 			case it.full:
 				folder = icons.FolderOpen
 			}
 
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return chevron(gtx, openness, th.TextFaint) }),
+				layout.Rigid(func(gtx Context) Dimensions { return chevron(gtx, openness, th.TextFaint) }),
 				layout.Rigid(kit.Gap(6)),
-				layout.Rigid(func(gtx C) D { return folder.Layout(gtx, 18, fg) }),
+				layout.Rigid(func(gtx Context) Dimensions { return folder.Layout(gtx, 18, fg) }),
 				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D {
-					if p.edit.active && p.edit.path == it.folder {
-						return p.editField(a, gtx)
+				layout.Flexed(1, func(gtx Context) Dimensions {
+					if panel.edit.active && panel.edit.path == it.folder {
+						return panel.editField(app, gtx)
 					}
 
-					return k.Label(gtx, kit.TextStyle{Color: fg}, vault.FolderName(it.folder))
+					return ui.Label(gtx, kit.TextStyle{Color: fg}, vault.FolderName(it.folder))
 				}),
 			)
 		})
 	}
 
-	dims := p.draggable(a, gtx, &g.drag, row, vault.FolderName(it.folder), icons.FolderOutline)
-	p.dropArea(a, gtx, &g.drop, dims.Size)
+	dims := panel.draggable(app, gtx, &group.drag, row, vault.FolderName(it.folder), icons.FolderOutline)
+	panel.dropArea(app, gtx, &group.drop, dims.Size)
 
-	if p.menuFolder == it.folder {
-		k.Menu(gtx, &p.folderMenu)
+	if panel.menuFolder == it.folder {
+		ui.Menu(gtx, &panel.folderMenu)
 	}
 
 	return dims
 }
 
-func (p *Panel) hostRow(a base.Host, gtx C, h *vault.Host, depth int) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) hostRow(app base.Host, gtx Context, host *vault.Host, depth int) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	r := p.rows[h.ID]
+	line := panel.rows[host.ID]
 
-	if r == nil {
-		r = &kit.Row{}
-		p.rows[h.ID] = r
+	if line == nil {
+		line = &kit.Row{}
+		panel.rows[host.ID] = line
 	}
 
-	conn := p.connect[h.ID]
+	conn := panel.connect[host.ID]
 
 	if conn == nil {
 		conn = &widget.Clickable{}
-		p.connect[h.ID] = conn
+		panel.connect[host.ID] = conn
 	}
 
-	drag := p.drags[h.ID]
+	drag := panel.drags[host.ID]
 
 	if drag == nil {
 		drag = &widget.Draggable{Type: hostMime}
-		p.drags[h.ID] = drag
+		panel.drags[host.ID] = drag
 	}
 
 	if conn.Clicked(gtx) {
-		a.Connect(*h)
+		app.Connect(*host)
 	}
 
-	ev := r.Update(gtx)
+	ev := line.Update(gtx)
 
 	if ev.Click {
-		p.selected = h.ID
+		panel.selected = host.ID
 	}
 
 	if ev.DoubleClick {
-		a.Connect(*h)
+		app.Connect(*host)
 	}
 
 	if ev.Context {
-		p.selected = h.ID
-		p.menuHost = *h
-		p.menu.Width = 250
-		p.menu.Open([]kit.MenuItem{
+		panel.selected = host.ID
+		panel.menuHost = *host
+		panel.menu.Width = 250
+		panel.menu.Open([]kit.MenuItem{
 			hostMenuConnect:   {Label: "Connect", Icon: icons.Play, Shortcut: "Double-click"},
 			hostMenuSplit:     {Label: "Connect in split pane", Icon: icons.SplitRight},
 			hostMenuSFTP:      {Label: "Open SFTP", Icon: icons.FolderOutline},
@@ -505,62 +507,64 @@ func (p *Panel) hostRow(a base.Host, gtx C, h *vault.Host, depth int) D {
 	}
 
 	if mime, ok := drag.Update(gtx); ok {
-		drag.Offer(gtx, mime, io.NopCloser(strings.NewReader(h.ID)))
+		drag.Offer(gtx, mime, io.NopCloser(strings.NewReader(host.ID)))
 	}
 
-	selected := p.selected == h.ID
+	selected := panel.selected == host.ID
 	indent := unit.Dp(depth*folderIndent + 22)
-	ic, tint := base.HostIcon(a.Settings(), h.OS)
+	ic, tint := base.HostIcon(app.Settings(), host.OS)
 
-	if len(p.folders) == 0 {
+	if len(panel.folders) == 0 {
 		indent = 0
 	}
 
-	row := func(gtx C) D {
-		hv := k.Hover(gtx, kit.Key(r, 9), r.Hovered())
+	row := func(gtx Context) Dimensions {
+		hv := ui.Hover(gtx, kit.Key(line, 9), line.Hovered())
 		fg := kit.Lerp(kit.Lerp(th.TextMuted, th.Text, hv), th.Text, kit.B2F(selected))
-		return k.Row(gtx, r, kit.RowOpts{Selected: selected, Focused: true, Indent: indent}, func(gtx C) D {
+		return ui.Row(gtx, line, kit.RowOpts{Selected: selected, Focused: true, Indent: indent}, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 16, k.IconTint(tint, kit.Lerp(th.TextMuted, fg, hv))) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ic.Layout(gtx, 16, ui.IconTint(tint, kit.Lerp(th.TextMuted, fg, hv)))
+				}),
 				layout.Rigid(kit.Gap(10)),
-				layout.Flexed(1, func(gtx C) D { return k.Label(gtx, kit.TextStyle{Color: fg}, h.Title()) }),
-				layout.Rigid(func(gtx C) D {
-					if !r.Hovered() && !conn.Hovered() {
-						return D{}
+				layout.Flexed(1, func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Color: fg}, host.Title()) }),
+				layout.Rigid(func(gtx Context) Dimensions {
+					if !line.Hovered() && !conn.Hovered() {
+						return Dimensions{}
 					}
 
-					return k.IconButtonSized(gtx, conn, icons.Play, false, 24, 16, th.TextMuted)
+					return ui.IconButtonSized(gtx, conn, icons.Play, false, 24, 16, th.TextMuted)
 				}),
 			)
 		})
 	}
 
-	dims := p.draggable(a, gtx, drag, row, h.Title(), ic)
+	dims := panel.draggable(app, gtx, drag, row, host.Title(), ic)
 
-	if p.menuHost.ID == h.ID {
-		k.Menu(gtx, &p.menu)
-		k.Menu(gtx, &p.moveMenu)
+	if panel.menuHost.ID == host.ID {
+		ui.Menu(gtx, &panel.menu)
+		ui.Menu(gtx, &panel.moveMenu)
 	}
 
 	return dims
 }
 
-func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Widget, label string, ic *icons.Icon) D {
-	moved := d.Dragging() && d.Pos().X*d.Pos().X+d.Pos().Y*d.Pos().Y > float32(gtx.Dp(dragThreshold)*gtx.Dp(dragThreshold))
+func (panel *Panel) draggable(app base.Host, gtx Context, draggable *widget.Draggable, row layout.Widget, label string, ic *icons.Icon) Dimensions {
+	moved := draggable.Dragging() && draggable.Pos().X*draggable.Pos().X+draggable.Pos().Y*draggable.Pos().Y > float32(gtx.Dp(dragThreshold)*gtx.Dp(dragThreshold))
 
-	if d.Dragging() {
-		p.moved = moved
+	if draggable.Dragging() {
+		panel.moved = moved
 	}
 
 	if moved {
-		p.dragNow = true
+		panel.dragNow = true
 	}
 
-	at := p.pressAt[d]
+	at := panel.pressAt[draggable]
 
 	if at == nil {
 		at = new(f32.Point)
-		p.pressAt[d] = at
+		panel.pressAt[draggable] = at
 	}
 
 	for {
@@ -570,19 +574,19 @@ func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Wi
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok {
-			*at = e.Position
+		if pointerEvent, ok := ev.(pointer.Event); ok {
+			*at = pointerEvent.Position
 		}
 	}
 
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
-	dims := d.Layout(gtx, row, func(gtx C) D {
+	dims := draggable.Layout(gtx, row, func(gtx Context) Dimensions {
 		if !moved {
-			return D{}
+			return Dimensions{}
 		}
 
 		defer op.Offset(at.Round().Add(image.Pt(gtx.Dp(14), gtx.Dp(12)))).Push(gtx.Ops).Pop()
-		return p.ghost(a, gtx, label, ic)
+		return panel.ghost(app, gtx, label, ic)
 	})
 	area := clip.Rect{Max: dims.Size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, at)
@@ -590,27 +594,27 @@ func (p *Panel) draggable(a base.Host, gtx C, d *widget.Draggable, row layout.Wi
 	return dims
 }
 
-func (p *Panel) ghost(a base.Host, gtx C, label string, ic *icons.Icon) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) ghost(app base.Host, gtx Context, label string, ic *icons.Icon) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 	gtx.Constraints.Min = image.Point{}
-	return k.Surface(gtx, kit.SurfaceOpts{Radius: th.RadiusSmall, Fill: th.Popup, Shadow: true}, func(gtx C) D {
-		return layout.Inset{Left: 8, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx C) D {
+	return ui.Surface(gtx, kit.SurfaceOpts{Radius: th.RadiusSmall, Fill: th.Popup, Shadow: true}, func(gtx Context) Dimensions {
+		return layout.Inset{Left: 8, Right: 10, Top: 4, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 14, th.TextMuted) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ic.Layout(gtx, 14, th.TextMuted) }),
 				layout.Rigid(kit.Gap(6)),
-				layout.Rigid(func(gtx C) D { return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, label) }),
+				layout.Rigid(func(gtx Context) Dimensions { return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall}, label) }),
 			)
 		})
 	})
 }
 
-func (p *Panel) dropArea(a base.Host, gtx C, tag *bool, size image.Point) {
-	if p.dragging && p.over[tag] {
-		th := a.Kit().Th
-		r := image.Rect(gtx.Dp(6), 1, size.X-gtx.Dp(6), size.Y-1)
-		kit.RRect(gtx, r, gtx.Dp(th.RadiusSmall), kit.Fade(th.Text, 0.06))
-		kit.Border(gtx, r, gtx.Dp(th.RadiusSmall), 1, th.FieldLine)
+func (panel *Panel) dropArea(app base.Host, gtx Context, tag *bool, size image.Point) {
+	if panel.dragging && panel.over[tag] {
+		th := app.Kit().Th
+		area := image.Rect(gtx.Dp(6), 1, size.X-gtx.Dp(6), size.Y-1)
+		kit.RRect(gtx, area, gtx.Dp(th.RadiusSmall), kit.Fade(th.Text, 0.06))
+		kit.Border(gtx, area, gtx.Dp(th.RadiusSmall), 1, th.FieldLine)
 	}
 
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
@@ -618,7 +622,7 @@ func (p *Panel) dropArea(a base.Host, gtx C, tag *bool, size image.Point) {
 	event.Op(gtx.Ops, tag)
 }
 
-func (p *Panel) acceptDrop(a base.Host, gtx C, tag *bool, folder string) {
+func (panel *Panel) acceptDrop(app base.Host, gtx Context, tag *bool, folder string) {
 	for {
 		ev, ok := gtx.Event(
 			transfer.TargetFilter{Target: tag, Type: hostMime},
@@ -630,29 +634,29 @@ func (p *Panel) acceptDrop(a base.Host, gtx C, tag *bool, folder string) {
 			return
 		}
 
-		switch e := ev.(type) {
+		switch value := ev.(type) {
 		case pointer.Event:
-			p.over[tag] = e.Kind == pointer.Enter
+			panel.over[tag] = value.Kind == pointer.Enter
 		case transfer.CancelEvent:
-			p.over[tag] = false
+			panel.over[tag] = false
 		case transfer.DataEvent:
-			p.over[tag] = false
-			rc := e.Open()
-			b, _ := io.ReadAll(rc)
+			panel.over[tag] = false
+			rc := value.Open()
+			data, _ := io.ReadAll(rc)
 			rc.Close()
 
-			if p.moved {
-				p.moved = false
-				p.drop(a, e.Type, string(b), folder)
+			if panel.moved {
+				panel.moved = false
+				panel.drop(app, value.Type, string(data), folder)
 			}
 		}
 	}
 }
 
-func (p *Panel) drop(a base.Host, mime, value, folder string) {
+func (panel *Panel) drop(app base.Host, mime, value, folder string) {
 	switch mime {
 	case hostMime:
-		a.Vault().MoveHost(value, folder)
+		app.Vault().MoveHost(value, folder)
 	case folderMime:
 		if folder == value || vault.FolderParent(value) == folder {
 			return
@@ -660,89 +664,89 @@ func (p *Panel) drop(a base.Host, mime, value, folder string) {
 
 		to := vault.CleanFolder(folder + vault.FolderSep + vault.FolderName(value))
 
-		if slices.Contains(p.folders, to) {
-			a.Toasts().Error("Folder already exists", "A folder named “"+vault.FolderName(to)+"” already exists there.")
+		if slices.Contains(panel.folders, to) {
+			app.Toasts().Error("Folder already exists", "A folder named “"+vault.FolderName(to)+"” already exists there.")
 			return
 		}
 
-		a.Vault().RenameFolder(value, to)
+		app.Vault().RenameFolder(value, to)
 	}
 }
 
-func (p *Panel) handleMenus(a base.Host, gtx C) {
-	if i, ok := p.menu.Chosen(); ok {
-		p.hostAction(a, gtx, i)
+func (panel *Panel) handleMenus(app base.Host, gtx Context) {
+	if index, ok := panel.menu.Chosen(); ok {
+		panel.hostAction(app, gtx, index)
 	}
 
-	if i, ok := p.moveMenu.Chosen(); ok && i < len(p.moveDest) {
-		a.Vault().MoveHost(p.menuHost.ID, p.moveDest[i])
+	if index, ok := panel.moveMenu.Chosen(); ok && index < len(panel.moveDest) {
+		app.Vault().MoveHost(panel.menuHost.ID, panel.moveDest[index])
 	}
 
-	if i, ok := p.folderMenu.Chosen(); ok {
-		p.folderAction(a, i)
+	if index, ok := panel.folderMenu.Chosen(); ok {
+		panel.folderAction(app, index)
 	}
 }
 
-func (p *Panel) hostAction(a base.Host, gtx C, i int) {
-	h := p.menuHost
+func (panel *Panel) hostAction(app base.Host, gtx Context, index int) {
+	host := panel.menuHost
 
-	switch i {
+	switch index {
 	case hostMenuConnect:
-		a.Connect(h)
+		app.Connect(host)
 	case hostMenuSplit:
-		a.ConnectSplit(h)
+		app.ConnectSplit(host)
 	case hostMenuSFTP:
-		a.OpenSFTP(h)
+		app.OpenSFTP(host)
 	case hostMenuEdit:
-		a.OpenDocked(base.Right, NewEditor(a, h))
+		app.OpenDocked(base.Right, NewEditor(app, host))
 	case hostMenuDuplicate:
-		h.ID = ""
-		h.Label += " (copy)"
-		a.Vault().SaveHost(h)
+		host.ID = ""
+		host.Label += " (copy)"
+		app.Vault().SaveHost(host)
 	case hostMenuMove:
-		p.openMoveMenu(gtx, h)
+		panel.openMoveMenu(gtx, host)
 	case hostMenuCopy:
-		cmd := "ssh " + h.Target()
+		cmd := "ssh " + host.Target()
 
-		if h.Port != 22 && h.Port != 0 {
-			cmd = "ssh -p " + strconv.Itoa(h.Port) + " " + strings.TrimSuffix(h.Target(), ":"+strconv.Itoa(h.Port))
+		if host.Port != 22 && host.Port != 0 {
+			cmd = "ssh -p " + strconv.Itoa(host.Port) + " " + strings.TrimSuffix(host.Target(), ":"+strconv.Itoa(host.Port))
 		}
 
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(cmd))})
-		a.Toasts().Info("Copied", cmd)
+		app.Toasts().Info("Copied", cmd)
 	case hostMenuDelete:
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this host?", "“"+h.Title()+"” and its port forwarding rules will be removed.", "Delete", func() {
-			a.Vault().DeleteHost(h.ID)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this host?", "“"+host.Title()+"” and its port forwarding rules will be removed.", "Delete", func() {
+			app.Vault().DeleteHost(host.ID)
 		}))
 	}
 }
 
-func (p *Panel) openMoveMenu(gtx C, h vault.Host) {
-	current := vault.CleanFolder(h.Group)
-	p.moveDest = append(p.moveDest[:0], "")
+func (panel *Panel) openMoveMenu(gtx Context, host vault.Host) {
+	current := vault.CleanFolder(host.Group)
+	panel.moveDest = append(panel.moveDest[:0], "")
 	items := []kit.MenuItem{{Label: "No folder", Icon: icons.HomeOutline, Disabled: current == ""}}
 
-	for _, f := range p.folders {
-		p.moveDest = append(p.moveDest, f)
-		items = append(items, kit.MenuItem{Label: vault.FolderName(f), Icon: icons.FolderOutline, Disabled: f == current, Depth: strings.Count(f, vault.FolderSep)})
+	for _, folder := range panel.folders {
+		panel.moveDest = append(panel.moveDest, folder)
+		items = append(items, kit.MenuItem{Label: vault.FolderName(folder), Icon: icons.FolderOutline, Disabled: folder == current, Depth: strings.Count(folder, vault.FolderSep)})
 	}
 
-	p.moveMenu.Width = 240
-	p.moveMenu.Open(items, image.Pt(gtx.Dp(24), gtx.Dp(30)))
+	panel.moveMenu.Width = 240
+	panel.moveMenu.Open(items, image.Pt(gtx.Dp(24), gtx.Dp(30)))
 }
 
-func (p *Panel) folderAction(a base.Host, i int) {
-	path := p.menuFolder
+func (panel *Panel) folderAction(app base.Host, index int) {
+	path := panel.menuFolder
 
-	switch i {
+	switch index {
 	case folderMenuNewHost:
-		h := Defaults()
-		h.Group = path
-		a.OpenDocked(base.Right, NewEditor(a, h))
+		host := Defaults()
+		host.Group = path
+		app.OpenDocked(base.Right, NewEditor(app, host))
 	case folderMenuNewFolder:
-		p.newFolder(a, path)
+		panel.newFolder(app, path)
 	case folderMenuRename:
-		p.renameFolder(a, path)
+		panel.renameFolder(app, path)
 	case folderMenuDelete:
 		dest := "the root"
 
@@ -751,15 +755,15 @@ func (p *Panel) folderAction(a base.Host, i int) {
 		}
 
 		msg := "“" + vault.FolderName(path) + "” and its subfolders will be removed. Their hosts move to " + dest + "."
-		a.Open(dialogs.NewConfirm(a.Kit(), "Delete this folder?", msg, "Delete", func() {
-			a.Vault().DeleteFolder(path)
+		app.Open(dialogs.NewConfirm(app.Kit(), "Delete this folder?", msg, "Delete", func() {
+			app.Vault().DeleteFolder(path)
 		}))
 	}
 }
 
-func (p *Panel) beginFrame() {
-	p.dragging = p.dragNow
-	p.dragNow = false
+func (panel *Panel) beginFrame() {
+	panel.dragging = panel.dragNow
+	panel.dragNow = false
 }
 
 type sideItem struct {
@@ -768,17 +772,17 @@ type sideItem struct {
 	empty  bool
 }
 
-func (p *Panel) Sidebar(gtx C) D {
-	a := p.h
-	k := a.Kit()
-	p.ensure()
-	p.beginFrame()
-	p.handleMenus(a, gtx)
-	p.stepFolds(gtx)
+func (panel *Panel) Sidebar(gtx Context) Dimensions {
+	app := panel.app
+	ui := app.Kit()
+	panel.ensure()
+	panel.beginFrame()
+	panel.handleMenus(app, gtx)
+	panel.stepFolds(gtx)
 
 	var items []sideItem
 	items = append(items, sideItem{header: "Hosts"})
-	hosts := p.items()
+	hosts := panel.items()
 
 	for _, it := range hosts {
 		items = append(items, sideItem{host: it})
@@ -787,70 +791,70 @@ func (p *Panel) Sidebar(gtx C) D {
 	if len(hosts) == 0 {
 		items = append(items, sideItem{empty: true})
 	}
-	p.listHeight = gtx.Constraints.Max.Y
+	panel.listHeight = gtx.Constraints.Max.Y
 
-	dims := layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
-		return k.List(gtx, &p.sideList, len(items), func(gtx C, i int) D {
-			it := items[i]
+	dims := layout.Inset{Left: 8, Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.List(gtx, &panel.sideList, len(items), func(gtx Context, index int) Dimensions {
+			it := items[index]
 
 			switch {
 			case it.header != "":
-				return p.sectionHeader(a, gtx, it.header, it.header == "Hosts")
+				return panel.sectionHeader(app, gtx, it.header, it.header == "Hosts")
 			case it.empty:
-				return p.hostsEmpty(a, gtx)
+				return panel.hostsEmpty(app, gtx)
 			default:
-				return p.item(a, gtx, it.host)
+				return panel.item(app, gtx, it.host)
 			}
 		})
 	})
-	p.invalidateIfStale(gtx)
+	panel.invalidateIfStale(gtx)
 	return dims
 }
 
-func (p *Panel) sectionHeader(a base.Host, gtx C, title string, hosts bool) D {
-	k := a.Kit()
+func (panel *Panel) sectionHeader(app base.Host, gtx Context, title string, hosts bool) Dimensions {
+	ui := app.Kit()
 
 	if hosts {
-		p.acceptDrop(a, gtx, &p.rootDrop, "")
+		panel.acceptDrop(app, gtx, &panel.rootDrop, "")
 	}
 
-	dims := layout.Inset{Left: 12, Right: 4, Top: 18, Bottom: 4}.Layout(gtx, func(gtx C) D {
+	dims := layout.Inset{Left: 12, Right: 4, Top: 18, Bottom: 4}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min.Y = gtx.Dp(26)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				return k.PanelTitle(gtx, title)
+			layout.Flexed(1, func(gtx Context) Dimensions {
+				return ui.PanelTitle(gtx, title)
 			}),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				if !hosts {
-					return D{}
+					return Dimensions{}
 				}
 
-				return p.Actions(gtx)
+				return panel.Actions(gtx)
 			}),
 		)
 	})
 
 	if hosts {
-		p.dropArea(a, gtx, &p.rootDrop, dims.Size)
+		panel.dropArea(app, gtx, &panel.rootDrop, dims.Size)
 	}
 
 	return dims
 }
 
-func (p *Panel) hostsEmpty(a base.Host, gtx C) D {
-	k := a.Kit()
-	th := a.Kit().Th
+func (panel *Panel) hostsEmpty(app base.Host, gtx Context) Dimensions {
+	ui := app.Kit()
+	th := app.Kit().Th
 
-	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No hosts yet")
+	return layout.Inset{Left: 12, Top: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.Label(gtx, kit.TextStyle{Size: th.TextSizeSmall, Color: th.TextFaint}, "No hosts yet")
 	})
 }
 
-func New(h base.Host) *Panel {
-	return &Panel{h: h}
+func New(app base.Host) *Panel {
+	return &Panel{app: app}
 }
 
 type (
-	C = base.C
-	D = base.D
+	Context    = base.Context
+	Dimensions = base.Dimensions
 )

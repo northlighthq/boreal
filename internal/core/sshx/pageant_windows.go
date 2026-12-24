@@ -59,38 +59,38 @@ func dialPageant() (io.ReadWriteCloser, error) {
 	return &pageant{hwnd: hwnd}, nil
 }
 
-func (p *pageant) Write(b []byte) (int, error) {
-	p.req.Write(b)
+func (agent *pageant) Write(data []byte) (int, error) {
+	agent.req.Write(data)
 
-	if p.req.Len() < 4 {
-		return len(b), nil
+	if agent.req.Len() < 4 {
+		return len(data), nil
 	}
 
-	need := int(binary.BigEndian.Uint32(p.req.Bytes())) + 4
+	need := int(binary.BigEndian.Uint32(agent.req.Bytes())) + 4
 
-	if p.req.Len() < need {
-		return len(b), nil
+	if agent.req.Len() < need {
+		return len(data), nil
 	}
 
-	resp, err := p.query(p.req.Next(need))
+	resp, err := agent.query(agent.req.Next(need))
 
 	if err != nil {
 		return 0, err
 	}
 
-	p.resp.Reset(resp)
-	return len(b), nil
+	agent.resp.Reset(resp)
+	return len(data), nil
 }
 
-func (p *pageant) Read(b []byte) (int, error) {
-	return p.resp.Read(b)
+func (agent *pageant) Read(data []byte) (int, error) {
+	return agent.resp.Read(data)
 }
 
-func (p *pageant) Close() error {
+func (agent *pageant) Close() error {
 	return nil
 }
 
-func (p *pageant) query(msg []byte) ([]byte, error) {
+func (agent *pageant) query(msg []byte) ([]byte, error) {
 	if len(msg) > pageantMaxMessage {
 		return nil, errPageantTooBig
 	}
@@ -123,18 +123,18 @@ func (p *pageant) query(msg []byte) ([]byte, error) {
 
 	ansi := append([]byte(name), 0)
 	cds := copyData{data: pageantCopyDataID, size: uint32(len(ansi)), ptr: uintptr(unsafe.Pointer(&ansi[0]))}
-	ok, _, _ := procSendMessage.Call(p.hwnd, wmCopyData, 0, uintptr(unsafe.Pointer(&cds)))
+	ok, _, _ := procSendMessage.Call(agent.hwnd, wmCopyData, 0, uintptr(unsafe.Pointer(&cds)))
 	runtime.KeepAlive(ansi)
 
 	if ok == 0 {
 		return nil, errPageantRefused
 	}
 
-	n := int(binary.BigEndian.Uint32(view)) + 4
+	count := int(binary.BigEndian.Uint32(view)) + 4
 
-	if n > pageantMaxMessage {
+	if count > pageantMaxMessage {
 		return nil, errPageantTooBig
 	}
 
-	return append([]byte(nil), view[:n]...), nil
+	return append([]byte(nil), view[:count]...), nil
 }

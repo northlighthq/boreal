@@ -15,72 +15,74 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 type List struct {
-	h     ui.Host
+	app   ui.Host
 	list  widget.List
 	rows  map[string]*widget.Clickable
 	add   widget.Clickable
 	empty widget.Clickable
 }
 
-func NewList(h ui.Host) *List {
-	return &List{h: h, rows: map[string]*widget.Clickable{}}
+func NewList(app ui.Host) *List {
+	return &List{app: app, rows: map[string]*widget.Clickable{}}
 }
 
-func (l *List) Title() string { return "Snippets" }
+func (list *List) Title() string { return "Snippets" }
 
-func (l *List) Actions() []ui.Action {
-	if len(l.h.Data().Snippets) == 0 {
+func (list *List) Actions() []ui.Action {
+	if len(list.app.Data().Snippets) == 0 {
 		return nil
 	}
 
-	return []ui.Action{{Icon: icons.Add, Click: &l.add, Do: func() { l.h.Push(NewEditor(l.h, vault.Snippet{})) }}}
+	return []ui.Action{{Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Snippet{})) }}}
 }
 
-func (l *List) Layout(gtx C) D {
-	k := l.h.Kit()
-	all := l.h.Data().Snippets
+func (list *List) Layout(gtx Context) Dimensions {
+	toolkit := list.app.Kit()
+	all := list.app.Data().Snippets
 
-	if l.add.Clicked(gtx) || l.empty.Clicked(gtx) {
-		l.h.Push(NewEditor(l.h, vault.Snippet{}))
+	if list.add.Clicked(gtx) || list.empty.Clicked(gtx) {
+		list.app.Push(NewEditor(list.app, vault.Snippet{}))
 	}
 
-	for _, s := range all {
-		if c := l.rows[s.ID]; c != nil && c.Clicked(gtx) {
-			l.h.Push(NewEditor(l.h, s))
+	for _, snippet := range all {
+		if button := list.rows[snippet.ID]; button != nil && button.Clicked(gtx) {
+			list.app.Push(NewEditor(list.app, snippet))
 		}
 	}
 
 	if len(all) == 0 {
-		return ui.Empty(gtx, k, icons.Snippet, "No snippets",
+		return ui.Empty(gtx, toolkit, icons.Snippet, "No snippets",
 			"Save commands you run often and send them to a session from the terminal menu.",
-			func(gtx C) D { return ui.Button(gtx, k, &l.empty, ui.Primary, icons.Add, "Add snippet", true) })
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, toolkit, &list.empty, ui.Primary, icons.Add, "Add snippet", true)
+			})
 	}
 
-	rows := make([]ui.W, len(all))
+	rows := make([]ui.Widget, len(all))
 
-	for i, s := range all {
-		clk := l.rows[s.ID]
+	for index, snippet := range all {
+		clk := list.rows[snippet.ID]
 
 		if clk == nil {
 			clk = new(widget.Clickable)
-			l.rows[s.ID] = clk
+			list.rows[snippet.ID] = clk
 		}
 
-		rows[i] = func(gtx C) D {
-			return ui.Row(gtx, k, clk, ui.RowOpts{Title: Label(s), Subtitle: firstLine(s.Command), Mono: true, Chevron: true})
+		rows[index] = func(gtx Context) Dimensions {
+			return ui.Row(gtx, toolkit, clk, ui.RowOpts{Title: Label(snippet), Subtitle: firstLine(snippet.Command), Mono: true, Chevron: true})
 		}
 	}
 
-	return ui.Page(gtx, &l.list, func(gtx C) D { return ui.Section(gtx, k, "", rows...) })
+	return ui.Page(gtx, &list.list, func(gtx Context) Dimensions { return ui.Section(gtx, toolkit, "", rows...) })
 }
 
 type Editor struct {
-	h       ui.Host
+	app     ui.Host
 	snippet vault.Snippet
 	label   widget.Editor
 	command widget.Editor
@@ -90,103 +92,109 @@ type Editor struct {
 	tried   bool
 }
 
-func NewEditor(h ui.Host, s vault.Snippet) *Editor {
-	e := &Editor{h: h, snippet: s}
-	ui.SetupField(&e.label, key.HintAny, false)
-	e.command.InputHint = key.HintPassword
-	e.label.SetText(s.Label)
-	e.command.SetText(s.Command)
-	return e
+func NewEditor(app ui.Host, snippet vault.Snippet) *Editor {
+	editor := &Editor{app: app, snippet: snippet}
+	ui.SetupField(&editor.label, key.HintAny, false)
+	editor.command.InputHint = key.HintPassword
+	editor.label.SetText(snippet.Label)
+	editor.command.SetText(snippet.Command)
+	return editor
 }
 
-func (e *Editor) Title() string {
-	if e.snippet.ID == "" {
+func (editor *Editor) Title() string {
+	if editor.snippet.ID == "" {
 		return "New snippet"
 	}
 
 	return "Edit snippet"
 }
 
-func (e *Editor) Actions() []ui.Action {
-	return []ui.Action{{Icon: icons.Check, Click: &e.save, Do: e.submit, Primary: true}}
+func (editor *Editor) Actions() []ui.Action {
+	return []ui.Action{{Icon: icons.Check, Click: &editor.save, Do: editor.submit, Primary: true}}
 }
 
-func (e *Editor) Layout(gtx C) D {
-	k := e.h.Kit()
+func (editor *Editor) Layout(gtx Context) Dimensions {
+	toolkit := editor.app.Kit()
 
-	if e.remove.Clicked(gtx) {
-		e.confirmDelete()
+	if editor.remove.Clicked(gtx) {
+		editor.confirmDelete()
 	}
 
-	empty := e.tried && strings.TrimSpace(e.command.Text()) == ""
+	empty := editor.tried && strings.TrimSpace(editor.command.Text()) == ""
 	help := "Each line is sent as you'd type it, followed by Enter."
 
 	if empty {
 		help = "Write the command to send."
 	}
 
-	children := []ui.W{
-		func(gtx C) D {
-			return ui.Section(gtx, k, "",
-				func(gtx C) D { return ui.FormRow(gtx, k, "Name", &e.label, ui.FormOpts{Hint: "Disk usage"}) },
+	children := []ui.Widget{
+		func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "",
+				func(gtx Context) Dimensions {
+					return ui.FormRow(gtx, toolkit, "Name", &editor.label, ui.FormOpts{Hint: "Disk usage"})
+				},
 			)
 		},
-		func(gtx C) D {
+		func(gtx Context) Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return ui.Section(gtx, k, "Command",
-						func(gtx C) D { return ui.FormArea(gtx, k, &e.command, ui.FormOpts{Hint: "df -h", Mono: true}) },
+				layout.Rigid(func(gtx Context) Dimensions {
+					return ui.Section(gtx, toolkit, "Command",
+						func(gtx Context) Dimensions {
+							return ui.FormArea(gtx, toolkit, &editor.command, ui.FormOpts{Hint: "df -h", Mono: true})
+						},
 					)
 				}),
-				layout.Rigid(func(gtx C) D {
-					c := k.Th.TextMuted
+				layout.Rigid(func(gtx Context) Dimensions {
+					tint := toolkit.Th.TextMuted
 
 					if empty {
-						c = k.Th.Danger
+						tint = toolkit.Th.Danger
 					}
 
-					return layout.Inset{Left: 4, Top: 8}.Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: c, MaxLines: 3}, help)
+					return layout.Inset{Left: 4, Top: 8}.Layout(gtx, func(gtx Context) Dimensions {
+						return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextCaption, Color: tint, MaxLines: 3}, help)
 					})
 				}),
 			)
 		},
 	}
 
-	if e.snippet.ID != "" {
-		children = append(children, func(gtx C) D {
-			return ui.Section(gtx, k, "",
-				func(gtx C) D { return ui.ActionRow(gtx, k, &e.remove, icons.Delete, "Delete snippet", ui.Destructive) },
+	if editor.snippet.ID != "" {
+		children = append(children, func(gtx Context) Dimensions {
+			return ui.Section(gtx, toolkit, "",
+				func(gtx Context) Dimensions {
+					return ui.ActionRow(gtx, toolkit, &editor.remove, icons.Delete, "Delete snippet", ui.Destructive)
+				},
 			)
 		})
 	}
 
-	return ui.Page(gtx, &e.list, children...)
+	return ui.Page(gtx, &editor.list, children...)
 }
 
-func (e *Editor) submit() {
-	e.tried = true
-	cmd := strings.TrimRight(e.command.Text(), "\n ")
+func (editor *Editor) submit() {
+	editor.tried = true
+	cmd := strings.TrimRight(editor.command.Text(), "\n ")
 
 	if strings.TrimSpace(cmd) == "" {
 		return
 	}
 
-	s := e.snippet
-	s.Label = strings.TrimSpace(e.label.Text())
-	s.Command = cmd
+	snippet := editor.snippet
+	snippet.Label = strings.TrimSpace(editor.label.Text())
+	snippet.Command = cmd
 
-	if _, err := e.h.Vault().SaveSnippet(s); err != nil {
-		e.h.Notify("Couldn't save the snippet", ui.Sentence(err))
+	if _, err := editor.app.Vault().SaveSnippet(snippet); err != nil {
+		editor.app.Notify("Couldn't save the snippet", ui.Sentence(err))
 		return
 	}
 
-	e.h.Pop()
+	editor.app.Pop()
 }
 
-func (e *Editor) confirmDelete() {
-	e.h.Ask(&ui.Dialog{
-		Title:   "Delete " + Label(e.snippet) + "?",
+func (editor *Editor) confirmDelete() {
+	editor.app.Ask(&ui.Dialog{
+		Title:   "Delete " + Label(editor.snippet) + "?",
 		Confirm: "Delete",
 		Cancel:  "Cancel",
 		Danger:  true,
@@ -195,35 +203,35 @@ func (e *Editor) confirmDelete() {
 				return
 			}
 
-			if err := e.h.Vault().DeleteSnippet(e.snippet.ID); err != nil {
-				e.h.Notify("Couldn't delete the snippet", ui.Sentence(err))
+			if err := editor.app.Vault().DeleteSnippet(editor.snippet.ID); err != nil {
+				editor.app.Notify("Couldn't delete the snippet", ui.Sentence(err))
 				return
 			}
 
-			e.h.Pop()
+			editor.app.Pop()
 		},
 	})
 }
 
-func Label(s vault.Snippet) string {
-	if s.Label != "" {
-		return s.Label
+func Label(snippet vault.Snippet) string {
+	if snippet.Label != "" {
+		return snippet.Label
 	}
 
-	return firstLine(s.Command)
+	return firstLine(snippet.Command)
 }
 
-func Payload(s vault.Snippet) string {
-	lines := strings.Split(strings.ReplaceAll(s.Command, "\r\n", "\n"), "\n")
+func Payload(snippet vault.Snippet) string {
+	lines := strings.Split(strings.ReplaceAll(snippet.Command, "\r\n", "\n"), "\n")
 	return strings.Join(lines, "\r") + "\r"
 }
 
-func firstLine(s string) string {
-	line, rest, _ := strings.Cut(s, "\n")
+func firstLine(text string) string {
+	line, rest, _ := strings.Cut(text, "\n")
 
 	if rest != "" {
-		n := strings.Count(rest, "\n") + 1
-		return line + " (+" + strconv.Itoa(n) + ")"
+		count := strings.Count(rest, "\n") + 1
+		return line + " (+" + strconv.Itoa(count) + ")"
 	}
 
 	return line

@@ -10,108 +10,108 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/instance"
 )
 
-func (a *App) startLaunches(args []string) {
-	if r, ok := launch.Parse(args); ok && !a.alreadyLocked(r) {
-		a.launches <- r
+func (app *App) startLaunches(args []string) {
+	if request, ok := launch.Parse(args); ok && !app.alreadyLocked(request) {
+		app.launches <- request
 	}
 
 	stop, err := instance.Listen(func(args []string) {
-		r, ok := launch.Parse(args)
+		request, ok := launch.Parse(args)
 
 		if !ok {
 			return
 		}
 
-		if !a.alreadyLocked(r) {
+		if !app.alreadyLocked(request) {
 			select {
-			case a.launches <- r:
+			case app.launches <- request:
 			default:
 			}
 		}
 
-		a.win.Perform(system.ActionRaise)
-		a.Invalidate()
+		app.win.Perform(system.ActionRaise)
+		app.Invalidate()
 	})
 
 	if err == nil {
-		a.stopListen = stop
+		app.stopListen = stop
 	}
 }
 
-func (a *App) alreadyLocked(r launch.Request) bool {
-	return r.Kind == launch.KindLock && a.vault.Locked()
+func (app *App) alreadyLocked(request launch.Request) bool {
+	return request.Kind == launch.KindLock && app.vault.Locked()
 }
 
-func (a *App) handleLaunches() {
+func (app *App) handleLaunches() {
 	for {
 		select {
-		case r := <-a.launches:
-			a.openLaunch(r)
+		case request := <-app.launches:
+			app.openLaunch(request)
 		default:
 			return
 		}
 	}
 }
 
-func (a *App) openLaunch(r launch.Request) {
-	switch r.Kind {
+func (app *App) openLaunch(request launch.Request) {
+	switch request.Kind {
 	case launch.KindTerminal:
-		a.NewLocalTab(a.DefaultProfile())
+		app.NewLocalTab(app.DefaultProfile())
 		return
 	case launch.KindNewHost:
-		if a.modal == nil {
-			a.OpenDocked(base.Right, hosts.NewEditor(a, hosts.Defaults()))
+		if app.modal == nil {
+			app.OpenDocked(base.Right, hosts.NewEditor(app, hosts.Defaults()))
 		}
 
 		return
 	case launch.KindSearch:
-		if a.modal == nil {
-			a.palette.Show()
+		if app.modal == nil {
+			app.palette.Show()
 		}
 
 		return
 	case launch.KindLock:
-		a.LockVault()
+		app.LockVault()
 		return
 	}
 
-	h, ok := a.launchHost(r)
+	host, ok := app.launchHost(request)
 
 	if !ok {
-		a.toasts.Error("Host not found", "It may have been deleted from Windgate.")
+		app.toasts.Error("Host not found", "It may have been deleted from Windgate.")
 		return
 	}
 
-	p := a.newSSHPane(h)
-	a.ws.addTab(p)
+	pane := app.newSSHPane(host)
+	app.ws.addTab(pane)
 
-	if r.Kind != launch.KindSFTP {
-		a.sftpOnConnect(h)
+	if request.Kind != launch.KindSFTP {
+		app.sftpOnConnect(host)
 		return
 	}
 
-	if r.Dir != "" {
-		a.tools.sftp.Want(p.sess.ID, r.Dir)
+	if request.Dir != "" {
+		app.tools.sftp.Want(pane.sess.ID, request.Dir)
 	}
 
-	a.tools.show(a, a.tools.sftp)
+	app.tools.show(app, app.tools.sftp)
 }
 
-func (a *App) launchHost(r launch.Request) (vault.Host, bool) {
-	if r.HostID != "" {
-		return a.vault.Host(r.HostID)
+func (app *App) launchHost(request launch.Request) (vault.Host, bool) {
+	if request.HostID != "" {
+		return app.vault.Host(request.HostID)
 	}
 
-	return a.savedHost(r.Host), true
+	return app.savedHost(request.Host), true
 }
 
-func (a *App) savedHost(h vault.Host) vault.Host {
-	for _, saved := range a.vault.Snapshot().Hosts {
-		if saved.Address == h.Address && (h.Username == "" || saved.Username == h.Username) && (h.Port == 22 || saved.Port == h.Port) {
+func (app *App) savedHost(host vault.Host) vault.Host {
+	for _, saved := range app.vault.Snapshot().Hosts {
+		if saved.Address == host.Address && (host.Username == "" || saved.Username == host.Username) && (host.Port == 22 || saved.Port == host.Port) {
 			return saved
 		}
 	}
 
-	h.Label = h.Address
-	return h
+	host.Label = host.Address
+	return host
 }

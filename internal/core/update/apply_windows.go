@@ -19,8 +19,8 @@ var ErrNoBinary = errors.New("update: the archive has no windgate.exe")
 
 func SelfUpdate() bool { return true }
 
-func assetFor(version string, k Kind) string {
-	if k != Installer {
+func assetFor(version string, kind Kind) string {
+	if kind != Installer {
 		return "windgate-" + version + "-windows-" + runtime.GOARCH + ".zip"
 	}
 
@@ -45,8 +45,8 @@ func Detect() Kind {
 	return Portable
 }
 
-func Prepare(path string, k Kind) error {
-	if k == Installer {
+func Prepare(path string, kind Kind) error {
+	if kind == Installer {
 		return nil
 	}
 
@@ -64,19 +64,19 @@ func Prepare(path string, k Kind) error {
 
 	defer zr.Close()
 
-	for _, f := range zr.File {
-		if f.Name != exeName {
+	for _, file := range zr.File {
+		if file.Name != exeName {
 			continue
 		}
 
-		return extract(f, exe+".new")
+		return extract(file, exe+".new")
 	}
 
 	return ErrNoBinary
 }
 
-func extract(f *zip.File, dst string) error {
-	in, err := f.Open()
+func extract(file *zip.File, dst string) error {
+	in, err := file.Open()
 
 	if err != nil {
 		return err
@@ -103,8 +103,8 @@ func extract(f *zip.File, dst string) error {
 	return err
 }
 
-func Launch(path string, k Kind) error {
-	if k == Installer {
+func Launch(path string, kind Kind) error {
+	if kind == Installer {
 		return exec.Command(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE").Start()
 	}
 

@@ -36,7 +36,7 @@ type Sheet struct {
 	grabbed  bool
 }
 
-func holdKeys(gtx C, tag event.Tag, grabbed *bool) {
+func holdKeys(gtx Context, tag event.Tag, grabbed *bool) {
 	for {
 		if _, ok := gtx.Event(key.FocusFilter{Target: tag}, key.Filter{Focus: tag, Name: ""}); !ok {
 			break
@@ -49,73 +49,73 @@ func holdKeys(gtx C, tag event.Tag, grabbed *bool) {
 	}
 }
 
-func (s *Sheet) Dismiss() {
-	s.closing = true
+func (sheet *Sheet) Dismiss() {
+	sheet.closing = true
 }
 
-func (s *Sheet) Layout(gtx C, k *kit.Kit) bool {
-	th := k.Th
+func (sheet *Sheet) Layout(gtx Context, ui *kit.Kit) bool {
+	th := ui.Th
 
-	if len(s.clks) != len(s.Items) {
-		s.clks = make([]widget.Clickable, len(s.Items))
+	if len(sheet.clks) != len(sheet.Items) {
+		sheet.clks = make([]widget.Clickable, len(sheet.Items))
 	}
 
-	holdKeys(gtx, s, &s.grabbed)
+	holdKeys(gtx, sheet, &sheet.grabbed)
 
-	for i := range s.clks {
-		if s.clks[i].Clicked(gtx) && !s.closing {
-			s.chosen = s.Items[i].Do
-			s.closing = true
+	for index := range sheet.clks {
+		if sheet.clks[index].Clicked(gtx) && !sheet.closing {
+			sheet.chosen = sheet.Items[index].Do
+			sheet.closing = true
 		}
 	}
 
 	target := float32(1)
 
-	if s.closing {
+	if sheet.closing {
 		target = 0
 	}
 
-	p := s.appear.Animate(gtx, target, kit.Normal)
+	progress := sheet.appear.Animate(gtx, target, kit.Normal)
 
-	if s.closing && p == 0 {
-		if s.chosen != nil {
-			s.chosen()
+	if sheet.closing && progress == 0 {
+		if sheet.chosen != nil {
+			sheet.chosen()
 		}
 
 		return true
 	}
 
 	size := gtx.Constraints.Max
-	scrim(gtx, k, size, p, func() { s.closing = true })
+	scrim(gtx, ui, size, progress, func() { sheet.closing = true })
 
 	rec := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints = layout.Constraints{Min: image.Pt(size.X, 0), Max: size}
-	dims := layout.Inset{Top: 10, Bottom: 18}.Layout(g, func(gtx C) D {
+	nested := gtx
+	nested.Constraints = layout.Constraints{Min: image.Pt(size.X, 0), Max: size}
+	dims := layout.Inset{Top: 10, Bottom: 18}.Layout(nested, func(gtx Context) Dimensions {
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D {
-				return layout.N.Layout(gtx, func(gtx C) D {
-					r := image.Rect(0, 0, gtx.Dp(36), gtx.Dp(4))
-					kit.RRect(gtx, r, r.Max.Y/2, th.Border)
-					return D{Size: r.Max}
+			layout.Rigid(func(gtx Context) Dimensions {
+				return layout.N.Layout(gtx, func(gtx Context) Dimensions {
+					area := image.Rect(0, 0, gtx.Dp(36), gtx.Dp(4))
+					kit.RRect(gtx, area, area.Max.Y/2, th.Border)
+					return Dimensions{Size: area.Max}
 				})
 			}),
 		}
 
-		if s.Title != "" {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 24, Right: 24, Top: 18, Bottom: 8}.Layout(gtx, func(gtx C) D {
+		if sheet.Title != "" {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Left: 24, Right: 24, Top: 18, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return k.Label(gtx, kit.TextStyle{Size: TextBody + 1, Weight: font.SemiBold, MaxLines: 1}, s.Title)
+						layout.Rigid(func(gtx Context) Dimensions {
+							return ui.Label(gtx, kit.TextStyle{Size: TextBody + 1, Weight: font.SemiBold, MaxLines: 1}, sheet.Title)
 						}),
-						layout.Rigid(func(gtx C) D {
-							if s.Subtitle == "" {
-								return D{}
+						layout.Rigid(func(gtx Context) Dimensions {
+							if sheet.Subtitle == "" {
+								return Dimensions{}
 							}
 
-							return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
-								return k.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 1}, s.Subtitle)
+							return layout.Inset{Top: 2}.Layout(gtx, func(gtx Context) Dimensions {
+								return ui.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 1}, sheet.Subtitle)
 							})
 						}),
 					)
@@ -123,20 +123,20 @@ func (s *Sheet) Layout(gtx C, k *kit.Kit) bool {
 			}))
 		}
 
-		for i, it := range s.Items {
-			children = append(children, layout.Rigid(func(gtx C) D {
+		for index, it := range sheet.Items {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
 				fg := th.Text
 
 				if it.Danger {
 					fg = th.Danger
 				}
 
-				return Row(gtx, k, &s.clks[i], RowOpts{
+				return Row(gtx, ui, &sheet.clks[index], RowOpts{
 					Title:  it.Label,
 					Value:  it.Value,
 					Danger: it.Danger,
-					Lead: func(gtx C) D {
-						return layout.Inset{Left: 8}.Layout(gtx, func(gtx C) D { return it.Icon.Layout(gtx, 22, fg) })
+					Lead: func(gtx Context) Dimensions {
+						return layout.Inset{Left: 8}.Layout(gtx, func(gtx Context) Dimensions { return it.Icon.Layout(gtx, 22, fg) })
 					},
 				})
 			}))
@@ -146,12 +146,12 @@ func (s *Sheet) Layout(gtx C, k *kit.Kit) bool {
 	})
 	call := rec.Stop()
 
-	y := size.Y - int(float32(dims.Size.Y)*easeOut(p))
+	y := size.Y - int(float32(dims.Size.Y)*easeOut(progress))
 	defer op.Offset(image.Pt(0, y)).Push(gtx.Ops).Pop()
 	radius := gtx.Dp(22)
-	r := image.Rectangle{Max: image.Pt(size.X, dims.Size.Y+radius)}
-	paint.FillShape(gtx.Ops, th.Popup, clip.RRect{Rect: r, NE: radius, NW: radius}.Op(gtx.Ops))
-	block(gtx, s, r.Max)
+	area := image.Rectangle{Max: image.Pt(size.X, dims.Size.Y+radius)}
+	paint.FillShape(gtx.Ops, th.Popup, clip.RRect{Rect: area, NE: radius, NW: radius}.Op(gtx.Ops))
+	block(gtx, sheet, area.Max)
 	call.Add(gtx.Ops)
 	return false
 }
@@ -175,95 +175,95 @@ type Dialog struct {
 	focused  bool
 }
 
-func (d *Dialog) Dismiss() {
-	d.closing = true
+func (dialog *Dialog) Dismiss() {
+	dialog.closing = true
 }
 
-func (d *Dialog) Layout(gtx C, k *kit.Kit) bool {
-	th := k.Th
+func (dialog *Dialog) Layout(gtx Context, ui *kit.Kit) bool {
+	th := ui.Th
 
-	if d.ok.Clicked(gtx) {
-		d.result, d.closing = true, true
+	if dialog.ok.Clicked(gtx) {
+		dialog.result, dialog.closing = true, true
 	}
 
-	if d.no.Clicked(gtx) {
-		d.closing = true
+	if dialog.no.Clicked(gtx) {
+		dialog.closing = true
 	}
 
-	if d.Field != nil && !d.focused {
-		d.focused = true
-		gtx.Execute(key.FocusCmd{Tag: d.Field})
+	if dialog.Field != nil && !dialog.focused {
+		dialog.focused = true
+		gtx.Execute(key.FocusCmd{Tag: dialog.Field})
 	}
 
-	if d.Field != nil {
+	if dialog.Field != nil {
 		for {
-			ev, ok := d.Field.Update(gtx)
+			ev, ok := dialog.Field.Update(gtx)
 
 			if !ok {
 				break
 			}
 
 			if _, ok := ev.(widget.SubmitEvent); ok {
-				d.result, d.closing = true, true
+				dialog.result, dialog.closing = true, true
 			}
 		}
 	}
 
 	target := float32(1)
 
-	if d.closing {
+	if dialog.closing {
 		target = 0
 	}
 
-	p := d.appear.Animate(gtx, target, kit.Normal)
+	progress := dialog.appear.Animate(gtx, target, kit.Normal)
 
-	if d.closing && !d.answered {
-		d.answered = true
+	if dialog.closing && !dialog.answered {
+		dialog.answered = true
 		text := ""
 
-		if d.Field != nil {
-			text = d.Field.Text()
+		if dialog.Field != nil {
+			text = dialog.Field.Text()
 		}
 
-		if d.Reply != nil {
-			d.Reply(d.result, text)
+		if dialog.Reply != nil {
+			dialog.Reply(dialog.result, text)
 		}
 	}
 
-	if d.closing && p == 0 {
+	if dialog.closing && progress == 0 {
 		return true
 	}
 
 	size := gtx.Constraints.Max
-	scrim(gtx, k, size, p, nil)
-	defer paint.PushOpacity(gtx.Ops, p).Pop()
+	scrim(gtx, ui, size, progress, nil)
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
 
-	w := min(size.X-gtx.Dp(48), gtx.Dp(400))
+	width := min(size.X-gtx.Dp(48), gtx.Dp(400))
 	rec := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y)}
-	dims := layout.UniformInset(24).Layout(g, func(gtx C) D {
+	nested := gtx
+	nested.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+	dims := layout.UniformInset(24).Layout(nested, func(gtx Context) Dimensions {
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D {
-				return k.Label(gtx, kit.TextStyle{Size: TextBar, Weight: font.SemiBold, MaxLines: 2}, d.Title)
+			layout.Rigid(func(gtx Context) Dimensions {
+				return ui.Label(gtx, kit.TextStyle{Size: TextBar, Weight: font.SemiBold, MaxLines: 2}, dialog.Title)
 			}),
 		}
 
-		if d.Message != "" {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: 10}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 8}, d.Message)
+		if dialog.Message != "" {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Top: 10}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 8}, dialog.Message)
 				})
 			}))
 		}
 
-		if d.Detail != "" {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D {
+		if dialog.Detail != "" {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Top: 14}.Layout(gtx, func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					rec := op.Record(gtx.Ops)
-					dims := layout.UniformInset(12).Layout(gtx, func(gtx C) D {
-						return k.Label(gtx, kit.TextStyle{Size: TextCaption, Mono: true, MaxLines: 4}, d.Detail)
+					dims := layout.UniformInset(12).Layout(gtx, func(gtx Context) Dimensions {
+						return ui.Label(gtx, kit.TextStyle{Size: TextCaption, Mono: true, MaxLines: 4}, dialog.Detail)
 					})
 					call := rec.Stop()
 					kit.RRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(10), th.Field)
@@ -273,31 +273,31 @@ func (d *Dialog) Layout(gtx C, k *kit.Kit) bool {
 			}))
 		}
 
-		if d.Field != nil {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: 16}.Layout(gtx, func(gtx C) D {
-					return Field(gtx, k, d.Field, FieldOpts{Hint: d.Hint})
+		if dialog.Field != nil {
+			children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+				return layout.Inset{Top: 16}.Layout(gtx, func(gtx Context) Dimensions {
+					return Field(gtx, ui, dialog.Field, FieldOpts{Hint: dialog.Hint})
 				})
 			}))
 		}
 
 		children = append(children,
 			layout.Rigid(Gap(22)),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(func(gtx Context) Dimensions {
 				kind := Primary
 
-				if d.Danger {
+				if dialog.Danger {
 					kind = Destructive
 				}
 
-				return Button(gtx, k, &d.ok, kind, nil, d.Confirm, true)
+				return Button(gtx, ui, &dialog.ok, kind, nil, dialog.Confirm, true)
 			}),
 		)
 
-		if d.Cancel != "" {
+		if dialog.Cancel != "" {
 			children = append(children,
 				layout.Rigid(Gap(10)),
-				layout.Rigid(func(gtx C) D { return Button(gtx, k, &d.no, Secondary, nil, d.Cancel, true) }),
+				layout.Rigid(func(gtx Context) Dimensions { return Button(gtx, ui, &dialog.no, Secondary, nil, dialog.Cancel, true) }),
 			)
 		}
 
@@ -305,16 +305,16 @@ func (d *Dialog) Layout(gtx C, k *kit.Kit) bool {
 	})
 	call := rec.Stop()
 
-	off := image.Pt((size.X-dims.Size.X)/2, (size.Y-dims.Size.Y)/2+int((1-easeOut(p))*float32(gtx.Dp(16))))
+	off := image.Pt((size.X-dims.Size.X)/2, (size.Y-dims.Size.Y)/2+int((1-easeOut(progress))*float32(gtx.Dp(16))))
 	defer op.Offset(off).Push(gtx.Ops).Pop()
-	k.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(22), th.Popup, true)
-	block(gtx, d, dims.Size)
+	ui.SurfaceRect(gtx, image.Rectangle{Max: dims.Size}, gtx.Dp(22), th.Popup, true)
+	block(gtx, dialog, dims.Size)
 	call.Add(gtx.Ops)
 	return false
 }
 
-func scrim(gtx C, k *kit.Kit, size image.Point, p float32, tap func()) {
-	tag := &k.Th
+func scrim(gtx Context, ui *kit.Kit, size image.Point, progress float32, tap func()) {
+	tag := &ui.Th
 
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Release})
@@ -323,18 +323,18 @@ func scrim(gtx C, k *kit.Kit, size image.Point, p float32, tap func()) {
 			break
 		}
 
-		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Release && tap != nil {
+		if pointerEvent, ok := ev.(pointer.Event); ok && pointerEvent.Kind == pointer.Release && tap != nil {
 			tap()
 		}
 	}
 
-	r := image.Rectangle{Max: size}
-	kit.Rect(gtx, r, kit.Fade(k.Th.Scrim, p))
-	defer clip.Rect(r).Push(gtx.Ops).Pop()
+	area := image.Rectangle{Max: size}
+	kit.Rect(gtx, area, kit.Fade(ui.Th.Scrim, progress))
+	defer clip.Rect(area).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, tag)
 }
 
-func block(gtx C, tag event.Tag, size image.Point) {
+func block(gtx Context, tag event.Tag, size image.Point) {
 	for {
 		if _, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Release}); !ok {
 			break
@@ -345,6 +345,6 @@ func block(gtx C, tag event.Tag, size image.Point) {
 	event.Op(gtx.Ops, tag)
 }
 
-func easeOut(p float32) float32 {
-	return 1 - (1-p)*(1-p)*(1-p)
+func easeOut(progress float32) float32 {
+	return 1 - (1-progress)*(1-progress)*(1-progress)
 }

@@ -7,45 +7,45 @@ import (
 	"github.com/northlighthq/windgate/internal/core/vault"
 )
 
-func ParseQuickConnect(s string) (vault.Host, bool) {
-	fields := strings.Fields(strings.TrimSpace(s))
+func ParseQuickConnect(text string) (vault.Host, bool) {
+	fields := strings.Fields(strings.TrimSpace(text))
 
 	if len(fields) > 0 && fields[0] == "ssh" {
 		fields = fields[1:]
 	}
 
-	h := vault.Host{Port: 22, Auth: vault.AuthAgent}
+	candidate := vault.Host{Port: 22, Auth: vault.AuthAgent}
 
-	for i := 0; i < len(fields); i++ {
-		f := fields[i]
+	for index := 0; index < len(fields); index++ {
+		field := fields[index]
 
 		switch {
-		case f == "-p" && i+1 < len(fields):
-			h.Port, _ = strconv.Atoi(fields[i+1])
-			i++
-		case f == "-l" && i+1 < len(fields):
-			h.Username = fields[i+1]
-			i++
-		case strings.HasPrefix(f, "-"):
+		case field == "-p" && index+1 < len(fields):
+			candidate.Port, _ = strconv.Atoi(fields[index+1])
+			index++
+		case field == "-l" && index+1 < len(fields):
+			candidate.Username = fields[index+1]
+			index++
+		case strings.HasPrefix(field, "-"):
 		default:
-			target := f
+			target := field
 
-			if u, rest, ok := strings.Cut(target, "@"); ok {
-				h.Username, target = u, rest
+			if address, rest, ok := strings.Cut(target, "@"); ok {
+				candidate.Username, target = address, rest
 			}
 
 			if host, port, ok := strings.Cut(target, ":"); ok && !strings.Contains(port, ":") {
 				target = host
-				h.Port, _ = strconv.Atoi(port)
+				candidate.Port, _ = strconv.Atoi(port)
 			}
 
-			h.Address = target
+			candidate.Address = target
 		}
 	}
 
-	if h.Port == 0 {
-		h.Port = 22
+	if candidate.Port == 0 {
+		candidate.Port = 22
 	}
 
-	return h, h.Address != ""
+	return candidate, candidate.Address != ""
 }

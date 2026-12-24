@@ -19,97 +19,99 @@ type item struct {
 }
 
 type List struct {
-	h     Host
+	app   Host
 	list  widget.List
 	items map[*Session]*item
 	count int
 }
 
-func NewList(h Host) *List {
-	return &List{h: h, items: map[*Session]*item{}}
+func NewList(app Host) *List {
+	return &List{app: app, items: map[*Session]*item{}}
 }
 
-func (l *List) Title() string { return "Sessions" }
+func (list *List) Title() string { return "Sessions" }
 
-func (l *List) Subtitle() string {
-	switch l.count {
+func (list *List) Subtitle() string {
+	switch list.count {
 	case 0:
 		return ""
 	case 1:
 		return "1 open"
 	}
 
-	return strconv.Itoa(l.count) + " open"
+	return strconv.Itoa(list.count) + " open"
 }
 
-func (l *List) Layout(gtx C) D {
-	k := l.h.Kit()
-	all := l.h.Sessions()
-	l.count = len(all)
+func (list *List) Layout(gtx Context) Dimensions {
+	toolkit := list.app.Kit()
+	all := list.app.Sessions()
+	list.count = len(all)
 
-	for s, it := range l.items {
-		if !contains(all, s) {
-			delete(l.items, s)
+	for entry, it := range list.items {
+		if !contains(all, entry) {
+			delete(list.items, entry)
 			continue
 		}
 
 		if it.open.Clicked(gtx) {
-			l.h.Open(s)
+			list.app.Open(entry)
 		}
 
 		if it.more.Clicked(gtx) {
-			l.h.ShowSheet(&ui.Sheet{
-				Title:    s.Host.Title(),
-				Subtitle: s.Host.Address,
+			list.app.ShowSheet(&ui.Sheet{
+				Title:    entry.Host.Title(),
+				Subtitle: entry.Host.Address,
 				Items: []ui.SheetItem{
-					{Icon: icons.Terminal, Label: "Open", Do: func() { l.h.Open(s) }},
-					{Icon: icons.Refresh, Label: "Reconnect", Do: func() { s.Sess.Reconnect() }},
-					{Icon: icons.LucideUnplug, Label: "Disconnect", Danger: true, Do: func() { l.h.Close(s) }},
+					{Icon: icons.Terminal, Label: "Open", Do: func() { list.app.Open(entry) }},
+					{Icon: icons.Refresh, Label: "Reconnect", Do: func() { entry.Sess.Reconnect() }},
+					{Icon: icons.LucideUnplug, Label: "Disconnect", Danger: true, Do: func() { list.app.Close(entry) }},
 				},
 			})
 		}
 	}
 
 	if len(all) == 0 {
-		return ui.Empty(gtx, k, icons.Terminal, "No open sessions", "Connect to a host and its terminal stays here while you switch between servers.")
+		return ui.Empty(gtx, toolkit, icons.Terminal, "No open sessions", "Connect to a host and its terminal stays here while you switch between servers.")
 	}
 
-	rows := make([]ui.W, len(all))
+	rows := make([]ui.Widget, len(all))
 
-	for i, s := range all {
-		it := l.items[s]
+	for index, entry := range all {
+		it := list.items[entry]
 
 		if it == nil {
 			it = new(item)
-			l.items[s] = it
+			list.items[entry] = it
 		}
 
-		rows[i] = func(gtx C) D { return l.row(gtx, k, s, it) }
+		rows[index] = func(gtx Context) Dimensions { return list.row(gtx, toolkit, entry, it) }
 	}
 
-	return ui.Page(gtx, &l.list, func(gtx C) D { return ui.Section(gtx, k, "", rows...) })
+	return ui.Page(gtx, &list.list, func(gtx Context) Dimensions { return ui.Section(gtx, toolkit, "", rows...) })
 }
 
-func (l *List) row(gtx C, k *kit.Kit, s *Session, it *item) D {
-	th := k.Th
-	label, c := StatusText(k, s)
+func (list *List) row(gtx Context, toolkit *kit.Kit, entry *Session, it *item) Dimensions {
+	th := toolkit.Th
+	label, tint := StatusText(toolkit, entry)
 
-	if s.State() == session.Connected {
-		label = "Connected · " + since(s.Opened)
+	if entry.State() == session.Connected {
+		label = "Connected · " + since(entry.Opened)
 	}
 
-	return ui.Row(gtx, k, &it.open, ui.RowOpts{
-		Lead:     ui.TileFor(k, icons.Terminal, color.NRGBA{}),
-		Title:    s.Host.Title(),
+	return ui.Row(gtx, toolkit, &it.open, ui.RowOpts{
+		Lead:     ui.TileFor(toolkit, icons.Terminal, color.NRGBA{}),
+		Title:    entry.Host.Title(),
 		Subtitle: label,
-		Dot:      c,
-		Trailing: func(gtx C) D { return ui.IconButton(gtx, k, &it.more, icons.LucideMore, th.TextFaint) },
+		Dot:      tint,
+		Trailing: func(gtx Context) Dimensions {
+			return ui.IconButton(gtx, toolkit, &it.more, icons.LucideMore, th.TextFaint)
+		},
 	})
 }
 
-func contains(all []*Session, s *Session) bool {
-	for _, x := range all {
-		if x == s {
+func contains(all []*Session, entry *Session) bool {
+	for _, opened := range all {
+		if opened == entry {
 			return true
 		}
 	}
@@ -117,15 +119,15 @@ func contains(all []*Session, s *Session) bool {
 	return false
 }
 
-func since(t time.Time) string {
-	d := time.Since(t)
+func since(moment time.Time) string {
+	elapsed := time.Since(moment)
 
 	switch {
-	case d < time.Minute:
+	case elapsed < time.Minute:
 		return "just now"
-	case d < time.Hour:
-		return strconv.Itoa(int(d.Minutes())) + " min"
+	case elapsed < time.Hour:
+		return strconv.Itoa(int(elapsed.Minutes())) + " min"
 	}
 
-	return strconv.Itoa(int(d.Hours())) + " h"
+	return strconv.Itoa(int(elapsed.Hours())) + " h"
 }

@@ -37,31 +37,31 @@ type flingState struct {
 	last time.Time
 }
 
-func (v *View) SendKey(k input.Key, mods input.Mod) {
-	v.send(input.EncodeKey(k, mods, v.modes))
+func (view *View) SendKey(kind input.Key, mods input.Mod) {
+	view.send(input.EncodeKey(kind, mods, view.modes))
 }
 
-func (v *View) ShowKeyboard() {
-	v.wantFocus = true
-	v.wantKeyboard = true
+func (view *View) ShowKeyboard() {
+	view.wantFocus = true
+	view.wantKeyboard = true
 }
 
-func (v *View) handleTouch(gtx layout.Context, e pointer.Event) bool {
-	if !v.set.Touch || e.Source != pointer.Touch {
+func (view *View) handleTouch(gtx layout.Context, pointerEvent pointer.Event) bool {
+	if !view.set.Touch || pointerEvent.Source != pointer.Touch {
 		return false
 	}
 
-	switch e.Kind {
+	switch pointerEvent.Kind {
 	case pointer.Press:
-		v.fling = flingState{}
-		v.touch = touchState{active: true, start: e.Position, last: e.Position, at: e.Time}
+		view.fling = flingState{}
+		view.touch = touchState{active: true, start: pointerEvent.Position, last: pointerEvent.Position, at: pointerEvent.Time}
 	case pointer.Drag:
-		if !v.touch.active {
+		if !view.touch.active {
 			return true
 		}
 
-		if !v.touch.moved {
-			dy := e.Position.Y - v.touch.start.Y
+		if !view.touch.moved {
+			dy := pointerEvent.Position.Y - view.touch.start.Y
 
 			if dy < 0 {
 				dy = -dy
@@ -71,87 +71,87 @@ func (v *View) handleTouch(gtx layout.Context, e pointer.Event) bool {
 				return true
 			}
 
-			v.touch.moved = true
+			view.touch.moved = true
 		}
 
-		dy := e.Position.Y - v.touch.last.Y
+		dy := pointerEvent.Position.Y - view.touch.last.Y
 
-		if dt := (e.Time - v.touch.at).Seconds(); dt > 0 {
-			v.touch.vel = flingSmooth*(dy/float32(dt)) + (1-flingSmooth)*v.touch.vel
+		if dt := (pointerEvent.Time - view.touch.at).Seconds(); dt > 0 {
+			view.touch.vel = flingSmooth*(dy/float32(dt)) + (1-flingSmooth)*view.touch.vel
 		}
 
-		v.touch.last, v.touch.at = e.Position, e.Time
-		v.scroll(pointer.Event{Position: e.Position, Scroll: f32.Pt(0, -dy), Source: pointer.Touch})
+		view.touch.last, view.touch.at = pointerEvent.Position, pointerEvent.Time
+		view.scroll(pointer.Event{Position: pointerEvent.Position, Scroll: f32.Pt(0, -dy), Source: pointer.Touch})
 	case pointer.Release, pointer.Cancel:
-		if v.touch.active && !v.touch.moved && e.Kind == pointer.Release {
-			v.ShowKeyboard()
+		if view.touch.active && !view.touch.moved && pointerEvent.Kind == pointer.Release {
+			view.ShowKeyboard()
 		}
 
-		fresh := e.Time-v.touch.at < flingStale
-		vel := v.touch.vel
+		fresh := pointerEvent.Time-view.touch.at < flingStale
+		vel := view.touch.vel
 
-		if e.Kind == pointer.Release && v.touch.moved && fresh && abs32(vel) > float32(gtx.Dp(flingMin)) && v.scrollsBack() {
-			v.fling = flingState{vel: vel, last: gtx.Now}
+		if pointerEvent.Kind == pointer.Release && view.touch.moved && fresh && abs32(vel) > float32(gtx.Dp(flingMin)) && view.scrollsBack() {
+			view.fling = flingState{vel: vel, last: gtx.Now}
 			gtx.Execute(op.InvalidateCmd{})
 		}
 
-		v.touch = touchState{}
+		view.touch = touchState{}
 	}
 
 	return true
 }
 
-func (v *View) scrollsBack() bool {
-	return !v.modes.AltScreen && !v.reporting(0)
+func (view *View) scrollsBack() bool {
+	return !view.modes.AltScreen && !view.reporting(0)
 }
 
-func (v *View) applyFling(gtx layout.Context) {
-	if v.fling.vel == 0 {
+func (view *View) applyFling(gtx layout.Context) {
+	if view.fling.vel == 0 {
 		return
 	}
 
-	if !v.scrollsBack() {
-		v.fling = flingState{}
+	if !view.scrollsBack() {
+		view.fling = flingState{}
 		return
 	}
 
-	dt := min(gtx.Now.Sub(v.fling.last), flingMaxStep)
-	v.fling.last = gtx.Now
+	dt := min(gtx.Now.Sub(view.fling.last), flingMaxStep)
+	view.fling.last = gtx.Now
 	secs := float32(dt.Seconds())
-	before := v.offset
-	v.scroll(pointer.Event{Scroll: f32.Pt(0, -v.fling.vel*secs), Source: pointer.Touch})
-	v.fling.vel *= float32(math.Exp(-flingFriction * float64(secs)))
-	stalled := before == v.offset && v.offset == 0 && v.fling.vel < 0
+	before := view.offset
+	view.scroll(pointer.Event{Scroll: f32.Pt(0, -view.fling.vel*secs), Source: pointer.Touch})
+	view.fling.vel *= float32(math.Exp(-flingFriction * float64(secs)))
+	stalled := before == view.offset && view.offset == 0 && view.fling.vel < 0
 
-	if abs32(v.fling.vel) < float32(gtx.Dp(flingStop)) || stalled {
-		v.fling = flingState{}
+	if abs32(view.fling.vel) < float32(gtx.Dp(flingStop)) || stalled {
+		view.fling = flingState{}
 		return
 	}
 
 	gtx.Execute(op.InvalidateCmd{})
 }
 
-func abs32(f float32) float32 {
-	if f < 0 {
-		return -f
+func abs32(fraction float32) float32 {
+	if fraction < 0 {
+		return -fraction
 	}
 
-	return f
+	return fraction
 }
 
-func (v *View) inputHint() key.InputHint {
-	if v.set.Touch {
+func (view *View) inputHint() key.InputHint {
+	if view.set.Touch {
 		return key.HintPassword
 	}
 
 	return key.HintAny
 }
 
-func (v *View) applyKeyboard(gtx layout.Context) {
-	if !v.wantKeyboard {
+func (view *View) applyKeyboard(gtx layout.Context) {
+	if !view.wantKeyboard {
 		return
 	}
 
-	v.wantKeyboard = false
+	view.wantKeyboard = false
 	gtx.Execute(key.SoftKeyboardCmd{Show: true})
 }

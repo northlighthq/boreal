@@ -64,75 +64,75 @@ var quadrants = map[rune]uint8{
 
 var shades = map[rune]uint8{'░': 0x40, '▒': 0x80, '▓': 0xc0}
 
-func isBoxRune(r rune) bool {
-	if r < 0x2500 || r > 0x259f {
+func isBoxRune(letter rune) bool {
+	if letter < 0x2500 || letter > 0x259f {
 		return false
 	}
 
-	if _, ok := boxLines[r]; ok {
+	if _, ok := boxLines[letter]; ok {
 		return true
 	}
 
-	return r >= 0x2580
+	return letter >= 0x2580
 }
 
-func (v *View) drawBox(fill filler, r rune, x0 int, c color.NRGBA) {
-	w, h := v.m.w, v.m.h
+func (view *View) drawBox(fill filler, letter rune, x0 int, tint color.NRGBA) {
+	width, height := view.metrics.width, view.metrics.height
 
-	if arms, ok := boxLines[r]; ok {
-		v.drawLines(fill, arms, x0, c)
+	if arms, ok := boxLines[letter]; ok {
+		view.drawLines(fill, arms, x0, tint)
 		return
 	}
 
-	if q, ok := quadrants[r]; ok {
-		hw, hh := w/2, h/2
+	if quadrant, ok := quadrants[letter]; ok {
+		hw, hh := width/2, height/2
 
-		if q&quadUL != 0 {
-			fill(image.Rect(x0, 0, x0+hw, hh), c)
+		if quadrant&quadUL != 0 {
+			fill(image.Rect(x0, 0, x0+hw, hh), tint)
 		}
 
-		if q&quadUR != 0 {
-			fill(image.Rect(x0+hw, 0, x0+w, hh), c)
+		if quadrant&quadUR != 0 {
+			fill(image.Rect(x0+hw, 0, x0+width, hh), tint)
 		}
 
-		if q&quadLL != 0 {
-			fill(image.Rect(x0, hh, x0+hw, h), c)
+		if quadrant&quadLL != 0 {
+			fill(image.Rect(x0, hh, x0+hw, height), tint)
 		}
 
-		if q&quadLR != 0 {
-			fill(image.Rect(x0+hw, hh, x0+w, h), c)
+		if quadrant&quadLR != 0 {
+			fill(image.Rect(x0+hw, hh, x0+width, height), tint)
 		}
 
 		return
 	}
 
-	if a, ok := shades[r]; ok {
-		c.A = uint8(uint16(c.A) * uint16(a) / 0xff)
-		fill(image.Rect(x0, 0, x0+w, h), c)
+	if shade, ok := shades[letter]; ok {
+		tint.A = uint8(uint16(tint.A) * uint16(shade) / 0xff)
+		fill(image.Rect(x0, 0, x0+width, height), tint)
 		return
 	}
 
 	switch {
-	case r == '▀':
-		fill(image.Rect(x0, 0, x0+w, h/2), c)
-	case r >= '▁' && r <= '█':
-		eighths := int(r-'▁') + 1
-		fill(image.Rect(x0, h-h*eighths/8, x0+w, h), c)
-	case r >= '▉' && r <= '▏':
-		eighths := 8 - int(r-'▉') - 1
-		fill(image.Rect(x0, 0, x0+w*eighths/8, h), c)
-	case r == '▐':
-		fill(image.Rect(x0+w/2, 0, x0+w, h), c)
-	case r == '▔':
-		fill(image.Rect(x0, 0, x0+w, max(h/8, 1)), c)
-	case r == '▕':
-		fill(image.Rect(x0+w-max(w/8, 1), 0, x0+w, h), c)
+	case letter == '▀':
+		fill(image.Rect(x0, 0, x0+width, height/2), tint)
+	case letter >= '▁' && letter <= '█':
+		eighths := int(letter-'▁') + 1
+		fill(image.Rect(x0, height-height*eighths/8, x0+width, height), tint)
+	case letter >= '▉' && letter <= '▏':
+		eighths := 8 - int(letter-'▉') - 1
+		fill(image.Rect(x0, 0, x0+width*eighths/8, height), tint)
+	case letter == '▐':
+		fill(image.Rect(x0+width/2, 0, x0+width, height), tint)
+	case letter == '▔':
+		fill(image.Rect(x0, 0, x0+width, max(height/8, 1)), tint)
+	case letter == '▕':
+		fill(image.Rect(x0+width-max(width/8, 1), 0, x0+width, height), tint)
 	}
 }
 
-func (v *View) drawLines(fill filler, arms [4]uint8, x0 int, c color.NRGBA) {
-	w, h := v.m.w, v.m.h
-	light := max((w+4)/8, 1)
+func (view *View) drawLines(fill filler, arms [4]uint8, x0 int, tint color.NRGBA) {
+	width, height := view.metrics.width, view.metrics.height
+	light := max((width+4)/8, 1)
 	heavy := light * 2
 	gap := light
 
@@ -146,47 +146,47 @@ func (v *View) drawLines(fill filler, arms [4]uint8, x0 int, c color.NRGBA) {
 
 	vExt, hExt := 0, 0
 
-	for i, a := range arms {
-		t := thick(a) / 2
+	for index, arm := range arms {
+		total := thick(arm) / 2
 
-		if a == weightDouble {
-			t = gap + light
+		if arm == weightDouble {
+			total = gap + light
 		}
 
-		if a == weightNone {
+		if arm == weightNone {
 			continue
 		}
 
-		if i%2 == 0 {
-			hExt = max(hExt, t)
+		if index%2 == 0 {
+			hExt = max(hExt, total)
 		} else {
-			vExt = max(vExt, t)
+			vExt = max(vExt, total)
 		}
 	}
 
-	cx, cy := x0+w/2, h/2
+	cx, cy := x0+width/2, height/2
 	up, right, down, left := arms[0], arms[1], arms[2], arms[3]
 
 	vertical := func(weight uint8, y0, y1 int) {
 		if weight == weightDouble {
-			fill(image.Rect(cx-gap-light, y0, cx-gap, y1), c)
-			fill(image.Rect(cx+gap, y0, cx+gap+light, y1), c)
+			fill(image.Rect(cx-gap-light, y0, cx-gap, y1), tint)
+			fill(image.Rect(cx+gap, y0, cx+gap+light, y1), tint)
 			return
 		}
 
-		t := thick(weight)
-		fill(image.Rect(cx-t/2, y0, cx-t/2+t, y1), c)
+		total := thick(weight)
+		fill(image.Rect(cx-total/2, y0, cx-total/2+total, y1), tint)
 	}
 
 	horizontal := func(weight uint8, xa, xb int) {
 		if weight == weightDouble {
-			fill(image.Rect(xa, cy-gap-light, xb, cy-gap), c)
-			fill(image.Rect(xa, cy+gap, xb, cy+gap+light), c)
+			fill(image.Rect(xa, cy-gap-light, xb, cy-gap), tint)
+			fill(image.Rect(xa, cy+gap, xb, cy+gap+light), tint)
 			return
 		}
 
-		t := thick(weight)
-		fill(image.Rect(xa, cy-t/2, xb, cy-t/2+t), c)
+		total := thick(weight)
+		fill(image.Rect(xa, cy-total/2, xb, cy-total/2+total), tint)
 	}
 
 	if up != weightNone {
@@ -194,7 +194,7 @@ func (v *View) drawLines(fill filler, arms [4]uint8, x0 int, c color.NRGBA) {
 	}
 
 	if down != weightNone {
-		vertical(down, cy-vExt, h)
+		vertical(down, cy-vExt, height)
 	}
 
 	if left != weightNone {
@@ -202,6 +202,6 @@ func (v *View) drawLines(fill filler, arms [4]uint8, x0 int, c color.NRGBA) {
 	}
 
 	if right != weightNone {
-		horizontal(right, cx-hExt, x0+w)
+		horizontal(right, cx-hExt, x0+width)
 	}
 }

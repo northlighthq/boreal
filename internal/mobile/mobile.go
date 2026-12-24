@@ -42,8 +42,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const (
@@ -93,215 +93,215 @@ type App struct {
 	now      time.Time
 }
 
-func sessionsText(n int) string {
-	if n == 1 {
+func sessionsText(count int) string {
+	if count == 1 {
 		return "1 SSH session open"
 	}
 
-	return strconv.Itoa(n) + " SSH sessions open"
+	return strconv.Itoa(count) + " SSH sessions open"
 }
 
 func Run() error {
-	v, recovered, err := openVault()
+	store, recovered, err := openVault()
 
 	if err != nil {
 		return err
 	}
 
-	a := &App{win: new(gioapp.Window), settings: config.Load(), vault: v}
+	app := &App{win: new(gioapp.Window), settings: config.Load(), vault: store}
 
 	if recovered {
-		a.toasts.Info("Your old vault was set aside", "It was protected by this phone's secure storage and can't be opened here. Windgate started a new one.")
+		app.toasts.Info("Your old vault was set aside", "It was protected by this phone's secure storage and can't be opened here. Windgate started a new one.")
 	}
 	shaper, _ := fonts.LoadEmbedded()
-	a.kit = kit.New(a.buildTheme(), shaper)
-	a.glyphs, _ = fonts.Glyphs(a.settings.TerminalFont)
-	a.lock = lock.New(a)
-	a.setup = lock.NewSetup(a)
-	a.toasts.OnChange(a.Invalidate)
-	a.stacks = [tabCount]*nav.Stack{
-		tabHosts:    nav.NewStack(hosts.NewList(a)),
-		tabSessions: nav.NewStack(terminal.NewList(a)),
-		tabKeys:     nav.NewStack(keys.NewList(a)),
-		tabSettings: nav.NewStack(settings.NewRoot(a)),
+	app.kit = kit.New(app.buildTheme(), shaper)
+	app.glyphs, _ = fonts.Glyphs(app.settings.TerminalFont)
+	app.lock = lock.New(app)
+	app.setup = lock.NewSetup(app)
+	app.toasts.OnChange(app.Invalidate)
+	app.stacks = [tabCount]*nav.Stack{
+		tabHosts:    nav.NewStack(hosts.NewList(app)),
+		tabSessions: nav.NewStack(terminal.NewList(app)),
+		tabKeys:     nav.NewStack(keys.NewList(app)),
+		tabSettings: nav.NewStack(settings.NewRoot(app)),
 	}
 
-	a.win.Option(gioapp.Title(appName), gioapp.Size(unit.Dp(phoneWidth), unit.Dp(phoneHeight)))
-	a.applyBars()
-	return a.loop()
+	app.win.Option(gioapp.Title(appName), gioapp.Size(unit.Dp(phoneWidth), unit.Dp(phoneHeight)))
+	app.applyBars()
+	return app.loop()
 }
 
-func (a *App) loop() error {
+func (app *App) loop() error {
 	var ops op.Ops
 
 	for {
-		switch e := a.win.Event().(type) {
+		switch value := app.win.Event().(type) {
 		case gioapp.DestroyEvent:
-			for _, s := range a.sessions {
-				s.Sess.Close()
+			for _, entry := range app.sessions {
+				entry.Sess.Close()
 			}
 
-			a.keepSessions(0)
-			return e.Err
+			app.keepSessions(0)
+			return value.Err
 		case gioapp.ConfigEvent:
 			switch {
-			case e.Config.Focused && !a.focused:
-				a.lockIfAway(time.Now())
-				a.lock.Refocus()
-				a.Invalidate()
-			case !e.Config.Focused && a.focused:
-				a.hiddenAt = time.Now()
+			case value.Config.Focused && !app.focused:
+				app.lockIfAway(time.Now())
+				app.lock.Refocus()
+				app.Invalidate()
+			case !value.Config.Focused && app.focused:
+				app.hiddenAt = time.Now()
 			}
 
-			a.focused = e.Config.Focused
+			app.focused = value.Config.Focused
 		case gioapp.FrameEvent:
-			gtx := a.context(&ops, e)
-			a.frame(gtx)
-			e.Frame(gtx.Ops)
+			gtx := app.context(&ops, value)
+			app.frame(gtx)
+			value.Frame(gtx.Ops)
 		default:
-			a.platformEvent(e)
+			app.platformEvent(value)
 		}
 	}
 }
 
-func (a *App) context(ops *op.Ops, e gioapp.FrameEvent) C {
+func (app *App) context(ops *op.Ops, frameEvent gioapp.FrameEvent) Context {
 	ops.Reset()
-	paint.Fill(ops, a.kit.Th.Panel)
+	paint.Fill(ops, app.kit.Th.Panel)
 
-	left, top := e.Metric.Dp(e.Insets.Left), e.Metric.Dp(e.Insets.Top)
-	size := image.Pt(e.Size.X-left-e.Metric.Dp(e.Insets.Right), e.Size.Y-top-e.Metric.Dp(e.Insets.Bottom))
+	left, top := frameEvent.Metric.Dp(frameEvent.Insets.Left), frameEvent.Metric.Dp(frameEvent.Insets.Top)
+	size := image.Pt(frameEvent.Size.X-left-frameEvent.Metric.Dp(frameEvent.Insets.Right), frameEvent.Size.Y-top-frameEvent.Metric.Dp(frameEvent.Insets.Bottom))
 	op.Offset(image.Pt(left, top)).Add(ops)
 	clip.Rect{Max: size}.Push(ops)
 
-	return C{Ops: ops, Now: e.Now, Source: e.Source, Metric: e.Metric, Constraints: layout.Exact(size)}
+	return Context{Ops: ops, Now: frameEvent.Now, Source: frameEvent.Source, Metric: frameEvent.Metric, Constraints: layout.Exact(size)}
 }
 
-func (a *App) frame(gtx C) {
-	a.now = gtx.Now
+func (app *App) frame(gtx Context) {
+	app.now = gtx.Now
 	gtx.Constraints.Min = gtx.Constraints.Max
-	a.kit.ReadPointer(gtx)
-	a.kit.Redact = a.redactor()
+	app.kit.ReadPointer(gtx)
+	app.kit.Redact = app.redactor()
 
-	if a.vault.Locked() {
-		a.forgetData()
-		a.locked = true
-		a.lock.Layout(gtx)
-		a.toasts.Layout(gtx, a.kit, 0)
+	if app.vault.Locked() {
+		app.forgetData()
+		app.locked = true
+		app.lock.Layout(gtx)
+		app.toasts.Layout(gtx, app.kit, 0)
 		return
 	}
 
-	if a.vault.NeedsPassword() {
-		a.locked = true
-		a.setup.Layout(gtx)
-		a.toasts.Layout(gtx, a.kit, 0)
+	if app.vault.NeedsPassword() {
+		app.locked = true
+		app.setup.Layout(gtx)
+		app.toasts.Layout(gtx, app.kit, 0)
 		return
 	}
 
-	if a.locked {
-		a.locked, a.blur = false, true
+	if app.locked {
+		app.locked, app.blur = false, true
 	}
 
-	if a.blur {
-		a.blur = false
+	if app.blur {
+		app.blur = false
 		gtx.Execute(key.FocusCmd{})
 		gtx.Execute(key.SoftKeyboardCmd{Show: false})
 	}
 
-	a.handleBack(gtx)
+	app.handleBack(gtx)
 
-	for i := range a.tabBtns {
-		if a.tabBtns[i].Clicked(gtx) {
-			a.selectTab(tab(i))
+	for index := range app.tabBtns {
+		if app.tabBtns[index].Clicked(gtx) {
+			app.selectTab(tab(index))
 		}
 	}
 
-	if a.back.Clicked(gtx) {
-		a.Pop()
+	if app.back.Clicked(gtx) {
+		app.Pop()
 	}
 
-	a.prune()
-	a.screen(gtx)
-	a.overlays(gtx)
-	a.kit.TrackPointer(gtx)
+	app.prune()
+	app.screen(gtx)
+	app.overlays(gtx)
+	app.kit.TrackPointer(gtx)
 }
 
-func (a *App) screen(gtx C) {
-	s := a.stack()
-	top := s.Top()
+func (app *App) screen(gtx Context) {
+	stack := app.stack()
+	top := stack.Top()
 	_, full := top.(ui.FullScreen)
-	a.actions = nil
+	app.actions = nil
 
-	if top != a.shown {
-		a.shown = top
-		a.refocus()
+	if top != app.shown {
+		app.shown = top
+		app.refocus()
 	}
 
 	if ac, ok := top.(ui.Actionable); ok {
-		a.actions = ac.Actions()
+		app.actions = ac.Actions()
 	}
 
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(func(gtx Context) Dimensions {
 			if full {
-				return D{}
+				return Dimensions{}
 			}
 
-			return a.topBar(gtx)
+			return app.topBar(gtx)
 		}),
-		layout.Flexed(1, a.content),
-		layout.Rigid(func(gtx C) D {
-			if s.CanPop() {
-				return D{}
+		layout.Flexed(1, app.content),
+		layout.Rigid(func(gtx Context) Dimensions {
+			if stack.CanPop() {
+				return Dimensions{}
 			}
 
-			return a.bottomBar(gtx)
+			return app.bottomBar(gtx)
 		}),
 	)
 }
 
-func (a *App) overlays(gtx C) {
-	a.toasts.Layout(gtx, a.kit, 0)
+func (app *App) overlays(gtx Context) {
+	app.toasts.Layout(gtx, app.kit, 0)
 
-	if s := a.sheet; s != nil && s.Layout(gtx, a.kit) && a.sheet == s {
-		a.sheet = nil
-		a.refocus()
+	if sheet := app.sheet; sheet != nil && sheet.Layout(gtx, app.kit) && app.sheet == sheet {
+		app.sheet = nil
+		app.refocus()
 	}
 
-	if d := a.dialog(); d != nil && d.Layout(gtx, a.kit) {
-		a.mu.Lock()
-		a.dialogs = slices.DeleteFunc(a.dialogs, func(x *ui.Dialog) bool { return x == d })
-		a.mu.Unlock()
-		a.refocus()
-		a.Invalidate()
+	if dialog := app.dialog(); dialog != nil && dialog.Layout(gtx, app.kit) {
+		app.mu.Lock()
+		app.dialogs = slices.DeleteFunc(app.dialogs, func(value *ui.Dialog) bool { return value == dialog })
+		app.mu.Unlock()
+		app.refocus()
+		app.Invalidate()
 	}
 }
 
-func (a *App) content(gtx C) D {
+func (app *App) content(gtx Context) Dimensions {
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	p, back := a.stack().Transition(gtx.Now, transition)
+	progress, back := app.stack().Transition(gtx.Now, transition)
 
-	if p < 1 {
+	if progress < 1 {
 		gtx.Execute(op.InvalidateCmd{})
-		e := 1 - (1-p)*(1-p)
+		eased := 1 - (1-progress)*(1-progress)
 		dir := float32(1)
 
 		if back {
 			dir = -1
 		}
 
-		dx := int(dir * (1 - e) * float32(gtx.Dp(slideDp)))
+		dx := int(dir * (1 - eased) * float32(gtx.Dp(slideDp)))
 		defer op.Offset(image.Pt(dx, 0)).Push(gtx.Ops).Pop()
-		defer paint.PushOpacity(gtx.Ops, e).Pop()
+		defer paint.PushOpacity(gtx.Ops, eased).Pop()
 	}
 
-	a.stack().Top().Layout(gtx)
-	return D{Size: size}
+	app.stack().Top().Layout(gtx)
+	return Dimensions{Size: size}
 }
 
-func (a *App) handleBack(gtx C) {
-	if a.sheet == nil && a.dialog() == nil && !a.stack().CanPop() && a.tab == tabHosts {
+func (app *App) handleBack(gtx Context) {
+	if app.sheet == nil && app.dialog() == nil && !app.stack().CanPop() && app.tab == tabHosts {
 		return
 	}
 
@@ -312,254 +312,254 @@ func (a *App) handleBack(gtx C) {
 			return
 		}
 
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			a.goBack()
+		if keyEvent, ok := ev.(key.Event); ok && keyEvent.State == key.Press {
+			app.goBack()
 		}
 	}
 }
 
-func (a *App) goBack() {
+func (app *App) goBack() {
 	switch {
-	case a.dialog() != nil:
-		a.dialog().Dismiss()
-	case a.sheet != nil:
-		a.sheet.Dismiss()
-	case a.stack().CanPop():
-		a.Pop()
+	case app.dialog() != nil:
+		app.dialog().Dismiss()
+	case app.sheet != nil:
+		app.sheet.Dismiss()
+	case app.stack().CanPop():
+		app.Pop()
 	default:
-		a.selectTab(tabHosts)
+		app.selectTab(tabHosts)
 	}
 }
 
-func (a *App) refocus() {
-	if a.sheet != nil || a.dialog() != nil {
+func (app *App) refocus() {
+	if app.sheet != nil || app.dialog() != nil {
 		return
 	}
 
-	if f, ok := a.stack().Top().(ui.Focusable); ok {
-		f.Refocus()
+	if focusable, ok := app.stack().Top().(ui.Focusable); ok {
+		focusable.Refocus()
 	}
 }
 
-func (a *App) stack() *nav.Stack {
-	return a.stacks[a.tab]
+func (app *App) stack() *nav.Stack {
+	return app.stacks[app.tab]
 }
 
-func (a *App) selectTab(t tab) {
-	a.blur = true
+func (app *App) selectTab(tab tab) {
+	app.blur = true
 
-	if t == a.tab {
-		a.stack().PopToRoot(time.Now())
+	if tab == app.tab {
+		app.stack().PopToRoot(time.Now())
 		return
 	}
 
-	a.tab = t
+	app.tab = tab
 }
 
-func (a *App) dialog() *ui.Dialog {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+func (app *App) dialog() *ui.Dialog {
+	app.mu.Lock()
+	defer app.mu.Unlock()
 
-	if len(a.dialogs) == 0 {
+	if len(app.dialogs) == 0 {
 		return nil
 	}
 
-	return a.dialogs[0]
+	return app.dialogs[0]
 }
 
-func (a *App) prune() {
-	defer a.syncKeep()
+func (app *App) prune() {
+	defer app.syncKeep()
 
-	if rev := a.vault.Revision(); rev != a.hostsRev && !a.vault.Locked() {
-		a.hostsRev = rev
+	if rev := app.vault.Revision(); rev != app.hostsRev && !app.vault.Locked() {
+		app.hostsRev = rev
 
-		for _, s := range slices.Clone(a.sessions) {
-			h, ok := a.vault.Host(s.Host.ID)
+		for _, entry := range slices.Clone(app.sessions) {
+			host, ok := app.vault.Host(entry.Host.ID)
 
 			if !ok {
-				a.Close(s)
+				app.Close(entry)
 				continue
 			}
 
-			s.Host = h
+			entry.Host = host
 		}
 	}
 
-	for _, s := range a.sessions {
+	for _, entry := range app.sessions {
 		select {
-		case <-s.Sess.Done():
-			a.Close(s)
+		case <-entry.Sess.Done():
+			app.Close(entry)
 			return
 		default:
 		}
 	}
 }
 
-func (a *App) lockIfAway(now time.Time) {
-	after := time.Duration(a.settings.LockAfter) * time.Minute
+func (app *App) lockIfAway(now time.Time) {
+	after := time.Duration(app.settings.LockAfter) * time.Minute
 
-	if after <= 0 || a.hiddenAt.IsZero() || now.Sub(a.hiddenAt) < after {
+	if after <= 0 || app.hiddenAt.IsZero() || now.Sub(app.hiddenAt) < after {
 		return
 	}
 
-	if !a.vault.HasPassword() || a.vault.Locked() {
+	if !app.vault.HasPassword() || app.vault.Locked() {
 		return
 	}
 
-	if err := a.vault.Lock(); err != nil {
-		a.toasts.Info("Couldn't lock Windgate", ui.Sentence(err))
+	if err := app.vault.Lock(); err != nil {
+		app.toasts.Info("Couldn't lock Windgate", ui.Sentence(err))
 		return
 	}
 
-	a.sheet = nil
+	app.sheet = nil
 }
 
-func (a *App) syncKeep() {
-	if n := len(a.sessions); n != a.kept {
-		a.kept = n
-		a.keepSessions(n)
+func (app *App) syncKeep() {
+	if count := len(app.sessions); count != app.kept {
+		app.kept = count
+		app.keepSessions(count)
 	}
 }
 
-func (a *App) Kit() *kit.Kit                 { return a.kit }
-func (a *App) Vault() *vault.Vault           { return a.vault }
-func (a *App) Settings() config.Settings     { return a.settings }
-func (a *App) Invalidate()                   { a.win.Invalidate() }
-func (a *App) Notify(title, message string)  { a.toasts.Info(title, message) }
-func (a *App) Sessions() []*terminal.Session { return a.sessions }
-func (a *App) ShowSheet(s *ui.Sheet)         { a.sheet = s; a.Invalidate() }
+func (app *App) Kit() *kit.Kit                 { return app.kit }
+func (app *App) Vault() *vault.Vault           { return app.vault }
+func (app *App) Settings() config.Settings     { return app.settings }
+func (app *App) Invalidate()                   { app.win.Invalidate() }
+func (app *App) Notify(title, message string)  { app.toasts.Info(title, message) }
+func (app *App) Sessions() []*terminal.Session { return app.sessions }
+func (app *App) ShowSheet(sheet *ui.Sheet)     { app.sheet = sheet; app.Invalidate() }
 
-func (a *App) Ask(d *ui.Dialog) {
-	a.mu.Lock()
-	a.dialogs = append(a.dialogs, d)
-	a.mu.Unlock()
-	a.Invalidate()
+func (app *App) Ask(dialog *ui.Dialog) {
+	app.mu.Lock()
+	app.dialogs = append(app.dialogs, dialog)
+	app.mu.Unlock()
+	app.Invalidate()
 }
 
-func (a *App) UpdateSettings(s config.Settings) {
-	old := a.settings
-	a.settings = s
-	config.Save(s)
+func (app *App) UpdateSettings(preferences config.Settings) {
+	old := app.settings
+	app.settings = preferences
+	config.Save(preferences)
 
-	if s.Theme != old.Theme || s.Accent != old.Accent {
-		a.kit.SetTheme(a.buildTheme())
-		a.applyBars()
+	if preferences.Theme != old.Theme || preferences.Accent != old.Accent {
+		app.kit.SetTheme(app.buildTheme())
+		app.applyBars()
 	}
 
-	if s.TerminalFont != old.TerminalFont {
-		if g, err := fonts.Glyphs(s.TerminalFont); err == nil {
-			a.glyphs = g
+	if preferences.TerminalFont != old.TerminalFont {
+		if set, err := fonts.Glyphs(preferences.TerminalFont); err == nil {
+			app.glyphs = set
 		}
 	}
 
-	for _, t := range a.sessions {
-		t.View.SetSettings(a.termSettings())
-		t.View.SetTheme(a.kit.Th)
-		t.View.SetFonts(a.glyphs)
+	for _, entry := range app.sessions {
+		entry.View.SetSettings(app.termSettings())
+		entry.View.SetTheme(app.kit.Th)
+		entry.View.SetFonts(app.glyphs)
 	}
 
-	a.Invalidate()
+	app.Invalidate()
 }
 
-func (a *App) Connect(h vault.Host) {
-	go a.vault.TouchHost(h.ID)
+func (app *App) Connect(host vault.Host) {
+	go app.vault.TouchHost(host.ID)
 
-	var t *terminal.Session
-	s := session.New(session.Options{
+	var entry *terminal.Session
+	sess := session.New(session.Options{
 		Kind:       session.SSH,
-		Target:     a.target(h, 0),
-		Vault:      a.vault,
-		Hooks:      a.hooks(),
-		Redact:     func(s string) string { return a.redact(s) },
+		Target:     app.target(host, 0),
+		Vault:      app.vault,
+		Hooks:      app.hooks(),
+		Redact:     func(text string) string { return app.redact(text) },
 		KeepAlive:  keepAlive,
 		Cols:       termCols,
 		Rows:       termRows,
-		Scrollback: a.settings.Scrollback,
-		Title:      h.Title(),
-		OnChange:   a.Invalidate,
-		OnConnect: func(c *sshx.Client) {
-			go a.detectOS(h.ID, c)
+		Scrollback: app.settings.Scrollback,
+		Title:      host.Title(),
+		OnChange:   app.Invalidate,
+		OnConnect: func(client *sshx.Client) {
+			go app.detectOS(host.ID, client)
 		},
 		Refresh: func() (sshx.Target, string, bool) {
-			fresh, ok := a.vault.Host(h.ID)
+			fresh, ok := app.vault.Host(host.ID)
 
-			if !ok || t == nil {
+			if !ok || entry == nil {
 				return sshx.Target{}, "", false
 			}
 
-			t.Host = fresh
-			return a.target(fresh, 0), fresh.Title(), true
+			entry.Host = fresh
+			return app.target(fresh, 0), fresh.Title(), true
 		},
 	})
 
-	view := termview.New(s, a.kit, a.glyphs, a.termSettings())
-	view.OnPaste = func(text string) bool { return a.guardPaste(view, t.Host.Title(), text) }
-	t = terminal.NewSession(s, view, h)
-	a.sessions = append(a.sessions, t)
-	a.Open(t)
+	view := termview.New(sess, app.kit, app.glyphs, app.termSettings())
+	view.OnPaste = func(text string) bool { return app.guardPaste(view, entry.Host.Title(), text) }
+	entry = terminal.NewSession(sess, view, host)
+	app.sessions = append(app.sessions, entry)
+	app.Open(entry)
 }
 
-func (a *App) Open(t *terminal.Session) {
-	a.tab = tabSessions
-	st := a.stack()
+func (app *App) Open(entry *terminal.Session) {
+	app.tab = tabSessions
+	st := app.stack()
 	st.PopToRoot(time.Now())
-	st.Push(terminal.NewScreen(a, t), time.Now())
-	a.Invalidate()
+	st.Push(terminal.NewScreen(app, entry), time.Now())
+	app.Invalidate()
 }
 
-func (a *App) Close(t *terminal.Session) {
-	i := slices.Index(a.sessions, t)
+func (app *App) Close(entry *terminal.Session) {
+	index := slices.Index(app.sessions, entry)
 
-	if i < 0 {
+	if index < 0 {
 		return
 	}
 
-	a.sessions = slices.Delete(a.sessions, i, i+1)
-	t.Sess.Close()
+	app.sessions = slices.Delete(app.sessions, index, index+1)
+	entry.Sess.Close()
 
-	for _, st := range a.stacks {
-		if sc, ok := st.Top().(*terminal.Screen); ok && sc.Session() == t {
+	for _, st := range app.stacks {
+		if sc, ok := st.Top().(*terminal.Screen); ok && sc.Session() == entry {
 			st.Pop(time.Now())
 		}
 	}
 
-	a.Invalidate()
+	app.Invalidate()
 }
 
-func (a *App) target(h vault.Host, depth int) sshx.Target {
-	t := sshx.Target{Host: h}
+func (app *App) target(host vault.Host, depth int) sshx.Target {
+	target := sshx.Target{Host: host}
 
-	if h.Auth == vault.AuthKey && h.KeyID != "" {
-		if k, ok := a.vault.Key(h.KeyID); ok {
-			t.Key = &k
+	if host.Auth == vault.AuthKey && host.KeyID != "" {
+		if stored, ok := app.vault.Key(host.KeyID); ok {
+			target.Key = &stored
 		}
 	}
 
-	if h.JumpID != "" && h.JumpID != h.ID && depth < maxJumpDepth {
-		if j, ok := a.vault.Host(h.JumpID); ok {
-			jt := a.target(j, depth+1)
-			t.Jump = &jt
+	if host.JumpID != "" && host.JumpID != host.ID && depth < maxJumpDepth {
+		if candidate, ok := app.vault.Host(host.JumpID); ok {
+			jt := app.target(candidate, depth+1)
+			target.Jump = &jt
 		}
 	}
 
-	return t
+	return target
 }
 
-func (a *App) detectOS(id string, c *sshx.Client) {
+func (app *App) detectOS(id string, client *sshx.Client) {
 	if id == "" {
 		return
 	}
 
-	if name, err := sshx.DetectOS(c); err == nil && name != "" && a.vault.SetHostOS(id, name) == nil {
-		a.Invalidate()
+	if name, err := sshx.DetectOS(client); err == nil && name != "" && app.vault.SetHostOS(id, name) == nil {
+		app.Invalidate()
 	}
 }
 
-func (a *App) termSettings() termview.Settings {
-	s := a.settings
+func (app *App) termSettings() termview.Settings {
+	preferences := app.settings
 	style := vt.CursorBlock
 
-	switch s.CursorStyle {
+	switch preferences.CursorStyle {
 	case config.CursorBar:
 		style = vt.CursorBar
 	case config.CursorUnderline:
@@ -567,73 +567,73 @@ func (a *App) termSettings() termview.Settings {
 	}
 
 	return termview.Settings{
-		TextSize:    unit.Sp(s.FontSize),
-		LineHeight:  s.LineHeight,
+		TextSize:    unit.Sp(preferences.FontSize),
+		LineHeight:  preferences.LineHeight,
 		CursorStyle: style,
-		CursorBlink: s.CursorBlink,
-		Ligatures:   s.Ligatures,
-		Highlight:   s.Highlight,
+		CursorBlink: preferences.CursorBlink,
+		Ligatures:   preferences.Ligatures,
+		Highlight:   preferences.Highlight,
 		Touch:       true,
 	}
 }
 
-func (a *App) redactor() func(string) string {
-	if !a.settings.HideAddresses {
+func (app *App) redactor() func(string) string {
+	if !app.settings.HideAddresses {
 		return nil
 	}
 
 	return privacy.RedactIPs
 }
 
-func (a *App) redact(s string) string {
-	if r := a.redactor(); r != nil {
-		return r(s)
+func (app *App) redact(text string) string {
+	if redactor := app.redactor(); redactor != nil {
+		return redactor(text)
 	}
 
-	return s
+	return text
 }
 
-func (a *App) buildTheme() *theme.Theme {
-	s := a.settings
-	return theme.Build(s.Theme, theme.Options{Accent: s.Accent, Density: s.Density, Corners: s.Corners, Terminal: s.TermScheme})
+func (app *App) buildTheme() *theme.Theme {
+	preferences := app.settings
+	return theme.Build(preferences.Theme, theme.Options{Accent: preferences.Accent, Density: preferences.Density, Corners: preferences.Corners, Terminal: preferences.TermScheme})
 }
 
-func (a *App) applyBars() {
-	th := a.kit.Th
-	a.win.Option(gioapp.StatusColor(th.Panel), gioapp.NavigationColor(th.Panel))
+func (app *App) applyBars() {
+	th := app.kit.Th
+	app.win.Option(gioapp.StatusColor(th.Panel), gioapp.NavigationColor(th.Panel))
 }
 
-func (a *App) Push(s nav.Screen) {
-	a.stack().Push(s, time.Now())
-	a.blur = true
-	a.Invalidate()
+func (app *App) Push(screen nav.Screen) {
+	app.stack().Push(screen, time.Now())
+	app.blur = true
+	app.Invalidate()
 }
 
-func (a *App) Pop() {
-	a.stack().Pop(time.Now())
-	a.blur = true
-	a.Invalidate()
+func (app *App) Pop() {
+	app.stack().Pop(time.Now())
+	app.blur = true
+	app.Invalidate()
 }
 
 const androidOS = "android"
 
-func (a *App) Data() vault.Data {
-	if rev := a.vault.Revision(); !a.dataOK || rev != a.dataRev {
-		a.data, a.dataRev, a.dataOK = a.vault.Snapshot(), rev, true
+func (app *App) Data() vault.Data {
+	if rev := app.vault.Revision(); !app.dataOK || rev != app.dataRev {
+		app.data, app.dataRev, app.dataOK = app.vault.Snapshot(), rev, true
 	}
 
-	return a.data
+	return app.data
 }
 
-func (a *App) forgetData() {
-	a.data, a.dataOK = vault.Data{}, false
+func (app *App) forgetData() {
+	app.data, app.dataOK = vault.Data{}, false
 }
 
 func openVault() (*vault.Vault, bool, error) {
-	v, err := vault.Open()
+	store, err := vault.Open()
 
 	if !errors.Is(err, vault.ErrNeedUnlock) || runtime.GOOS != androidOS {
-		return v, false, err
+		return store, false, err
 	}
 
 	dir, derr := config.Dir()
@@ -648,6 +648,6 @@ func openVault() (*vault.Vault, bool, error) {
 		return nil, false, err
 	}
 
-	v, err = vault.Open()
-	return v, true, err
+	store, err = vault.Open()
+	return store, true, err
 }

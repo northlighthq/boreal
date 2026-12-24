@@ -91,19 +91,19 @@ type keyBar struct {
 	page int
 }
 
-func (b *keyBar) Layout(gtx C, k *kit.Kit, s *Session, compact bool) D {
-	th := k.Th
+func (bar *keyBar) Layout(gtx Context, toolkit *kit.Kit, entry *Session, compact bool) Dimensions {
+	th := toolkit.Th
 
-	for p := range b.clks {
-		for i := range b.clks[p] {
-			if b.clks[p][i].Clicked(gtx) {
-				b.press(s, barPages[p][i])
+	for position := range bar.clks {
+		for index := range bar.clks[position] {
+			if bar.clks[position][index].Clicked(gtx) {
+				bar.press(entry, barPages[position][index])
 			}
 		}
 	}
 
-	if b.more.Clicked(gtx) {
-		b.page = (b.page + 1) % pageCount
+	if bar.more.Clicked(gtx) {
+		bar.page = (bar.page + 1) % pageCount
 	}
 
 	height := barHeight
@@ -119,37 +119,39 @@ func (b *keyBar) Layout(gtx C, k *kit.Kit, s *Session, compact bool) D {
 
 	children := make([]layout.FlexChild, 0, 2*pageKeys+3)
 
-	for i := range pageKeys {
-		bk := barPages[b.page][i]
-		on := (bk.latch == latchCtrl && s.ctrl) || (bk.latch == latchAlt && s.alt)
+	for index := range pageKeys {
+		bk := barPages[bar.page][index]
+		on := (bk.latch == latchCtrl && entry.ctrl) || (bk.latch == latchAlt && entry.alt)
 		children = append(children,
-			layout.Flexed(1, func(gtx C) D { return b.chip(gtx, k, &b.clks[b.page][i], bk, on) }),
+			layout.Flexed(1, func(gtx Context) Dimensions { return bar.chip(gtx, toolkit, &bar.clks[bar.page][index], bk, on) }),
 			layout.Rigid(ui.Gap(chipGap)),
 		)
 	}
 
-	children = append(children, layout.Flexed(1, func(gtx C) D {
-		return b.chip(gtx, k, &b.more, barKey{label: moreLabel}, b.page > 0)
+	children = append(children, layout.Flexed(1, func(gtx Context) Dimensions {
+		return bar.chip(gtx, toolkit, &bar.more, barKey{label: moreLabel}, bar.page > 0)
 	}))
 
 	if compact {
 		children = append(children,
 			layout.Rigid(ui.Gap(chipGap)),
-			layout.Flexed(1, func(gtx C) D { return b.chip(gtx, k, &b.menu, barKey{icon: icons.LucideMore}, false) }),
+			layout.Flexed(1, func(gtx Context) Dimensions {
+				return bar.chip(gtx, toolkit, &bar.menu, barKey{icon: icons.LucideMore}, false)
+			}),
 		)
 	}
 
-	layout.Inset{Left: barPadX, Right: barPadX}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Left: barPadX, Right: barPadX}.Layout(gtx, func(gtx Context) Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 
-	return D{Size: size}
+	return Dimensions{Size: size}
 }
 
-func (b *keyBar) chip(gtx C, k *kit.Kit, clk *widget.Clickable, bk barKey, on bool) D {
-	th := k.Th
+func (bar *keyBar) chip(gtx Context, toolkit *kit.Kit, clk *widget.Clickable, bk barKey, on bool) Dimensions {
+	th := toolkit.Th
 
-	return clk.Layout(gtx, func(gtx C) D {
+	return clk.Layout(gtx, func(gtx Context) Dimensions {
 		bg, fg := th.Selection, th.Text
 
 		switch {
@@ -163,7 +165,7 @@ func (b *keyBar) chip(gtx C, k *kit.Kit, clk *widget.Clickable, bk barKey, on bo
 		kit.RRect(gtx, image.Rectangle{Max: size}, gtx.Dp(th.RadiusSmall), bg)
 		gtx.Constraints = layout.Exact(size)
 
-		return layout.Center.Layout(gtx, func(gtx C) D {
+		return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 			if bk.icon != nil {
 				return bk.icon.Layout(gtx, arrowSize, fg)
 			}
@@ -174,25 +176,25 @@ func (b *keyBar) chip(gtx C, k *kit.Kit, clk *widget.Clickable, bk barKey, on bo
 				ts = ui.TextCaption - 1
 			}
 
-			return k.Label(gtx, kit.TextStyle{Size: ts, Color: fg, Mono: true, MaxLines: 1}, bk.label)
+			return toolkit.Label(gtx, kit.TextStyle{Size: ts, Color: fg, Mono: true, MaxLines: 1}, bk.label)
 		})
 	})
 }
 
-func (b *keyBar) press(s *Session, bk barKey) {
+func (bar *keyBar) press(entry *Session, bk barKey) {
 	switch bk.latch {
 	case latchCtrl:
-		s.ctrl = !s.ctrl
+		entry.ctrl = !entry.ctrl
 		return
 	case latchAlt:
-		s.alt = !s.alt
+		entry.alt = !entry.alt
 		return
 	}
 
 	if bk.text != "" {
-		s.View.SendText(s.transform(bk.text))
+		entry.View.SendText(entry.transform(bk.text))
 		return
 	}
 
-	s.View.SendKey(bk.key, s.mods())
+	entry.View.SendKey(bk.key, entry.mods())
 }

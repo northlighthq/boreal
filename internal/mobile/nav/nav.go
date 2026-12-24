@@ -21,50 +21,50 @@ func NewStack(root Screen) *Stack {
 	return &Stack{screens: []Screen{root}}
 }
 
-func (s *Stack) Top() Screen {
-	return s.screens[len(s.screens)-1]
+func (stack *Stack) Top() Screen {
+	return stack.screens[len(stack.screens)-1]
 }
 
-func (s *Stack) Depth() int {
-	return len(s.screens)
+func (stack *Stack) Depth() int {
+	return len(stack.screens)
 }
 
-func (s *Stack) CanPop() bool {
-	return len(s.screens) > 1
+func (stack *Stack) CanPop() bool {
+	return len(stack.screens) > 1
 }
 
-func (s *Stack) Push(sc Screen, now time.Time) {
-	s.screens = append(s.screens, sc)
-	s.moved, s.back = now, false
+func (stack *Stack) Push(sc Screen, now time.Time) {
+	stack.screens = append(stack.screens, sc)
+	stack.moved, stack.back = now, false
 }
 
-func (s *Stack) Pop(now time.Time) bool {
-	if !s.CanPop() {
+func (stack *Stack) Pop(now time.Time) bool {
+	if !stack.CanPop() {
 		return false
 	}
 
-	s.screens[len(s.screens)-1] = nil
-	s.screens = s.screens[:len(s.screens)-1]
-	s.moved, s.back = now, true
+	stack.screens[len(stack.screens)-1] = nil
+	stack.screens = stack.screens[:len(stack.screens)-1]
+	stack.moved, stack.back = now, true
 	return true
 }
 
-func (s *Stack) PopToRoot(now time.Time) bool {
-	if !s.CanPop() {
+func (stack *Stack) PopToRoot(now time.Time) bool {
+	if !stack.CanPop() {
 		return false
 	}
 
-	clear(s.screens[1:])
-	s.screens = s.screens[:1]
-	s.moved, s.back = now, true
+	clear(stack.screens[1:])
+	stack.screens = stack.screens[:1]
+	stack.moved, stack.back = now, true
 	return true
 }
 
-func (s *Stack) Transition(now time.Time, d time.Duration) (progress float32, back bool) {
-	if s.moved.IsZero() || d <= 0 {
-		return 1, s.back
+func (stack *Stack) Transition(now time.Time, wait time.Duration) (progress float32, back bool) {
+	if stack.moved.IsZero() || wait <= 0 {
+		return 1, stack.back
 	}
 
-	p := float32(now.Sub(s.moved)) / float32(d)
-	return min(max(p, 0), 1), s.back
+	otherProgress := float32(now.Sub(stack.moved)) / float32(wait)
+	return min(max(otherProgress, 0), 1), stack.back
 }

@@ -28,24 +28,24 @@ type treeErrors struct {
 	failed int
 }
 
-func (t *treeErrors) add(err error) {
+func (failures *treeErrors) add(err error) {
 	if err == nil {
 		return
 	}
 
-	if t.first == nil {
-		t.first = err
+	if failures.first == nil {
+		failures.first = err
 	}
 
-	t.failed++
+	failures.failed++
 }
 
-func (t *treeErrors) err() error {
-	if t.failed <= 1 {
-		return t.first
+func (failures *treeErrors) err() error {
+	if failures.failed <= 1 {
+		return failures.first
 	}
 
-	return fmt.Errorf("%d items couldn't be changed, the first one: %w", t.failed, t.first)
+	return fmt.Errorf("%d items couldn't be changed, the first one: %w", failures.failed, failures.first)
 }
 
 type Props struct {
@@ -65,39 +65,39 @@ type Names struct {
 	Groups map[uint32]string
 }
 
-func (n Names) User(id uint32) string {
-	if name, ok := n.Users[id]; ok {
+func (names Names) User(id uint32) string {
+	if name, ok := names.Users[id]; ok {
 		return name
 	}
 
 	return strconv.FormatUint(uint64(id), 10)
 }
 
-func (n Names) Group(id uint32) string {
-	if name, ok := n.Groups[id]; ok {
+func (names Names) Group(id uint32) string {
+	if name, ok := names.Groups[id]; ok {
 		return name
 	}
 
 	return strconv.FormatUint(uint64(id), 10)
 }
 
-func (n Names) UserID(s string) (uint32, bool) {
-	return lookup(n.Users, s)
+func (names Names) UserID(text string) (uint32, bool) {
+	return lookup(names.Users, text)
 }
 
-func (n Names) GroupID(s string) (uint32, bool) {
-	return lookup(n.Groups, s)
+func (names Names) GroupID(text string) (uint32, bool) {
+	return lookup(names.Groups, text)
 }
 
-func lookup(m map[uint32]string, s string) (uint32, bool) {
-	s = strings.TrimSpace(s)
+func lookup(names map[uint32]string, text string) (uint32, bool) {
+	text = strings.TrimSpace(text)
 
-	if id, err := strconv.ParseUint(s, 10, 32); err == nil {
+	if id, err := strconv.ParseUint(text, 10, 32); err == nil {
 		return uint32(id), true
 	}
 
-	for id, name := range m {
-		if name == s {
+	for id, name := range names {
+		if name == text {
 			return id, true
 		}
 	}
@@ -105,18 +105,18 @@ func lookup(m map[uint32]string, s string) (uint32, bool) {
 	return 0, false
 }
 
-func (s *SFTP) Props(p string) (Props, error) {
-	if p == "" {
+func (files *SFTP) Props(path string) (Props, error) {
+	if path == "" {
 		return Props{}, errPathRequired
 	}
 
-	fi, err := s.Lstat(p)
+	fi, err := files.Lstat(path)
 
 	if err != nil {
 		return Props{}, err
 	}
 
-	pr := Props{Path: p, Mode: fi.Mode(), Size: fi.Size(), ModTime: fi.ModTime(), IsDir: fi.IsDir(), IsLink: fi.Mode()&os.ModeSymlink != 0}
+	pr := Props{Path: path, Mode: fi.Mode(), Size: fi.Size(), ModTime: fi.ModTime(), IsDir: fi.IsDir(), IsLink: fi.Mode()&os.ModeSymlink != 0}
 
 	if st, ok := fi.Sys().(*sftp.FileStat); ok {
 		pr.UID, pr.GID = st.UID, st.GID
@@ -127,12 +127,12 @@ func (s *SFTP) Props(p string) (Props, error) {
 		return pr, nil
 	}
 
-	pr.Target, _ = s.ReadLink(p)
+	pr.Target, _ = files.ReadLink(path)
 
-	if t, err := s.Stat(p); err == nil {
-		pr.IsDir, pr.Mode = t.IsDir(), t.Mode()|os.ModeSymlink
+	if info, err := files.Stat(path); err == nil {
+		pr.IsDir, pr.Mode = info.IsDir(), info.Mode()|os.ModeSymlink
 
-		if st, ok := t.Sys().(*sftp.FileStat); ok {
+		if st, ok := info.Sys().(*sftp.FileStat); ok {
 			pr.UID, pr.GID = st.UID, st.GID
 		}
 	}
@@ -140,21 +140,21 @@ func (s *SFTP) Props(p string) (Props, error) {
 	return pr, nil
 }
 
-func (s *SFTP) Names() Names {
-	return Names{Users: s.idFile(passwdFile, 2), Groups: s.idFile(groupFile, 2)}
+func (files *SFTP) Names() Names {
+	return Names{Users: files.idFile(passwdFile, 2), Groups: files.idFile(groupFile, 2)}
 }
 
-func (s *SFTP) idFile(name string, field int) map[uint32]string {
+func (files *SFTP) idFile(name string, field int) map[uint32]string {
 	out := map[uint32]string{}
-	f, err := s.Open(name)
+	file, err := files.Open(name)
 
 	if err != nil {
 		return out
 	}
 
-	defer f.Close()
+	defer file.Close()
 
-	return parseIDs(bufio.NewScanner(io.LimitReader(f, maxNameFile)), field)
+	return parseIDs(bufio.NewScanner(io.LimitReader(file, maxNameFile)), field)
 }
 
 func parseIDs(sc *bufio.Scanner, field int) map[uint32]string {
@@ -188,48 +188,48 @@ type DirUsage struct {
 	Complete bool
 }
 
-func (s *SFTP) DirSize(ctx context.Context, p string, limit int, progress func(DirUsage)) (DirUsage, error) {
-	var u DirUsage
-	w := s.Walk(p)
+func (files *SFTP) DirSize(ctx context.Context, path string, limit int, progress func(DirUsage)) (DirUsage, error) {
+	var dirUsage DirUsage
+	walker := files.Walk(path)
 
-	for w.Step() {
+	for walker.Step() {
 		if ctx.Err() != nil {
-			return u, ctx.Err()
+			return dirUsage, ctx.Err()
 		}
 
-		if w.Err() != nil {
+		if walker.Err() != nil {
 			continue
 		}
 
-		if w.Path() == p {
+		if walker.Path() == path {
 			continue
 		}
 
-		fi := w.Stat()
+		fi := walker.Stat()
 
 		switch {
 		case fi.IsDir():
-			u.Folders++
+			dirUsage.Folders++
 		case fi.Mode().IsRegular():
-			u.Files++
-			u.Size += fi.Size()
+			dirUsage.Files++
+			dirUsage.Size += fi.Size()
 		}
 
-		if u.Files+u.Folders >= limit {
-			return u, nil
+		if dirUsage.Files+dirUsage.Folders >= limit {
+			return dirUsage, nil
 		}
 
-		if progress != nil && (u.Files+u.Folders)%500 == 0 {
-			progress(u)
+		if progress != nil && (dirUsage.Files+dirUsage.Folders)%500 == 0 {
+			progress(dirUsage)
 		}
 	}
 
-	u.Complete = true
-	return u, nil
+	dirUsage.Complete = true
+	return dirUsage, nil
 }
 
-func (s *SFTP) ChmodTree(p string, mode os.FileMode, recursive bool) error {
-	if err := s.Chmod(p, mode); err != nil {
+func (files *SFTP) ChmodTree(path string, mode os.FileMode, recursive bool) error {
+	if err := files.Chmod(path, mode); err != nil {
 		return err
 	}
 
@@ -238,25 +238,25 @@ func (s *SFTP) ChmodTree(p string, mode os.FileMode, recursive bool) error {
 	}
 
 	var errs treeErrors
-	w := s.Walk(p)
+	walker := files.Walk(path)
 
-	for w.Step() {
-		if w.Path() == p {
+	for walker.Step() {
+		if walker.Path() == path {
 			continue
 		}
 
-		if w.Err() != nil {
-			errs.add(w.Err())
+		if walker.Err() != nil {
+			errs.add(walker.Err())
 			continue
 		}
 
-		fi := w.Stat()
+		fi := walker.Stat()
 
 		if fi.Mode()&os.ModeSymlink != 0 {
 			continue
 		}
 
-		errs.add(s.Chmod(w.Path(), TreeMode(mode, fi.IsDir(), fi.Mode())))
+		errs.add(files.Chmod(walker.Path(), TreeMode(mode, fi.IsDir(), fi.Mode())))
 	}
 
 	return errs.err()
@@ -270,8 +270,8 @@ func TreeMode(mode os.FileMode, dir bool, current os.FileMode) os.FileMode {
 	return mode &^ execBits
 }
 
-func (s *SFTP) ChownTree(p string, uid, gid uint32, recursive bool) error {
-	if err := s.Chown(p, int(uid), int(gid)); err != nil {
+func (files *SFTP) ChownTree(path string, uid, gid uint32, recursive bool) error {
+	if err := files.Chown(path, int(uid), int(gid)); err != nil {
 		return err
 	}
 
@@ -280,78 +280,78 @@ func (s *SFTP) ChownTree(p string, uid, gid uint32, recursive bool) error {
 	}
 
 	var errs treeErrors
-	w := s.Walk(p)
+	walker := files.Walk(path)
 
-	for w.Step() {
-		if w.Path() == p {
+	for walker.Step() {
+		if walker.Path() == path {
 			continue
 		}
 
-		if w.Err() != nil {
-			errs.add(w.Err())
+		if walker.Err() != nil {
+			errs.add(walker.Err())
 			continue
 		}
 
-		if w.Stat().Mode()&os.ModeSymlink != 0 {
+		if walker.Stat().Mode()&os.ModeSymlink != 0 {
 			continue
 		}
 
-		errs.add(s.Chown(w.Path(), int(uid), int(gid)))
+		errs.add(files.Chown(walker.Path(), int(uid), int(gid)))
 	}
 
 	return errs.err()
 }
 
-func FormatMode(m os.FileMode) string {
-	n := uint64(m.Perm())
+func FormatMode(mode os.FileMode) string {
+	count := uint64(mode.Perm())
 
-	if m&os.ModeSetuid != 0 {
-		n |= 0o4000
+	if mode&os.ModeSetuid != 0 {
+		count |= 0o4000
 	}
 
-	if m&os.ModeSetgid != 0 {
-		n |= 0o2000
+	if mode&os.ModeSetgid != 0 {
+		count |= 0o2000
 	}
 
-	if m&os.ModeSticky != 0 {
-		n |= 0o1000
+	if mode&os.ModeSticky != 0 {
+		count |= 0o1000
 	}
 
-	s := strconv.FormatUint(n, 8)
+	text := strconv.FormatUint(count, 8)
 
-	for len(s) < 3 {
-		s = "0" + s
+	for len(text) < 3 {
+		text = "0" + text
 	}
 
-	return s
+	return text
 }
 
-func ParseMode(s string) (os.FileMode, bool) {
-	s = strings.TrimSpace(s)
+func ParseMode(text string) (os.FileMode, bool) {
+	text = strings.TrimSpace(text)
 
-	if len(s) < 3 || len(s) > 4 {
+	if len(text) < 3 || len(text) > 4 {
 		return 0, false
 	}
 
-	n, err := strconv.ParseUint(s, 8, 32)
+	number, err := strconv.ParseUint(text, 8, 32)
 
 	if err != nil {
 		return 0, false
 	}
 
-	m := os.FileMode(n & 0o777)
+	fileMode := os.FileMode(number & 0o777)
 
-	if n&0o4000 != 0 {
-		m |= os.ModeSetuid
+	if number&0o4000 != 0 {
+		fileMode |= os.ModeSetuid
 	}
 
-	if n&0o2000 != 0 {
-		m |= os.ModeSetgid
+	if number&0o2000 != 0 {
+		fileMode |= os.ModeSetgid
 	}
 
-	if n&0o1000 != 0 {
-		m |= os.ModeSticky
+	if number&0o1000 != 0 {
+		fileMode |= os.ModeSticky
 	}
 
-	return m, true
+	return fileMode, true
 }

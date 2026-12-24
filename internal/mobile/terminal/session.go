@@ -14,8 +14,8 @@ import (
 type Host interface {
 	ui.Host
 	Sessions() []*Session
-	Close(s *Session)
-	Open(s *Session)
+	Close(entry *Session)
+	Open(entry *Session)
 }
 
 type Session struct {
@@ -27,39 +27,39 @@ type Session struct {
 	alt    bool
 }
 
-func NewSession(s *session.Session, v *termview.View, h vault.Host) *Session {
-	t := &Session{Sess: s, View: v, Host: h, Opened: time.Now()}
-	v.Transform = t.transform
-	return t
+func NewSession(sess *session.Session, view *termview.View, host vault.Host) *Session {
+	entry := &Session{Sess: sess, View: view, Host: host, Opened: time.Now()}
+	view.Transform = entry.transform
+	return entry
 }
 
-func (s *Session) State() session.State {
-	st, _ := s.Sess.State()
+func (entry *Session) State() session.State {
+	st, _ := entry.Sess.State()
 	return st
 }
 
-func (s *Session) Err() error {
-	_, err := s.Sess.State()
+func (entry *Session) Err() error {
+	_, err := entry.Sess.State()
 	return err
 }
 
-func (s *Session) mods() input.Mod {
-	var m input.Mod
+func (entry *Session) mods() input.Mod {
+	var mod input.Mod
 
-	if s.ctrl {
-		m |= input.ModCtrl
+	if entry.ctrl {
+		mod |= input.ModCtrl
 	}
 
-	if s.alt {
-		m |= input.ModAlt
+	if entry.alt {
+		mod |= input.ModAlt
 	}
 
-	s.ctrl, s.alt = false, false
-	return m
+	entry.ctrl, entry.alt = false, false
+	return mod
 }
 
-func (s *Session) transform(text string) string {
-	if !s.ctrl && !s.alt {
+func (entry *Session) transform(text string) string {
+	if !entry.ctrl && !entry.alt {
 		return text
 	}
 
@@ -69,13 +69,13 @@ func (s *Session) transform(text string) string {
 		return text
 	}
 
-	ctrl, alt := s.ctrl, s.alt
-	s.ctrl, s.alt = false, false
+	ctrl, alt := entry.ctrl, entry.alt
+	entry.ctrl, entry.alt = false, false
 	first := string(rs[0])
 
 	if ctrl {
-		if c, ok := controlChar(rs[0]); ok {
-			first = string(c)
+		if letter, ok := controlChar(rs[0]); ok {
+			first = string(letter)
 		}
 	}
 
@@ -86,25 +86,25 @@ func (s *Session) transform(text string) string {
 	return first + string(rs[1:])
 }
 
-func controlChar(r rune) (rune, bool) {
+func controlChar(letter rune) (rune, bool) {
 	switch {
-	case r >= 'a' && r <= 'z':
-		return r - 'a' + 1, true
-	case r >= 'A' && r <= 'Z':
-		return r - 'A' + 1, true
-	case r == '@' || r == ' ' || r == '2':
+	case letter >= 'a' && letter <= 'z':
+		return letter - 'a' + 1, true
+	case letter >= 'A' && letter <= 'Z':
+		return letter - 'A' + 1, true
+	case letter == '@' || letter == ' ' || letter == '2':
 		return 0, true
-	case r == '[' || r == '3':
+	case letter == '[' || letter == '3':
 		return 0x1b, true
-	case r == '\\' || r == '4':
+	case letter == '\\' || letter == '4':
 		return 0x1c, true
-	case r == ']' || r == '5':
+	case letter == ']' || letter == '5':
 		return 0x1d, true
-	case r == '^' || r == '6':
+	case letter == '^' || letter == '6':
 		return 0x1e, true
-	case r == '_' || r == '7' || r == '-':
+	case letter == '_' || letter == '7' || letter == '-':
 		return 0x1f, true
-	case r == '?' || r == '8':
+	case letter == '?' || letter == '8':
 		return 0x7f, true
 	}
 

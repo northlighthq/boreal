@@ -15,40 +15,40 @@ import (
 )
 
 type RowOpts struct {
-	Lead     W
+	Lead     Widget
 	Title    string
 	Subtitle string
 	Mono     bool
-	Trailing W
+	Trailing Widget
 	Chevron  bool
 	Danger   bool
 	Value    string
 	Dot      color.NRGBA
 }
 
-func Section(gtx C, k *kit.Kit, caption string, rows ...W) D {
-	return SectionMeta(gtx, k, caption, "", rows...)
+func Section(gtx Context, ui *kit.Kit, caption string, rows ...Widget) Dimensions {
+	return SectionMeta(gtx, ui, caption, "", rows...)
 }
 
-func SectionMeta(gtx C, k *kit.Kit, caption, meta string, rows ...W) D {
+func SectionMeta(gtx Context, ui *kit.Kit, caption, meta string, rows ...Widget) Dimensions {
 	children := []layout.FlexChild{}
 
 	if caption != "" || meta != "" {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx C) D { return heading(gtx, k, caption, meta) })
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 4, Right: 4, Bottom: 8}.Layout(gtx, func(gtx Context) Dimensions { return heading(gtx, ui, caption, meta) })
 		}))
 	}
 
-	children = append(children, layout.Rigid(func(gtx C) D {
-		return Card(gtx, k, func(gtx C) D {
+	children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+		return Card(gtx, ui, func(gtx Context) Dimensions {
 			items := make([]layout.FlexChild, 0, 2*len(rows))
 
-			for i, r := range rows {
-				if i > 0 {
-					items = append(items, layout.Rigid(func(gtx C) D { return Divider(gtx, k) }))
+			for index, content := range rows {
+				if index > 0 {
+					items = append(items, layout.Rigid(func(gtx Context) Dimensions { return Divider(gtx, ui) }))
 				}
 
-				items = append(items, layout.Rigid(r))
+				items = append(items, layout.Rigid(content))
 			}
 
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
@@ -58,17 +58,17 @@ func SectionMeta(gtx C, k *kit.Kit, caption, meta string, rows ...W) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func Group(gtx C, k *kit.Kit, caption string, items ...W) D {
+func Group(gtx Context, ui *kit.Kit, caption string, items ...Widget) Dimensions {
 	children := make([]layout.FlexChild, 0, 2*len(items)+1)
 
 	if caption != "" {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 4, Bottom: 10}.Layout(gtx, func(gtx C) D { return heading(gtx, k, caption, "") })
+		children = append(children, layout.Rigid(func(gtx Context) Dimensions {
+			return layout.Inset{Left: 4, Bottom: 10}.Layout(gtx, func(gtx Context) Dimensions { return heading(gtx, ui, caption, "") })
 		}))
 	}
 
-	for i, it := range items {
-		if i > 0 {
+	for index, it := range items {
+		if index > 0 {
 			children = append(children, layout.Rigid(Gap(14)))
 		}
 
@@ -78,64 +78,64 @@ func Group(gtx C, k *kit.Kit, caption string, items ...W) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func heading(gtx C, k *kit.Kit, caption, meta string) D {
-	th := k.Th
+func heading(gtx Context, ui *kit.Kit, caption, meta string) Dimensions {
+	th := ui.Th
 	style := kit.TextStyle{Size: TextSub, Color: th.TextMuted, Weight: font.Medium, MaxLines: 1}
 
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return k.Label(gtx, style, caption) }),
-		layout.Rigid(func(gtx C) D {
+		layout.Flexed(1, func(gtx Context) Dimensions { return ui.Label(gtx, style, caption) }),
+		layout.Rigid(func(gtx Context) Dimensions {
 			if meta == "" {
-				return D{}
+				return Dimensions{}
 			}
 
 			style.Color, style.Weight = th.TextFaint, font.Normal
-			return k.Label(gtx, style, meta)
+			return ui.Label(gtx, style, meta)
 		}),
 	)
 }
 
-func Divider(gtx C, k *kit.Kit) D {
-	return layout.Inset{Left: Gutter}.Layout(gtx, func(gtx C) D {
-		h := max(gtx.Dp(1)/2, 1)
-		kit.Rect(gtx, image.Rect(0, 0, gtx.Constraints.Max.X, h), k.Th.Divider)
-		return D{Size: image.Pt(gtx.Constraints.Max.X, h)}
+func Divider(gtx Context, ui *kit.Kit) Dimensions {
+	return layout.Inset{Left: Gutter}.Layout(gtx, func(gtx Context) Dimensions {
+		height := max(gtx.Dp(1)/2, 1)
+		kit.Rect(gtx, image.Rect(0, 0, gtx.Constraints.Max.X, height), ui.Th.Divider)
+		return Dimensions{Size: image.Pt(gtx.Constraints.Max.X, height)}
 	})
 }
 
-func Card(gtx C, k *kit.Kit, w W) D {
+func Card(gtx Context, ui *kit.Kit, content Widget) Dimensions {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	rec := op.Record(gtx.Ops)
-	dims := w(gtx)
+	dims := content(gtx)
 	call := rec.Stop()
-	r := image.Rectangle{Max: dims.Size}
-	radius := gtx.Dp(k.Th.RadiusLarge)
-	kit.RRect(gtx, r, radius, k.Th.Popup)
-	defer clip.UniformRRect(r, radius).Push(gtx.Ops).Pop()
+	area := image.Rectangle{Max: dims.Size}
+	radius := gtx.Dp(ui.Th.RadiusLarge)
+	kit.RRect(gtx, area, radius, ui.Th.Popup)
+	defer clip.UniformRRect(area, radius).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 	return dims
 }
 
-func Row(gtx C, k *kit.Kit, clk *widget.Clickable, o RowOpts) D {
+func Row(gtx Context, ui *kit.Kit, clk *widget.Clickable, options RowOpts) Dimensions {
 	if clk == nil {
-		return rowBody(gtx, k, nil, o)
+		return rowBody(gtx, ui, nil, options)
 	}
 
-	if o.Trailing == nil {
-		return clk.Layout(gtx, func(gtx C) D { return rowBody(gtx, k, clk, o) })
+	if options.Trailing == nil {
+		return clk.Layout(gtx, func(gtx Context) Dimensions { return rowBody(gtx, ui, clk, options) })
 	}
 
-	g := gtx
-	g.Constraints.Min = image.Point{}
+	nested := gtx
+	nested.Constraints.Min = image.Point{}
 	rec := op.Record(gtx.Ops)
-	tdims := o.Trailing(g)
+	tdims := options.Trailing(nested)
 	trailing := rec.Stop()
 
-	o.Trailing = func(gtx C) D { return D{Size: tdims.Size} }
-	dims := clk.Layout(gtx, func(gtx C) D { return rowBody(gtx, k, clk, o) })
+	options.Trailing = func(gtx Context) Dimensions { return Dimensions{Size: tdims.Size} }
+	dims := clk.Layout(gtx, func(gtx Context) Dimensions { return rowBody(gtx, ui, clk, options) })
 
 	off := image.Pt(dims.Size.X-gtx.Dp(8)-tdims.Size.X, (dims.Size.Y-tdims.Size.Y)/2)
-	if o.Chevron {
+	if options.Chevron {
 		off.X -= gtx.Dp(24)
 	}
 
@@ -145,55 +145,55 @@ func Row(gtx C, k *kit.Kit, clk *widget.Clickable, o RowOpts) D {
 	return dims
 }
 
-func rowBody(gtx C, k *kit.Kit, clk *widget.Clickable, o RowOpts) D {
-	th := k.Th
+func rowBody(gtx Context, ui *kit.Kit, clk *widget.Clickable, options RowOpts) Dimensions {
+	th := ui.Th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	minH := gtx.Dp(RowHeight)
 
-	if o.Subtitle == "" {
+	if options.Subtitle == "" {
 		minH = gtx.Dp(MinTouch + 4)
 	}
 
 	rec := op.Record(gtx.Ops)
-	dims := layout.Inset{Left: Gutter, Right: 8}.Layout(gtx, func(gtx C) D {
+	dims := layout.Inset{Left: Gutter, Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, minH)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				if o.Lead == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if options.Lead == nil {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Right: 12}.Layout(gtx, o.Lead)
+				return layout.Inset{Right: 12}.Layout(gtx, options.Lead)
 			}),
-			layout.Flexed(1, func(gtx C) D {
+			layout.Flexed(1, func(gtx Context) Dimensions {
 				gtx.Constraints.Min.Y = 0
-				return layout.Inset{Top: 10, Bottom: 10, Right: 8}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Top: 10, Bottom: 10, Right: 8}.Layout(gtx, func(gtx Context) Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
+						layout.Rigid(func(gtx Context) Dimensions {
 							fg := th.Text
 
-							if o.Danger {
+							if options.Danger {
 								fg = th.Danger
 							}
 
-							return k.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, o.Title)
+							return ui.Label(gtx, kit.TextStyle{Size: TextBody, Color: fg, MaxLines: 1}, options.Title)
 						}),
-						layout.Rigid(func(gtx C) D {
-							if o.Subtitle == "" {
-								return D{}
+						layout.Rigid(func(gtx Context) Dimensions {
+							if options.Subtitle == "" {
+								return Dimensions{}
 							}
 
-							return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
+							return layout.Inset{Top: 2}.Layout(gtx, func(gtx Context) Dimensions {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Rigid(func(gtx C) D {
-										if o.Dot.A == 0 {
-											return D{}
+									layout.Rigid(func(gtx Context) Dimensions {
+										if options.Dot.A == 0 {
+											return Dimensions{}
 										}
 
-										return layout.Inset{Right: 6}.Layout(gtx, func(gtx C) D { return kit.Dot(gtx, o.Dot, 7) })
+										return layout.Inset{Right: 6}.Layout(gtx, func(gtx Context) Dimensions { return kit.Dot(gtx, options.Dot, 7) })
 									}),
-									layout.Flexed(1, func(gtx C) D {
-										return k.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 1, Mono: o.Mono}, o.Subtitle)
+									layout.Flexed(1, func(gtx Context) Dimensions {
+										return ui.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextMuted, MaxLines: 1, Mono: options.Mono}, options.Subtitle)
 									}),
 								)
 							})
@@ -201,28 +201,28 @@ func rowBody(gtx C, k *kit.Kit, clk *widget.Clickable, o RowOpts) D {
 					)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Value == "" {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if options.Value == "" {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Right: 4}.Layout(gtx, func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextFaint, MaxLines: 1}, o.Value)
+				return layout.Inset{Right: 4}.Layout(gtx, func(gtx Context) Dimensions {
+					return ui.Label(gtx, kit.TextStyle{Size: TextSub, Color: th.TextFaint, MaxLines: 1}, options.Value)
 				})
 			}),
-			layout.Rigid(func(gtx C) D {
-				if o.Trailing == nil {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if options.Trailing == nil {
+					return Dimensions{}
 				}
 
-				return o.Trailing(gtx)
+				return options.Trailing(gtx)
 			}),
-			layout.Rigid(func(gtx C) D {
-				if !o.Chevron {
-					return D{}
+			layout.Rigid(func(gtx Context) Dimensions {
+				if !options.Chevron {
+					return Dimensions{}
 				}
 
-				return layout.Inset{Left: 2, Right: 6}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Left: 2, Right: 6}.Layout(gtx, func(gtx Context) Dimensions {
 					return icons.ChevronRight.Layout(gtx, 16, th.TextFaint)
 				})
 			}),
@@ -238,15 +238,15 @@ func rowBody(gtx C, k *kit.Kit, clk *widget.Clickable, o RowOpts) D {
 	return dims
 }
 
-func Tile(gtx C, ic *icons.Icon, fg, _ color.NRGBA) D {
+func Tile(gtx Context, ic *icons.Icon, fg, _ color.NRGBA) Dimensions {
 	size := image.Pt(gtx.Dp(LeadWidth), gtx.Dp(LeadWidth))
 	gtx.Constraints = layout.Exact(size)
-	return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, LeadSize, fg) })
+	return layout.Center.Layout(gtx, func(gtx Context) Dimensions { return ic.Layout(gtx, LeadSize, fg) })
 }
 
-func TileFor(k *kit.Kit, ic *icons.Icon, tint color.NRGBA) W {
-	return func(gtx C) D {
-		fg := k.Th.TextMuted
+func TileFor(ui *kit.Kit, ic *icons.Icon, tint color.NRGBA) Widget {
+	return func(gtx Context) Dimensions {
+		fg := ui.Th.TextMuted
 
 		if tint.A > 0 {
 			fg = tint
@@ -256,25 +256,25 @@ func TileFor(k *kit.Kit, ic *icons.Icon, tint color.NRGBA) W {
 	}
 }
 
-func Caption(gtx C, k *kit.Kit, s string) D {
-	return layout.Inset{Left: 4, Top: 6}.Layout(gtx, func(gtx C) D {
-		return k.Label(gtx, kit.TextStyle{Size: TextCaption, Color: k.Th.TextMuted, MaxLines: 4}, s)
+func Caption(gtx Context, ui *kit.Kit, text string) Dimensions {
+	return layout.Inset{Left: 4, Top: 6}.Layout(gtx, func(gtx Context) Dimensions {
+		return ui.Label(gtx, kit.TextStyle{Size: TextCaption, Color: ui.Th.TextMuted, MaxLines: 4}, text)
 	})
 }
 
-func Page(gtx C, list *widget.List, children ...W) D {
+func Page(gtx Context, list *widget.List, children ...Widget) Dimensions {
 	list.Axis = layout.Vertical
-	return list.Layout(gtx, len(children), func(gtx C, i int) D {
+	return list.Layout(gtx, len(children), func(gtx Context, index int) Dimensions {
 		in := layout.Inset{Left: Gutter, Right: Gutter, Bottom: SectionGap}
 
-		if i == 0 {
+		if index == 0 {
 			in.Top = 4
 		}
 
-		if i == len(children)-1 {
+		if index == len(children)-1 {
 			in.Bottom = 40
 		}
 
-		return in.Layout(gtx, children[i])
+		return in.Layout(gtx, children[index])
 	})
 }

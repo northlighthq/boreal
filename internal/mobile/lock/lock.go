@@ -18,12 +18,12 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 type Screen struct {
-	h      ui.Host
+	app    ui.Host
 	pass   widget.Editor
 	unlock widget.Clickable
 	reveal widget.Clickable
@@ -40,110 +40,110 @@ const (
 	keyboardStep  = 250 * time.Millisecond
 )
 
-func New(h ui.Host) *Screen {
-	s := &Screen{h: h, focus: true}
-	ui.SetupField(&s.pass, key.HintPassword, true)
-	return s
+func New(app ui.Host) *Screen {
+	screen := &Screen{app: app, focus: true}
+	ui.SetupField(&screen.pass, key.HintPassword, true)
+	return screen
 }
 
-func (s *Screen) Refocus() {
-	s.focus = true
+func (screen *Screen) Refocus() {
+	screen.focus = true
 }
 
-func (s *Screen) Layout(gtx C) D {
-	k := s.h.Kit()
-	th := k.Th
+func (screen *Screen) Layout(gtx Context) Dimensions {
+	toolkit := screen.app.Kit()
+	th := toolkit.Th
 
 	for {
-		ev, ok := s.pass.Update(gtx)
+		ev, ok := screen.pass.Update(gtx)
 
 		if !ok {
 			break
 		}
 
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			s.try()
+			screen.try()
 		}
 	}
 
-	if s.unlock.Clicked(gtx) {
-		s.try()
+	if screen.unlock.Clicked(gtx) {
+		screen.try()
 	}
 
-	if s.reveal.Clicked(gtx) {
-		s.shown = !s.shown
-		s.pass.Mask = '•'
+	if screen.reveal.Clicked(gtx) {
+		screen.shown = !screen.shown
+		screen.pass.Mask = '•'
 
-		if s.shown {
-			s.pass.Mask = 0
+		if screen.shown {
+			screen.pass.Mask = 0
 		}
 	}
 
-	if s.focus {
-		s.focus = false
-		s.keyboardUntil = gtx.Now.Add(keyboardRetry)
-		gtx.Execute(key.FocusCmd{Tag: &s.pass})
+	if screen.focus {
+		screen.focus = false
+		screen.keyboardUntil = gtx.Now.Add(keyboardRetry)
+		gtx.Execute(key.FocusCmd{Tag: &screen.pass})
 	}
 
-	if gtx.Now.Before(s.keyboardUntil) && s.pass.Len() == 0 && !gtx.Now.Before(s.keyboardNext) {
-		s.keyboardNext = gtx.Now.Add(keyboardStep)
+	if gtx.Now.Before(screen.keyboardUntil) && screen.pass.Len() == 0 && !gtx.Now.Before(screen.keyboardNext) {
+		screen.keyboardNext = gtx.Now.Add(keyboardStep)
 		gtx.Execute(key.SoftKeyboardCmd{Show: true})
-		gtx.Execute(op.InvalidateCmd{At: s.keyboardNext})
+		gtx.Execute(op.InvalidateCmd{At: screen.keyboardNext})
 	}
 
 	gtx.Constraints.Min = gtx.Constraints.Max
 
-	return layout.Inset{Left: 28, Right: 28}.Layout(gtx, func(gtx C) D {
-		return layout.Center.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: 28, Right: 28}.Layout(gtx, func(gtx Context) Dimensions {
+		return layout.Center.Layout(gtx, func(gtx Context) Dimensions {
 			gtx.Constraints.Min = image.Point{}
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(380))
 
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					return mark.Layout(gtx, th.Name, 56)
 				}),
 				layout.Rigid(ui.Gap(24)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextBar + 3, Weight: font.SemiBold, Align: text.Middle}, "Windgate is locked")
+				layout.Rigid(func(gtx Context) Dimensions {
+					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextBar + 3, Weight: font.SemiBold, Align: text.Middle}, "Windgate is locked")
 				}),
 				layout.Rigid(ui.Gap(8)),
-				layout.Rigid(func(gtx C) D {
-					return k.Label(gtx, kit.TextStyle{Size: ui.TextSub, Color: th.TextMuted, Align: text.Middle, MaxLines: 3}, "Enter your master password to open your hosts and keys.")
+				layout.Rigid(func(gtx Context) Dimensions {
+					return toolkit.Label(gtx, kit.TextStyle{Size: ui.TextSub, Color: th.TextMuted, Align: text.Middle, MaxLines: 3}, "Enter your master password to open your hosts and keys.")
 				}),
 				layout.Rigid(ui.Gap(28)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					ic := icons.Visibility
 
-					if s.shown {
+					if screen.shown {
 						ic = icons.VisibilityOff
 					}
 
-					return ui.Field(gtx, k, &s.pass, ui.FieldOpts{
+					return ui.Field(gtx, toolkit, &screen.pass, ui.FieldOpts{
 						Hint:     "Master password",
-						Invalid:  s.err != "",
-						Help:     s.err,
-						Trailing: func(gtx C) D { return ui.IconButton(gtx, k, &s.reveal, ic, th.TextMuted) },
+						Invalid:  screen.err != "",
+						Help:     screen.err,
+						Trailing: func(gtx Context) Dimensions { return ui.IconButton(gtx, toolkit, &screen.reveal, ic, th.TextMuted) },
 					})
 				}),
 				layout.Rigid(ui.Gap(14)),
-				layout.Rigid(func(gtx C) D {
+				layout.Rigid(func(gtx Context) Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return ui.Button(gtx, k, &s.unlock, ui.Primary, icons.Lock, "Unlock", true)
+					return ui.Button(gtx, toolkit, &screen.unlock, ui.Primary, icons.Lock, "Unlock", true)
 				}),
 			)
 		})
 	})
 }
 
-func (s *Screen) try() {
-	if err := s.h.Vault().Unlock(s.pass.Text()); err != nil {
-		s.err = "That password isn't right."
-		s.pass.SetText("")
+func (screen *Screen) try() {
+	if err := screen.app.Vault().Unlock(screen.pass.Text()); err != nil {
+		screen.err = "That password isn't right."
+		screen.pass.SetText("")
 		return
 	}
 
-	s.err = ""
-	s.pass.SetText("")
-	s.h.Invalidate()
+	screen.err = ""
+	screen.pass.SetText("")
+	screen.app.Invalidate()
 }

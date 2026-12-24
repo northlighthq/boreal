@@ -48,13 +48,13 @@ func globalKnownHostsFile() string {
 func knownHostsFiles() []string {
 	var files []string
 
-	for _, f := range []string{UserKnownHostsFile(), globalKnownHostsFile()} {
-		if f == "" {
+	for _, file := range []string{UserKnownHostsFile(), globalKnownHostsFile()} {
+		if file == "" {
 			continue
 		}
 
-		if _, err := os.Stat(f); err == nil {
-			files = append(files, f)
+		if _, err := os.Stat(file); err == nil {
+			files = append(files, file)
 		}
 	}
 
@@ -110,13 +110,13 @@ func addToKnownHosts(hostname string, key ssh.PublicKey) error {
 		return err
 	}
 
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 
 	if err != nil {
 		return err
 	}
 
-	defer f.Close()
+	defer file.Close()
 
 	line := knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key)
 
@@ -124,7 +124,7 @@ func addToKnownHosts(hostname string, key ssh.PublicKey) error {
 		line = "\n" + line
 	}
 
-	_, err = f.WriteString(line + "\n")
+	_, err = file.WriteString(line + "\n")
 	return err
 }
 

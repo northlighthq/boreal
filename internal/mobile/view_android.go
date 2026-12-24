@@ -7,23 +7,23 @@ import (
 	"github.com/northlighthq/windgate/internal/platform/android"
 )
 
-func (a *App) platformEvent(e event.Event) {
-	if v, ok := e.(gioapp.AndroidViewEvent); ok {
-		a.view = v.View
-		android.RegisterBack(v.View)
+func (app *App) platformEvent(received event.Event) {
+	if value, ok := received.(gioapp.AndroidViewEvent); ok {
+		app.view = value.View
+		android.RegisterBack(value.View)
 	}
 }
 
-func (a *App) keepSessions(n int) {
-	if n == 0 {
+func (app *App) keepSessions(count int) {
+	if count == 0 {
 		android.ReleaseSessions()
 		return
 	}
 
-	if !a.asked {
-		a.asked = true
-		android.AskNotifications(a.view)
+	if !app.asked {
+		app.asked = true
+		android.AskNotifications(app.view)
 	}
 
-	android.KeepSessions("Windgate", sessionsText(n))
+	android.KeepSessions("Windgate", sessionsText(count))
 }

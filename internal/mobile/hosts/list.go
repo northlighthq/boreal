@@ -19,8 +19,8 @@ import (
 )
 
 type (
-	C = layout.Context
-	D = layout.Dimensions
+	Context    = layout.Context
+	Dimensions = layout.Dimensions
 )
 
 const ungrouped = "Hosts"
@@ -31,7 +31,7 @@ type rowState struct {
 }
 
 type List struct {
-	h      ui.Host
+	app    ui.Host
 	search widget.Editor
 	list   widget.List
 	rows   map[string]*rowState
@@ -40,140 +40,144 @@ type List struct {
 	count  int
 }
 
-func NewList(h ui.Host) *List {
-	l := &List{h: h, rows: map[string]*rowState{}}
-	ui.SetupField(&l.search, key.HintAny, false)
-	return l
+func NewList(app ui.Host) *List {
+	list := &List{app: app, rows: map[string]*rowState{}}
+	ui.SetupField(&list.search, key.HintAny, false)
+	return list
 }
 
-func (l *List) Title() string { return "Hosts" }
+func (list *List) Title() string { return "Hosts" }
 
-func (l *List) Subtitle() string {
-	switch l.count {
+func (list *List) Subtitle() string {
+	switch list.count {
 	case 0:
 		return ""
 	case 1:
 		return "1 server"
 	}
 
-	return strconv.Itoa(l.count) + " servers"
+	return strconv.Itoa(list.count) + " servers"
 }
 
-func (l *List) Actions() []ui.Action {
-	if l.count == 0 {
+func (list *List) Actions() []ui.Action {
+	if list.count == 0 {
 		return nil
 	}
 
-	return []ui.Action{{Icon: icons.Add, Click: &l.add, Do: func() { l.h.Push(NewEditor(l.h, vault.Host{})) }}}
+	return []ui.Action{{Icon: icons.Add, Click: &list.add, Do: func() { list.app.Push(NewEditor(list.app, vault.Host{})) }}}
 }
 
-func (l *List) Layout(gtx C) D {
-	k := l.h.Kit()
-	all := l.h.Data().Hosts
-	l.count = len(all)
+func (list *List) Layout(gtx Context) Dimensions {
+	toolkit := list.app.Kit()
+	all := list.app.Data().Hosts
+	list.count = len(all)
 
-	if l.add.Clicked(gtx) || l.empty.Clicked(gtx) {
-		l.h.Push(NewEditor(l.h, vault.Host{}))
+	if list.add.Clicked(gtx) || list.empty.Clicked(gtx) {
+		list.app.Push(NewEditor(list.app, vault.Host{}))
 	}
 
-	for _, h := range all {
-		r := l.state(h.ID)
+	for _, host := range all {
+		row := list.state(host.ID)
 
-		if r.open.Clicked(gtx) {
-			l.h.Connect(h)
+		if row.open.Clicked(gtx) {
+			list.app.Connect(host)
 		}
 
-		if r.more.Clicked(gtx) {
-			l.h.ShowSheet(l.menu(h))
+		if row.more.Clicked(gtx) {
+			list.app.ShowSheet(list.menu(host))
 		}
 	}
 
 	if len(all) == 0 {
-		return ui.Empty(gtx, k, nil, "No hosts yet",
+		return ui.Empty(gtx, toolkit, nil, "No hosts yet",
 			"Add a server once and connect to it with a tap. Hosts, keys and passwords stay encrypted on this device.",
-			func(gtx C) D { return ui.Button(gtx, k, &l.empty, ui.Primary, icons.Add, "Add host", true) })
+			func(gtx Context) Dimensions {
+				return ui.Button(gtx, toolkit, &list.empty, ui.Primary, icons.Add, "Add host", true)
+			})
 	}
 
-	query := strings.ToLower(strings.TrimSpace(l.search.Text()))
+	query := strings.ToLower(strings.TrimSpace(list.search.Text()))
 	groups := group(filter(all, query))
-	children := []ui.W{func(gtx C) D { return ui.Search(gtx, k, &l.search, "Search hosts") }}
+	children := []ui.Widget{func(gtx Context) Dimensions { return ui.Search(gtx, toolkit, &list.search, "Search hosts") }}
 
 	if len(groups) == 0 {
-		children = append(children, func(gtx C) D {
-			return ui.Caption(gtx, k, fmt.Sprintf("Nothing matches “%s”.", l.search.Text()))
+		children = append(children, func(gtx Context) Dimensions {
+			return ui.Caption(gtx, toolkit, fmt.Sprintf("Nothing matches “%s”.", list.search.Text()))
 		})
 	}
 
-	for _, g := range groups {
-		rows := make([]ui.W, len(g.hosts))
+	for _, hostGroup := range groups {
+		rows := make([]ui.Widget, len(hostGroup.hosts))
 
-		for i, h := range g.hosts {
-			rows[i] = func(gtx C) D { return l.row(gtx, h) }
+		for index, host := range hostGroup.hosts {
+			rows[index] = func(gtx Context) Dimensions { return list.row(gtx, host) }
 		}
 
-		caption := g.name
+		caption := hostGroup.name
 
-		if len(groups) == 1 && g.name == ungrouped {
+		if len(groups) == 1 && hostGroup.name == ungrouped {
 			caption = ""
 		}
 
 		meta := ""
 
 		if caption != "" {
-			meta = strconv.Itoa(len(g.hosts))
+			meta = strconv.Itoa(len(hostGroup.hosts))
 		}
 
-		children = append(children, func(gtx C) D { return ui.SectionMeta(gtx, k, caption, meta, rows...) })
+		children = append(children, func(gtx Context) Dimensions { return ui.SectionMeta(gtx, toolkit, caption, meta, rows...) })
 	}
 
-	return ui.Page(gtx, &l.list, children...)
+	return ui.Page(gtx, &list.list, children...)
 }
 
-func (l *List) row(gtx C, h vault.Host) D {
-	k := l.h.Kit()
-	r := l.state(h.ID)
-	ic, tint := Icon(l.h.Settings(), h)
+func (list *List) row(gtx Context, host vault.Host) Dimensions {
+	toolkit := list.app.Kit()
+	row := list.state(host.ID)
+	ic, tint := Icon(list.app.Settings(), host)
 
-	return ui.Row(gtx, k, &r.open, ui.RowOpts{
-		Lead:     ui.TileFor(k, ic, tint),
-		Title:    h.Title(),
-		Subtitle: Target(h),
+	return ui.Row(gtx, toolkit, &row.open, ui.RowOpts{
+		Lead:     ui.TileFor(toolkit, ic, tint),
+		Title:    host.Title(),
+		Subtitle: Target(host),
 		Mono:     true,
-		Value:    ui.Ago(h.LastUsed, time.Now()),
-		Trailing: func(gtx C) D { return ui.IconButton(gtx, k, &r.more, icons.LucideMore, k.Th.TextFaint) },
+		Value:    ui.Ago(host.LastUsed, time.Now()),
+		Trailing: func(gtx Context) Dimensions {
+			return ui.IconButton(gtx, toolkit, &row.more, icons.LucideMore, toolkit.Th.TextFaint)
+		},
 	})
 }
 
-func (l *List) menu(h vault.Host) *ui.Sheet {
+func (list *List) menu(host vault.Host) *ui.Sheet {
 	return &ui.Sheet{
-		Title:    h.Title(),
-		Subtitle: Target(h),
+		Title:    host.Title(),
+		Subtitle: Target(host),
 		Items: []ui.SheetItem{
-			{Icon: icons.Terminal, Label: "Connect", Do: func() { l.h.Connect(h) }},
-			{Icon: icons.Edit, Label: "Edit", Do: func() { l.h.Push(NewEditor(l.h, h)) }},
+			{Icon: icons.Terminal, Label: "Connect", Do: func() { list.app.Connect(host) }},
+			{Icon: icons.Edit, Label: "Edit", Do: func() { list.app.Push(NewEditor(list.app, host)) }},
 			{Icon: icons.Copy, Label: "Duplicate", Do: func() {
-				c := h
-				c.ID, c.Label = "", h.Title()+" copy"
-				l.h.Push(NewEditor(l.h, c))
+				candidate := host
+				candidate.ID, candidate.Label = "", host.Title()+" copy"
+				list.app.Push(NewEditor(list.app, candidate))
 			}},
-			{Icon: icons.Delete, Label: "Delete", Danger: true, Do: func() { confirmDelete(l.h, h, nil) }},
+			{Icon: icons.Delete, Label: "Delete", Danger: true, Do: func() { confirmDelete(list.app, host, nil) }},
 		},
 	}
 }
 
-func (l *List) state(id string) *rowState {
-	r := l.rows[id]
+func (list *List) state(id string) *rowState {
+	row := list.rows[id]
 
-	if r == nil {
-		r = new(rowState)
-		l.rows[id] = r
+	if row == nil {
+		row = new(rowState)
+		list.rows[id] = row
 	}
 
-	return r
+	return row
 }
 
-func confirmDelete(h ui.Host, host vault.Host, done func()) {
-	h.Ask(&ui.Dialog{
+func confirmDelete(app ui.Host, host vault.Host, done func()) {
+	app.Ask(&ui.Dialog{
 		Title:   "Delete " + host.Title() + "?",
 		Message: "The host and its saved password are removed from this device. Keys stay in Keys.",
 		Confirm: "Delete",
@@ -184,8 +188,8 @@ func confirmDelete(h ui.Host, host vault.Host, done func()) {
 				return
 			}
 
-			if err := h.Vault().DeleteHost(host.ID); err != nil {
-				h.Notify("Couldn't delete the host", ui.Sentence(err))
+			if err := app.Vault().DeleteHost(host.ID); err != nil {
+				app.Notify("Couldn't delete the host", ui.Sentence(err))
 				return
 			}
 
@@ -201,18 +205,18 @@ type hostGroup struct {
 	hosts []vault.Host
 }
 
-func filter(all []vault.Host, q string) []vault.Host {
-	if q == "" {
+func filter(all []vault.Host, query string) []vault.Host {
+	if query == "" {
 		return all
 	}
 
 	var out []vault.Host
 
-	for _, h := range all {
-		hay := strings.ToLower(h.Title() + " " + h.Address + " " + h.Username + " " + h.Group + " " + strings.Join(h.Tags, " "))
+	for _, host := range all {
+		hay := strings.ToLower(host.Title() + " " + host.Address + " " + host.Username + " " + host.Group + " " + strings.Join(host.Tags, " "))
 
-		if strings.Contains(hay, q) {
-			out = append(out, h)
+		if strings.Contains(hay, query) {
+			out = append(out, host)
 		}
 	}
 
@@ -222,46 +226,46 @@ func filter(all []vault.Host, q string) []vault.Host {
 func group(hosts []vault.Host) []hostGroup {
 	by := map[string][]vault.Host{}
 
-	for _, h := range hosts {
-		name := strings.TrimSpace(h.Group)
+	for _, host := range hosts {
+		name := strings.TrimSpace(host.Group)
 
 		if name == "" {
 			name = ungrouped
 		}
 
-		by[name] = append(by[name], h)
+		by[name] = append(by[name], host)
 	}
 
 	out := make([]hostGroup, 0, len(by))
 
 	for name, list := range by {
-		slices.SortFunc(list, func(a, b vault.Host) int {
-			return cmp.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
+		slices.SortFunc(list, func(first, second vault.Host) int {
+			return cmp.Compare(strings.ToLower(first.Title()), strings.ToLower(second.Title()))
 		})
 		out = append(out, hostGroup{name: name, hosts: list})
 	}
 
-	slices.SortFunc(out, func(a, b hostGroup) int {
-		if (a.name == ungrouped) != (b.name == ungrouped) {
-			if a.name == ungrouped {
+	slices.SortFunc(out, func(first, second hostGroup) int {
+		if (first.name == ungrouped) != (second.name == ungrouped) {
+			if first.name == ungrouped {
 				return 1
 			}
 
 			return -1
 		}
 
-		return cmp.Compare(strings.ToLower(a.name), strings.ToLower(b.name))
+		return cmp.Compare(strings.ToLower(first.name), strings.ToLower(second.name))
 	})
 
 	return out
 }
 
-func Target(h vault.Host) string {
-	s := sshx.User(h) + "@" + h.Address
+func Target(host vault.Host) string {
+	text := sshx.User(host) + "@" + host.Address
 
-	if h.Port != 0 && h.Port != 22 {
-		s += ":" + strconv.Itoa(h.Port)
+	if host.Port != 0 && host.Port != 22 {
+		text += ":" + strconv.Itoa(host.Port)
 	}
 
-	return s
+	return text
 }
