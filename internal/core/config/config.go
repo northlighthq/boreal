@@ -51,6 +51,19 @@ const (
 	HostIconTintMono  = "mono"
 )
 
+const (
+	UploadGlow   = "glow"
+	UploadDecode = "decode"
+	UploadType   = "type"
+	UploadWave   = "wave"
+	UploadScan   = "scan"
+	UploadBlocks = "blocks"
+	UploadCount  = "count"
+	UploadRing   = "ring"
+	UploadLine   = "line"
+	UploadNone   = "none"
+)
+
 type Settings struct {
 	Theme            string  `json:"theme"`
 	FontSize         float32 `json:"fontSize"`
@@ -103,6 +116,7 @@ type Settings struct {
 	SFTPReverse    bool   `json:"sftpReverse"`
 	SFTPHideHidden bool   `json:"sftpHideHidden"`
 	SFTPFollow     bool   `json:"sftpFollowTerminal"`
+	UploadEffect   string `json:"uploadAnimation"`
 }
 
 const (
@@ -112,6 +126,8 @@ const (
 )
 
 const designVersion = 3
+
+var uploadEffects = map[string]struct{}{UploadGlow: {}, UploadDecode: {}, UploadType: {}, UploadWave: {}, UploadScan: {}, UploadBlocks: {}, UploadCount: {}, UploadRing: {}, UploadLine: {}, UploadNone: {}}
 
 var themes = map[string]struct{}{"carbon": {}, "graphite": {}, "midnight": {}, "paper": {}, "catppuccin": {}, "rosepine": {}, "nord": {}, "everforest": {}, "gruvbox": {}, "tokyonight": {}, "latte": {}, "dawn": {}}
 
@@ -156,6 +172,7 @@ func Defaults() Settings {
 		TermImageDim:     defaultImageDim,
 		TermImageOpacity: MaxOpacity,
 		DesignVersion:    designVersion,
+		UploadEffect:     UploadGlow,
 	}
 }
 
@@ -276,6 +293,10 @@ func (s Settings) sanitized() Settings {
 
 	if s.HostIconTint != HostIconTintMono {
 		s.HostIconTint = HostIconTintColor
+	}
+
+	if _, ok := uploadEffects[s.UploadEffect]; !ok {
+		s.UploadEffect = d.UploadEffect
 	}
 
 	return s
