@@ -65,6 +65,7 @@ type Options struct {
 	Scrollback int
 	Title      string
 	OnChange   func()
+	OnOutput   func()
 
 	OnClipboard func(text string)
 	OnConnect   func(c *sshx.Client)
@@ -124,6 +125,10 @@ func (s *Session) step(text string, isErr bool) {
 func New(o Options) *Session {
 	if o.OnChange == nil {
 		o.OnChange = func() {}
+	}
+
+	if o.OnOutput == nil {
+		o.OnOutput = o.OnChange
 	}
 
 	s := &Session{
@@ -445,7 +450,7 @@ func (s *Session) readLoop(gen int, t Transport) {
 			s.writeLog(buf[:n])
 			s.activity.note(time.Now())
 			s.matcher.feed(buf[:n])
-			s.opts.OnChange()
+			s.opts.OnOutput()
 		}
 
 		if err != nil {

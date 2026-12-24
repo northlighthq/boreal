@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	gioapp "gioui.org/app"
+
 	"github.com/northlighthq/windgate/internal/common/fonts"
 	"github.com/northlighthq/windgate/internal/common/kit"
 	"github.com/northlighthq/windgate/internal/common/termview"
@@ -25,7 +27,7 @@ func settingsOverTabs(t *testing.T) *App {
 		t.Fatal(err)
 	}
 
-	a := &App{vault: v}
+	a := &App{vault: v, win: new(gioapp.Window)}
 	a.shaper, a.face = fonts.Load()
 	a.kit = kit.New(a.buildTheme(), a.shaper)
 	a.ws.onShow = a.hideSettings

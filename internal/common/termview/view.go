@@ -68,9 +68,11 @@ type View struct {
 	glyphs  *glyphs.Cache
 
 	set     Settings
-	hlCells []vt.Cell
+	colored []vt.Cell
 	marks   []Mark
-	hlOffs  []int
+	columns []int
+	text    []byte
+	found   []finding
 	hlAlt   bool
 	m       metrics
 	cols    int
@@ -145,6 +147,11 @@ func (v *View) SetTheme(th *theme.Theme) {
 	v.theme = th
 	v.cache.invalidate()
 	v.cursorImg.img = nil
+}
+
+func (v *View) Release() {
+	v.cache = rowCache{}
+	v.cursorImg = cursorImage{}
 }
 
 func (v *View) Focus() {

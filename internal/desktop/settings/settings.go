@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -105,6 +106,7 @@ type Dialog struct {
 
 	frameOpacity, termOpacity widget.Editor
 	fontNames                 []string
+	fontsScanned              bool
 
 	list kit.ScrollList
 }
@@ -184,13 +186,13 @@ func New(a base.Host) *Dialog {
 	d.autoUpdate.Value = s.AutoUpdate
 	d.links.Value = urlhandler.Registered()
 
-	fonts.ScanInstalled()
-	d.fontNames = fonts.TerminalFamilies()
+	d.listFonts(s.TerminalFont)
 
-	for i, name := range d.fontNames {
-		if name == s.TerminalFont {
-			d.termFont.Value = i
-		}
+	if !d.fontsScanned {
+		go func() {
+			fonts.ScanInstalled()
+			a.Invalidate()
+		}()
 	}
 
 	d.sec.init(s.LockAfter)
@@ -201,6 +203,20 @@ func New(a base.Host) *Dialog {
 	d.sec.taskbarHosts.Value = s.TaskbarHosts
 	d.list.Smooth = true
 	return d
+}
+
+func (d *Dialog) listFonts(selected string) {
+	d.fontsScanned = fonts.Scanned()
+	d.fontNames = fontChoices(fonts.TerminalFamilies(), selected, d.fontsScanned)
+	d.termFont.Value = max(0, index(d.fontNames, selected))
+}
+
+func fontChoices(families []string, selected string, scanned bool) []string {
+	if scanned || selected == "" || slices.Contains(families, selected) {
+		return families
+	}
+
+	return append(families, selected)
 }
 
 func (d *Dialog) collect(a base.Host) config.Settings {
@@ -380,6 +396,11 @@ func (d *Dialog) pageBody(gtx C) D {
 
 func (d *Dialog) Page(gtx C) D {
 	a := d.h
+
+	if !d.fontsScanned && fonts.Scanned() {
+		d.listFonts(d.fontNames[d.termFont.Value])
+	}
+
 	d.handle(gtx)
 	d.applyWhenSettled(gtx)
 

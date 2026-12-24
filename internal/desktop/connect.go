@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/io/key"
@@ -110,6 +111,7 @@ func (a *App) newLocalPane(pr shell.Profile) *Pane {
 }
 
 func (a *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
+	shownAt := new(atomic.Uint64)
 	s := session.New(session.Options{
 		Kind:        session.Local,
 		Command:     pr.Command,
@@ -119,9 +121,11 @@ func (a *App) newLocalPaneIn(pr shell.Profile, dir string) *Pane {
 		Scrollback:  a.settings.Scrollback,
 		Title:       pr.Name,
 		OnChange:    a.Invalidate,
+		OnOutput:    a.redrawOnOutput(shownAt),
 		OnClipboard: a.serverCopy(pr.Name),
 	})
 	p := a.newPane(s)
+	p.shownAt = shownAt
 	p.origin = origin{Profile: pr.ID, Command: pr.Command, Title: pr.Name}
 	return p
 }
@@ -137,6 +141,7 @@ func (a *App) newSSHPane(h vault.Host) *Pane {
 func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 	go a.vault.TouchHost(h.ID)
 	asker := new(int)
+	shownAt := new(atomic.Uint64)
 
 	s := session.New(session.Options{
 		Kind:        session.SSH,
@@ -157,6 +162,7 @@ func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 		Scrollback: a.settings.Scrollback,
 		Title:      h.Title(),
 		OnChange:   a.Invalidate,
+		OnOutput:   a.redrawOnOutput(shownAt),
 		OnConnect: func(c *sshx.Client) {
 			a.autoTunnels(h.ID, c)
 			go a.detectOS(h.ID, c)
@@ -166,6 +172,7 @@ func (a *App) newSSHPaneIn(h vault.Host, dir string) *Pane {
 
 	p := a.newPane(s)
 	p.asker = asker
+	p.shownAt = shownAt
 	p.icon = icons.Server
 	p.color = a.th().TextMuted
 	p.origin = origin{HostID: h.ID}
