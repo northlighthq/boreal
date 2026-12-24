@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/windgatesh/windgate/internal/core/secure"
 )
 
 type Account struct {

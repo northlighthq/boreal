@@ -3,8 +3,8 @@ package base
 import (
 	"image/color"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/core/config"
 )
 
 func HostIcon(settings config.Settings, osName string) (*icons.Icon, color.NRGBA) {

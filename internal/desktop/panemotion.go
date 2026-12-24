@@ -6,7 +6,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/paint"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/kit"
 )
 
 type leavingPane struct {

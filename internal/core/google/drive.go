@@ -11,7 +11,7 @@ import (
 	"net/textproto"
 	"net/url"
 
-	"github.com/northlighthq/windgate/internal/core/cloudsync"
+	"github.com/windgatesh/windgate/internal/core/cloudsync"
 )
 
 const (

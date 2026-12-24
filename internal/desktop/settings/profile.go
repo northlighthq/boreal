@@ -10,16 +10,16 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/avatar"
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/cloudsync"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/google"
-	"github.com/northlighthq/windgate/internal/core/secure"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	syncconflicts "github.com/northlighthq/windgate/internal/desktop/conflicts"
+	"github.com/windgatesh/windgate/internal/common/avatar"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/cloudsync"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/google"
+	"github.com/windgatesh/windgate/internal/core/secure"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	syncconflicts "github.com/windgatesh/windgate/internal/desktop/conflicts"
 )
 
 const (

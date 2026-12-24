@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 var markInk = vt.RGB(16, 16, 16)

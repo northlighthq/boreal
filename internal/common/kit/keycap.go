@@ -9,7 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/northlighthq/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/keys"
 )
 
 const (

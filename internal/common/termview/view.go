@@ -12,11 +12,11 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"github.com/northlighthq/glyphs"
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/glyphs"
+	"github.com/windgatesh/vt"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/theme"
 )
 
 const (

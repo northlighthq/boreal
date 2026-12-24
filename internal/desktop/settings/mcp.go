@@ -18,11 +18,11 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	windgatemcp "github.com/northlighthq/windgate/internal/mcp"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	windgatemcp "github.com/windgatesh/windgate/internal/mcp"
 )
 
 const (

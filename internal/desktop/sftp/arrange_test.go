@@ -7,8 +7,8 @@ import (
 
 	"gioui.org/io/key"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 func names(entries []sshx.Entry) []string {

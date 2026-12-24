@@ -1,17 +1,17 @@
 package desktop
 
 import (
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/keys"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/core/sshx"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/desktop/hosts"
-	"github.com/northlighthq/windgate/internal/desktop/keychain"
-	"github.com/northlighthq/windgate/internal/desktop/onboarding"
-	"github.com/northlighthq/windgate/internal/desktop/palette"
-	"github.com/northlighthq/windgate/internal/desktop/snippets"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/desktop/hosts"
+	"github.com/windgatesh/windgate/internal/desktop/keychain"
+	"github.com/windgatesh/windgate/internal/desktop/onboarding"
+	"github.com/windgatesh/windgate/internal/desktop/palette"
+	"github.com/windgatesh/windgate/internal/desktop/snippets"
 )
 
 func (app *App) paletteEntries() []palette.Entry {

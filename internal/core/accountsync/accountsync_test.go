@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/cloudsync"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/platform/keyring"
+	"github.com/windgatesh/windgate/internal/core/cloudsync"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/platform/keyring"
 )
 
 type memoryStore struct{ raw []byte }

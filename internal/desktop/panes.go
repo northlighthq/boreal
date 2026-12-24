@@ -9,7 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/kit"
 )
 
 func (workspace *workspace) layout(app *App, gtx Context) Dimensions {

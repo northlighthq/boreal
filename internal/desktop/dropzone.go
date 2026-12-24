@@ -7,9 +7,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/session"
 )
 
 func (app *App) dragHover(over bool) {

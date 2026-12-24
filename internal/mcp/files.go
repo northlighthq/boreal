@@ -10,7 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/northlighthq/windgate/internal/core/remotefs"
+	"github.com/windgatesh/windgate/internal/core/remotefs"
 )
 
 const (

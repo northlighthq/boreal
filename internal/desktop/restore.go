@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/northlighthq/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/config"
 )
 
 const sessionFile = "tabs.json"

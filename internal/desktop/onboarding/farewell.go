@@ -10,7 +10,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 
-	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/kit"
 )
 
 const (

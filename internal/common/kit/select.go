@@ -7,7 +7,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	"github.com/northlighthq/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/icons"
 )
 
 type Select struct {
@@ -40,27 +40,27 @@ func (ui *Kit) Select(gtx Context, choices *Select, options []string) Dimensions
 	return ui.SelectOptions(gtx, choices, opts)
 }
 
-func (ui *Kit) SelectOptions(gtx Context, choices *Select, options []Option) Dimensions {
+func (ui *Kit) SelectOptions(gtx Context, open *Select, options []Option) Dimensions {
 	th := ui.Th
-	choices.Update(gtx)
+	open.Update(gtx)
 
-	if choices.btn.Clicked(gtx) {
+	if open.btn.Clicked(gtx) {
 		items := make([]MenuItem, len(options))
 
 		for index, option := range options {
-			items[index] = MenuItem{Label: option.Label, Icon: option.Icon, Checked: index == choices.Value}
+			items[index] = MenuItem{Label: option.Label, Icon: option.Icon, Checked: index == open.Value}
 		}
 
-		choices.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
+		open.menu.Open(items, image.Pt(0, gtx.Dp(th.FieldHeight)+gtx.Dp(2)))
 	}
 
 	var current Option
 
-	if choices.Value >= 0 && choices.Value < len(options) {
-		current = options[choices.Value]
+	if open.Value >= 0 && open.Value < len(options) {
+		current = options[open.Value]
 	}
 
-	dims := choices.btn.Layout(gtx, func(gtx Context) Dimensions {
+	dims := open.btn.Layout(gtx, func(gtx Context) Dimensions {
 		height := gtx.Dp(th.FieldHeight)
 		width := gtx.Constraints.Max.X
 
@@ -74,7 +74,7 @@ func (ui *Kit) SelectOptions(gtx Context, choices *Select, options []Option) Dim
 
 		line := th.FieldLine
 
-		if choices.menu.IsOpen() {
+		if open.menu.IsOpen() {
 			line = th.TextFaint
 		}
 
@@ -107,7 +107,7 @@ func (ui *Kit) SelectOptions(gtx Context, choices *Select, options []Option) Dim
 		return Dimensions{Size: size}
 	})
 
-	choices.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
-	ui.Menu(gtx, &choices.menu)
+	open.menu.Width = unit.Dp(float32(dims.Size.X) / gtx.Metric.PxPerDp)
+	ui.Menu(gtx, &open.menu)
 	return dims
 }

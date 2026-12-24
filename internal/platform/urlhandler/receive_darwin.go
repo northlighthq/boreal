@@ -7,7 +7,7 @@ package urlhandler
 */
 import "C"
 
-import "github.com/northlighthq/windgate/internal/platform/instance"
+import "github.com/windgatesh/windgate/internal/platform/instance"
 
 //export windgateOpenURL
 func windgateOpenURL(link *C.char) {

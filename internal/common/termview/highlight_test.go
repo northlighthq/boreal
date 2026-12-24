@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/northlighthq/vt"
+	"github.com/windgatesh/vt"
 )
 
 func (view *View) highlightOld(cells []vt.Cell) []vt.Cell {

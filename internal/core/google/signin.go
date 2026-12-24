@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/northlighthq/windgate/internal/core/secure"
+	"github.com/windgatesh/windgate/internal/core/secure"
 )
 
 const (

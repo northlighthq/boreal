@@ -5,10 +5,7 @@ import (
 	"runtime/debug"
 )
 
-const (
-	Repo    = "https://github.com/northlighthq/windgate"
-	Website = "https://northlighthq.github.io/plattyssh.github.io/"
-)
+const Repo = "https://github.com/windgatesh/windgate"
 
 var Version = "0.1.0-dev"
 

@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/core/format"
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/core/format"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 type viewOptions struct {

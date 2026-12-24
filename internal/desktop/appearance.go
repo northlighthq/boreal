@@ -1,10 +1,10 @@
 package desktop
 
 import (
-	"github.com/northlighthq/windgate/internal/common/fonts"
-	"github.com/northlighthq/windgate/internal/common/theme"
-	"github.com/northlighthq/windgate/internal/core/config"
-	"github.com/northlighthq/windgate/internal/platform/backdrop"
+	"github.com/windgatesh/windgate/internal/common/fonts"
+	"github.com/windgatesh/windgate/internal/common/theme"
+	"github.com/windgatesh/windgate/internal/core/config"
+	"github.com/windgatesh/windgate/internal/platform/backdrop"
 )
 
 func (app *App) SetTheme(name string) {
@@ -18,15 +18,15 @@ func (app *App) buildTheme() *theme.Theme {
 	return app.PreviewTheme(app.settings)
 }
 
-func (app *App) PreviewTheme(settings config.Settings) *theme.Theme {
-	built := theme.Build(settings.Theme, theme.Options{Accent: settings.Accent, Density: settings.Density, Corners: settings.Corners, Terminal: settings.TermScheme})
+func (app *App) PreviewTheme(preferences config.Settings) *theme.Theme {
+	built := theme.Build(preferences.Theme, theme.Options{Accent: preferences.Accent, Density: preferences.Density, Corners: preferences.Corners, Terminal: preferences.TermScheme})
 
-	if settings.Backdrop != config.BackdropNone && backdrop.Supported() {
-		built.Translucent(percent(settings.FrameOpacity), percent(settings.TermOpacity))
+	if preferences.Backdrop != config.BackdropNone && backdrop.Supported() {
+		built.Translucent(percent(preferences.FrameOpacity), percent(preferences.TermOpacity))
 	}
 
-	if settings.TermImage != "" {
-		built.TerminalVeil(percent(settings.TermImageDim))
+	if preferences.TermImage != "" {
+		built.TerminalVeil(percent(preferences.TermImageDim))
 	}
 
 	return built

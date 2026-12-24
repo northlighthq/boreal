@@ -13,12 +13,12 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/io/transfer"
 	"gioui.org/layout"
-	"github.com/northlighthq/vt"
-	"github.com/northlighthq/vt/input"
+	"github.com/windgatesh/vt"
+	"github.com/windgatesh/vt/input"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/keys"
-	"github.com/northlighthq/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/common/kit"
 )
 
 const (

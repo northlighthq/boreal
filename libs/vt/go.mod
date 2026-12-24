@@ -1,4 +1,4 @@
-module github.com/northlighthq/vt
+module github.com/windgatesh/vt
 
 go 1.26.12
 

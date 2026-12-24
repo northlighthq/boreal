@@ -4,23 +4,22 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/mark"
-	"github.com/northlighthq/windgate/internal/core/version"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/mark"
+	"github.com/windgatesh/windgate/internal/core/version"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const heroMarkSize = 40
 
 type about struct {
-	website, repo, issue, licenses widget.Clickable
-	upgrade                        widget.Clickable
+	repo, issue, licenses widget.Clickable
+	upgrade               widget.Clickable
 }
 
 func (section *about) update(app base.Host, gtx Context) {
 	links := map[*widget.Clickable]string{
-		&section.website:  version.Website,
 		&section.repo:     version.Repo,
 		&section.issue:    version.Repo + "/issues/new",
 		&section.licenses: version.Repo + "/blob/main/THIRD_PARTY_NOTICES.md",
@@ -106,7 +105,6 @@ func (dialog *Dialog) aboutPage(app base.Host, page page) []layout.FlexChild {
 			page.item("Check automatically", "Look for a new version in the background.", page.toggle(&dialog.autoUpdate)),
 		),
 		page.group("Links",
-			link(&section.website, icons.Launch, "Website", "News, downloads and guides."),
 			link(&section.repo, icons.CodeOutline, "Source code", "Windgate is open source on GitHub."),
 			link(&section.issue, icons.Error, "Report a problem", "Open an issue with what went wrong."),
 			link(&section.licenses, icons.File, "Licenses", "Third-party code, icons and fonts."),

@@ -7,7 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"github.com/northlighthq/windgate/internal/platform/keyring"
+	"github.com/windgatesh/windgate/internal/platform/keyring"
 )
 
 var keyringRef = []byte("keyring:")

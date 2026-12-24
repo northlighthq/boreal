@@ -3,11 +3,11 @@ package desktop
 import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
-	"github.com/northlighthq/windgate/internal/common/keys"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/desktop/hosts"
-	"github.com/northlighthq/windgate/internal/desktop/snippets"
+	"github.com/windgatesh/windgate/internal/common/keys"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/desktop/hosts"
+	"github.com/windgatesh/windgate/internal/desktop/snippets"
 )
 
 func shortcutFilters() []event.Filter {

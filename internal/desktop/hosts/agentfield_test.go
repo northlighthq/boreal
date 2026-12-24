@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/northlighthq/windgate/internal/core/sshx"
+	"github.com/windgatesh/windgate/internal/core/sshx"
 )
 
 func TestAgentStatus(t *testing.T) {

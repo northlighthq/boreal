@@ -10,10 +10,10 @@ import (
 	"gioui.org/op"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
 )
 
 const (
@@ -236,8 +236,8 @@ func (panel *Panel) buildItems() []hostItem {
 	hostsIn := map[string][]*vault.Host{}
 
 	for index := range panel.hosts {
-		group := vault.CleanFolder(panel.hosts[index].Group)
-		hostsIn[group] = append(hostsIn[group], &panel.hosts[index])
+		folder := vault.CleanFolder(panel.hosts[index].Group)
+		hostsIn[folder] = append(hostsIn[folder], &panel.hosts[index])
 	}
 
 	var out []hostItem

@@ -10,10 +10,10 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/northlighthq/windgate/internal/common/icons"
-	"github.com/northlighthq/windgate/internal/common/kit"
-	"github.com/northlighthq/windgate/internal/common/termview"
-	"github.com/northlighthq/windgate/internal/core/session"
+	"github.com/windgatesh/windgate/internal/common/icons"
+	"github.com/windgatesh/windgate/internal/common/kit"
+	"github.com/windgatesh/windgate/internal/common/termview"
+	"github.com/windgatesh/windgate/internal/core/session"
 )
 
 const (
@@ -75,8 +75,8 @@ func (node *node) find(pane *Pane, parent *node) (*node, *node) {
 		return nil, nil
 	}
 
-	if child, par := node.first.find(pane, node); child != nil {
-		return child, par
+	if found, par := node.first.find(pane, node); found != nil {
+		return found, par
 	}
 
 	return node.second.find(pane, node)
@@ -388,13 +388,13 @@ func (workspace *workspace) moveFocus(dx, dy int) {
 		}
 
 		pc := area.Min.Add(area.Max).Div(2)
-		offset := pc.Sub(point)
+		distance := pc.Sub(point)
 
-		if (dx != 0 && offset.X*dx <= 0) || (dy != 0 && offset.Y*dy <= 0) {
+		if (dx != 0 && distance.X*dx <= 0) || (dy != 0 && distance.Y*dy <= 0) {
 			continue
 		}
 
-		dist := offset.X*offset.X + offset.Y*offset.Y
+		dist := distance.X*distance.X + distance.Y*distance.Y
 
 		if dist < bestDist {
 			best, bestDist = pane, dist

@@ -3,7 +3,7 @@ package desktop
 import (
 	"strings"
 
-	"github.com/northlighthq/windgate/internal/desktop/conflicts"
+	"github.com/windgatesh/windgate/internal/desktop/conflicts"
 )
 
 func (app *App) watchConflicts() {

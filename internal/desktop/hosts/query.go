@@ -1,6 +1,6 @@
 package hosts
 
-import "github.com/northlighthq/windgate/internal/core/vault"
+import "github.com/windgatesh/windgate/internal/core/vault"
 
 func (panel *Panel) Collapsed(folder string) bool {
 	return panel.collapsed[folder]

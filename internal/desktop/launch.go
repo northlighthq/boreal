@@ -3,11 +3,11 @@ package desktop
 import (
 	"gioui.org/io/system"
 
-	"github.com/northlighthq/windgate/internal/core/launch"
-	"github.com/northlighthq/windgate/internal/core/vault"
-	"github.com/northlighthq/windgate/internal/desktop/base"
-	"github.com/northlighthq/windgate/internal/desktop/hosts"
-	"github.com/northlighthq/windgate/internal/platform/instance"
+	"github.com/windgatesh/windgate/internal/core/launch"
+	"github.com/windgatesh/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/desktop/base"
+	"github.com/windgatesh/windgate/internal/desktop/hosts"
+	"github.com/windgatesh/windgate/internal/platform/instance"
 )
 
 func (app *App) startLaunches(args []string) {

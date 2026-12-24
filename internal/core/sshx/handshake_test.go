@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 func TestDialGivesUpOnAServerThatNeverAnswers(t *testing.T) {

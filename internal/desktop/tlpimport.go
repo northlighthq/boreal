@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/northlighthq/tlpconv"
+	"github.com/windgatesh/tlpconv"
 
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 const (

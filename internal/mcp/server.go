@@ -7,7 +7,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/northlighthq/windgate/internal/core/version"
+	"github.com/windgatesh/windgate/internal/core/version"
 )
 
 const (

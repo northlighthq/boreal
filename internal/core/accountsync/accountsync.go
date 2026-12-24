@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/northlighthq/windgate/internal/core/cloudsync"
-	"github.com/northlighthq/windgate/internal/core/google"
-	"github.com/northlighthq/windgate/internal/core/vault"
+	"github.com/windgatesh/windgate/internal/core/cloudsync"
+	"github.com/windgatesh/windgate/internal/core/google"
+	"github.com/windgatesh/windgate/internal/core/vault"
 )
 
 const (
