@@ -3,6 +3,7 @@ import SwiftUI
 struct SessionSwitcher: View {
     private static let width: CGFloat = 248
     private static let longest: CGFloat = 180
+    private static let longTitle = 20
 
     let current: String
 
@@ -52,7 +53,7 @@ struct SessionSwitcher: View {
             }
             .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
             .padding(.horizontal, 10)
-            .frame(maxWidth: Self.longest, minHeight: 36)
+            .frame(maxWidth: session.title.count > Self.longTitle ? Self.longest : nil, minHeight: 36)
             .background(selected ? Color.primary : Color.clear, in: .capsule)
             .contentShape(.capsule)
         }
