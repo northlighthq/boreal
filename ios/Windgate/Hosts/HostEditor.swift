@@ -1,9 +1,12 @@
 import SwiftUI
 
 struct HostEditor: View {
+    private static let defaultPort = 22
+
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HostDraft
+    @State private var port: String
     @State private var password = ""
     @State private var clearsPassword = false
     @State private var problem: String?
@@ -11,6 +14,7 @@ struct HostEditor: View {
 
     init(draft: HostDraft) {
         _draft = State(initialValue: draft)
+        _port = State(initialValue: draft.port == Self.defaultPort ? "" : String(draft.port))
         hasPassword = draft.savedPassword
     }
 
@@ -52,7 +56,7 @@ struct HostEditor: View {
                 TextField("Optional", text: $draft.label)
             }
             LabeledContent("Port") {
-                TextField("22", value: $draft.port, format: .number.grouping(.never))
+                TextField(String(Self.defaultPort), text: $port)
                     .keyboardType(.numberPad)
             }
             LabeledContent("Username") {
@@ -122,6 +126,7 @@ struct HostEditor: View {
 
     private func save() {
         var host = draft
+        host.port = port.isEmpty ? Self.defaultPort : Int(port) ?? -1
 
         if !password.isEmpty {
             host.password = password
