@@ -6,7 +6,7 @@ final class ScreenshotTests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = true
-        executionTimeAllowance = 600
+        executionTimeAllowance = 900
     }
 
     func testTour() throws {
@@ -25,14 +25,87 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         addKey()
         browseSettings()
+        saveSnippet()
         search()
+
+        app.terminate()
+        app.launch()
+        failToConnect()
+        fillTheList()
+        lock()
     }
 
-    private func addHost(name: String, folder: String) {
+    private func saveSnippet() {
+        press(app.staticTexts["Snippets"])
+        press(app.buttons["Add Snippet"])
+        fill(app.textFields["Name (optional)"], "Restart nginx")
+        let command = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'sudo systemctl status nginx'"))
+        fill(command.firstMatch, "sudo systemctl restart nginx")
+        capture("18-new-snippet")
+        confirm("New Snippet")
+        sleep(1)
+        capture("19-snippets")
+        press(app.navigationBars.buttons.firstMatch)
+    }
+
+    private func failToConnect() {
+        addHost(name: "Old server", folder: "Home", port: "1")
+        press(app.staticTexts["Old server"])
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 30))
+        capture("20-failed")
+        press(app.navigationBars.buttons.firstMatch)
+        sleep(1)
+        capture("21-failed-card")
+    }
+
+    private func fillTheList() {
+        guard ProcessInfo.processInfo.environment["APPEARANCE"] != "dark" else { return }
+
+        for name in ["web-01", "web-02", "postgres", "backup", "Customer portal staging in Frankfurt"] {
+            press(app.buttons["Add Host"])
+            fill(app.textFields["server.example.com"], "10.0.4.12")
+            fill(app.textFields["Optional"], name)
+            confirm("New Host")
+            sleep(1)
+        }
+
+        capture("22-many-hosts")
+        app.swipeUp()
+        sleep(1)
+        capture("23-many-hosts-scrolled")
+    }
+
+    private func lock() {
+        let password = "correct horse battery"
+
+        press(tab("Settings"))
+        app.swipeUp()
+        press(app.buttons["Set a Master Password"])
+        fill(app.secureTextFields["New Password"], password)
+        fill(app.secureTextFields["Repeat It"], password)
+        capture("24-master-password")
+        confirm("Master Password")
+        dismissPasswordOffer()
+        sleep(2)
+        capture("25-settings-with-password")
+        press(app.buttons["Lock Now"])
+        sleep(2)
+        capture("26-locked")
+        fill(app.secureTextFields["Master Password"], "wrong password")
+        press(app.buttons["Unlock"])
+        sleep(3)
+        capture("27-wrong-password")
+        fill(app.secureTextFields["Master Password"], password)
+        press(app.buttons["Unlock"])
+        XCTAssertTrue(app.buttons["Lock Now"].waitForExistence(timeout: 20))
+        capture("28-unlocked")
+    }
+
+    private func addHost(name: String, folder: String, port: String = "2222") {
         press(app.buttons["Add Host"])
         fill(app.textFields["server.example.com"], "127.0.0.1")
         fill(app.textFields["Optional"], name)
-        fill(app.textFields["22"], "2222")
+        fill(app.textFields["22"], port)
         fill(app.textFields["root"], "demo")
         fill(app.secureTextFields.firstMatch, "demo")
 
