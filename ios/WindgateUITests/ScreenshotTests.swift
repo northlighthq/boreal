@@ -20,7 +20,9 @@ final class ScreenshotTests: XCTestCase {
         capture("03-hosts")
 
         connect(to: "Production")
-        browseSessions()
+
+        app.terminate()
+        app.launch()
         addKey()
         browseSettings()
         search()
@@ -30,7 +32,7 @@ final class ScreenshotTests: XCTestCase {
         press(app.navigationBars["Hosts"].buttons["Add Host"])
         fill(app.textFields["server.example.com"], "127.0.0.1")
         fill(app.textFields["Optional"], name)
-        setPort("2222")
+        fill(app.textFields["22"], "2222")
         fill(app.textFields["root"], "demo")
         fill(app.secureTextFields.firstMatch, "demo")
 
@@ -47,12 +49,22 @@ final class ScreenshotTests: XCTestCase {
         press(app.staticTexts[name])
 
         let trust = app.alerts.buttons["Trust and Connect"]
-        XCTAssertTrue(trust.waitForExistence(timeout: 20))
+
+        guard trust.waitForExistence(timeout: 20) else {
+            XCTFail(app.debugDescription)
+            return
+        }
+
         capture("04-trust")
         trust.tap()
 
         let escape = app.buttons["Esc"].firstMatch
-        XCTAssertTrue(escape.waitForExistence(timeout: 30), app.debugDescription)
+
+        guard escape.waitForExistence(timeout: 30) else {
+            XCTFail(app.debugDescription)
+            return
+        }
+
         sleep(3)
         capture("05-terminal")
 
@@ -64,6 +76,7 @@ final class ScreenshotTests: XCTestCase {
         press(app.buttons["Hide the Keyboard"])
         sleep(1)
         capture("07-terminal-full")
+        browseSessions()
     }
 
     private func browseSessions() {
@@ -109,12 +122,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 10), app.debugDescription)
         target.tap()
         target.typeText(text)
-    }
-
-    private func setPort(_ port: String) {
-        let field = app.textFields["22"].firstMatch
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + port)
     }
 
     private func confirm(_ title: String) {
