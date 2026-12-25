@@ -73,6 +73,8 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         sleep(1)
         capture("23-many-hosts-scrolled")
+        app.swipeDown()
+        sleep(1)
     }
 
     private func lock() {
