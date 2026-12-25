@@ -4,15 +4,14 @@ Windgate on iPhone is a native SwiftUI app in `ios/`. The SSH layer, the vault a
 engine are the same Go code as on the desktop, reached through a small C interface. It needs iOS 27
 and Xcode 27.
 
-> The app builds with Xcode 27 and opens in the simulator. It hasn't been tested on an iPhone yet, and
-> connecting to a server hasn't been confirmed on iOS.
+> The app connects to a server in the simulator. It hasn't been tested on an iPhone yet.
 
 ## Layout of the code
 
 | Folder | What goes there |
 |---|---|
 | `internal/bridge` | The app without its interface, in Go: state, vault, prompts, sessions and terminal frames. It has tests and runs on any system. |
-| `cmd/windgate-ios` | The four C functions that expose the bridge. |
+| `cmd/windgate-ios` | The five C functions that expose the bridge. |
 | `ios/Core` | The header and module map of those functions. |
 | `ios/Windgate/Core` | The Swift side of the bridge. It only uses Foundation. |
 | `ios/Windgate/App` | The store, the tabs, the prompts and the window that covers the app. |
@@ -27,6 +26,7 @@ and Xcode 27.
 - `WindgateStart` registers a callback for events: something changed, a session has output, or the
   core needs an answer such as whether to trust a server key.
 - `WindgateFrame` returns the screen of a session as bytes, with the colors already resolved.
+  `WindgatePreview` does the same for the cards, always in dark colors.
 - Passwords, passphrases and private keys go into the bridge and never come back out.
 
 ## Navigation
@@ -35,14 +35,16 @@ and Xcode 27.
   Never draw a background behind them.
 - Glass is only for controls that float over content: the key bar, the connection messages and the
   lock screen. Lists and forms stay plain.
-- Open sessions show above the tab bar, and next to it when it shrinks on scroll.
+- Open sessions are cards at the top of Hosts, with their live screen. With two or more, the terminal
+  has a switcher in its toolbar.
 - The terminal hides the tab bar and stays inside the safe area.
 
 ## Look
 
 - Black and white, like the logo. Green, orange and red only show the state of a session.
 - Buttons that lead a screen use `mainAction()`, so their label stays readable in both appearances.
-- Each host has a badge with its initials. It is solid under Recent and has a green dot while connected.
+- Hosts and keys are plain lists, without boxes. Folders are a filter above the hosts.
+- Session cards are dark in both appearances.
 - A failed connection is explained once, in the card over the terminal.
 
 ## Differences with Android
@@ -63,7 +65,7 @@ open ios/Windgate.xcodeproj
 Choose your team under Signing & Capabilities and run. The "Build the Go core" phase compiles the
 core for the device or the Apple silicon simulator.
 
-Without a Mac, `codemagic.yaml` has three workflows: "iPhone app" makes an unsigned `.ipa`, and "iPhone
+Without a Mac, `codemagic.yaml` has three workflows: "iPhone app" makes an unsigned `.ipa`, "iPhone
 screenshots" runs `ios/tour.sh` in the simulator, and "iPhone live" keeps the simulator open for 15 minutes to use it over VNC
 (tick "Enable SSH/VNC access" when starting the build).
 
