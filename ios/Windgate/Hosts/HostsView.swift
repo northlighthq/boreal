@@ -181,7 +181,7 @@ struct HostSearchView: View {
                 }
             }
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: "Name, address or folder")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, address or folder")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .sheet(item: $editing) { draft in

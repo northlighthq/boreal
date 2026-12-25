@@ -27,7 +27,7 @@ struct RootView: View {
                 SettingsView()
             }
 
-            Tab(value: AppTab.search, role: .search) {
+            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                 HostSearchView()
             }
         }
