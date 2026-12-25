@@ -111,6 +111,10 @@ final class ScreenshotTests: XCTestCase {
         press(tab("Search"))
         sleep(1)
         capture("13-search")
+        fill(app.searchFields["Name, address or folder"], "rasp")
+        XCTAssertTrue(app.staticTexts["Raspberry Pi"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Production"].exists)
+        capture("14-search-typed")
     }
 
     private func tab(_ name: String) -> XCUIElement {
