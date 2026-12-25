@@ -29,7 +29,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func addHost(name: String, folder: String) {
-        press(app.navigationBars["Hosts"].buttons["Add Host"])
+        press(app.buttons["Add Host"])
         fill(app.textFields["server.example.com"], "127.0.0.1")
         fill(app.textFields["Optional"], name)
         fill(app.textFields["22"], "2222")
@@ -58,7 +58,7 @@ final class ScreenshotTests: XCTestCase {
         capture("04-trust")
         trust.tap()
 
-        let escape = app.buttons["Esc"].firstMatch
+        let escape = app.buttons["esc"].firstMatch
 
         guard escape.waitForExistence(timeout: 30) else {
             XCTFail(app.debugDescription)
@@ -82,10 +82,24 @@ final class ScreenshotTests: XCTestCase {
     private func browseSessions() {
         press(app.navigationBars.buttons.firstMatch)
         sleep(1)
-        capture("08-sessions")
-        press(tab("Hosts"))
+        capture("08-open-session")
+
+        press(app.staticTexts["Raspberry Pi"])
+        XCTAssertTrue(app.buttons["esc"].firstMatch.waitForExistence(timeout: 30))
+        sleep(2)
+        capture("09-two-sessions")
+
+        press(app.buttons["Production, Connected"])
+        sleep(2)
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        capture("15-changed-session")
+
+        press(app.navigationBars.buttons.firstMatch)
         sleep(1)
-        capture("09-open-session-above-tabs")
+        capture("16-session-cards")
+        press(app.buttons["Work"])
+        sleep(1)
+        capture("17-folder")
     }
 
     private func addKey() {
