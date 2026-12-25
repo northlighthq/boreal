@@ -13,27 +13,24 @@ struct PasswordEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 if store.hasPassword {
                     SecureField("Current Password", text: $current)
                         .textContentType(.password)
                 }
 
-                Section {
-                    SecureField("New Password", text: $next)
-                        .textContentType(.newPassword)
-                    SecureField("Repeat It", text: $repeated)
-                        .textContentType(.newPassword)
-                } footer: {
-                    Text(problem ?? "Use at least 10 characters. Windgate can't recover it if you forget it.")
-                        .foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                }
+                SecureField("New Password", text: $next)
+                    .textContentType(.newPassword)
+                SecureField("Repeat It", text: $repeated)
+                    .textContentType(.newPassword)
+                ListNote(text: problem ?? "Use at least 10 characters. Windgate can't recover it if you forget it.", failed: problem != nil)
 
                 if store.hasPassword {
                     Button("Remove the Password", role: .destructive) { removing = true }
                         .disabled(working)
                 }
             }
+            .listStyle(.plain)
             .navigationTitle("Master Password")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -90,15 +87,12 @@ struct BiometricSetup: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    SecureField("Master Password", text: $password)
-                        .textContentType(.password)
-                } footer: {
-                    Text(problem ?? "Windgate keeps it in this iPhone's keychain, where only \(BiometricStore.name) can open it.")
-                        .foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                }
+            List {
+                SecureField("Master Password", text: $password)
+                    .textContentType(.password)
+                ListNote(text: problem ?? "Windgate keeps it in this iPhone's keychain, where only \(BiometricStore.name) can open it.", failed: problem != nil)
             }
+            .listStyle(.plain)
             .navigationTitle(BiometricStore.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

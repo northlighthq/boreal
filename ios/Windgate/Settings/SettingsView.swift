@@ -15,37 +15,12 @@ struct SettingsView: View {
         @Bindable var store = store
 
         NavigationStack {
-            Form {
-                Section("Terminal") {
-                    NavigationLink {
-                        ThemePicker()
-                    } label: {
-                        LabeledContent("Theme", value: store.themeName == AppStore.automaticTheme ? "Automatic" : store.theme?.label ?? "")
-                    }
-                    Stepper(value: $store.preferences.fontSize, in: Self.fontSizes) {
-                        LabeledContent("Text Size", value: store.preferences.fontSize, format: .number)
-                    }
-                    Picker("Cursor", selection: $store.preferences.cursorStyle) {
-                        Text("Block").tag(CursorShape.block.rawValue)
-                        Text("Bar").tag(CursorShape.bar.rawValue)
-                        Text("Underline").tag(CursorShape.underline.rawValue)
-                    }
-                    Toggle("Blinking Cursor", isOn: $store.preferences.cursorBlink)
-                        .tint(.green)
-                    NavigationLink {
-                        SnippetsView()
-                    } label: {
-                        LabeledContent("Snippets", value: store.snippets.count, format: .number)
-                    }
-                }
-
+            List {
+                terminal
                 privacy
-
-                Section {
-                    LabeledContent("Version", value: store.version)
-                    Link("Source Code", destination: Self.source)
-                }
+                about
             }
+            .listStyle(.plain)
             .navigationTitle("Settings")
             .sheet(isPresented: $settingPassword) {
                 PasswordEditor()
@@ -56,35 +31,66 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private var terminal: some View {
+        @Bindable var store = store
+
+        ListTitle("Terminal")
+        NavigationLink {
+            ThemePicker()
+        } label: {
+            LabeledContent("Theme", value: store.themeName == AppStore.automaticTheme ? "Automatic" : store.theme?.label ?? "")
+        }
+        Stepper(value: $store.preferences.fontSize, in: Self.fontSizes) {
+            LabeledContent("Text Size", value: store.preferences.fontSize, format: .number)
+        }
+        Picker("Cursor", selection: $store.preferences.cursorStyle) {
+            Text("Block").tag(CursorShape.block.rawValue)
+            Text("Bar").tag(CursorShape.bar.rawValue)
+            Text("Underline").tag(CursorShape.underline.rawValue)
+        }
+        Toggle("Blinking Cursor", isOn: $store.preferences.cursorBlink)
+            .tint(.green)
+        NavigationLink {
+            SnippetsView()
+        } label: {
+            LabeledContent("Snippets", value: store.snippets.count, format: .number)
+        }
+    }
+
+    @ViewBuilder
+    private var about: some View {
+        ListTitle("About")
+        LabeledContent("Version", value: store.version)
+        Link("Source Code", destination: Self.source)
+    }
+
+    @ViewBuilder
     private var privacy: some View {
         @Bindable var store = store
 
-        return Section {
-            Button(store.hasPassword ? "Change Master Password" : "Set a Master Password") { settingPassword = true }
+        ListTitle("Privacy")
+        Button(store.hasPassword ? "Change Master Password" : "Set a Master Password") { settingPassword = true }
 
-            if store.hasPassword {
-                if BiometricStore.isAvailable {
-                    Toggle("Unlock with \(BiometricStore.name)", isOn: biometrics)
-                        .tint(.green)
-                }
-
-                Picker("Lock When Away", selection: $store.preferences.lockAfterMinutes) {
-                    ForEach(lockTimes, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Never" : Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide)))
-                            .tag(minutes)
-                    }
-                }
-
-                Button("Lock Now") { store.lock() }
+        if store.hasPassword {
+            if BiometricStore.isAvailable {
+                Toggle("Unlock with \(BiometricStore.name)", isOn: biometrics)
+                    .tint(.green)
             }
 
-            Toggle("Hide IP Addresses", isOn: $store.preferences.hideAddresses)
-                .tint(.green)
-        } header: {
-            Text("Privacy")
-        } footer: {
-            Text(store.hasPassword ? "Your hosts and keys are encrypted with your master password." : "Your hosts and keys are encrypted with a key kept in the iPhone's keychain.")
+            Picker("Lock When Away", selection: $store.preferences.lockAfterMinutes) {
+                ForEach(lockTimes, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Never" : Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide)))
+                        .tag(minutes)
+                }
+            }
+
+            Button("Lock Now") { store.lock() }
         }
+
+        Toggle("Hide IP Addresses", isOn: $store.preferences.hideAddresses)
+            .tint(.green)
+        ListNote(text: store.hasPassword ? "Your hosts and keys are encrypted with your master password." : "Your hosts and keys are encrypted with a key kept in the iPhone's keychain.")
     }
 
     private var lockTimes: [Int] {
@@ -178,8 +184,9 @@ struct SnippetsView: View {
         List {
             ForEach(store.snippets) { snippet in
                 Button { editing = snippet } label: {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(snippet.title)
+                            .font(.headline)
                             .foregroundStyle(Color.primary)
                         Text(snippet.command)
                             .font(.footnote.monospaced())
@@ -192,6 +199,7 @@ struct SnippetsView: View {
                 offsets.map { store.snippets[$0] }.forEach(store.delete)
             }
         }
+        .listStyle(.plain)
         .overlay {
             if store.snippets.isEmpty {
                 ContentUnavailableView("No Snippets", systemImage: "curlybraces", description: Text("Save the commands you use most and run them from a session's menu."))
@@ -217,20 +225,17 @@ private struct SnippetEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 TextField("Name (optional)", text: $snippet.label)
-                Section {
-                    TextField("sudo systemctl status nginx", text: $snippet.command, axis: .vertical)
-                        .font(.body.monospaced())
-                        .lineLimit(4...12)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("Command")
-                } footer: {
-                    Text(problem ?? "Each line runs when you choose the snippet.")
-                }
+                    .font(.title2.bold())
+                TextField("sudo systemctl status nginx", text: $snippet.command, axis: .vertical)
+                    .font(.body.monospaced())
+                    .lineLimit(4...12)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                ListNote(text: problem ?? "Each line runs when you choose the snippet.", failed: problem != nil)
             }
+            .listStyle(.plain)
             .navigationTitle(snippet.id.isEmpty ? "New Snippet" : "Edit Snippet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

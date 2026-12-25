@@ -69,37 +69,29 @@ struct KeyDetail: View {
 
     var body: some View {
         List {
-            Section {
-                LabeledContent("Type", value: key.kind)
-                LabeledContent("Passphrase", value: key.hasPassphrase ? "Yes" : "No")
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Fingerprint")
-                    Text(key.fingerprint)
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-            }
-
-            Section {
-                Text(key.public)
+            LabeledContent("Type", value: key.kind)
+            LabeledContent("Passphrase", value: key.hasPassphrase ? "Yes" : "No")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Fingerprint")
+                Text(key.fingerprint)
                     .font(.footnote.monospaced())
+                    .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                Button("Copy Public Key", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = key.public
-                    copies += 1
-                }
-                ShareLink("Share Public Key", item: key.public)
-            } header: {
-                Text("Public Key")
-            } footer: {
-                Text("Add it to ~/.ssh/authorized_keys on your servers.")
             }
 
-            Section {
-                Button("Delete Key", systemImage: "trash", role: .destructive) { deleting = true }
+            ListTitle("Public Key")
+            ListNote(text: "Add it to ~/.ssh/authorized_keys on your servers.")
+            Text(key.public)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+            Button("Copy Public Key", systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = key.public
+                copies += 1
             }
+            ShareLink("Share Public Key", item: key.public)
+            Button("Delete Key", systemImage: "trash", role: .destructive) { deleting = true }
         }
+        .listStyle(.plain)
         .navigationTitle(key.label)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: copies)
@@ -127,30 +119,25 @@ struct KeyEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(imports ? "Work laptop key" : "iPhone key", text: $label)
-                }
+            List {
+                TextField(imports ? "Work laptop key" : "iPhone key", text: $label)
+                    .font(.title2.bold())
 
                 if imports {
-                    Section("Private Key") {
-                        TextEditor(text: $text)
-                            .font(.footnote.monospaced())
-                            .frame(minHeight: 160)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .privacySensitive()
-                        PasteButton(payloadType: String.self) { text = $0.first ?? "" }
-                    }
+                    ListTitle("Private Key")
+                    TextEditor(text: $text)
+                        .font(.footnote.monospaced())
+                        .frame(minHeight: 160)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .privacySensitive()
+                    PasteButton(payloadType: String.self) { text = $0.first ?? "" }
                 }
 
-                Section {
-                    SecureField("Passphrase", text: $passphrase)
-                } footer: {
-                    Text(problem ?? hint)
-                        .foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                }
+                SecureField("Passphrase", text: $passphrase)
+                ListNote(text: problem ?? hint, failed: problem != nil)
             }
+            .listStyle(.plain)
             .navigationTitle(imports ? "Import Key" : "New Key")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
