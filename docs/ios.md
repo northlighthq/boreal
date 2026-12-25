@@ -43,7 +43,8 @@ and Xcode 27.
 
 - Black and white, like the logo. Green, orange and red only show the state of a session.
 - Buttons that lead a screen use `mainAction()`, so their label stays readable in both appearances.
-- Hosts and keys are plain lists, without boxes. Folders are a filter above the hosts.
+- Lists and forms are plain, without boxes. Their titles and notes are rows (`ListTitle`, `ListNote`),
+  because the headers of a plain list float over it. Folders are a filter above the hosts.
 - Session cards are dark in both appearances.
 - A failed connection is explained once, in the card over the terminal.
 
