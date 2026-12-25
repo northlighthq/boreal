@@ -63,8 +63,9 @@ open ios/Windgate.xcodeproj
 Choose your team under Signing & Capabilities and run. The "Build the Go core" phase compiles the
 core for the device or the Apple silicon simulator.
 
-Without a Mac, `codemagic.yaml` has two workflows: "iPhone app" makes an unsigned `.ipa`, and "iPhone
-screenshots" runs `ios/tour.sh` in the simulator.
+Without a Mac, `codemagic.yaml` has three workflows: "iPhone app" makes an unsigned `.ipa`, and "iPhone
+screenshots" runs `ios/tour.sh` in the simulator, and "iPhone live" keeps the simulator open for 15 minutes to use it over VNC
+(tick "Enable SSH/VNC access" when starting the build).
 
 After changing `ios/project.yml`, run `xcodegen generate` inside `ios/`. New Swift files are picked up
 without it.
