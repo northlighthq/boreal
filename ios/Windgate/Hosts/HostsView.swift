@@ -1,46 +1,53 @@
 import SwiftUI
 
 struct HostsView: View {
-    private static let recentLimit = 3
-
     @Environment(AppStore.self) private var store
     @State private var editing: HostDraft?
+    @State private var folder: String?
 
     var body: some View {
-        NavigationStack {
+        @Bindable var store = store
+
+        NavigationStack(path: $store.terminals) {
             List {
-                if !recent.isEmpty {
-                    Section("Recent") {
-                        ForEach(recent) { host in
-                            HostRow(host: host, recent: true, edit: { editing = HostDraft(host) })
-                        }
-                    }
+                if !store.sessions.isEmpty {
+                    SessionCards()
+                        .modifier(LooseRow())
                 }
 
-                ForEach(groups, id: \.name) { group in
-                    Section(group.name) {
-                        ForEach(group.hosts) { host in
-                            HostRow(host: host, edit: { editing = HostDraft(host) })
-                        }
-                    }
+                if folders.count > 1 {
+                    FolderFilter(folders: folders, selection: $folder)
+                        .modifier(LooseRow())
+                }
+
+                ForEach(hosts) { host in
+                    HostRow(host: host, edit: { editing = HostDraft(host) })
                 }
             }
+            .listStyle(.plain)
             .overlay {
                 if store.hosts.isEmpty { empty }
             }
             .navigationTitle("Hosts")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: String.self) { id in
+                TerminalScreen(id: id)
+                    .id(id)
+            }
+            .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Mark()
                         .fill(Color.primary)
                         .aspectRatio(Mark.aspectRatio, contentMode: .fit)
-                        .frame(width: 40)
+                        .frame(width: 58)
                         .accessibilityHidden(true)
                 }
                 .sharedBackgroundVisibility(.hidden)
 
                 ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button("Add Host", systemImage: "plus") { editing = HostDraft() }
+                        .mainAction()
                 }
             }
             .sheet(item: $editing) { draft in
@@ -67,27 +74,65 @@ struct HostsView: View {
         }
     }
 
-    private var recent: [Host] {
-        guard store.hosts.count > Self.recentLimit else { return [] }
-
-        return Array(store.hosts
-            .filter { $0.lastUsed != nil }
-            .sorted { ($0.lastUsed ?? .distantPast) > ($1.lastUsed ?? .distantPast) }
-            .prefix(Self.recentLimit))
+    private var folders: [String] {
+        Set(store.hosts.map(\.folder))
+            .filter { !$0.isEmpty }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    private var groups: [(name: String, hosts: [Host])] {
-        let shown = Set(recent.map(\.id))
+    private var hosts: [Host] {
+        let shown = store.hosts.filter { host in
+            guard let folder, folders.count > 1, folders.contains(folder) else { return true }
+            return host.folder == folder
+        }
 
-        return Dictionary(grouping: store.hosts.filter { !shown.contains($0.id) }, by: \.folder)
-            .map { (name: $0.key, hosts: $0.value) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return shown.sorted { ($0.lastUsed ?? .distantPast) > ($1.lastUsed ?? .distantPast) }
+    }
+}
+
+private struct LooseRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .listRowSeparator(.hidden)
+    }
+}
+
+struct FolderFilter: View {
+    let folders: [String]
+    @Binding var selection: String?
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 20) {
+                choice("All", nil)
+
+                ForEach(folders, id: \.self) { folder in
+                    choice(folder, folder)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+        .buttonStyle(.plain)
+    }
+
+    private func choice(_ name: String, _ folder: String?) -> some View {
+        let selected = selection == folder || (folder == nil && !folders.contains(selection ?? ""))
+
+        return Button { selection = folder } label: {
+            Text(name)
+                .font(.body.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
 struct HostRow: View {
     let host: Host
-    var recent = false
     let edit: () -> Void
 
     @Environment(AppStore.self) private var store
@@ -96,25 +141,20 @@ struct HostRow: View {
     var body: some View {
         Button { store.connect(host) } label: {
             HStack(spacing: 12) {
-                HostBadge(initials: host.initials, filled: recent, connected: store.isConnected(host))
-
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(host.title)
+                        .font(.headline)
                         .foregroundStyle(Color.primary)
                     Text(host.detail)
-                        .font(.subheadline.monospaced())
+                        .font(.footnote.monospaced())
                         .foregroundStyle(Color.secondary)
                 }
-                .lineLimit(1)
 
                 Spacer(minLength: 0)
-
-                if let lastUsed = host.lastUsed {
-                    Text(lastUsed, format: .relative(presentation: .named, unitsStyle: .narrow))
-                        .font(.footnote)
-                        .foregroundStyle(Color.secondary)
-                }
+                trailing
             }
+            .lineLimit(1)
+            .padding(.vertical, 4)
         }
         .accessibilityValue(store.isConnected(host) ? "Connected" : "")
         .accessibilityHint("Connects to this server")
@@ -135,33 +175,16 @@ struct HostRow: View {
             Text("Its open sessions close and its saved password is erased.")
         }
     }
-}
 
-struct HostBadge: View {
-    let initials: String
-    let filled: Bool
-    let connected: Bool
-
-    var body: some View {
-        Text(initials)
-            .font(.footnote.bold())
-            .foregroundStyle(filled ? Color(uiColor: .systemBackground) : Color.primary)
-            .frame(width: 38, height: 38)
-            .background(filled ? Color.primary : Color.clear, in: .rect(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(filled ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.separator), lineWidth: 1.5)
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if connected {
-                    Circle()
-                        .fill(.green)
-                        .stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 2)
-                        .frame(width: 12, height: 12)
-                        .offset(x: 3, y: 3)
-                }
-            }
-            .accessibilityHidden(true)
+    @ViewBuilder
+    private var trailing: some View {
+        if store.isConnected(host) {
+            StatusDot(phase: .connected)
+        } else if let lastUsed = host.lastUsed {
+            Text(lastUsed, format: .relative(presentation: .named, unitsStyle: .narrow))
+                .font(.footnote)
+                .foregroundStyle(Color.secondary)
+        }
     }
 }
 
@@ -175,6 +198,7 @@ struct HostSearchView: View {
             List(results) { host in
                 HostRow(host: host, edit: { editing = HostDraft(host) })
             }
+            .listStyle(.plain)
             .overlay {
                 if results.isEmpty, !query.isEmpty {
                     ContentUnavailableView.search(text: query)

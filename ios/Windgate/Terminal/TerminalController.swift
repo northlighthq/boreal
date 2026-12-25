@@ -64,6 +64,7 @@ final class TerminalController {
     var keyboardShown = false
 
     @ObservationIgnored weak var view: TerminalView?
+    @ObservationIgnored private(set) var wantsKeyboard = false
 
     init(id: String) {
         self.id = id
@@ -114,6 +115,16 @@ final class TerminalController {
 
     func copyScreen() {
         UIPasteboard.general.string = view?.visibleText ?? ""
+    }
+
+    func showKeyboard() {
+        guard let view, view.window != nil else {
+            wantsKeyboard = true
+            return
+        }
+
+        wantsKeyboard = false
+        _ = view.becomeFirstResponder()
     }
 
     func toggleKeyboard() {

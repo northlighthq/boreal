@@ -34,15 +34,6 @@ struct Host: Decodable, Identifiable, Hashable, Sendable {
     let os: String
     let lastUsed: Date?
 
-    var initials: String {
-        let words = title.split { !$0.isLetter && !$0.isNumber }
-        guard let first = words.first?.first else { return "?" }
-        guard words.count > 1, let last = words.last else { return String(title.filter { $0.isLetter || $0.isNumber }.prefix(2)).uppercased() }
-
-        let second = last.allSatisfy(\.isNumber) ? last.last : last.first
-        return (String(first) + String(second ?? first)).uppercased()
-    }
-
     func matches(_ query: String) -> Bool {
         ([title, address, username, folder] + tags).contains { $0.localizedCaseInsensitiveContains(query) }
     }

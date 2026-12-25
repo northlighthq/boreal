@@ -113,6 +113,10 @@ final class TerminalView: UIScrollView, UIKeyInput {
         }
 
         restartBlink()
+
+        if controller.wantsKeyboard {
+            controller.showKeyboard()
+        }
     }
 
     override func becomeFirstResponder() -> Bool {

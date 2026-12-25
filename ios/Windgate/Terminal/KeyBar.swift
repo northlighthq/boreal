@@ -48,7 +48,7 @@ private struct KeyButton: View {
             label
                 .font(.callout.weight(.medium))
                 .foregroundStyle(latched ? Color(uiColor: .systemBackground) : Color.primary)
-                .frame(minWidth: 44, minHeight: 36)
+                .frame(minWidth: 38, minHeight: 36)
                 .background(latched ? Color.primary : Color.clear, in: .capsule)
                 .frame(minHeight: 44)
                 .contentShape(.rect)

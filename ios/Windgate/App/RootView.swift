@@ -14,11 +14,6 @@ struct RootView: View {
                 HostsView()
             }
 
-            Tab("Sessions", systemImage: "apple.terminal", value: AppTab.sessions) {
-                SessionsView()
-            }
-            .badge(store.sessions.count)
-
             Tab("Keys", systemImage: "key", value: AppTab.keys) {
                 KeysView()
             }
@@ -27,17 +22,12 @@ struct RootView: View {
                 SettingsView()
             }
 
-            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
+            Tab(value: AppTab.search, role: .search) {
                 HostSearchView()
             }
         }
         .tint(Color.primary)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: store.latestSession != nil && !store.showsTerminal) {
-            if let session = store.latestSession {
-                SessionAccessory(session: session, others: store.sessions.count - 1)
-            }
-        }
         .onChange(of: scheme, initial: true) { _, scheme in store.use(scheme) }
         .onChange(of: [covered, store.status != .open], initial: true) { shield.show(covered, store: store) }
         .alert(promptTitle, isPresented: asking, presenting: store.prompts.first, actions: promptActions, message: promptMessage)

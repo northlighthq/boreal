@@ -21,21 +21,23 @@ struct TerminalScreen: View {
                 }
             }
             .navigationTitle(session?.title ?? "Terminal")
-            .navigationSubtitle(session?.state.label ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarVisibility(.hidden, for: .tabBar)
-            .toolbar { ToolbarOverflowMenu { menu } }
+            .toolbar {
+                ToolbarItem(placement: .principal) { heading }
+                ToolbarOverflowMenu { menu }
+            }
             .alert("Paste \(controller.pendingPaste?.question.lines ?? 0) Lines?", isPresented: asking, presenting: controller.pendingPaste) { paste in
                 Button("Paste") { controller.confirm(paste) }
                 Button("Cancel", role: .cancel) {}
             } message: { paste in
                 Text("Each line runs as soon as it arrives.\n\n\(paste.question.preview)")
             }
-            .onAppear { store.listen(to: id) { controller.view?.refresh() } }
-            .onDisappear { store.listen(to: id, nil) }
+            .onAppear { store.listen(to: id, in: .terminal) { controller.view?.refresh() } }
+            .onDisappear { store.listen(to: id, in: .terminal, nil) }
             .onChange(of: session?.state, initial: true) { _, state in
                 guard state == .connected else { return }
-                _ = controller.view?.becomeFirstResponder()
+                controller.showKeyboard()
             }
     }
 
@@ -49,6 +51,22 @@ struct TerminalScreen: View {
         Binding(get: { controller.pendingPaste != nil }, set: { shown in
             if !shown { controller.pendingPaste = nil }
         })
+    }
+
+    @ViewBuilder
+    private var heading: some View {
+        if store.sessions.count > 1 {
+            SessionSwitcher(current: id)
+        } else {
+            VStack(spacing: 0) {
+                Text(session?.title ?? "Terminal")
+                    .font(.headline)
+                Text(session?.state.label ?? "")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+        }
     }
 
     @ViewBuilder

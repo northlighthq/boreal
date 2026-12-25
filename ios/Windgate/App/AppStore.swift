@@ -3,7 +3,16 @@ import SwiftUI
 import UIKit
 
 enum AppTab: Hashable {
-    case hosts, sessions, keys, settings, search
+    case hosts, keys, settings, search
+}
+
+enum OutputPlace: Hashable {
+    case terminal, card
+}
+
+private struct OutputListener: Hashable {
+    let session: String
+    let place: OutputPlace
 }
 
 struct Notice: Identifiable {
@@ -96,7 +105,7 @@ final class AppStore {
     @ObservationIgnored private var loading = false
     @ObservationIgnored private var dark = true
     @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
-    @ObservationIgnored private var listeners: [String: () -> Void] = [:]
+    @ObservationIgnored private var listeners: [OutputListener: () -> Void] = [:]
 
     init() {
         Core.start { [weak self] event in
@@ -109,14 +118,6 @@ final class AppStore {
 
     var theme: TerminalTheme? {
         themes.first { $0.name == resolvedTheme }
-    }
-
-    var latestSession: Session? {
-        sessions.last { $0.state == .connected } ?? sessions.last
-    }
-
-    var showsTerminal: Bool {
-        tab == .sessions && !terminals.isEmpty
     }
 
     private var resolvedTheme: String {
@@ -138,8 +139,8 @@ final class AppStore {
         applyTheme()
     }
 
-    func listen(to id: String, _ handler: (() -> Void)?) {
-        listeners[id] = handler
+    func listen(to id: String, in place: OutputPlace, _ handler: (() -> Void)?) {
+        listeners[OutputListener(session: id, place: place)] = handler
     }
 
     func move(to phase: ScenePhase) {
@@ -190,8 +191,14 @@ final class AppStore {
     }
 
     func open(_ session: String) {
-        tab = .sessions
+        tab = .hosts
         terminals = [session]
+    }
+
+    func change(to session: String) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { terminals = [session] }
     }
 
     func close(_ session: String) {
@@ -303,7 +310,8 @@ final class AppStore {
             reload()
         case .output:
             guard let id = event.id else { return }
-            listeners[id]?()
+            listeners[OutputListener(session: id, place: .terminal)]?()
+            listeners[OutputListener(session: id, place: .card)]?()
         case .prompt:
             guard let prompt = event.prompt else { return }
             prompts.append(prompt)

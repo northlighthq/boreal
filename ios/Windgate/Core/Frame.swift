@@ -117,6 +117,11 @@ struct Frame: Sendable {
         (0..<rows).map(text(row:)).joined(separator: "\n").trimmingCharacters(in: .newlines)
     }
 
+    var lastUsedRow: Int {
+        let written = (0..<rows).last { row in cells(row: row).contains { !$0.isBlank } } ?? 0
+        return min(max(written, cursorRow), rows - 1)
+    }
+
     func word(row: Int, column: Int) -> ClosedRange<Int> {
         let line = cells(row: row)
 

@@ -18,6 +18,12 @@ extension Color {
     }
 }
 
+extension Color {
+    static let sessionCard = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .secondarySystemBackground : UIColor(packed: 0x0a0a0aff)
+    })
+}
+
 extension View {
     func mainAction() -> some View {
         buttonStyle(.glassProminent)

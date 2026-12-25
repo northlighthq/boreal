@@ -16,6 +16,7 @@ struct KeysView: View {
                 NavigationLink(value: key) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(key.label)
+                            .font(.headline)
                         Text("\(key.kind) · \(key.fingerprint)")
                             .font(.footnote.monospaced())
                             .foregroundStyle(.secondary)
@@ -24,6 +25,7 @@ struct KeysView: View {
                     }
                 }
             }
+            .listStyle(.plain)
             .overlay {
                 if store.keys.isEmpty { empty }
             }

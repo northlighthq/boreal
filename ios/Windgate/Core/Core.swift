@@ -71,6 +71,14 @@ enum Core {
         return Frame(Data(bytesNoCopy: bytes, count: Int(size), deallocator: .custom { pointer, _ in WindgateFree(pointer) }))
     }
 
+    static func preview(session id: String) -> Frame? {
+        var size: Int32 = 0
+
+        guard let bytes = id.withMutableCString({ WindgatePreview($0, &size) }) else { return nil }
+
+        return Frame(Data(bytesNoCopy: bytes, count: Int(size), deallocator: .custom { pointer, _ in WindgateFree(pointer) }))
+    }
+
     static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in

@@ -11,6 +11,11 @@ final class TerminalCanvas: UIView {
     var cursorShape = CursorShape.block
     var cursorHidden = false
     var hasFocus = false
+    var firstRow = 0
+
+    var drawsBackground = true {
+        didSet { isOpaque = drawsBackground }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -35,11 +40,14 @@ final class TerminalCanvas: UIView {
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext(), let frameData, let cache else { return }
 
-        context.setFillColor(UIColor(packed: frameData.background).cgColor)
-        context.fill(bounds)
-        context.translateBy(x: Self.padding.x, y: Self.padding.y)
+        if drawsBackground {
+            context.setFillColor(UIColor(packed: frameData.background).cgColor)
+            context.fill(bounds)
+        }
 
-        for row in 0..<frameData.rows {
+        context.translateBy(x: Self.padding.x, y: Self.padding.y - CGFloat(firstRow) * cache.cell.height)
+
+        for row in firstRow..<frameData.rows {
             let cells = frameData.cells(row: row)
             paintFills(cells, row, frameData, cache, context)
             paintSelection(row, frameData, cache, context)
