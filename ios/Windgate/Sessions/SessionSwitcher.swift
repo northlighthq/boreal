@@ -1,27 +1,44 @@
 import SwiftUI
 
 struct SessionSwitcher: View {
+    private static let width: CGFloat = 248
+    private static let fitting = 2
+
     let current: String
 
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        ScrollViewReader { reader in
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(store.sessions) { session in
-                        pill(session)
-                    }
-                }
-                .padding(4)
+        content
+            .frame(width: Self.width, height: 44)
+            .clipShape(.capsule)
+            .background {
+                Color.clear
+                    .glassEffect(.regular, in: .capsule)
             }
-            .scrollIndicators(.hidden)
-            .onAppear { reader.scrollTo(current) }
+            .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.sessions.count > Self.fitting {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) { pills }
+                    .scrollIndicators(.hidden)
+                    .onAppear { reader.scrollTo(current) }
+            }
+        } else {
+            pills
         }
-        .frame(width: 220, height: 44)
-        .clipShape(.capsule)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .buttonStyle(.plain)
+    }
+
+    private var pills: some View {
+        HStack(spacing: 4) {
+            ForEach(store.sessions) { session in
+                pill(session)
+            }
+        }
+        .padding(4)
     }
 
     private func pill(_ session: Session) -> some View {
@@ -35,8 +52,8 @@ struct SessionSwitcher: View {
                     .lineLimit(1)
             }
             .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
-            .padding(.horizontal, 12)
-            .frame(minWidth: 104, minHeight: 36)
+            .padding(.horizontal, 8)
+            .frame(minWidth: 104, maxWidth: .infinity, minHeight: 36)
             .background(selected ? Color.primary : Color.clear, in: .capsule)
             .contentShape(.capsule)
         }

@@ -8,7 +8,7 @@ struct SessionCards: View {
     var body: some View {
         if store.sessions.count == 1, let session = store.sessions.first {
             SessionCard(session: session)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
         } else {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
@@ -17,7 +17,7 @@ struct SessionCards: View {
                             .frame(width: Self.width)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
             }
             .scrollIndicators(.hidden)
         }

@@ -93,7 +93,7 @@ struct HostsView: View {
 private struct LooseRow: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
             .listRowSeparator(.hidden)
     }
 }
@@ -111,7 +111,7 @@ struct FolderFilter: View {
                     choice(folder, folder)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden)
         .buttonStyle(.plain)
