@@ -280,6 +280,23 @@ func TestSessionDrawsWhatTheServerSends(t *testing.T) {
 	}
 }
 
+func TestPreviewStaysDarkUnderALightTheme(t *testing.T) {
+	test := newHarness(t)
+	id := test.connect(newServer(t))
+	eventually(t, "the greeting", func() bool { return strings.Contains(screen(test.Preview(id)), "ready") })
+	test.run("theme.use", map[string]any{"name": "paper"})
+
+	background := func(data []byte) uint32 { return binary.LittleEndian.Uint32(data[10*4:]) }
+
+	if got, want := background(test.Preview(id)), pack(test.night.Background); got != want {
+		t.Fatalf("got background %08x, want %08x", got, want)
+	}
+
+	if background(test.Frame(id, 0)) == background(test.Preview(id)) {
+		t.Fatal("the terminal must keep the light theme")
+	}
+}
+
 func TestSecretsStayInTheVault(t *testing.T) {
 	test := newHarness(t)
 	host := test.run("host.save", map[string]any{"address": "example.com", "auth": "password", "password": "s3cret-value"})

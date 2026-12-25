@@ -43,7 +43,15 @@ func WindgateCall(method, input *C.char) *C.char {
 
 //export WindgateFrame
 func WindgateFrame(id *C.char, offset C.int32_t, size *C.int32_t) unsafe.Pointer {
-	data := app.Frame(C.GoString(id), int(offset))
+	return copyOut(app.Frame(C.GoString(id), int(offset)), size)
+}
+
+//export WindgatePreview
+func WindgatePreview(id *C.char, size *C.int32_t) unsafe.Pointer {
+	return copyOut(app.Preview(C.GoString(id)), size)
+}
+
+func copyOut(data []byte, size *C.int32_t) unsafe.Pointer {
 	*size = C.int32_t(len(data))
 
 	if len(data) == 0 {

@@ -25,15 +25,31 @@ const (
 )
 
 func (bridge *Bridge) Frame(id string, offset int) []byte {
+	return bridge.render(id, offset, bridge.palette())
+}
+
+func (bridge *Bridge) Preview(id string) []byte {
+	colors := bridge.palette()
+
+	if !colors.Dark {
+		colors = bridge.night
+	}
+
+	return bridge.render(id, 0, colors)
+}
+
+func (bridge *Bridge) palette() *theme.Theme {
+	bridge.mu.Lock()
+	defer bridge.mu.Unlock()
+	return bridge.colors
+}
+
+func (bridge *Bridge) render(id string, offset int, colors *theme.Theme) []byte {
 	current, err := bridge.find(id)
 
 	if err != nil {
 		return nil
 	}
-
-	bridge.mu.Lock()
-	colors := bridge.colors
-	bridge.mu.Unlock()
 
 	current.dirty.Store(false)
 	terminal := current.sess.Terminal()

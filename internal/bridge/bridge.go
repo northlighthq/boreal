@@ -46,6 +46,7 @@ type Bridge struct {
 	openErr  error
 	settings config.Settings
 	colors   *theme.Theme
+	night    *theme.Theme
 	sessions []*entry
 	prompts  map[string]chan answer
 	hiddenAt time.Time
@@ -92,6 +93,7 @@ func New(emit func(Event)) *Bridge {
 		emit:     emit,
 		settings: config.Load(),
 		colors:   theme.Build(theme.Midnight, theme.Options{}),
+		night:    theme.Build(theme.Midnight, theme.Options{}),
 		prompts:  map[string]chan answer{},
 		now:      wallClock,
 	}
