@@ -171,6 +171,7 @@ private struct LockTitle: View {
                 .font(.title2.bold())
             Text(message)
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         }
         .multilineTextAlignment(.center)

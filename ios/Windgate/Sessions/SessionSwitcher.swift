@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SessionSwitcher: View {
     private static let width: CGFloat = 248
-    private static let fitting = 2
+    private static let longest: CGFloat = 180
 
     let current: String
 
@@ -19,16 +19,15 @@ struct SessionSwitcher: View {
             .buttonStyle(.plain)
     }
 
-    @ViewBuilder
     private var content: some View {
-        if store.sessions.count > Self.fitting {
+        ViewThatFits(in: .horizontal) {
+            pills
+
             ScrollViewReader { reader in
                 ScrollView(.horizontal) { pills }
                     .scrollIndicators(.hidden)
                     .onAppear { reader.scrollTo(current) }
             }
-        } else {
-            pills
         }
     }
 
@@ -52,8 +51,8 @@ struct SessionSwitcher: View {
                     .lineLimit(1)
             }
             .foregroundStyle(selected ? Color(uiColor: .systemBackground) : Color.primary)
-            .padding(.horizontal, 8)
-            .frame(minWidth: 104, maxWidth: .infinity, minHeight: 36)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: Self.longest, minHeight: 36)
             .background(selected ? Color.primary : Color.clear, in: .capsule)
             .contentShape(.capsule)
         }

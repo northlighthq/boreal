@@ -25,6 +25,7 @@ struct HostsView: View {
                 }
             }
             .listStyle(.plain)
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .overlay {
                 if store.hosts.isEmpty { empty }
             }

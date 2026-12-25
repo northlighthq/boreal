@@ -32,7 +32,7 @@ struct SessionCard: View {
     var body: some View {
         Button { store.open(session.id) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                SessionPreview(id: session.id)
+                screen
                     .frame(height: 124)
                     .padding(.horizontal, 8)
                     .padding(.top, 8)
@@ -62,11 +62,31 @@ struct SessionCard: View {
     }
 
     @ViewBuilder
+    private var screen: some View {
+        if session.state == .failed {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.problem ?? "Connection failed")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.white)
+                Text(session.hint ?? "")
+                    .font(.footnote)
+                    .foregroundStyle(Color.white.opacity(0.6))
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            SessionPreview(id: session.id)
+        }
+    }
+
+    @ViewBuilder
     private var detail: some View {
         if session.state == .connected {
             Text(session.opened, style: .time)
         } else {
-            Text(session.state.label)
+            Text(session.state == .failed ? "Failed" : session.state.label)
         }
     }
 }
